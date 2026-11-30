@@ -270,7 +270,7 @@ fun App(
                     selectedLiturgicalItemId
 
                 if (liturgicalItemId != null) {
-                    val nextLiturgicalItemId by produceState<LiturgicalItemId?>(
+                    val adjacentLiturgicalItemIds by produceState<Pair<LiturgicalItemId?, LiturgicalItemId?>?>(
                         initialValue = null,
                         key1 = selectedOccasionId,
                         key2 = selectedPrayerSequenceId,
@@ -290,7 +290,7 @@ fun App(
                                 ?.map { it.item.id }
                                 .orEmpty()
                             val index = navigableIds.indexOf(liturgicalItemId)
-                            if (index >= 0) navigableIds.getOrNull(index + 1) else null
+                            if (index >= 0) navigableIds.getOrNull(index - 1) to navigableIds.getOrNull(index + 1) else null
                         }
                     }
                     HymnDetailsScreen(
@@ -339,7 +339,17 @@ fun App(
                             ] =
                                 recordingId
                         },
-                        onNextItem = nextLiturgicalItemId?.let { nextId ->
+                        onPreviousItem = adjacentLiturgicalItemIds?.first?.let { previousId ->
+                            {
+                                platform.audio?.stop()
+                                selectedLiturgicalItemId = previousId
+                                melodySession = null
+                                notationOpenSession = false
+                                notationPageSession = 0
+                                publishSession(AppDestination.HYMN_DETAILS)
+                            }
+                        },
+                        onNextItem = adjacentLiturgicalItemIds?.second?.let { nextId ->
                             {
                                 platform.audio?.stop()
                                 selectedLiturgicalItemId = nextId
@@ -1778,7 +1788,7 @@ internal fun MelodyNotationSection(
                     }
                     Dialog(
                         onDismissRequest = { showNotation = false },
-                        properties = DialogProperties(usePlatformDefaultWidth = false)
+                        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
                     ) {
                         Surface(
                             modifier = Modifier.fillMaxSize(),
@@ -1789,7 +1799,7 @@ internal fun MelodyNotationSection(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .safeDrawingPadding()
-                                    .padding(12.dp)
+                                    .padding(if (viewportWidth > viewportHeight && viewportHeight > 0f) 0.dp else 12.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
