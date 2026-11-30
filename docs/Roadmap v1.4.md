@@ -1876,3 +1876,23 @@ This newer priority supersedes the 2026-11-13 immediate recommendation to implem
 **Restart priority:** both previously pending UI checks are now user-verified and closed. Agree on the next functional milestone before changing code. Retain the approved shared hymn UI and weekly membership policy. Focused regression tests for membership, qinto titles, playback and notation lifecycle remain advisable; no fresh full Gradle suite, iOS or process-death verification is established here. Local assets and package contents were not independently inspected. This checkpoint reconciles GitHub commit history and available prior conversation excerpts, not an exhaustive transcript.
 
 **User verification addendum (2026-11-26):** Windows fast-forward synchronization through `af162bc` succeeded; tracked files were clean and the branch matched origin. Existing untracked local assets, previews and exporter backups were reported and left untouched. No new full Gradle suite was reported.
+
+
+## 2026-12-01 — Approved landscape presentation, previous item navigation and native verse clipping
+
+Code checkpoint: `36c5929` on `feature/notation-media-selection`.
+
+- Landscape font multiplier finalized at 1.80 (5c13876), superseding 1.15 above. Preserve saved user scale independently.
+- Shhimo landscape system bar transparency reapplied on configuration changes (54f5df1); hymn content moved closer to screen edge (2cf0d07). User approved the navigation and presentation changes.
+- Previous-item arrow added to shared hymn details, before the title inside scrollable content; hidden for first item. Existing next arrow retained. Navigation stops audio, resets melody/notation state and scrolls to top. Both apps supported (2956bf1 through 2cf0d07).
+- Landscape notation uses full-window image viewport with transparent top/bottom controls overlaid, safe insets applied to controls rather than image (676bf42). Portrait layout retained. User explicitly approved image presentation. Preserve bounded pan, aspect ratio, background #F8F2E4 alpha 0.80.
+- User observed a high-resolution 8656×5477 PNG (1200 dpi) and same-size JPG causing app closure; 300 dpi re-export worked. Exact cause unconfirmed; future defensive image decoding and memory limits remain advisable.
+- Verse playback previously stopped on position polling at 250 ms, allowing audible spill into next verse. Both Android ExoPlayer backends now use MediaItem.ClippingConfiguration with authored start/end times. Shared backend contract exposes native interval support; shared service bypasses polling-based end enforcement for native backends. Position and seek mapping use source-relative timestamps at service boundary. Non-native backends retain fallback behavior. Commits a3c596b, 083bfd0, 1dca83a, 36c5929.
+- Position reporting remains 250 ms; no author database timing changes or artificial offsets. Full recording preparation remains unclipped. User approved result in conversation. No independent build, automated suite, measured audio boundary accuracy, or Apple validation established. Verify pause/resume, replay, seek, interval switching and prayer queue regression; clipped duration semantics warrant further regression coverage.
+- Intermittent locale issue remains under observation; no explicit closure reported. Preserve rollback baseline.
+- Next functional milestone must be reconciled with official roadmap before implementation; continue authoritative Access source, shared Core Engine, incremental testing and documentation.
+
+
+## Next agreed milestone — Phase 10 Search Domain
+
+User explicitly approved starting shared Search Domain on 2026-12-01. Begin by inventorying existing search contracts, services, indexes, tests and package/content access; reconcile against Phase 10 roadmap. Design offline multilingual lookup, Syriac vocalization-insensitive matching and contextual result navigation while preserving original text, canonical IDs and distinct liturgical occurrence identities. These are design targets, not completed functionality. No new implementation or test execution in this documentation checkpoint.
