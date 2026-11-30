@@ -28,6 +28,10 @@ class AndroidAudioPlayerBackend(
         ((AudioPlayerEvent) -> Unit)? =
         null
 
+    override val supportsNativeIntervals = true
+    private var clipStartMs = 0L
+    private var clipEndMs: Long? = null
+
     private var awaitingInitialReady =
         false
 
@@ -169,7 +173,12 @@ class AndroidAudioPlayerBackend(
 
     override fun prepare(
         resource: MediaResource
-    ): Result<Unit> {
+    ): Result<Unit> = prepareMedia(resource, 0L, null)
+
+    override fun prepareInterval(resource: MediaResource, startMs: Long, endMs: Long): Result<Unit> =
+        prepareMedia(resource, startMs, endMs)
+
+    private fun prepareMedia(resource: MediaResource, startMs: Long, endMs: Long?): Result<Unit> {
         return execute(
             operation = "prepare"
         ) {
@@ -181,14 +190,21 @@ class AndroidAudioPlayerBackend(
 
             stopPositionUpdates()
 
+            player.pause()
             player.stop()
             player.clearMediaItems()
-
-            player.setMediaItem(
-                MediaItem.fromUri(
-                    resource.uri
+            clipStartMs = startMs
+            clipEndMs = endMs
+            val item = MediaItem.Builder().setUri(resource.uri)
+            if (endMs != null) {
+                item.setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(startMs)
+                        .setEndPositionMs(endMs)
+                        .build()
                 )
-            )
+            }
+            player.setMediaItem(item.build())
 
             player.prepare()
         }
@@ -244,7 +260,9 @@ class AndroidAudioPlayerBackend(
             operation = "seek"
         ) {
             player.seekTo(
-                positionMs
+                (positionMs - clipStartMs).coerceAtLeast(0L).let { relative ->
+                    clipEndMs?.let { relative.coerceAtMost(it - clipStartMs) } ?: relative
+                }
             )
 
             emitCurrentPosition()
@@ -287,8 +305,9 @@ class AndroidAudioPlayerBackend(
 
     private fun emitCurrentPosition() {
         val positionMs =
-            player.currentPosition
-                .coerceAtLeast(0L)
+            (player.currentPosition.coerceAtLeast(0L) + clipStartMs).let { absolute ->
+                clipEndMs?.let { absolute.coerceAtMost(it) } ?: absolute
+            }
 
         eventListener?.invoke(
             AudioPlayerEvent.PositionChanged(
@@ -305,7 +324,7 @@ class AndroidAudioPlayerBackend(
         return duration.takeIf {
             it != C.TIME_UNSET &&
                     it >= 0L
-        }
+        }?.let { it + clipStartMs }
     }
 
     private fun execute(
