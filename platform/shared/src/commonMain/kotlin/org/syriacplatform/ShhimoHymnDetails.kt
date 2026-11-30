@@ -35,7 +35,8 @@ fun ShhimoHymnDetails(
     onRecordingSelected: (Long, Long) -> Unit,
     onBack: () -> Unit,
     onNextItem: (() -> Unit)? = null,
-    weeklyQintoId: Long = 1L
+    weeklyQintoId: Long = 1L,
+    onPreviousItem: (() -> Unit)? = null
 ) {
     val repository = remember(source) {
         ApplicationPackageContentRepository(ApplicationPackageLoader(source), CoreCompatibilityDefaults.CURRENT)
@@ -71,6 +72,7 @@ fun ShhimoHymnDetails(
         preferredRecordingIds = recordingIds.mapKeys { MelodyId(it.key) }.mapValues { MediaAssetId(it.value) },
         onRecordingSelected = { melody, recording -> onRecordingSelected(melody.value, recording.value) },
         onBack = onBack,
-        onNextItem = onNextItem
+        onNextItem = onNextItem,
+        onPreviousItem = onPreviousItem
     )
 }
