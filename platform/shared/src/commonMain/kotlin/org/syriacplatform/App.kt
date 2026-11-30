@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
@@ -1795,11 +1796,79 @@ internal fun MelodyNotationSection(
                             color = androidx.compose.ui.graphics.Color(0xFFF8F2E4).copy(alpha = 0.80f),
                             contentColor = androidx.compose.ui.graphics.Color.Black
                         ) {
+                            BoxWithConstraints(Modifier.fillMaxSize()) {
+                                if (maxWidth > maxHeight) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize().clipToBounds(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    when (val state = imageState) {
+                                        NotationImageState.Loading ->
+                                            Text(stringResource(Res.string.notation_image_loading))
+                                        NotationImageState.Failed ->
+                                            Text(stringResource(Res.string.notation_image_failed))
+                                        is NotationImageState.Loaded -> Image(
+                                            bitmap = state.bitmap,
+                                            contentDescription = stringResource(Res.string.notation_page, page + 1),
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.fillMaxSize()
+                                                .onSizeChanged {
+                                                    viewportWidth = it.width.toFloat()
+                                                    viewportHeight = it.height.toFloat()
+                                                    setPan(constrainedPan(pan, zoom))
+                                                }
+                                                .transformable(transformState)
+                                                .graphicsLayer(
+                                                    scaleX = zoom * baseZoom(),
+                                                    scaleY = zoom * baseZoom(),
+                                                    translationX = pan.x,
+                                                    translationY = pan.y
+                                                )
+                                        )
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().safeDrawingPadding(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        stringResource(Res.string.notation_progress, page + 1, assets.size),
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    TextButton(onClick = { showNotation = false }) {
+                                        LocalizedControlText(stringResource(Res.string.close))
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().safeDrawingPadding(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    TextButton(
+                                        enabled = page > 0,
+                                        onClick = { page-- }
+                                    ) { LocalizedControlText(stringResource(Res.string.previous)) }
+                                    TextButton(onClick = {
+                                        zoom = 1f
+                                        setPan(Offset.Zero)
+                                    }) {
+                                        LocalizedControlText(stringResource(Res.string.reset_zoom))
+                                    }
+                                    TextButton(
+                                        enabled = page < assets.lastIndex,
+                                        onClick = { page++ }
+                                    ) { LocalizedControlText(stringResource(Res.string.next)) }
+                                }
+
+                                } else {
                             Column(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .safeDrawingPadding()
-                                    .padding(if (viewportWidth > viewportHeight && viewportHeight > 0f) 0.dp else 12.dp)
+                                    .padding(12.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -1862,6 +1931,8 @@ internal fun MelodyNotationSection(
                                         enabled = page < assets.lastIndex,
                                         onClick = { page++ }
                                     ) { LocalizedControlText(stringResource(Res.string.next)) }
+                                }
+                            }
                                 }
                             }
                         }
