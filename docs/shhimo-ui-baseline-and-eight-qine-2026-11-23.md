@@ -70,3 +70,18 @@ Code baseline: `87cf7e2` (locale rollback); last visual change `9185dc6`.
 - Open intermittent locale defect: Arabic preference and RTL remain correct but translated labels sometimes revert to English. Switching to another language and back restores labels. Scoped configuration-context experiment (10cdcdb through 3dad675) regressed all four languages to English labels; fully reverted (7f4a0f4 through 87cf7e2). User confirmed all four languages work again. Do not reintroduce experiment. Root cause unconfirmed; observe both apps for two days, recording preceding action, orientation, background/resume, app and affected screens. No new functional changes during observation.
 - Shhimo external beta rebuild requested, same applicationId org.syriacplatform.shhimo, versionName 0.1.0-beta.1, versionCode 2, because previous APK has not been distributed. Preserve local media and signing/build workflow. Rebuild and package verification pending on Windows; no new APK produced by this documentation update.
 - No fresh full automated suite or Apple-platform validation. Device approval is visual/manual, not proof of absence of intermittent bugs.
+
+
+## 2026-12-01 — Approved landscape presentation, previous item navigation and native verse clipping
+
+Code checkpoint: `36c5929` on `feature/notation-media-selection`.
+
+- Landscape font multiplier finalized at 1.80 (5c13876), superseding 1.15 above. Preserve saved user scale independently.
+- Shhimo landscape system bar transparency reapplied on configuration changes (54f5df1); hymn content moved closer to screen edge (2cf0d07). User approved the navigation and presentation changes.
+- Previous-item arrow added to shared hymn details, before the title inside scrollable content; hidden for first item. Existing next arrow retained. Navigation stops audio, resets melody/notation state and scrolls to top. Both apps supported (2956bf1 through 2cf0d07).
+- Landscape notation uses full-window image viewport with transparent top/bottom controls overlaid, safe insets applied to controls rather than image (676bf42). Portrait layout retained. User explicitly approved image presentation. Preserve bounded pan, aspect ratio, background #F8F2E4 alpha 0.80.
+- User observed a high-resolution 8656×5477 PNG (1200 dpi) and same-size JPG causing app closure; 300 dpi re-export worked. Exact cause unconfirmed; future defensive image decoding and memory limits remain advisable.
+- Verse playback previously stopped on position polling at 250 ms, allowing audible spill into next verse. Both Android ExoPlayer backends now use MediaItem.ClippingConfiguration with authored start/end times. Shared backend contract exposes native interval support; shared service bypasses polling-based end enforcement for native backends. Position and seek mapping use source-relative timestamps at service boundary. Non-native backends retain fallback behavior. Commits a3c596b, 083bfd0, 1dca83a, 36c5929.
+- Position reporting remains 250 ms; no author database timing changes or artificial offsets. Full recording preparation remains unclipped. User approved result in conversation. No independent build, automated suite, measured audio boundary accuracy, or Apple validation established. Verify pause/resume, replay, seek, interval switching and prayer queue regression; clipped duration semantics warrant further regression coverage.
+- Intermittent locale issue remains under observation; no explicit closure reported. Preserve rollback baseline.
+- Next functional milestone must be reconciled with official roadmap before implementation; continue authoritative Access source, shared Core Engine, incremental testing and documentation.
