@@ -196,7 +196,8 @@ internal fun HymnDetailsScreen(
     onRecordingSelected:
         (MelodyId, MediaAssetId) -> Unit,
     onBack: () -> Unit,
-    onNextItem: (() -> Unit)? = null
+    onNextItem: (() -> Unit)? = null,
+    onPreviousItem: (() -> Unit)? = null
 ) {
     val parchmentBackground = LocalParchmentHymnBackground.current
     val itemResult by produceState<Result<ResolvedLiturgicalItem>?>(
@@ -372,6 +373,16 @@ internal fun HymnDetailsScreen(
 
             is Result.Success -> {
                 val target = result.data.target
+                if (onPreviousItem != null) {
+                    TextButton(
+                        onClick = onPreviousItem,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                        )
+                    ) { Text("↑", style = MaterialTheme.typography.headlineSmall) }
+                }
 
                 val translatedVerses = when (target) {
                     is ResolvedLiturgicalItemTarget.NonMelodicText -> target.verses
