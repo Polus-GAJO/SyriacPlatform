@@ -103,7 +103,7 @@ class ShhimoActivity : ComponentActivity() {
                 if (hymnId != null) {
                     ParchmentHymnBackground {
                     androidx.compose.foundation.layout.Box(
-                        Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
+                        Modifier
                     ) {
                     ShhimoHymnDetails(
                         source = source,
@@ -121,6 +121,15 @@ class ShhimoActivity : ComponentActivity() {
                         },
                         onRecordingSelected = { melody, recording ->
                             session.recordingIds[melody] = recording
+                        },
+                        onPreviousItem = session.prayerItemIds.getOrNull(session.prayerItemIds.indexOf(hymnId) - 1)?.let { previousId ->
+                            {
+                                audio.stop()
+                                session.selectedMelodyId = null
+                                session.notationOpen = false
+                                session.notationPage = 0
+                                session.selectedHymnId = previousId
+                            }
                         },
                         onNextItem = session.prayerItemIds.getOrNull(session.prayerItemIds.indexOf(hymnId) + 1)?.let { nextId ->
                             {
