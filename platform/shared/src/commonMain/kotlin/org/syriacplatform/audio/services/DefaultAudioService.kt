@@ -111,7 +111,11 @@ class DefaultAudioService(
             mediaAssetId = mediaAsset.id
         )
 
-        return when (val r = playerBackend.prepare(resource)) {
+        val start = pendingIntervalStartMs
+        val end = intervalEndMs
+        return when (val r = if (playerBackend.supportsNativeIntervals && start != null && end != null) {
+            playerBackend.prepareInterval(resource, start, end)
+        } else playerBackend.prepare(resource)) {
             is Result.Success -> Result.Success(Unit)
             is Result.Failure -> {
                 currentResource = null
@@ -343,7 +347,7 @@ class DefaultAudioService(
                     } else {
                         val endMs = intervalEndMs
                         if (
-                            endMs != null &&
+                            !playerBackend.supportsNativeIntervals && endMs != null &&
                             event.positionMs >= endMs
                         ) {
                             when (playerBackend.pause()) {
