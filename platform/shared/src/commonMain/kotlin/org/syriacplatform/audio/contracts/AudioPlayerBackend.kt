@@ -9,7 +9,9 @@ interface AudioPlayerBackend {
         listener: ((AudioPlayerEvent) -> Unit)?
     )
 
+    val supportsNativeIntervals: Boolean get() = false
     fun prepare(resource: MediaResource): Result<Unit>
+    fun prepareInterval(resource: MediaResource, startMs: Long, endMs: Long): Result<Unit> = prepare(resource)
     fun play(): Result<Unit>
     fun pause(): Result<Unit>
     fun stop(): Result<Unit>
