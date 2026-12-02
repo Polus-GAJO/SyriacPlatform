@@ -28,7 +28,7 @@ class ShhimoScalabilityBenchmarkTest {
             }
 
     // Search-only snapshot: not an exportable application package.
-    private fun scaled(base: RuntimeContent, factor: Int): RuntimeContent {
+    internal fun scaled(base: RuntimeContent, factor: Int): RuntimeContent {
         val texts = mutableListOf<TextContent>()
         val petgomos = mutableListOf<Petgomo>()
         val items = mutableListOf<LiturgicalItem>()
