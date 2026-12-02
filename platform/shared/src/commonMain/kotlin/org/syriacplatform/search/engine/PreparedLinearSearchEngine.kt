@@ -40,7 +40,7 @@ class PreparedLinearSearchEngine {
             SearchMatchMode.ALL_WORDS -> query.split(' ').all { boundedContains(text, it) }
         }
 
-    private fun isWordChar(ch: Char): Boolean = ch.isLetterOrDigit() ||
+    internal fun isWordChar(ch: Char): Boolean = ch.isLetterOrDigit() ||
         ch.category == CharCategory.NON_SPACING_MARK ||
         ch.category == CharCategory.COMBINING_SPACING_MARK ||
         ch.category == CharCategory.ENCLOSING_MARK
