@@ -26,3 +26,18 @@ Cancellation, deterministic ordering, bounded result pages, and no main-thread b
 ## Validation and next steps
 Review Gradle and existing tests; design contracts; implement normalization and isolated core tests; implement prepared linear engine; measure actual corpus and synthetic expansion; integrate only after verification. Initial targets (not measured): warm query P95 <100 ms, preparation <1 s, additional retained memory <10 MiB for completed Shhimo, first page 50 results. Measure on representative Android and iOS devices, cold/warm separately, with playback regression checks. Reconsider engine only if necessary.
 No application integration or performance claims at this checkpoint.
+
+
+## Core implementation checkpoint — 2026-12-03
+
+Verified implementation through `03292c9` on `feature/search-domain` (stable application branch unchanged).
+
+- Prepared normal/precise corpora, multilingual lexical matching, contextual relationship expansion, pagination, and multilingual hit deduplication are implemented.
+- Runtime store initialization is serialized. The real Shhimo package concurrency test reported 16 requests, 19 unique paths, 19 reads, shared identity and cached reuse.
+- RuntimeContentSource exposes the existing validated snapshot. RepositorySearchService lazily creates the search delegate, propagates package failures, and supports cache release without reloading the package. Integration test: 8 concurrent queries, 50 hits, 19 reads, shared snapshot and clear/reuse verified.
+- Search-owned coroutine lifetime supports caller cancellation and terminal non-blocking shutdown. PlatformSearchService is registered through bootstrap and exposed as optional PlatformContext.search for compatible repositories.
+- Platform integration test: 19 reads, 50 hits, lazy startup and shutdown verified; BUILD SUCCESSFUL in 14s.
+- Full search suite with real package benchmarks: BUILD SUCCESSFUL in 1m 14s. Maximum warm P95: real package 0.5945 ms; synthetic 10x 19.7281 ms. Median retained heap: real 1,802,608 bytes; synthetic 1x 5,526,288 bytes; synthetic 10x 53,616,696 bytes. Cleared residuals 56–2008 bytes. These are host core measurements, not end-to-end device measurements.
+- General shared host test task: BUILD SUCCESSFUL in 3s (2 executed, 33 up-to-date). Existing compiler warnings unchanged.
+
+Phase 10.7 core implementation and host verification complete. Next: Phase 10.8 application integration design, including shared search UI, result presentation, contextual navigation, weekly tone handling and audio continuity. No application UI changes yet. Phase 10.9 device performance and regression validation remain pending. No merge into the stable branch.
