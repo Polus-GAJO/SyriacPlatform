@@ -139,6 +139,12 @@ tasks.withType<Test>().configureEach {
             )
         )
 
+        providers.gradleProperty("searchBenchmarkPackage").orNull?.let { path ->
+            systemProperty("syriacplatform.search.benchmark.package", path)
+            outputs.upToDateWhen { false }
+            testLogging.showStandardStreams = true
+        }
+
         systemProperty(
             "syriacplatform.test.occasionId",
             effectiveOccasionId
