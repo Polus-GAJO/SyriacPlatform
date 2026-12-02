@@ -24,9 +24,8 @@ import org.syriacplatform.search.session.SearchSessionStatus
 fun SearchScreen(
     controller: SearchSessionController,
     onBack: () -> Unit,
-    resultContent: @Composable (SearchResultPresentation) -> Unit,
-    modifier: Modifier = Modifier,
-    filters: @Composable () -> Unit = {}
+    onResultClick: (SearchResultPresentation) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val state by controller.state.collectAsState()
     val focus = LocalFocusManager.current
@@ -76,7 +75,7 @@ fun SearchScreen(
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { submit() })
                         )
-                        filters()
+                        SearchFilters(state.draft, controller::updateDraft)
                         Button(
                             onClick = { submit() },
                             enabled = state.draft.text.isNotBlank() && state.draft.fields.isNotEmpty(),
@@ -92,7 +91,12 @@ fun SearchScreen(
                         Text(stringResource(Res.string.search_results_count, state.results.size),
                             style = MaterialTheme.typography.titleMedium)
                     }
-                    items(state.results) { result -> resultContent(result) }
+                    items(state.results) { result ->
+                        SearchResultCard(result) {
+                            controller.saveScroll(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+                            onResultClick(result)
+                        }
+                    }
                 } else if (state.status == SearchSessionStatus.READY) {
                     item { Text(stringResource(Res.string.search_empty)) }
                 }
