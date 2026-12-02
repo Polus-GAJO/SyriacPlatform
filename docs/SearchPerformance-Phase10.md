@@ -45,3 +45,20 @@ P95 milliseconds:
 | precise | 1.9043 | 2.3735 | 5.5033 | 16.1681 |
 
 Highest measured warm sample 19.6786 ms (10x precise). All host latency targets met. Sequential factors in one JVM are affected by JIT and GC; not independent cold starts. Synthetic vocabulary and repeated Syriac strings limit representativeness. Keep prepared linear search; no lexical index justified by host timings. Memory, device performance, audio concurrency and integration remain unverified.
+
+
+## Retained heap — corrected host benchmark
+
+User-reported BUILD SUCCESSFUL in 52s at checkpoint 2c5375d. Initial benchmark had unstable baselines and large negative deltas; superseded by corrected synchronous sampling outside suspended benchmark continuations. Three trials per scenario; each stage uses median of five process-wide heap readings after GC requests. Median deltas across three trials, bytes:
+
+| Scenario | Normal | Relationships | Precise | Total | Cleared residual |
+|---|---:|---:|---:|---:|---:|
+| Real | 622032 | 382856 | 797728 | 1802592 | 128 |
+| Synthetic 1x | 2502832 | 382944 | 2638464 | 5524216 | 144 |
+| Synthetic 2x | 4863968 | 754184 | 5205912 | 10824040 | 168 |
+| Synthetic 5x | 12077064 | 1847000 | 12919808 | 26843872 | 144 |
+| Synthetic 10x | 24119744 | 3679248 | 25817176 | 53613976 | 200 |
+
+Independent medians need not sum exactly. Synthetic 1x total approximately 5.27 MiB, normal plus relationships approximately 2.75 MiB. All 15 cleared residuals between 56 and 2576 bytes. Supports cache release in tested host conditions, not proof of absence of leaks. At 12% growth, linear extrapolation of 1x total approximately 5.90 MiB, not measured. 10 MiB target provisionally met for completed Shhimo workload on host; 10x total approximately 51.13 MiB. Process-wide retained JVM heap estimate, not peak allocation, native memory, Android PSS or device measurement. Synthetic vocabulary and shared catalogs remain limitations.
+
+Host study supports retaining prepared linear search and lazy per-precision preparation. Before integration review multilingual result deduplication and lifecycle ownership. Device profiling, peak memory, cancellation, playback concurrency and regression remain open. No production code changed by benchmarks.
