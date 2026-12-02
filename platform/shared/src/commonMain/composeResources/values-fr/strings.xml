@@ -66,4 +66,12 @@
     <string name="generic_text">Texte</string>
     <string name="shhimo_performance_recording">Enregistrement</string>
     <string name="occasions_title">Occasions</string>
+    <string name="search_title">Recherche</string>
+    <string name="search_input">Saisir le texte à rechercher</string>
+    <string name="search_action">Rechercher</string>
+    <string name="search_empty">Aucun résultat</string>
+    <string name="search_failed">Échec de la recherche</string>
+    <string name="search_retry">Réessayer</string>
+    <string name="search_more">Afficher plus</string>
+    <string name="search_results_count">Résultats : %1$d</string>
 </resources>
