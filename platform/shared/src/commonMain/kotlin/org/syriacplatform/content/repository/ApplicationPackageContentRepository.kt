@@ -105,6 +105,8 @@ class ApplicationPackageContentRepository(
             is Result.Failure -> result
         }
 
+    override suspend fun loadRuntimeStore(): Result<RuntimeContentStore> = loadStore()
+
     private suspend fun loadStore():
             Result<RuntimeContentStore> = storeMutex.withLock {
 
