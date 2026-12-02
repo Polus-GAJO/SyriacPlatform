@@ -11,6 +11,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.cancel
 import org.syriacplatform.common.result.Result
+import org.syriacplatform.common.types.RuntimeState
+import org.syriacplatform.kernel.ServiceMetadata
 import org.syriacplatform.content.runtime.RuntimeContentSource
 import org.syriacplatform.search.models.SearchPage
 import org.syriacplatform.search.models.SearchQuery
@@ -19,7 +21,18 @@ import org.syriacplatform.search.models.SearchQuery
 class RepositorySearchService(
     private val source: RuntimeContentSource,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default
-) {
+) : PlatformSearchService {
+    override val metadata = ServiceMetadata("Search Service", "1.0")
+    private val initialized = kotlinx.coroutines.flow.MutableStateFlow(false)
+    override val runtimeState: RuntimeState
+        get() = if (initialized.value && lifetime.isActive) RuntimeState.Ready
+                else RuntimeState.NotInitialized
+
+    override fun initialize() {
+        check(lifetime.isActive) { "Search service is closed" }
+        initialized.value = true
+    }
+
     private val mutex = Mutex()
     private var delegate: DefaultSearchService? = null
 
@@ -41,7 +54,7 @@ class RepositorySearchService(
         }
     }
 
-    suspend fun search(query: SearchQuery): Result<SearchPage> = ownedOperation {
+    override suspend fun search(query: SearchQuery): Result<SearchPage> = ownedOperation {
         if (query.text.isBlank() || query.fields.isEmpty()) {
             return@ownedOperation Result.Success(SearchPage(emptyList()))
         }
@@ -56,14 +69,14 @@ class RepositorySearchService(
     }
 
     /** Release search-owned caches, not the repository's original content. */
-    suspend fun clearPreparedContent() = ownedOperation {
+    override suspend fun clearPreparedContent() = ownedOperation {
         mutex.withLock {
             delegate = null
         }
     }
 
     /** Cancel active and queued operations without blocking the caller. */
-    fun shutdown() {
+    override fun shutdown() {
         lifetime.cancel()
     }
 
