@@ -5,6 +5,8 @@ import org.syriacplatform.audio.contracts.AudioService
 import org.syriacplatform.audio.resources.ComposeResourceMediaResourceResolver
 import org.syriacplatform.audio.services.DefaultAudioService
 import org.syriacplatform.content.contracts.ContentService
+import org.syriacplatform.content.runtime.RuntimeContentSource
+import org.syriacplatform.search.service.RepositorySearchService
 import org.syriacplatform.content.services.DefaultContentService
 import org.syriacplatform.navigation.contracts.NavigationService
 import org.syriacplatform.navigation.services.DefaultNavigationService
@@ -54,7 +56,9 @@ object DefaultPlatformServices {
             navigation = navigationService,
             preferences = preferencesService,
             audio = audioService,
-            performanceTextPlayback = performanceTextPlayback
+            performanceTextPlayback = performanceTextPlayback,
+            search = (dependencies.contentRepository as? RuntimeContentSource)
+                ?.let { RepositorySearchService(it) }
         )
     }
 }
