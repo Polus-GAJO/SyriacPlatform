@@ -30,29 +30,37 @@ class DefaultSearchService(
                 .also { corpora[query.precision] = it }
             val matches = engine.findMatches(corpus, query)
             if (matches.isEmpty()) return@withLock SearchPage(emptyList())
+            // Group lexical evidence before expanding contextual uses or paginating.
+            val grouped = linkedMapOf<SearchContentRef, MutableList<SearchMatch>>()
+            for (match in matches) {
+                currentCoroutineContext().ensureActive()
+                grouped.getOrPut(match.content) { mutableListOf() }.add(match)
+            }
             val lookup = if (query.resultMode == SearchResultMode.LITURGICAL) {
                 relationships ?: LiturgicalRelationshipLookup.prepare(content).also { relationships = it }
             } else null
             val coroutine = currentCoroutineContext()
             val hits = ArrayList<SearchHit>(query.limit)
             var remainingOffset = query.offset
-            fun append(match: SearchMatch, context: SearchLiturgicalContext?): Boolean {
+            fun append(match: SearchMatch, languages: Set<String>, context: SearchLiturgicalContext?): Boolean {
                 coroutine.ensureActive()
                 if (remainingOffset > 0) {
                     remainingOffset--
                     return true
                 }
                 if (hits.size == query.limit) return false
-                hits.add(SearchHit(match, context))
+                hits.add(SearchHit(match, context, languages))
                 return true
             }
-            for (match in matches) {
+            for (evidence in grouped.values) {
                 coroutine.ensureActive()
+                val match = evidence.first()
+                val languages = evidence.map { it.language }.toSet()
                 if (lookup == null) {
-                    if (!append(match, null)) return@withLock SearchPage(hits, query.offset + hits.size)
+                    if (!append(match, languages, null)) return@withLock SearchPage(hits, query.offset + hits.size)
                 } else {
                     for (context in lookup.contextsFor(match.content)) {
-                        if (!append(match, context)) return@withLock SearchPage(hits, query.offset + hits.size)
+                        if (!append(match, languages, context)) return@withLock SearchPage(hits, query.offset + hits.size)
                     }
                 }
             }
