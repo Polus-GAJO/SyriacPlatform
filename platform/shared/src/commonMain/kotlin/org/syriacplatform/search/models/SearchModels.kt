@@ -68,7 +68,8 @@ data class SearchMatch(
 
 data class SearchHit(
     val match: SearchMatch,
-    val context: SearchLiturgicalContext? = null
+    val context: SearchLiturgicalContext? = null,
+    val matchedLanguages: Set<String> = setOf(match.language)
 )
 
 data class SearchPage(
