@@ -10,6 +10,7 @@ import org.syriacplatform.search.normalization.TextNormalizer
 /** Resolves display data without copying the corpus or loading media. */
 class SearchResultPresenter(private val index: RuntimeContentIndex) {
     private val engine = PreparedLinearSearchEngine()
+    private val highlighter = SearchMatchHighlighter()
 
     fun present(hit: SearchHit, query: SearchQuery): SearchResultPresentation {
         val ref = hit.match.content
@@ -25,11 +26,11 @@ class SearchResultPresenter(private val index: RuntimeContentIndex) {
             return needle.isNotBlank() && engine.matchesText(TextNormalizer.normalize(text, tag, query.precision), needle, query.matchMode)
         }
         val texts = buildList {
-            if ("syr" in hit.matchedLanguages && matches(original, "syr")) add(SearchDisplayText("syr", original))
+            if ("syr" in hit.matchedLanguages && matches(original, "syr")) add(SearchDisplayText("syr", original, highlighter.ranges(original, "syr", query)))
             for (translation in translations) {
                 val tag = translation.language.trim().lowercase().replace('_', '-')
                 if (tag in hit.matchedLanguages && matches(translation.content, tag)) {
-                    add(SearchDisplayText(tag, translation.content))
+                    add(SearchDisplayText(tag, translation.content, highlighter.ranges(translation.content, tag, query)))
                 }
             }
         }
