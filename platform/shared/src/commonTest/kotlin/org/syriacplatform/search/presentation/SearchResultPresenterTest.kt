@@ -31,7 +31,7 @@ class SearchResultPresenterTest {
         val query = SearchQuery("peace", resultMode = SearchResultMode.CANONICAL)
         val result = presenter.present(DefaultSearchService(content).search(query), query).single()
         assertEquals("ܫܠܳܡܳܐ", result.originalText)
-        assertEquals(listOf(SearchDisplayText("en", "Peace")), result.matchedTexts)
+        assertEquals(listOf(SearchDisplayText("en", "Peace", listOf(SearchHighlightRange(0, 5)))), result.matchedTexts)
         assertNull(result.labels)
     }
 
@@ -42,7 +42,7 @@ class SearchResultPresenterTest {
         assertEquals(listOf(0, 0, 1, 1), results.map { it.hit.context!!.itemPosition })
         assertEquals(listOf(0, 1, 0, 1), results.map { it.hit.context!!.versePosition })
         assertTrue(results.all { it.labels?.prayerName == "Evening" && it.labels.locationTitle == "ܩܠܐ" })
-        assertTrue(results.all { it.matchedTexts == listOf(SearchDisplayText("syr", "ܫܠܳܡܳܐ")) })
+        assertTrue(results.all { it.matchedTexts == listOf(SearchDisplayText("syr", "ܫܠܳܡܳܐ", listOf(SearchHighlightRange(0, "ܫܠܳܡܳܐ".length)))) })
     }
 
     @Test fun missingReferenceIsNotAnEmptyResult() {
