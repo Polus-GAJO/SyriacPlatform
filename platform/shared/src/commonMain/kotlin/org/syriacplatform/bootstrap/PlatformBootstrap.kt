@@ -2,6 +2,7 @@ package org.syriacplatform.bootstrap
 
 import org.syriacplatform.audio.contracts.AudioService
 import org.syriacplatform.content.contracts.ContentService
+import org.syriacplatform.search.service.PlatformSearchService
 import org.syriacplatform.context.PlatformContext
 import org.syriacplatform.kernel.PlatformKernel
 import org.syriacplatform.navigation.contracts.NavigationService
@@ -57,6 +58,10 @@ object PlatformBootstrap {
             services.preferences
         )
 
+        services.search?.let { search ->
+            kernel.registerService(PlatformSearchService::class, search)
+        }
+
         kernel.initialize()
 
         return PlatformContext(
@@ -66,7 +71,8 @@ object PlatformBootstrap {
             preferences = services.preferences,
             audio = services.audio,
             performanceTextPlayback =
-                services.performanceTextPlayback
+                services.performanceTextPlayback,
+            search = services.search
         )
     }
 }
