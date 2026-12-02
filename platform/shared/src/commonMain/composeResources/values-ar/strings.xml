@@ -66,4 +66,12 @@
     <string name="generic_text">نص</string>
     <string name="shhimo_performance_recording">تسجيل الأداء</string>
     <string name="occasions_title">المناسبات</string>
+    <string name="search_title">البحث</string>
+    <string name="search_input">أدخل نص البحث</string>
+    <string name="search_action">بحث</string>
+    <string name="search_empty">لا توجد نتائج مطابقة</string>
+    <string name="search_failed">تعذر تنفيذ البحث</string>
+    <string name="search_retry">إعادة المحاولة</string>
+    <string name="search_more">تحميل المزيد</string>
+    <string name="search_results_count">النتائج: %1$d</string>
 </resources>
