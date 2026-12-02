@@ -4125,3 +4125,12 @@ Code checkpoint: `36c5929` on `feature/notation-media-selection`.
 ## Next agreed milestone — Phase 10 Search Domain
 
 User explicitly approved starting shared Search Domain on 2026-12-01. Begin by inventorying existing search contracts, services, indexes, tests and package/content access; reconcile against Phase 10 roadmap. Design offline multilingual lookup, Syriac vocalization-insensitive matching and contextual result navigation while preserving original text, canonical IDs and distinct liturgical occurrence identities. These are design targets, not completed functionality. No new implementation or test execution in this documentation checkpoint.
+
+
+## 2026-12-02 — Shared recording timing data repair and handoff
+
+No platform runtime code change in this investigation. Authoring fix: SyriacAuthorDB branch `cleanup/access-stabilization-20261105`, code checkpoint `7685ded`; see [authoring stabilization notes](https://github.com/Polus-GAJO/SyriacAuthorDB/blob/cleanup/access-stabilization-20261105/docs/access-stabilization-20261105.md).
+- New verse playback failure was traced to missing ExistsInMedia.MediaTimingSetID in Access, not Android clipping. CSV and package faithfully reproduced the missing values. Qolo 236 had 11/56 populated weekly tone links; authoring repair restored 59 eligible links across the database, including the 45 missing for Qolo 236. Repeat audit returned zero eligible links.
+- Authoring now synchronizes compatible shared recordings on linking and timing creation, preserving timestamps and distinct occurrence IDs. User confirmed rebuilt Shhimo plays verses across seven days/eight tones and a separate single-recording final Vespers hymn newly linked across the week works.
+- Earlier compressDebugAssets failure was cleared by clean/install; it was not the cause of missing timings. Earlier report of missing occurrences 10330/10331/10332 remains unverified after repair; generated package contained all three. Do not mark this separate issue resolved without confirmation.
+- Next agreed milestone remains Phase 10 Search Domain inventory and design. No search implementation yet. Preserve approved UI/audio baseline. No independent device or full automated suite executed for this checkpoint.
