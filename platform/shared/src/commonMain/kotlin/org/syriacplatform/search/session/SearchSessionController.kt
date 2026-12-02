@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.syriacplatform.common.result.Result
 import org.syriacplatform.common.types.PlatformError
 import org.syriacplatform.search.models.SearchQuery
+import org.syriacplatform.search.service.PlatformSearchService
 import org.syriacplatform.search.presentation.SearchPresentationSource
 import org.syriacplatform.search.presentation.SearchResultPresentation
 
@@ -29,6 +30,9 @@ class SearchSessionController(
     private val source: SearchPresentationSource,
     private val scope: CoroutineScope
 ) {
+    constructor(service: PlatformSearchService, scope: CoroutineScope) :
+        this(SearchPresentationSource { query -> service.searchPresentation(query) }, scope)
+
     private val mutableState = MutableStateFlow(SearchSessionState())
     val state: StateFlow<SearchSessionState> = mutableState.asStateFlow()
     private var request: Job? = null
