@@ -3,6 +3,7 @@ package org.syriacplatform.context
 import org.syriacplatform.audio.PerformanceTextOccurrencePlaybackController
 import org.syriacplatform.audio.contracts.AudioService
 import org.syriacplatform.content.contracts.ContentService
+import org.syriacplatform.search.service.PlatformSearchService
 import org.syriacplatform.kernel.PlatformKernel
 import org.syriacplatform.navigation.contracts.NavigationService
 import org.syriacplatform.user.contracts.PreferencesService
@@ -19,7 +20,8 @@ class PlatformContext internal constructor(
     val navigation: NavigationService,
     val preferences: PreferencesService,
     val audio: AudioService? = null,
-    val performanceTextPlayback: PerformanceTextOccurrencePlaybackController? = null
+    val performanceTextPlayback: PerformanceTextOccurrencePlaybackController? = null,
+    val search: PlatformSearchService? = null
 ) {
     fun shutdown() {
         kernel.shutdown()
