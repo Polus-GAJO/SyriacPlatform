@@ -11,6 +11,8 @@ import org.syriacplatform.content.models.Qolo
 import org.syriacplatform.packageformat.loading.ApplicationPackageLoader
 import org.syriacplatform.packageformat.loading.PackageLoadResult
 import org.syriacplatform.packagevalidation.compatibility.CoreCompatibility
+import org.syriacplatform.content.runtime.RuntimeContent
+import org.syriacplatform.content.runtime.RuntimeContentSource
 import org.syriacplatform.content.runtime.RuntimeContentStore
 import org.syriacplatform.common.types.MediaAssetId
 import org.syriacplatform.common.types.MelodyId
@@ -39,7 +41,7 @@ import org.syriacplatform.content.runtime.ResolvedLiturgicalItem
 class ApplicationPackageContentRepository(
     private val loader: ApplicationPackageLoader,
     private val coreCompatibility: CoreCompatibility
-) : ContentRepository {
+) : ContentRepository, RuntimeContentSource {
 
     private val storeMutex = Mutex()
 
@@ -96,6 +98,12 @@ class ApplicationPackageContentRepository(
                 storeResult
         }
     }
+
+    override suspend fun loadRuntimeContent(): Result<RuntimeContent> =
+        when (val result = loadStore()) {
+            is Result.Success -> Result.Success(result.data.content)
+            is Result.Failure -> result
+        }
 
     private suspend fun loadStore():
             Result<RuntimeContentStore> = storeMutex.withLock {
