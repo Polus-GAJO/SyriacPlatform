@@ -1,5 +1,7 @@
 package org.syriacplatform.content.repository
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.syriacplatform.common.result.Result
 import org.syriacplatform.common.types.ErrorCode
 import org.syriacplatform.common.types.PlatformError
@@ -38,6 +40,8 @@ class ApplicationPackageContentRepository(
     private val loader: ApplicationPackageLoader,
     private val coreCompatibility: CoreCompatibility
 ) : ContentRepository {
+
+    private val storeMutex = Mutex()
 
     private var cachedStore:
             RuntimeContentStore? = null
@@ -94,13 +98,13 @@ class ApplicationPackageContentRepository(
     }
 
     private suspend fun loadStore():
-            Result<RuntimeContentStore> {
+            Result<RuntimeContentStore> = storeMutex.withLock {
 
         cachedStore?.let { store ->
-            return Result.Success(store)
+            return@withLock Result.Success(store)
         }
 
-        return when (
+        when (
             val result =
                 loader.load(
                     coreCompatibility =
