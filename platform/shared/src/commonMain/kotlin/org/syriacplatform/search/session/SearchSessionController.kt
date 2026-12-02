@@ -59,6 +59,16 @@ class SearchSessionController(
         load(query.copy(offset = offset), append = true)
     }
 
+    /** Retry the submitted query, not the potentially edited draft. */
+    fun retry() {
+        check(!closed)
+        val current = mutableState.value
+        if (current.status != SearchSessionStatus.FAILED) return
+        val query = current.submitted ?: return
+        val offset = current.nextOffset
+        load(query.copy(offset = offset ?: 0), append = offset != null)
+    }
+
     fun saveScroll(index: Int, offset: Int) {
         check(!closed)
         require(index >= 0 && offset >= 0)
@@ -86,6 +96,11 @@ class SearchSessionController(
                     is Result.Failure -> current.copy(status = SearchSessionStatus.FAILED, error = result.error)
                 }
             } catch (cancelled: CancellationException) {
+                if (token == generation && !closed) {
+                    mutableState.value = mutableState.value.copy(
+                        status = if (append) SearchSessionStatus.READY else SearchSessionStatus.IDLE
+                    )
+                }
                 throw cancelled
             } catch (error: Exception) {
                 if (token == generation && !closed) {
