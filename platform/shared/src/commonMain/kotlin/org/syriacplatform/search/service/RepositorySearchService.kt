@@ -16,6 +16,12 @@ import org.syriacplatform.kernel.ServiceMetadata
 import org.syriacplatform.content.runtime.RuntimeContentSource
 import org.syriacplatform.search.models.SearchPage
 import org.syriacplatform.search.models.SearchQuery
+import org.syriacplatform.search.presentation.SearchPresentationPage
+import org.syriacplatform.search.presentation.SearchResultPresenter
+import org.syriacplatform.content.runtime.RuntimeContentStore
+import org.syriacplatform.common.types.PlatformError
+import org.syriacplatform.common.types.ErrorCode
+import kotlinx.coroutines.CancellationException
 
 /** Lazy bridge with a terminal, non-blocking shutdown. */
 class RepositorySearchService(
@@ -34,7 +40,8 @@ class RepositorySearchService(
     }
 
     private val mutex = Mutex()
-    private var delegate: DefaultSearchService? = null
+    private data class Prepared(val service: DefaultSearchService, val store: RuntimeContentStore)
+    private var delegate: Prepared? = null
 
     private val lifetime = SupervisorJob()
     private val scope = CoroutineScope(lifetime + dispatcher)
@@ -59,12 +66,38 @@ class RepositorySearchService(
             return@ownedOperation Result.Success(SearchPage(emptyList()))
         }
         mutex.withLock {
-            val service = delegate ?: when (val loaded = source.loadRuntimeContent()) {
-                is Result.Success -> DefaultSearchService(loaded.data, dispatcher)
+            val prepared = delegate ?: when (val loaded = source.loadRuntimeStore()) {
+                is Result.Success -> Prepared(DefaultSearchService(loaded.data.content, dispatcher), loaded.data)
                     .also { delegate = it }
                 is Result.Failure -> return@withLock loaded
             }
-            Result.Success(service.search(query))
+            Result.Success(prepared.service.search(query))
+        }
+    }
+
+    override suspend fun searchPresentation(query: SearchQuery): Result<SearchPresentationPage> = ownedOperation {
+        if (query.text.isBlank() || query.fields.isEmpty()) {
+            return@ownedOperation Result.Success(SearchPresentationPage(emptyList(), null))
+        }
+        mutex.withLock {
+            val prepared = delegate ?: when (val loaded = source.loadRuntimeStore()) {
+                is Result.Success -> Prepared(DefaultSearchService(loaded.data.content, dispatcher), loaded.data)
+                    .also { delegate = it }
+                is Result.Failure -> return@withLock loaded
+            }
+            val page = prepared.service.search(query)
+            val presenter = SearchResultPresenter(prepared.store.index)
+            try {
+                val results = page.hits.map {
+                    currentCoroutineContext().ensureActive()
+                    presenter.present(it, query)
+                }
+                Result.Success(SearchPresentationPage(results, page.nextOffset))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Result.Failure(PlatformError(ErrorCode.INVALID_PACKAGE_DATA, "Search presentation failed", error))
+            }
         }
     }
 
