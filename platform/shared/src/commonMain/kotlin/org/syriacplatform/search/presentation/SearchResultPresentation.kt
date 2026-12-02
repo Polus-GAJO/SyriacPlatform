@@ -2,7 +2,11 @@ package org.syriacplatform.search.presentation
 
 import org.syriacplatform.search.models.SearchHit
 
-data class SearchDisplayText(val language: String, val text: String)
+data class SearchDisplayText(
+    val language: String,
+    val text: String,
+    val highlights: List<SearchHighlightRange> = emptyList()
+)
 
 data class SearchContextLabels(
     val prayerName: String?,
