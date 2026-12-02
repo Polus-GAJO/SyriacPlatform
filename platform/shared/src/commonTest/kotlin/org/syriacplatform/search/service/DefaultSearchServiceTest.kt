@@ -23,7 +23,7 @@ class DefaultSearchServiceTest {
                 )
             )
         ),
-        texts = listOf(TextContent(TextId(1), "ܡܰܠܟܳܐ", emptyList()),
+        texts = listOf(TextContent(TextId(1), "ܡܰܠܟܳܐ", listOf(TextTranslation("en", "Amen"), TextTranslation("fr", "Amen"))),
             TextContent(TextId(2), "ܡܠܟܐ", emptyList())),
         petgomos = emptyList(), qolos = emptyList(), melodies = emptyList(),
         qintos = emptyList(), melodyQintoAssignments = emptyList()
@@ -67,5 +67,29 @@ class DefaultSearchServiceTest {
 
     @Test fun emptyQueryReturnsNoResults() = runTest {
         assertEquals(SearchPage(emptyList()), service().search(SearchQuery("  ")))
+    }
+
+    @Test fun multilingualCanonicalHitPreservesLanguages() = runTest {
+        val page = service().search(SearchQuery("Amen", resultMode = SearchResultMode.CANONICAL))
+        assertEquals(1, page.hits.size)
+        assertEquals(setOf("en", "fr"), page.hits.single().matchedLanguages)
+        assertNull(page.nextOffset)
+    }
+
+    @Test fun multilingualContextualHitsPreservePositionsAndPagination() = runTest {
+        val service = service()
+        val query = SearchQuery("Amen", limit = 3)
+        val first = service.search(query)
+        val second = service.search(query.copy(offset = 3))
+        val hits = first.hits + second.hits
+        assertEquals(4, hits.size)
+        assertEquals(3, first.nextOffset)
+        assertNull(second.nextOffset)
+        assertTrue(hits.all { it.matchedLanguages == setOf("en", "fr") })
+        assertEquals(listOf(0, 0, 1, 1), hits.map { it.context!!.itemPosition })
+        assertEquals(listOf(0, 1, 0, 1), hits.map { it.context!!.versePosition })
+        val french = service.search(query.copy(languages = setOf("fr")))
+        assertTrue(french.hits.all { it.matchedLanguages == setOf("fr") })
+        assertEquals(3, french.hits.size)
     }
 }
