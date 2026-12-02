@@ -5,7 +5,9 @@ import org.syriacplatform.kernel.PlatformService
 import org.syriacplatform.search.models.SearchPage
 import org.syriacplatform.search.models.SearchQuery
 
-interface PlatformSearchService : PlatformService {
+import org.syriacplatform.search.presentation.SearchPresentationSource
+
+interface PlatformSearchService : PlatformService, SearchPresentationSource {
     suspend fun search(query: SearchQuery): Result<SearchPage>
     suspend fun clearPreparedContent()
 }
