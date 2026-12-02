@@ -12,9 +12,17 @@ class DefaultSearchServiceTest {
     private fun service() = DefaultSearchService(RuntimeContent(
         entryPoints = emptyList(), occasions = emptyList(), prayers = emptyList(),
         prayerSequences = listOf(PrayerSequence(PrayerSequenceId(1), PrayerId(1), listOf(item, item))),
-        liturgicalItems = listOf(LiturgicalItem(item, LiturgicalItemTarget.NonMelodicText(
-            listOf(TextOccurrence(TextOccurrenceId(1), TextId(1)),
-                TextOccurrence(TextOccurrenceId(2), TextId(1))))),
+        liturgicalItems = listOf(
+            LiturgicalItem(
+                item,
+                LiturgicalItemTarget.NonMelodicText(
+                    listOf(
+                        TextOccurrence(TextOccurrenceId(1), TextId(1)),
+                        TextOccurrence(TextOccurrenceId(2), TextId(1))
+                    )
+                )
+            )
+        ),
         texts = listOf(TextContent(TextId(1), "ܡܰܠܟܳܐ", emptyList()),
             TextContent(TextId(2), "ܡܠܟܐ", emptyList())),
         petgomos = emptyList(), qolos = emptyList(), melodies = emptyList(),
