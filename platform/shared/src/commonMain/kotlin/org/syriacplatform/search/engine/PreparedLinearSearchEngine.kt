@@ -32,7 +32,7 @@ class PreparedLinearSearchEngine {
 
     private fun languageTag(value: String) = value.trim().lowercase().replace('_', '-')
 
-    private fun matchesText(text: String, query: String, mode: SearchMatchMode): Boolean =
+    internal fun matchesText(text: String, query: String, mode: SearchMatchMode): Boolean =
         when (mode) {
             SearchMatchMode.SUBSTRING -> text.contains(query)
             SearchMatchMode.WHOLE_WORD -> !query.contains(' ') && boundedContains(text, query)
