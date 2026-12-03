@@ -27,8 +27,7 @@ fun SearchFilters(query: SearchQuery, onChange: (SearchQuery) -> Unit) {
         setOf(SearchField.TEXT) to stringResource(Res.string.search_text),
         setOf(SearchField.PETGOMO) to stringResource(Res.string.search_petgomo),
         setOf(SearchField.QOLO_NAME) to stringResource(Res.string.search_qolo),
-        setOf(SearchField.MELODY_NAME) to stringResource(Res.string.search_melody),
-        setOf(SearchField.LOCATION_TITLE) to stringResource(Res.string.search_location)
+        setOf(SearchField.MELODY_NAME) to stringResource(Res.string.search_melody)
     )
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -42,8 +41,8 @@ fun SearchFilters(query: SearchQuery, onChange: (SearchQuery) -> Unit) {
         }
         if (advanced) {
             SearchChoice(stringResource(Res.string.search_match), query.matchMode, listOf(
-                SearchMatchMode.WHOLE_WORD to stringResource(Res.string.search_whole),
                 SearchMatchMode.SUBSTRING to stringResource(Res.string.search_substring),
+                SearchMatchMode.WHOLE_WORD to stringResource(Res.string.search_whole),
                 SearchMatchMode.PHRASE to stringResource(Res.string.search_phrase),
                 SearchMatchMode.ALL_WORDS to stringResource(Res.string.search_all_words)
             ), { onChange(query.copy(matchMode = it)) })
