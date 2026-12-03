@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -64,7 +65,8 @@ fun ShhimoDailyScreen(
     onStopPrayer: () -> Unit = {},
     queueControls: @Composable () -> Unit = {},
     onSearch: (() -> Unit)? = null,
-    sharedRepository: org.syriacplatform.content.repository.ApplicationPackageContentRepository? = null
+    sharedRepository: org.syriacplatform.content.repository.ApplicationPackageContentRepository? = null,
+    onOpenPosition: ((Long, List<Long>, Int) -> Unit)? = null
 ) {
     var state by remember(source) { mutableStateOf<ShhimoScreenState>(ShhimoScreenState.Loading) }
 
@@ -189,14 +191,15 @@ fun ShhimoDailyScreen(
                     }
                     queueControls()
                     LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        items(prayer.itemIds) { id ->
+                        itemsIndexed(prayer.itemIds) { position, id ->
                             Text(
                                 text = current.itemTitles[id] ?: "ܩܳܠܳܐ",
                                 style = LiturgicalTextStyles.section(),
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth()
                                     .clickable {
-                                        onOpenLiturgicalItem(id, prayer.itemIds)
+                                        if (onOpenPosition != null) onOpenPosition(id, prayer.itemIds, position)
+                                        else onOpenLiturgicalItem(id, prayer.itemIds)
                                     }
                                     .padding(horizontal = 12.dp, vertical = 8.dp)
                             )
