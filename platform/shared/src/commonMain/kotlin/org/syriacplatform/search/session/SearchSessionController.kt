@@ -14,7 +14,7 @@ import org.syriacplatform.search.presentation.SearchResultPresentation
 enum class SearchSessionStatus { IDLE, LOADING, READY, LOADING_MORE, FAILED }
 
 data class SearchSessionState(
-    val draft: SearchQuery = SearchQuery(""),
+    val draft: SearchQuery = SearchQuery("", matchMode = org.syriacplatform.search.models.SearchMatchMode.SUBSTRING),
     val submitted: SearchQuery? = null,
     val results: List<SearchResultPresentation> = emptyList(),
     val nextOffset: Int? = null,
