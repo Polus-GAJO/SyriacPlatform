@@ -604,7 +604,7 @@ fun App(
                                         use.labels?.locationTitle, use.labels?.qoloName,
                                         context?.let { "#${it.itemPosition + 1}" },
                                         context?.versePosition?.let { stringResource(Res.string.search_verse, it + 1) })
-                                    Text(label.joinToString(" · "), style = SyriacTextStyles.reading(label.joinToString(" ")))
+                                    Text(label.joinToString(" - "), style = SyriacTextStyles.reading(label.joinToString(" ")))
                                 }
                             }
                         }
