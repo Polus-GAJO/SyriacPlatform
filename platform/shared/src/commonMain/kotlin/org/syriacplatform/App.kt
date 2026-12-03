@@ -193,6 +193,7 @@ fun App(
         retainedSearchController ?: platform.search?.let { SearchSessionController(it, preferencesScope) }
     }
     var searchReadingQuery by remember { mutableStateOf<org.syriacplatform.search.models.SearchQuery?>(null) }
+    var searchTranslationTag by remember { mutableStateOf<String?>(null) }
     var searchReadingField by remember { mutableStateOf<org.syriacplatform.search.models.SearchField?>(null) }
     var searchArrival by remember { mutableStateOf(0) }
     var searchAnchorContext by remember { mutableStateOf<org.syriacplatform.search.models.SearchLiturgicalContext?>(null) }
@@ -328,6 +329,7 @@ fun App(
                         searchContext = searchAnchorContext?.takeIf { it.itemId == liturgicalItemId },
                         searchQuery = searchReadingQuery,
                         searchField = searchReadingField,
+                        searchTranslationTag = searchTranslationTag,
                         searchArrival = searchArrival,
                         liturgicalItemId =
                             liturgicalItemId,
@@ -571,6 +573,7 @@ fun App(
                     notationPageSession = 0
                     searchReadingQuery = searchController.state.value.submitted
                     searchReadingField = result.hit.match.field
+                    searchTranslationTag = result.matchedTexts.firstOrNull { it.language != "syr" }?.language
                     searchArrival++
                     searchAnchorContext = context
                     selectedResult = null
