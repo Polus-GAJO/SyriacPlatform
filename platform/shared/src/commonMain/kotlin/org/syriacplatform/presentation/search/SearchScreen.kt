@@ -24,7 +24,7 @@ import org.syriacplatform.search.session.SearchSessionStatus
 fun SearchScreen(
     controller: SearchSessionController,
     onBack: () -> Unit,
-    onResultClick: (SearchResultPresentation) -> Unit,
+    onResultClick: ((SearchResultPresentation) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val state by controller.state.collectAsState()
@@ -92,10 +92,12 @@ fun SearchScreen(
                             style = MaterialTheme.typography.titleMedium)
                     }
                     items(state.results) { result ->
-                        SearchResultCard(result) {
-                            controller.saveScroll(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
-                            onResultClick(result)
-                        }
+                        SearchResultCard(result, onResultClick?.let { callback ->
+                            {
+                                controller.saveScroll(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+                                callback(result)
+                            }
+                        })
                     }
                 } else if (state.status == SearchSessionStatus.READY) {
                     item { Text(stringResource(Res.string.search_empty)) }
