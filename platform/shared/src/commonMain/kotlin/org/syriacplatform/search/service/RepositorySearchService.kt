@@ -85,16 +85,23 @@ class RepositorySearchService(
                     .also { delegate = it }
                 is Result.Failure -> return@withLock loaded
             }
-            val page = prepared.service.search(query)
+            val page = prepared.service.searchForPresentation(query)
             val presenter = SearchResultPresenter(prepared.store.index)
             try {
                 val results = page.hits.map {
                     currentCoroutineContext().ensureActive()
                     val result = presenter.present(it, query)
                     if (it.context != null) result else result.copy(
-                        canonicalUses = prepared.service.contextsFor(it.match.content).map { context ->
-                            currentCoroutineContext().ensureActive()
-                            presenter.present(it.copy(context = context), query)
+                        canonicalUses = buildList {
+                            val seen = mutableSetOf<org.syriacplatform.search.models.SearchLiturgicalContext>()
+                            for (match in listOf(it.match) + it.equivalentNameMatches) {
+                                for (context in prepared.service.contextsFor(match.content)) {
+                                    currentCoroutineContext().ensureActive()
+                                    if (seen.add(context)) add(presenter.present(
+                                        it.copy(match = match, context = context, equivalentNameMatches = emptyList()), query
+                                    ))
+                                }
+                            }
                         }
                     )
                 }
