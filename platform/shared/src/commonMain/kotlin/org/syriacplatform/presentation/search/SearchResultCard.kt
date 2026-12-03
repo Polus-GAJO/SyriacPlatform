@@ -19,15 +19,15 @@ import org.syriacplatform.search.presentation.SearchResultPresentation
 fun SearchResultCard(result: SearchResultPresentation, onClick: (() -> Unit)?) {
     val content: @Composable () -> Unit = {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            result.navigationTarget?.occasionPaths.orEmpty()
-                .map { it.occasionName }.distinct().forEach { name ->
-                    Text(name, style = if (name.any { it in '\u0700'..'\u074F' })
+            (listOfNotNull(result.dayName) + result.navigationTarget?.occasionPaths.orEmpty()
+                .map { it.occasionName }).distinct().forEach { name ->
+                    Text(name, color = MaterialTheme.colorScheme.onSurfaceVariant, style = if (name.any { it in '\u0700'..'\u074F' })
                         SyriacTextStyles.body() else MaterialTheme.typography.labelLarge)
                 }
             result.labels?.let { labels ->
                 listOfNotNull(labels.prayerName, labels.locationTitle, labels.qoloName, labels.melodyName)
                     .filter { it.isNotBlank() }.distinct().forEach { label ->
-                        Text(label, style = if (label.any { it in '\u0700'..'\u074F' })
+                        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = if (label.any { it in '\u0700'..'\u074F' })
                             SyriacTextStyles.body() else MaterialTheme.typography.bodySmall)
                     }
             }
@@ -36,7 +36,7 @@ fun SearchResultCard(result: SearchResultPresentation, onClick: (() -> Unit)?) {
             HighlightedSearchText(original)
             result.matchedTexts.filter { it != original }.forEach { HighlightedSearchText(it) }
             result.hit.context?.versePosition?.let {
-                Text(stringResource(Res.string.search_verse, it + 1), style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(Res.string.search_verse, it + 1), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             }
         }
     }
