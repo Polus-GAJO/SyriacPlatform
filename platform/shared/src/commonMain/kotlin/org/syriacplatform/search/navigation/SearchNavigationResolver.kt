@@ -40,7 +40,10 @@ class SearchNavigationResolver(private val index: RuntimeContentIndex) {
             is SearchContentRef.Petgomo -> if (target is LiturgicalItemTarget.Text)
                 verse == null && target.petgomoId == ref.id else verse?.petgomoId == ref.id
             is SearchContentRef.Qolo -> verse == null && target is LiturgicalItemTarget.Qolo && target.qoloId == ref.id
-            is SearchContentRef.Melody -> verse == null && target is LiturgicalItemTarget.Qolo && target.effectiveMelodyId == ref.id
+            is SearchContentRef.Melody -> verse == null && target is LiturgicalItemTarget.Qolo && (if (item.usesWeeklyQinto) {
+                (target.effectiveMelodyId == ref.id || ref.id in target.melodyCandidateIds) &&
+                    index.melodyQintoAssignmentsByMelodyId[ref.id].orEmpty().any { it.qintoId.value in 1L..8L }
+            } else target.effectiveMelodyId == ref.id)
             is SearchContentRef.Location -> verse == null && item.id == ref.itemId
         }
         if (!matches) return null
