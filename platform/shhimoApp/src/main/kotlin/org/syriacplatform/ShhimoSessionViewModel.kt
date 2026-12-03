@@ -41,6 +41,24 @@ class ShhimoSessionViewModel : ViewModel() {
     private var retainedSearch: org.syriacplatform.search.service.RepositorySearchService? = null
     private var retainedSearchController: org.syriacplatform.search.session.SearchSessionController? = null
     var searchOpen by mutableStateOf(false)
+    var searchContext by mutableStateOf<org.syriacplatform.search.models.SearchLiturgicalContext?>(null)
+    var searchQuery by mutableStateOf<org.syriacplatform.search.models.SearchQuery?>(null)
+    var searchField by mutableStateOf<org.syriacplatform.search.models.SearchField?>(null)
+    var searchTranslationTag by mutableStateOf<String?>(null)
+    var searchArrival by mutableStateOf(0)
+    var selectedItemPosition by mutableStateOf<Int?>(null)
+    private var dailyNavigation: org.syriacplatform.packageformat.loading.ShhimoDailyNavigation? = null
+
+    suspend fun dailyNavigation(source: PackageSource): org.syriacplatform.packageformat.loading.ShhimoDailyNavigation =
+        dailyNavigation ?: org.syriacplatform.packageformat.loading.ShhimoDailyNavigationLoader(source).load()
+            .also { dailyNavigation = it }
+
+    fun clearSearchAnchor() {
+        searchContext = null
+        searchQuery = null
+        searchField = null
+        searchTranslationTag = null
+    }
 
     fun repository(source: PackageSource): ApplicationPackageContentRepository =
         retainedRepository ?: ApplicationPackageContentRepository(
