@@ -103,6 +103,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
@@ -218,6 +219,7 @@ fun App(
         mutableStateOf<PrayerSequenceId?>(initialSession.prayerSequenceId)
     }
 
+    var selectedItemPosition by rememberSaveable { mutableStateOf<Int?>(null) }
     var selectedLiturgicalItemId by remember {
         mutableStateOf<LiturgicalItemId?>(initialSession.liturgicalItemId)
     }
@@ -289,11 +291,11 @@ fun App(
                     selectedLiturgicalItemId
 
                 if (liturgicalItemId != null) {
-                    val adjacentLiturgicalItemIds by produceState<Pair<LiturgicalItemId?, LiturgicalItemId?>?>(
+                    val adjacentLiturgicalItemIds by produceState<Pair<IndexedValue<LiturgicalItemId>?, IndexedValue<LiturgicalItemId>?>?>(
                         initialValue = null,
                         key1 = selectedOccasionId,
                         key2 = selectedPrayerSequenceId,
-                        key3 = liturgicalItemId
+                        key3 = liturgicalItemId to selectedItemPosition
                     ) {
                         value = selectedOccasionId?.let { occasionId ->
                             val loaded = platform.content.loadOccasion(occasionId)
@@ -302,13 +304,15 @@ fun App(
                                 it.sequence.id == selectedPrayerSequenceId
                             }
                             val navigableIds = sequence?.items
+                                ?.withIndex()
                                 ?.filter {
-                                    it.target is ResolvedLiturgicalItemTarget.Qolo ||
-                                        it.target is ResolvedLiturgicalItemTarget.NonMelodicText
+                                    it.value.target is ResolvedLiturgicalItemTarget.Qolo ||
+                                        it.value.target is ResolvedLiturgicalItemTarget.NonMelodicText
                                 }
-                                ?.map { it.item.id }
+                                ?.map { IndexedValue(it.index, it.value.item.id) }
                                 .orEmpty()
-                            val index = navigableIds.indexOf(liturgicalItemId)
+                            val index = navigableIds.indexOfFirst { it.value == liturgicalItemId && it.index == selectedItemPosition }
+                                .takeIf { it >= 0 } ?: navigableIds.indexOfFirst { it.value == liturgicalItemId }
                             if (index >= 0) navigableIds.getOrNull(index - 1) to navigableIds.getOrNull(index + 1) else null
                         }
                     }
@@ -367,7 +371,8 @@ fun App(
                             {
                                 platform.audio?.stop()
                                 searchAnchorContext = null
-                                selectedLiturgicalItemId = previousId
+                                selectedItemPosition = previousId.index
+                                selectedLiturgicalItemId = previousId.value
                                 melodySession = null
                                 notationOpenSession = false
                                 notationPageSession = 0
@@ -378,7 +383,8 @@ fun App(
                             {
                                 platform.audio?.stop()
                                 searchAnchorContext = null
-                                selectedLiturgicalItemId = nextId
+                                selectedItemPosition = nextId.index
+                                selectedLiturgicalItemId = nextId.value
                                 melodySession = null
                                 notationOpenSession = false
                                 notationPageSession = 0
@@ -468,7 +474,8 @@ fun App(
                         onSearch = openSearch,
                         preferredRecordingIds =
                             preferredRecordingIds,
-                        onOpenHymn = { liturgicalItemId ->
+                        onOpenHymn = { liturgicalItemId, position ->
+                            selectedItemPosition = position
                             searchAnchorContext = null
                             selectedLiturgicalItemId =
                                 liturgicalItemId
@@ -556,6 +563,7 @@ fun App(
                     selectedOccasionId = path.occasionId
                     selectedPrayerSequenceId = context.sequenceId
                     selectedLiturgicalItemId = context.itemId
+                    selectedItemPosition = context.itemPosition
                     selectedQoloId = null
                     melodySession = null
                     notationOpenSession = false
@@ -578,15 +586,21 @@ fun App(
             SearchOverlay(searchController, onDismiss = { searchOpen = false }, onResultClick = { result ->
                 val paths = result.navigationTarget?.occasionPaths.orEmpty()
                 if (paths.size == 1) openResult(result, paths.single())
-                else if (paths.isNotEmpty()) selectedResult = result
+                else if (paths.isNotEmpty() || result.canonicalUses.isNotEmpty()) selectedResult = result
             })
             selectedResult?.let { result ->
                 Dialog(onDismissRequest = { selectedResult = null }) {
                     Surface(shape = RoundedCornerShape(16.dp)) {
-                        Column(Modifier.padding(16.dp)) {
-                            result.navigationTarget?.occasionPaths.orEmpty().forEach { choice ->
-                                TextButton(onClick = { openResult(result, choice) }) {
-                                    Text(choice.occasionName + " · " + (choice.sequencePosition + 1))
+                        LazyColumn(Modifier.padding(16.dp).heightIn(max = 480.dp)) {
+                            val uses = result.canonicalUses.ifEmpty { listOf(result) }
+                            items(uses.flatMap { use -> use.navigationTarget?.occasionPaths.orEmpty().map { use to it } }) { (use, choice) ->
+                                TextButton(onClick = { openResult(use, choice) }) {
+                                    val context = use.navigationTarget?.context
+                                    val label = listOfNotNull(choice.occasionName, use.labels?.prayerName,
+                                        use.labels?.locationTitle, use.labels?.qoloName,
+                                        context?.let { "#${it.itemPosition + 1}" },
+                                        context?.versePosition?.let { stringResource(Res.string.search_verse, it + 1) })
+                                    Text(label.joinToString(" · "), style = SyriacTextStyles.reading(label.joinToString(" ")))
                                 }
                             }
                         }
@@ -999,7 +1013,7 @@ private fun PrayerDetailsScreen(
     prayerSequenceId: PrayerSequenceId,
     preferredRecordingIds:
         Map<MelodyId, MediaAssetId>,
-    onOpenHymn: (LiturgicalItemId) -> Unit,
+    onOpenHymn: (LiturgicalItemId, Int) -> Unit,
     onBack: () -> Unit,
     searchContext: org.syriacplatform.search.models.SearchLiturgicalContext? = null,
     searchArrival: Int = 0
@@ -1244,16 +1258,13 @@ private fun PrayerDetailsScreen(
                             verticalArrangement =
                                 Arrangement.spacedBy(4.dp)
                         ) {
-                            items(sequence.items) {
-                                    item ->
+                            itemsIndexed(sequence.items) { position, item ->
                                 ResolvedLiturgicalItemView(
                                     item = item,
                                     onOpenHymn = {
                                             liturgicalItemId ->
                                         queueController?.stop()
-                                        onOpenHymn(
-                                            liturgicalItemId
-                                        )
+                                        onOpenHymn(liturgicalItemId, position)
                                     }
                                 )
                             }
