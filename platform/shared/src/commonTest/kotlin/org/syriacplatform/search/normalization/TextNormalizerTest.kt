@@ -23,8 +23,24 @@ class TextNormalizerTest {
 
     @Test fun arabicPreservesLetterDistinctions() {
         assertEquals("سلام", normal("سَـلَام", "ar"))
-        assertNotEquals(normal("أمل", "ar"), normal("امل", "ar"))
-        assertEquals("أمل", normal("ا\u0654مل", "ar"))
+        assertEquals(normal("أمل", "ar"), normal("امل", "ar"))
+        assertEquals("امل", normal("ا\u0654مل", "ar"))
+    }
+
+    @Test fun arabicRelaxedSpellingAndMixedOriginalText() {
+        for (language in listOf("ar", "syr")) {
+            assertEquals("ايمان", normal("إِيمَان", language))
+            assertEquals("الام", normal("آلَام", language))
+            assertEquals("مومن", normal("مُؤْمِن", language))
+            assertEquals("ملايكة", normal("مَلَائِكَة", language))
+            assertEquals("محبة", normal("مَحَبَّة", language))
+            assertEquals("السماء", normal("السَّمَاء", language))
+            assertNotEquals(normal("السماء", language), normal("السما", language))
+            assertNotEquals(normal("رحمة", language), normal("رحمه", language))
+            assertNotEquals(normal("هدى", language), normal("هدا", language))
+            assertEquals("إِيمَان", TextNormalizer.normalize("إِيمَان", language, SearchPrecision.PRECISE))
+        }
+        assertEquals("ܡܠܟܐ ايمان", normal("ܡܰܠܟܳܐ إِيمَان", "syr"))
     }
 
     @Test fun westernLanguagesPreserveAccents() {
