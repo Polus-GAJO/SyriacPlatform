@@ -14,7 +14,12 @@ class SearchMatchHighlighterTest {
 
     @Test fun arabicMarksAndTatweel() {
         assertEquals(listOf("السَّلَـامُ"), marked("السَّلَـامُ معكم", "ar", SearchQuery("السلام")))
-        assertTrue(marked("أمل", "ar", SearchQuery("امل")).isEmpty())
+        assertEquals(listOf("أمل"), marked("أمل", "ar", SearchQuery("امل")))
+        assertTrue(marked("أمل", "ar", SearchQuery("امل", precision = SearchPrecision.PRECISE)).isEmpty())
+        assertEquals(listOf("مُؤْمِن"), marked("مُؤْمِن", "ar", SearchQuery("مومن")))
+        assertEquals(listOf("السَّمَاء"), marked("السَّمَاء", "ar", SearchQuery("السماء")))
+        assertTrue(marked("السَّمَاء", "ar", SearchQuery("السما")).isEmpty())
+        assertEquals(listOf("إِيمَان"), marked("ܡܠܟܐ إِيمَان", "syr", SearchQuery("ايمان")))
     }
 
     @Test fun westernCaseAndCanonicalComposition() {
