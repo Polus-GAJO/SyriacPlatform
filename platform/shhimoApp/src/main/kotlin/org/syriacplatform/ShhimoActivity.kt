@@ -61,11 +61,13 @@ class ShhimoActivity : ComponentActivity() {
         val source = object : PackageSource {
             override suspend fun readBytesOrNull(path: String): ByteArray? =
                 try {
-                    assets.open("shhimo/$path").use { it.readBytes() }
+                    applicationContext.assets.open("shhimo/$path").use { it.readBytes() }
                 } catch (_: java.io.FileNotFoundException) {
                     null
                 }
         }
+        val repository = session.repository(source)
+        val searchController = session.searchController(source)
         setContent {
             val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
             SideEffect {
@@ -107,6 +109,8 @@ class ShhimoActivity : ComponentActivity() {
                     ) {
                     ShhimoHymnDetails(
                         source = source,
+                        sharedRepository = repository,
+                        onSearch = { session.searchOpen = true },
                         audioService = audio,
                         itemId = hymnId,
                         weeklyQintoId = session.weeklyQintoId,
@@ -151,6 +155,8 @@ class ShhimoActivity : ComponentActivity() {
                 } else {
                     ShhimoDailyScreen(
                         source = source,
+                        sharedRepository = repository,
+                        onSearch = { session.searchOpen = true },
                         navigationState = session.navigation,
                         onOpenLiturgicalItem = { id, prayerItems ->
                             session.prayerItemIds = prayerItems
@@ -212,6 +218,13 @@ class ShhimoActivity : ComponentActivity() {
                         )
                     }
                 }
+            }
+            if (session.searchOpen) {
+                org.syriacplatform.presentation.search.SearchOverlay(
+                    searchController,
+                    onDismiss = { session.searchOpen = false },
+                    onResultClick = { }
+                )
             }
             }
             }
