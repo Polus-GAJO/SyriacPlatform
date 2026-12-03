@@ -19,6 +19,11 @@ import org.syriacplatform.search.presentation.SearchResultPresentation
 fun SearchResultCard(result: SearchResultPresentation, onClick: (() -> Unit)?) {
     val content: @Composable () -> Unit = {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            result.navigationTarget?.occasionPaths.orEmpty()
+                .map { it.occasionName }.distinct().forEach { name ->
+                    Text(name, style = if (name.any { it in '\u0700'..'\u074F' })
+                        SyriacTextStyles.body() else MaterialTheme.typography.labelLarge)
+                }
             result.labels?.let { labels ->
                 listOfNotNull(labels.prayerName, labels.locationTitle, labels.qoloName, labels.melodyName)
                     .filter { it.isNotBlank() }.distinct().forEach { label ->
