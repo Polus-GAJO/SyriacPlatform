@@ -13,7 +13,7 @@ import org.syriacplatform.search.session.SearchSessionController
 fun SearchOverlay(
     controller: SearchSessionController,
     onDismiss: () -> Unit,
-    onResultClick: (SearchResultPresentation) -> Unit
+    onResultClick: ((SearchResultPresentation) -> Unit)?
 ) {
     Dialog(
         onDismissRequest = onDismiss,
