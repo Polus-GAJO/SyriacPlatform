@@ -129,8 +129,7 @@ class ShhimoActivity : ComponentActivity() {
                             val context = requireNotNull(use.hit.context)
                             val day = daily.days.single { d -> d.prayers.any { it.sequenceId == context.sequenceId.value } }
                             listOfNotNull(use.dayName ?: org.syriacplatform.presentation.shhimo.dayLabel(day.dayId), use.labels?.prayerName,
-                                use.labels?.locationTitle, use.labels?.qoloName, "#${context.itemPosition + 1}",
-                                context.versePosition?.let { "#${it + 1}" }).joinToString(" - ")
+                                use.labels?.locationTitle, use.labels?.qoloName).joinToString(" - ")
                         }
                         choices = uses
                     } catch (e: kotlinx.coroutines.CancellationException) { throw e }
