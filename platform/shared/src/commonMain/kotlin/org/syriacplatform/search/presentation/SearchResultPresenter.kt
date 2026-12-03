@@ -4,11 +4,13 @@ import org.syriacplatform.content.runtime.RuntimeContentIndex
 import org.syriacplatform.content.models.LiturgicalItemTarget
 import org.syriacplatform.content.models.TextTranslation
 import org.syriacplatform.search.models.*
+import org.syriacplatform.search.navigation.SearchNavigationResolver
 import org.syriacplatform.search.engine.PreparedLinearSearchEngine
 import org.syriacplatform.search.normalization.TextNormalizer
 
 /** Resolves display data without copying the corpus or loading media. */
 class SearchResultPresenter(private val index: RuntimeContentIndex) {
+    private val navigationResolver = SearchNavigationResolver(index)
     private val engine = PreparedLinearSearchEngine()
     private val highlighter = SearchMatchHighlighter()
 
@@ -47,7 +49,7 @@ class SearchResultPresenter(private val index: RuntimeContentIndex) {
                 melodyName = target?.effectiveMelodyId?.let { index.melodiesById.getValue(it).name }
             )
         }
-        return SearchResultPresentation(hit, original, texts, labels)
+        return SearchResultPresentation(hit, original, texts, labels, navigationResolver.resolve(hit))
     }
 
     fun present(page: SearchPage, query: SearchQuery): List<SearchResultPresentation> = page.hits.map { present(it, query) }
