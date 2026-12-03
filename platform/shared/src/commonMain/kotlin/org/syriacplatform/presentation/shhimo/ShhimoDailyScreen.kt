@@ -62,26 +62,33 @@ fun ShhimoDailyScreen(
     queuePreparing: Boolean = false,
     onPlayPrayer: (List<Long>) -> Unit = {},
     onStopPrayer: () -> Unit = {},
-    queueControls: @Composable () -> Unit = {}
+    queueControls: @Composable () -> Unit = {},
+    onSearch: (() -> Unit)? = null,
+    sharedRepository: org.syriacplatform.content.repository.ApplicationPackageContentRepository? = null
 ) {
     var state by remember(source) { mutableStateOf<ShhimoScreenState>(ShhimoScreenState.Loading) }
 
 
     LaunchedEffect(source) {
         state = try {
-            val loaded = ApplicationPackageLoader(source).load(CoreCompatibilityDefaults.CURRENT)
+            val loaded = if (sharedRepository == null) ApplicationPackageLoader(source).load(CoreCompatibilityDefaults.CURRENT) else null
             val success = loaded as? PackageLoadResult.Success
-                ?: error(when (loaded) {
+            if (sharedRepository == null && success == null) error(when (loaded) {
                     is PackageLoadResult.ValidationFailed ->
                         loaded.validationReport.issues.joinToString { it.message }
                     is PackageLoadResult.Failure -> loaded.error.toString()
                     else -> "Package loading failed"
                 })
-            require(success.packageData.manifest.profile == PackageProfile.SHHIMA) {
+            require(success == null || success.packageData.manifest.profile == PackageProfile.SHHIMA) {
                 "Expected a Shhima package"
             }
             val navigation = ShhimoDailyNavigationLoader(source).load()
-            val store = RuntimeContentStore.from(success.packageData)
+            val store = if (sharedRepository != null) {
+                when (val result = sharedRepository.loadRuntimeStore()) {
+                    is org.syriacplatform.common.result.Result.Success -> result.data
+                    is org.syriacplatform.common.result.Result.Failure -> error(result.error.toString())
+                }
+            } else RuntimeContentStore.from(requireNotNull(success).packageData)
             val content = store.content
             val sequences = content.prayerSequences.associateBy { it.id.value }
             val prayers = content.prayers.associateBy { it.id.value }
@@ -156,7 +163,10 @@ fun ShhimoDailyScreen(
                 modifier = Modifier.weight(1f)
             )
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                qintoSelector()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    onSearch?.let { org.syriacplatform.presentation.search.SearchEntryButton(it) }
+                    qintoSelector()
+                }
             }
         }
         if (day == null) settings()
