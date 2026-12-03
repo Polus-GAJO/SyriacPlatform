@@ -1131,6 +1131,16 @@ internal fun HymnDetailsScreen(
                             }
                         }
                     }
+                } else if (target is ResolvedLiturgicalItemTarget.Text && searchContext != null) {
+                    VerseTextWithTranslation(
+                        verseNumber = 1,
+                        petgomo = target.petgomo?.syriac,
+                        syriacText = target.text.syriac,
+                        petgomoTranslations = target.petgomo?.translations.orEmpty(),
+                        textTranslations = target.text.translations,
+                        language = selectedTranslationLanguage,
+                        onShowTranslation = { shownTranslation = it }
+                    )
                 } else if (target is ResolvedLiturgicalItemTarget.UnresolvedQolo) {
                     target.verses.forEachIndexed { index, verse ->
                         Column(Modifier.fillMaxWidth().then(searchAnchor(index, verse.id))) {
@@ -1242,7 +1252,7 @@ internal fun HymnDetailsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 androidx.compose.material3.TextButton(
-                    onClick = { audioService?.stop(); onBack() }
+                    onClick = { if (searchContext == null) audioService?.stop(); onBack() }
                 ) { LocalizedControlText(stringResource(Res.string.return_to_prayer)) }
                 if (!notationOpen) onSearch?.let {
                     org.syriacplatform.presentation.search.SearchEntryButton(it)
