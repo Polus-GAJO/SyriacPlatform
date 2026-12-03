@@ -68,6 +68,13 @@ class DefaultSearchService(
         }
     }
 
+    internal suspend fun contextsFor(ref: SearchContentRef): List<SearchLiturgicalContext> = withContext(dispatcher) {
+        mutex.withLock {
+            val lookup = relationships ?: LiturgicalRelationshipLookup.prepare(content).also { relationships = it }
+            lookup.contextsFor(ref)
+        }
+    }
+
     override suspend fun clearPreparedContent() {
         mutex.withLock {
             corpora.clear()
