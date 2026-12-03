@@ -90,7 +90,13 @@ class RepositorySearchService(
             try {
                 val results = page.hits.map {
                     currentCoroutineContext().ensureActive()
-                    presenter.present(it, query)
+                    val result = presenter.present(it, query)
+                    if (it.context != null) result else result.copy(
+                        canonicalUses = prepared.service.contextsFor(it.match.content).map { context ->
+                            currentCoroutineContext().ensureActive()
+                            presenter.present(it.copy(context = context), query)
+                        }
+                    )
                 }
                 Result.Success(SearchPresentationPage(results, page.nextOffset))
             } catch (cancelled: CancellationException) {
