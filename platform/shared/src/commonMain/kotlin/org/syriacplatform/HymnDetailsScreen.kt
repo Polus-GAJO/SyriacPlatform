@@ -204,6 +204,7 @@ internal fun HymnDetailsScreen(
     searchContext: org.syriacplatform.search.models.SearchLiturgicalContext? = null,
     searchQuery: org.syriacplatform.search.models.SearchQuery? = null,
     searchField: org.syriacplatform.search.models.SearchField? = null,
+    searchTranslationTag: String? = null,
     searchArrival: Int = 0
 ) {
     val parchmentBackground = LocalParchmentHymnBackground.current
@@ -363,6 +364,39 @@ internal fun HymnDetailsScreen(
             kotlinx.coroutines.delay(8000)
             highlightVisible = false
         }
+    }
+    var searchPopupLanguage by remember(searchContext, searchArrival) { mutableStateOf<String?>(null) }
+    var searchPopupRanges by remember(searchContext, searchArrival) {
+        mutableStateOf<List<org.syriacplatform.search.presentation.SearchHighlightRange>>(emptyList())
+    }
+    LaunchedEffect(searchContext, searchArrival, itemResult, searchAnchorReady) {
+        val context = searchContext ?: return@LaunchedEffect
+        val tag = searchTranslationTag ?: return@LaunchedEffect
+        val query = searchQuery ?: return@LaunchedEffect
+        if (context.versePosition != null && !searchAnchorReady) return@LaunchedEffect
+        val target = (itemResult as? Result.Success)?.data?.target ?: return@LaunchedEffect
+        val translations = when (target) {
+            is ResolvedLiturgicalItemTarget.Text -> if (searchField == org.syriacplatform.search.models.SearchField.PETGOMO)
+                target.petgomo?.translations.orEmpty() else target.text.translations
+            else -> {
+                val verses = when (target) {
+                    is ResolvedLiturgicalItemTarget.Qolo -> target.verses
+                    is ResolvedLiturgicalItemTarget.NonMelodicText -> target.verses
+                    is ResolvedLiturgicalItemTarget.UnresolvedQolo -> target.verses
+                    else -> emptyList()
+                }
+                val verse = context.versePosition?.let { verses.getOrNull(it) } ?: return@LaunchedEffect
+                if (verse.id != context.occurrenceId) return@LaunchedEffect
+                if (searchField == org.syriacplatform.search.models.SearchField.PETGOMO)
+                    verse.petgomo?.translations.orEmpty() else verse.text.translations
+            }
+        }
+        val translation = translations.firstOrNull {
+            it.language.trim().lowercase().replace('_', '-') == tag && it.content.isNotBlank()
+        }?.content ?: return@LaunchedEffect
+        searchPopupRanges = org.syriacplatform.search.presentation.SearchMatchHighlighter().ranges(translation, tag, query)
+        searchPopupLanguage = tag
+        shownTranslation = translation
     }
     fun isSearchVerse(position: Int, id: org.syriacplatform.common.types.TextOccurrenceId): Boolean =
         searchContext?.itemId == liturgicalItemId && searchContext.versePosition == position && searchContext.occurrenceId == id
@@ -568,7 +602,7 @@ internal fun HymnDetailsScreen(
                                     petgomoTranslations = verse.petgomo?.translations.orEmpty(),
                                     textTranslations = verse.text.translations,
                                     language = selectedTranslationLanguage,
-                                    onShowTranslation = { shownTranslation = it }
+                                    onShowTranslation = { searchPopupLanguage = null; searchPopupRanges = emptyList(); shownTranslation = it }
                                 )
                             }
                         }
@@ -1137,7 +1171,7 @@ internal fun HymnDetailsScreen(
                                         petgomoTranslations = verse.petgomo?.translations.orEmpty(),
                                         textTranslations = verse.text.translations,
                                         language = selectedTranslationLanguage,
-                                        onShowTranslation = { shownTranslation = it }
+                                        onShowTranslation = { searchPopupLanguage = null; searchPopupRanges = emptyList(); shownTranslation = it }
                                     )
                                 }
                             }
@@ -1153,14 +1187,14 @@ internal fun HymnDetailsScreen(
                         petgomoTranslations = target.petgomo?.translations.orEmpty(),
                         textTranslations = target.text.translations,
                         language = selectedTranslationLanguage,
-                        onShowTranslation = { shownTranslation = it }
+                        onShowTranslation = { searchPopupLanguage = null; searchPopupRanges = emptyList(); shownTranslation = it }
                     )
                 } else if (target is ResolvedLiturgicalItemTarget.UnresolvedQolo) {
                     target.verses.forEachIndexed { index, verse ->
                         Column(Modifier.fillMaxWidth().then(searchAnchor(index, verse.id))) {
                             VerseTextWithTranslation(index + 1, verse.petgomo?.syriac, verse.text.syriac,
                                 verse.petgomo?.translations.orEmpty(), verse.text.translations,
-                                selectedTranslationLanguage, onShowTranslation = { shownTranslation = it },
+                                selectedTranslationLanguage, onShowTranslation = { searchPopupLanguage = null; searchPopupRanges = emptyList(); shownTranslation = it },
                                 searchQuery = searchQuery.takeIf { highlightVisible && isSearchVerse(index, verse.id) }, searchField = searchField)
                         }
                     }
@@ -1336,6 +1370,8 @@ internal fun HymnDetailsScreen(
         )
     }
     shownTranslation?.let { translation ->
+        val popupLanguage = searchPopupLanguage?.substringBefore('-') ?: selectedTranslationLanguage
+        val popupHighlight = MaterialTheme.colorScheme.tertiaryContainer
         androidx.compose.material3.Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -1352,23 +1388,28 @@ internal fun HymnDetailsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = translation,
+                    text = androidx.compose.ui.text.buildAnnotatedString {
+                        append(translation)
+                        if (highlightVisible && searchPopupLanguage != null) searchPopupRanges.forEach {
+                            if (it.endExclusive <= translation.length) addStyle(androidx.compose.ui.text.SpanStyle(background = popupHighlight), it.start, it.endExclusive)
+                        }
+                    },
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodyLarge.copy(
-                        fontFamily = when (selectedTranslationLanguage) {
+                        fontFamily = when (popupLanguage) {
                             "ar" -> LiturgicalFontFamilies.arabic()
-                            "en", "fr" -> LiturgicalFontFamilies.latin()
+                            "en", "fr", "de" -> LiturgicalFontFamilies.latin()
                             else -> MaterialTheme.typography.bodyLarge.fontFamily
                         },
-                        textDirection = if (selectedTranslationLanguage == "ar") {
+                        textDirection = if (popupLanguage == "ar") {
                             TextDirection.Rtl
                         } else {
                             TextDirection.Ltr
                         }
                     ),
-                    textAlign = if (selectedTranslationLanguage == "ar") TextAlign.Right else TextAlign.Start
+                    textAlign = if (popupLanguage == "ar") TextAlign.Right else TextAlign.Start
                 )
-                androidx.compose.material3.TextButton(onClick = { shownTranslation = null }) {
+                androidx.compose.material3.TextButton(onClick = { shownTranslation = null; searchPopupLanguage = null; searchPopupRanges = emptyList() }) {
                     Text("×")
                 }
             }
