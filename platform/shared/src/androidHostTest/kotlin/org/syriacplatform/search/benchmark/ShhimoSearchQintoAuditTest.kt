@@ -48,6 +48,7 @@ class ShhimoSearchQintoAuditTest {
                     if (lookup.contextsFor(SearchContentRef.Melody(id)).none { it.itemId == item.id }) missingSearchLinks++
                 }
             }
+            assertEquals(0, missingSearchLinks, "Missing weekly melody search links for qinto $tone")
             println("SEARCH_QINTO_AUDIT qinto=$tone weeklyItems=${weekly.size} resolvedMelodies=$resolvedCount noMelody=$noMelody missingSearchLinks=$missingSearchLinks")
         }
     }
