@@ -1,5 +1,5 @@
 # Phase 10.8 — Shared Search UI
-Status: user-approved UX requirements; implementation pending.
+Status: Android UI implemented and user-tested; see final checkpoint for revised behavior and limitations.
 
 ## Entry and layout
 Shared standalone search page. Search icon in the upper toolbar on applicable application pages, excluding the musical notation image viewer. Return to the originating page and reading position when leaving search without selecting a result. Preserve ongoing audio during search.
@@ -51,3 +51,16 @@ User-verified Android host results:
 The real-package test verifies shared store identity, unchanged package read count, raw/presentation result agreement, original text, contextual labels, highlight availability, pagination and stored scroll coordinates. These are host checks, not actual Compose scrolling or device measurements.
 
 Next: implement shared Search Screen using the approved design, then entry points and application-specific navigation. Actual UI restoration, weekly tone resolution, canonical context expansion, exact verse navigation, audio continuity, device performance and regression checks remain pending. No application UI or playback changes at this checkpoint; no merge into the stable branch.
+
+
+## 2026-12-03 — Phase 10 Android search checkpoint
+
+Code/test checkpoint `50e1061` on `feature/search-domain`; original stable branch remains unchanged. User confirmed practical search UI and navigation in both Android apps, including selected Shhimo qinto preservation, canonical name grouping and contextual display. Latest weekly relationship correction verified by full Android host task (BUILD SUCCESSFUL in 1m 4s); device verification of that last correction remains pending. No iOS validation or merge claimed.
+
+Shared offline prepared linear search uses the validated runtime store, lazy normal/precise corpora, authored reverse relationships, cancellation and lifecycle ownership. UI defaults to substring and contextual results, with 50-result pages; raw API default remains phrase. Canonical presentation groups identical trimmed names across name fields before pagination, retains underlying IDs and distinct contextual positions; independent text IDs are not merged. Search opens actual liturgical reading pages, retains search session for reopening, and preserves selected weekly qinto. Matched verse/translation highlighting is temporary (8 seconds). Arabic normal matching removes vowel marks and folds carrier hamza/madda to base letters, preserves standalone hamza, ta marbuta and alif maqsura; Arabic originals stored in Syriac field also normalize, but original language tagging remains a limitation. French/German accents retained. No fuzzy search or server dependency.
+
+Weekly melody lookup includes authored candidates assigned to qintos 1–8; navigation validation accepts those candidates. Audit: 132 weekly items; resolved item/melody links per qinto 196,130,128,127,127,203,127,137 (1175 total), missing search links zero for all eight. Five items per qinto have no resolved melody; not repaired or inferred by search. Search covers all eight qintos, not only the selected one; a matching melody may belong to another qinto while reading retains the selected qinto.
+
+Host performance: maximum warm P95 real 0.6782 ms; first common 23.1189 ms; synthetic 1x/2x/5x/10x maximum P95 3.4574/4.0069/8.7854/14.4469 ms. Median retained heap real 1831536 bytes; synthetic 1x 5544552, 2x 10904032, 5x 26893760, 10x 53670072 bytes. These measure core host search, not end-to-end presentation/device latency, peak or native memory. Synthetic translations are not production translations. No new indexing justified by host results.
+
+Remaining verification: rebuild both Android apps and smoke-test latest weekly melody change on device; quantitative device performance/peak memory, iOS, and remaining inline prayer highlighting/translation and original-language tagging limitations are deferred or unverified. Do not claim full cross-platform closure. See SearchDomain-Phase10.md, SearchUI-Phase10.md and SearchPerformance-Phase10.md.
