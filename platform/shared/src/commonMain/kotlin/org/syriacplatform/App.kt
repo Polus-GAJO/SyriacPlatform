@@ -190,6 +190,9 @@ fun App(
     val searchController = remember(platform, preferencesScope, retainedSearchController) {
         retainedSearchController ?: platform.search?.let { SearchSessionController(it, preferencesScope) }
     }
+    var searchReadingQuery by remember { mutableStateOf<org.syriacplatform.search.models.SearchQuery?>(null) }
+    var searchReadingField by remember { mutableStateOf<org.syriacplatform.search.models.SearchField?>(null) }
+    var searchArrival by remember { mutableStateOf(0) }
     var searchAnchorContext by remember { mutableStateOf<org.syriacplatform.search.models.SearchLiturgicalContext?>(null) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(searchController, retainedSearchController) {
@@ -318,6 +321,9 @@ fun App(
                         audioService = platform.audio,
                         onSearch = openSearch,
                         searchContext = searchAnchorContext?.takeIf { it.itemId == liturgicalItemId },
+                        searchQuery = searchReadingQuery,
+                        searchField = searchReadingField,
+                        searchArrival = searchArrival,
                         liturgicalItemId =
                             liturgicalItemId,
                         preferredRecordingIds =
@@ -549,6 +555,9 @@ fun App(
                 melodySession = null
                 notationOpenSession = false
                 notationPageSession = 0
+                searchReadingQuery = searchController.state.value.submitted
+                searchReadingField = result.hit.match.field
+                searchArrival++
                 searchAnchorContext = context
                 selectedResult = null
                 searchOpen = false
@@ -1607,8 +1616,21 @@ internal fun VerseTextWithTranslation(
     petgomoTranslations: List<org.syriacplatform.content.models.TextTranslation>,
     textTranslations: List<org.syriacplatform.content.models.TextTranslation>,
     language: String?,
-    onShowTranslation: (String) -> Unit
+    onShowTranslation: (String) -> Unit,
+    searchQuery: org.syriacplatform.search.models.SearchQuery? = null,
+    searchField: org.syriacplatform.search.models.SearchField? = null
 ) {
+    val highlightColor = MaterialTheme.colorScheme.tertiaryContainer
+    fun annotated(source: String, red: Boolean, field: org.syriacplatform.search.models.SearchField): androidx.compose.ui.text.AnnotatedString {
+        val original = LiturgicalAnnotatedText.fromSource(source, allRed = red)
+        val query = searchQuery ?: return original
+        if (searchField != field || (query.languages.isNotEmpty() && "syr" !in query.languages)) return original
+        val ranges = org.syriacplatform.search.presentation.SearchMatchHighlighter().ranges(original.text, "syr", query)
+        return androidx.compose.ui.text.buildAnnotatedString {
+            append(original)
+            ranges.forEach { addStyle(androidx.compose.ui.text.SpanStyle(background = highlightColor), it.start, it.endExclusive) }
+        }
+    }
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
     ) {
@@ -1619,7 +1641,7 @@ internal fun VerseTextWithTranslation(
             Column(modifier = Modifier.weight(1f)) {
                 petgomo?.let {
                     Text(
-                        text = remember(it) { LiturgicalAnnotatedText.fromSource(it, allRed = true) },
+                        text = remember(it, searchQuery, searchField, highlightColor) { annotated(it, true, org.syriacplatform.search.models.SearchField.PETGOMO) },
                         modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
                         style = SyriacTextStyles.reading(it),
                         color = LiturgicalColors.Red,
@@ -1627,7 +1649,7 @@ internal fun VerseTextWithTranslation(
                     )
                 }
                 Text(
-                    text = remember(syriacText) { LiturgicalAnnotatedText.fromSource(syriacText) },
+                    text = remember(syriacText, searchQuery, searchField, highlightColor) { annotated(syriacText, false, org.syriacplatform.search.models.SearchField.TEXT) },
                     modifier = Modifier.fillMaxWidth(),
                     style = SyriacTextStyles.reading(syriacText),
                     color = LiturgicalColors.Black,
