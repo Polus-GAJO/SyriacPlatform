@@ -1,6 +1,6 @@
 # SyriacPlatform --- Current State
 
-> **Latest checkpoint: 2026-11-26.** See the final section for the current branch, code checkpoint and restart priorities. Earlier header metadata is historical.
+> **Latest checkpoint: 2026-12-03.** See the final section for the current branch, code checkpoint and restart priorities. Earlier header metadata is historical.
 
 > **2026-11-19 supplemental checkpoint:** Interface localization (Arabic, English, French, German), Android RTL/LTR navigation, playback controls, dropdown anchoring, and regression guidance are documented in [InterfaceLocalizationAndDirection.md](InterfaceLocalizationAndDirection.md). This supplemental record does not retroactively change the historical baseline or branch metadata below.
 
@@ -4136,3 +4136,16 @@ No platform runtime code change in this investigation. Authoring fix: SyriacAuth
 - Next agreed milestone remains Phase 10 Search Domain inventory and design. No search implementation yet. Preserve approved UI/audio baseline. No independent device or full automated suite executed for this checkpoint.
 
 **Final user verification (2026-12-02):** The user explicitly confirmed that all three previously questioned liturgical occurrences (10330, 10331, 10332) now appear with their recordings and associated verse timings. This closes the outstanding occurrence-visibility observation for these examples; its separate root cause was not isolated. Both repositories were fast-forward synchronized at e86a597 (authoring) and 8f90e08 (platform) before this documentation-only addendum, with no tracked local changes; known untracked local files were retained. Proceed to Phase 10 Search Domain inventory. No independent device or automated regression test was performed.
+
+
+## 2026-12-03 — Phase 10 Android search checkpoint
+
+Code/test checkpoint `50e1061` on `feature/search-domain`; original stable branch remains unchanged. User confirmed practical search UI and navigation in both Android apps, including selected Shhimo qinto preservation, canonical name grouping and contextual display. Latest weekly relationship correction verified by full Android host task (BUILD SUCCESSFUL in 1m 4s); device verification of that last correction remains pending. No iOS validation or merge claimed.
+
+Shared offline prepared linear search uses the validated runtime store, lazy normal/precise corpora, authored reverse relationships, cancellation and lifecycle ownership. UI defaults to substring and contextual results, with 50-result pages; raw API default remains phrase. Canonical presentation groups identical trimmed names across name fields before pagination, retains underlying IDs and distinct contextual positions; independent text IDs are not merged. Search opens actual liturgical reading pages, retains search session for reopening, and preserves selected weekly qinto. Matched verse/translation highlighting is temporary (8 seconds). Arabic normal matching removes vowel marks and folds carrier hamza/madda to base letters, preserves standalone hamza, ta marbuta and alif maqsura; Arabic originals stored in Syriac field also normalize, but original language tagging remains a limitation. French/German accents retained. No fuzzy search or server dependency.
+
+Weekly melody lookup includes authored candidates assigned to qintos 1–8; navigation validation accepts those candidates. Audit: 132 weekly items; resolved item/melody links per qinto 196,130,128,127,127,203,127,137 (1175 total), missing search links zero for all eight. Five items per qinto have no resolved melody; not repaired or inferred by search. Search covers all eight qintos, not only the selected one; a matching melody may belong to another qinto while reading retains the selected qinto.
+
+Host performance: maximum warm P95 real 0.6782 ms; first common 23.1189 ms; synthetic 1x/2x/5x/10x maximum P95 3.4574/4.0069/8.7854/14.4469 ms. Median retained heap real 1831536 bytes; synthetic 1x 5544552, 2x 10904032, 5x 26893760, 10x 53670072 bytes. These measure core host search, not end-to-end presentation/device latency, peak or native memory. Synthetic translations are not production translations. No new indexing justified by host results.
+
+Remaining verification: rebuild both Android apps and smoke-test latest weekly melody change on device; quantitative device performance/peak memory, iOS, and remaining inline prayer highlighting/translation and original-language tagging limitations are deferred or unverified. Do not claim full cross-platform closure. See SearchDomain-Phase10.md, SearchUI-Phase10.md and SearchPerformance-Phase10.md.
