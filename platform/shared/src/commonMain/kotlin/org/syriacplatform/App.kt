@@ -533,7 +533,65 @@ fun App(
             }
         }
         if (searchOpen && searchController != null) {
-            SearchOverlay(searchController, onDismiss = { searchOpen = false }, onResultClick = null)
+            var selectedResult by remember { mutableStateOf<org.syriacplatform.search.presentation.SearchResultPresentation?>(null) }
+            var selectedPath by remember { mutableStateOf<org.syriacplatform.search.navigation.SearchOccasionPath?>(null) }
+            SearchOverlay(searchController, onDismiss = { searchOpen = false }, onResultClick = { result ->
+                val paths = result.navigationTarget?.occasionPaths.orEmpty()
+                if (paths.isNotEmpty()) {
+                    selectedResult = result
+                    selectedPath = paths.singleOrNull()
+                }
+            })
+            val result = selectedResult
+            val path = selectedPath
+            if (result != null && path == null) {
+                Dialog(onDismissRequest = { selectedResult = null }) {
+                    Surface(shape = RoundedCornerShape(16.dp)) {
+                        Column(Modifier.padding(16.dp)) {
+                            result.navigationTarget?.occasionPaths.orEmpty().forEach { choice ->
+                                TextButton(onClick = { selectedPath = choice }) {
+                                    Text(choice.occasionName + " · " + (choice.sequencePosition + 1))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (result != null && path != null) {
+                val context = result.navigationTarget?.context
+                if (context != null) {
+                    var resultMelody by remember(context) { mutableStateOf<MelodyId?>(null) }
+                    var resultNotation by remember(context) { mutableStateOf(false) }
+                    var resultPage by remember(context) { mutableStateOf(0) }
+                    val readerServices = remember(platform) {
+                        object : HymnDetailsServices {
+                            override val content = platform.content
+                            override val preferences = platform.preferences
+                            override val performanceTextPlayback = platform.performanceTextPlayback
+                        }
+                    }
+                    val closeReader = { selectedResult = null; selectedPath = null }
+                    Dialog(onDismissRequest = closeReader,
+                        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
+                        Surface(Modifier.fillMaxSize()) {
+                            HymnDetailsScreen(
+                                services = readerServices,
+                                audioService = platform.audio,
+                                liturgicalItemId = context.itemId,
+                                initialMelodyId = resultMelody,
+                                notationOpen = resultNotation,
+                                notationPage = resultPage,
+                                onMelodyChanged = { resultMelody = it },
+                                onNotationChanged = { open, page -> resultNotation = open; resultPage = page },
+                                preferredRecordingIds = preferredRecordingIds,
+                                onRecordingSelected = { melody, recording -> preferredRecordingIds[melody] = recording },
+                                onBack = closeReader,
+                                searchContext = context
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
     if (languageDialogOpen) {
