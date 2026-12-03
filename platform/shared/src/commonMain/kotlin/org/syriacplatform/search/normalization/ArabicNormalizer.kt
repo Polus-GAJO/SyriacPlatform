@@ -8,7 +8,7 @@ internal object ArabicNormalizer {
         return buildString {
             for (ch in text) {
                 when (ch) {
-                    in '\u064B'..'\u065F', '\u0670', '\u0621' -> Unit
+                    in '\u064B'..'\u065F', '\u0670' -> Unit
                     'أ', 'إ', 'آ', 'ٱ' -> append('ا')
                     'ؤ' -> append('و')
                     'ئ' -> append('ي')
