@@ -37,6 +37,22 @@ import org.syriacplatform.presentation.shhimo.ShhimoNavigationState
  * ViewModel survives rotation, but is cleared when the Activity finishes.
  */
 class ShhimoSessionViewModel : ViewModel() {
+    private var retainedRepository: ApplicationPackageContentRepository? = null
+    private var retainedSearch: org.syriacplatform.search.service.RepositorySearchService? = null
+    private var retainedSearchController: org.syriacplatform.search.session.SearchSessionController? = null
+    var searchOpen by mutableStateOf(false)
+
+    fun repository(source: PackageSource): ApplicationPackageContentRepository =
+        retainedRepository ?: ApplicationPackageContentRepository(
+            ApplicationPackageLoader(source), CoreCompatibilityDefaults.CURRENT
+        ).also { retainedRepository = it }
+
+    fun searchController(source: PackageSource): org.syriacplatform.search.session.SearchSessionController =
+        retainedSearchController ?: org.syriacplatform.search.service.RepositorySearchService(repository(source))
+            .also { it.initialize(); retainedSearch = it }
+            .let { org.syriacplatform.search.session.SearchSessionController(it, viewModelScope) }
+            .also { retainedSearchController = it }
+
     val notationCache = NotationSessionCache()
     val navigation = ShhimoNavigationState()
     var weeklyQintoId by mutableStateOf(1L)
@@ -82,9 +98,7 @@ class ShhimoSessionViewModel : ViewModel() {
         val qinto = QintoId(weeklyQintoId)
         preparation = viewModelScope.launch {
             try {
-                val repository = ApplicationPackageContentRepository(
-                    ApplicationPackageLoader(source), CoreCompatibilityDefaults.CURRENT
-                )
+                val repository = repository(source)
                 val scoped = object : ContentRepository by repository {
                     override suspend fun loadPerformanceMedia(liturgicalItemId: LiturgicalItemId) =
                         repository.loadPerformanceMediaForQinto(liturgicalItemId, qinto)
@@ -129,6 +143,11 @@ class ShhimoSessionViewModel : ViewModel() {
     }
 
     override fun onCleared() {
+        retainedSearchController?.close()
+        retainedSearch?.shutdown()
+        retainedSearchController = null
+        retainedSearch = null
+        retainedRepository = null
         notationCache.clear()
         retainedAudio?.shutdown()
         retainedAudio = null
