@@ -12,7 +12,7 @@ object TextNormalizer {
         val tag = language.lowercase().substringBefore('-').substringBefore('_')
         val canonical = canonicalSearchUnicode(text)
         val linguistic = when (tag) {
-            "syr" -> SyriacNormalizer.normalize(canonical, precision)
+            "syr" -> ArabicNormalizer.normalize(SyriacNormalizer.normalize(canonical, precision), precision)
             "ar" -> ArabicNormalizer.normalize(canonical, precision)
             "en", "fr", "de" -> WesternTextNormalizer.normalize(canonical)
             else -> canonical
