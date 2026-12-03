@@ -26,6 +26,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.ContentScale
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.syriacplatform.resources.Res
+import org.syriacplatform.resources.search_verse
 import org.syriacplatform.resources.settings_font_size
 import org.syriacplatform.resources.settings_font_size_value
 import org.syriacplatform.resources.settings_save
