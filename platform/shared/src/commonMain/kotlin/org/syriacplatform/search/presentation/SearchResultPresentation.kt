@@ -22,5 +22,6 @@ data class SearchResultPresentation(
     val matchedTexts: List<SearchDisplayText>,
     val labels: SearchContextLabels?,
     val navigationTarget: SearchNavigationTarget? = null,
-    val canonicalUses: List<SearchResultPresentation> = emptyList()
+    val canonicalUses: List<SearchResultPresentation> = emptyList(),
+    val dayName: String? = null
 )
