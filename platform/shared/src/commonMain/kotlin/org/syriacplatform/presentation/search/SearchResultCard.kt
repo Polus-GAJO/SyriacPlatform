@@ -16,8 +16,8 @@ import org.syriacplatform.search.presentation.SearchDisplayText
 import org.syriacplatform.search.presentation.SearchResultPresentation
 
 @Composable
-fun SearchResultCard(result: SearchResultPresentation, onClick: () -> Unit) {
-    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+fun SearchResultCard(result: SearchResultPresentation, onClick: (() -> Unit)?) {
+    val content: @Composable () -> Unit = {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             result.labels?.let { labels ->
                 listOfNotNull(labels.prayerName, labels.locationTitle, labels.qoloName, labels.melodyName)
@@ -35,6 +35,8 @@ fun SearchResultCard(result: SearchResultPresentation, onClick: () -> Unit) {
             }
         }
     }
+    if (onClick == null) OutlinedCard(modifier = Modifier.fillMaxWidth()) { content() }
+    else OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) { content() }
 }
 
 @Composable
