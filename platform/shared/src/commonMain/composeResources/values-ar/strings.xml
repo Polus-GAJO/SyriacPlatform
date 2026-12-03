@@ -97,6 +97,6 @@
     <string name="search_precise">مطابقة الحركات</string>
     <string name="search_result_mode">نوع النتائج</string>
     <string name="search_canonical">المحتوى الأصلي</string>
-    <string name="search_liturgical">المواضع الليتورجية</string>
+    <string name="search_liturgical">التواجد الليتورجي</string>
     <string name="search_verse">البيت %1$d</string>
 </resources>
