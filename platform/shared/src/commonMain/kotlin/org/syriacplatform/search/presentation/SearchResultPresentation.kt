@@ -1,6 +1,7 @@
 package org.syriacplatform.search.presentation
 
 import org.syriacplatform.search.models.SearchHit
+import org.syriacplatform.search.navigation.SearchNavigationTarget
 
 data class SearchDisplayText(
     val language: String,
@@ -19,5 +20,6 @@ data class SearchResultPresentation(
     val hit: SearchHit,
     val originalText: String,
     val matchedTexts: List<SearchDisplayText>,
-    val labels: SearchContextLabels?
+    val labels: SearchContextLabels?,
+    val navigationTarget: SearchNavigationTarget? = null
 )
