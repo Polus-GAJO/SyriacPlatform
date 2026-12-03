@@ -26,7 +26,11 @@ fun SearchResultCard(result: SearchResultPresentation, onClick: (() -> Unit)?) {
                 }
             result.labels?.let { labels ->
                 listOfNotNull(labels.prayerName, labels.locationTitle, labels.qoloName, labels.melodyName)
-                    .filter { it.isNotBlank() }.distinct().forEach { label ->
+                    .filter { it.isNotBlank() && !(result.hit.match.field in setOf(
+                        org.syriacplatform.search.models.SearchField.QOLO_NAME,
+                        org.syriacplatform.search.models.SearchField.MELODY_NAME,
+                        org.syriacplatform.search.models.SearchField.LOCATION_TITLE
+                    ) && it.trim() == result.originalText.trim()) }.distinct().forEach { label ->
                         Text(label, color = searchPathColor(), style = if (label.any { it in '\u0700'..'\u074F' })
                             SyriacTextStyles.body() else MaterialTheme.typography.bodySmall)
                     }
