@@ -5,7 +5,16 @@ import org.syriacplatform.search.models.SearchPrecision
 internal object ArabicNormalizer {
     fun normalize(text: String, precision: SearchPrecision): String {
         if (precision == SearchPrecision.PRECISE) return text
-        // Preserve hamza, madda and letter distinctions.
-        return text.filterNot { it in '\u064B'..'\u0652' || it == '\u0670' }
+        return buildString {
+            for (ch in text) {
+                when (ch) {
+                    in '\u064B'..'\u065F', '\u0670', '\u0621' -> Unit
+                    'أ', 'إ', 'آ', 'ٱ' -> append('ا')
+                    'ؤ' -> append('و')
+                    'ئ' -> append('ي')
+                    else -> append(ch)
+                }
+            }
+        }
     }
 }
