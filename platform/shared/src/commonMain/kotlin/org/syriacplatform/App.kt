@@ -463,6 +463,8 @@ fun App(
                         platform = platform,
                         occasionId = selectedOccasionId,
                         prayerSequenceId = prayerSequenceId,
+                        searchContext = searchAnchorContext?.takeIf { it.sequenceId == prayerSequenceId },
+                        searchArrival = searchArrival,
                         onSearch = openSearch,
                         preferredRecordingIds =
                             preferredRecordingIds,
@@ -548,21 +550,30 @@ fun App(
             var selectedResult by remember { mutableStateOf<org.syriacplatform.search.presentation.SearchResultPresentation?>(null) }
             fun openResult(result: org.syriacplatform.search.presentation.SearchResultPresentation, path: org.syriacplatform.search.navigation.SearchOccasionPath) {
                 val context = result.navigationTarget?.context ?: return
-                selectedOccasionId = path.occasionId
-                selectedPrayerSequenceId = context.sequenceId
-                selectedLiturgicalItemId = context.itemId
-                selectedQoloId = null
-                melodySession = null
-                notationOpenSession = false
-                notationPageSession = 0
-                searchReadingQuery = searchController.state.value.submitted
-                searchReadingField = result.hit.match.field
-                searchArrival++
-                searchAnchorContext = context
-                selectedResult = null
-                searchOpen = false
-                publishSession(AppDestination.HYMN_DETAILS)
-                platform.navigation.navigateTo(AppDestination.HYMN_DETAILS)
+                preferencesScope.launch {
+                    val loaded = platform.content.loadLiturgicalItem(context.itemId)
+                    if (loaded !is Result.Success) return@launch
+                    selectedOccasionId = path.occasionId
+                    selectedPrayerSequenceId = context.sequenceId
+                    selectedLiturgicalItemId = context.itemId
+                    selectedQoloId = null
+                    melodySession = null
+                    notationOpenSession = false
+                    notationPageSession = 0
+                    searchReadingQuery = searchController.state.value.submitted
+                    searchReadingField = result.hit.match.field
+                    searchArrival++
+                    searchAnchorContext = context
+                    selectedResult = null
+                    searchOpen = false
+                    val destination = when (loaded.data.target) {
+                        is ResolvedLiturgicalItemTarget.Text,
+                        is ResolvedLiturgicalItemTarget.UnresolvedQolo -> AppDestination.PRAYER_DETAILS
+                        else -> AppDestination.HYMN_DETAILS
+                    }
+                    publishSession(destination)
+                    platform.navigation.navigateTo(destination)
+                }
             }
             SearchOverlay(searchController, onDismiss = { searchOpen = false }, onResultClick = { result ->
                 val paths = result.navigationTarget?.occasionPaths.orEmpty()
@@ -989,7 +1000,9 @@ private fun PrayerDetailsScreen(
     preferredRecordingIds:
         Map<MelodyId, MediaAssetId>,
     onOpenHymn: (LiturgicalItemId) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    searchContext: org.syriacplatform.search.models.SearchLiturgicalContext? = null,
+    searchArrival: Int = 0
 ) {
     val audioService =
         platform.audio
@@ -1216,7 +1229,15 @@ private fun PrayerDetailsScreen(
                                 stringResource(Res.string.liturgical_items_empty)
                         )
                     } else {
+                        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+                        LaunchedEffect(sequence.sequence.id, searchContext, searchArrival) {
+                            val position = searchContext?.itemPosition
+                            if (position != null && sequence.items.getOrNull(position)?.item?.id == searchContext.itemId) {
+                                listState.scrollToItem(position)
+                            }
+                        }
                         LazyColumn(
+                            state = listState,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f),
