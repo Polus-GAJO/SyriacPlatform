@@ -1,6 +1,10 @@
 package org.syriacplatform
 
 import org.syriacplatform.presentation.theme.LocalizedControlText
+import org.syriacplatform.presentation.search.SearchEntryButton
+import org.syriacplatform.presentation.search.SearchOverlay
+import org.syriacplatform.search.session.SearchSessionController
+import androidx.compose.runtime.DisposableEffect
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
@@ -182,6 +186,14 @@ fun App(
         Density(systemDensity.density, systemDensity.fontScale * userPreferences.fontScale * landscapeFontScale)
     }
     val preferencesScope = rememberCoroutineScope()
+    val searchController = remember(platform, preferencesScope) {
+        platform.search?.let { SearchSessionController(it, preferencesScope) }
+    }
+    var searchOpen by remember { mutableStateOf(false) }
+    DisposableEffect(searchController) {
+        onDispose { searchController?.close() }
+    }
+    val openSearch: (() -> Unit)? = searchController?.let { { searchOpen = true } }
     var fontSizeDialogOpen by remember { mutableStateOf(false) }
     var languageDialogOpen by remember { mutableStateOf(false) }
     val uiLanguage = userPreferences.interfaceLanguage
@@ -251,6 +263,7 @@ fun App(
             AppDestination.HOME -> {
                 HomeScreen(
                     platform = platform,
+                    onSearch = openSearch,
                     onOpenFontSize = { fontSizeDialogOpen = true },
                     onOpenLanguage = { languageDialogOpen = true },
 
@@ -301,6 +314,7 @@ fun App(
                             override val performanceTextPlayback = platform.performanceTextPlayback
                         },
                         audioService = platform.audio,
+                        onSearch = openSearch,
                         liturgicalItemId =
                             liturgicalItemId,
                         preferredRecordingIds =
@@ -392,6 +406,7 @@ fun App(
                     OccasionDetailsScreen(
                         platform = platform,
                         occasionId = occasionId,
+                        onSearch = openSearch,
                         onOpenPrayer = { prayerSequenceId ->
                             selectedPrayerSequenceId =
                                 prayerSequenceId
@@ -436,6 +451,7 @@ fun App(
                         platform = platform,
                         occasionId = selectedOccasionId,
                         prayerSequenceId = prayerSequenceId,
+                        onSearch = openSearch,
                         preferredRecordingIds =
                             preferredRecordingIds,
                         onOpenHymn = { liturgicalItemId ->
@@ -480,6 +496,7 @@ fun App(
                     QoloDetailsScreen(
                         platform = platform,
                         qoloId = qoloId,
+                        onSearch = openSearch,
                         onBack = {
                             selectedQoloId = null
 
@@ -513,6 +530,9 @@ fun App(
                     )
                 }
             }
+        }
+        if (searchOpen && searchController != null) {
+            SearchOverlay(searchController, onDismiss = { searchOpen = false }, onResultClick = null)
         }
     }
     if (languageDialogOpen) {
@@ -573,6 +593,7 @@ fun App(
 @Composable
 private fun HomeScreen(
     platform: PlatformContext,
+    onSearch: (() -> Unit)?,
     onOpenFontSize: () -> Unit,
     onOpenLanguage: () -> Unit,
     onOpenOccasion: (OccasionId) -> Unit
@@ -610,6 +631,7 @@ private fun HomeScreen(
             TextButton(onClick = onOpenLanguage) {
                 LocalizedControlText(stringResource(Res.string.settings_interface_language))
             }
+            onSearch?.let { SearchEntryButton(it) }
         }
         HorizontalDivider(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
         when (
@@ -696,19 +718,20 @@ private fun OccasionListItem(
 }
 
 @Composable
-private fun LiturgicalBackNavigation(onClick: () -> Unit, title: String? = null) {
+private fun LiturgicalBackNavigation(onClick: () -> Unit, title: String? = null, onSearch: (() -> Unit)? = null) {
     androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxWidth()) {
         if (title != null) {
             Text(
                 text = title,
                 style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer),
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().align(Alignment.Center)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = if (onSearch != null) 64.dp else 0.dp).align(Alignment.Center)
             )
         }
         TextButton(onClick = onClick, modifier = Modifier.align(Alignment.CenterStart)) {
             LocalizedControlText(stringResource(Res.string.back))
         }
+        onSearch?.let { SearchEntryButton(it, Modifier.align(Alignment.CenterEnd)) }
     }
     HorizontalDivider(
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
@@ -719,6 +742,7 @@ private fun LiturgicalBackNavigation(onClick: () -> Unit, title: String? = null)
 @Composable
 private fun OccasionDetailsScreen(
     platform: PlatformContext,
+    onSearch: (() -> Unit)?,
     occasionId: OccasionId,
     onOpenPrayer: (PrayerSequenceId) -> Unit,
     onBack: () -> Unit
@@ -754,7 +778,7 @@ private fun OccasionDetailsScreen(
             )
             .padding(16.dp)
     ) {
-        LiturgicalBackNavigation(onClick = onBack, title = (occasionResult as? Result.Success)?.data?.occasion?.name)
+        LiturgicalBackNavigation(onClick = onBack, onSearch = onSearch, title = (occasionResult as? Result.Success)?.data?.occasion?.name)
 
         when (
             val result =
@@ -910,6 +934,7 @@ private fun PrayerSequenceNotes(
 @Composable
 private fun PrayerDetailsScreen(
     platform: PlatformContext,
+    onSearch: (() -> Unit)?,
     occasionId: OccasionId?,
     prayerSequenceId: PrayerSequenceId,
     preferredRecordingIds:
@@ -988,7 +1013,7 @@ private fun PrayerDetailsScreen(
         LiturgicalBackNavigation(onClick = {
             queueController?.stop()
             onBack()
-        }, title = (occasionResult as? Result.Success)?.data?.prayerSequences
+        }, onSearch = onSearch, title = (occasionResult as? Result.Success)?.data?.prayerSequences
             ?.firstOrNull { it.sequence.id == prayerSequenceId }?.prayer?.name)
 
         when (
@@ -1337,6 +1362,7 @@ private fun ResolvedLiturgicalItemView(
 @Composable
 private fun QoloDetailsScreen(
     platform: PlatformContext,
+    onSearch: (() -> Unit)?,
     qoloId: QoloId,
     onBack: () -> Unit
 ) {
@@ -1364,6 +1390,7 @@ private fun QoloDetailsScreen(
         horizontalAlignment =
             Alignment.CenterHorizontally
     ) {
+        onSearch?.let { SearchEntryButton(it) }
         Text(
             text = stringResource(Res.string.qolo_details),
             style =
