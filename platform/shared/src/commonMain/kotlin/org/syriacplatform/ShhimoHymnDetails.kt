@@ -36,10 +36,12 @@ fun ShhimoHymnDetails(
     onBack: () -> Unit,
     onNextItem: (() -> Unit)? = null,
     weeklyQintoId: Long = 1L,
-    onPreviousItem: (() -> Unit)? = null
+    onPreviousItem: (() -> Unit)? = null,
+    sharedRepository: ApplicationPackageContentRepository? = null,
+    onSearch: (() -> Unit)? = null
 ) {
-    val repository = remember(source) {
-        ApplicationPackageContentRepository(ApplicationPackageLoader(source), CoreCompatibilityDefaults.CURRENT)
+    val repository = remember(source, sharedRepository) {
+        sharedRepository ?: ApplicationPackageContentRepository(ApplicationPackageLoader(source), CoreCompatibilityDefaults.CURRENT)
     }
     val services = remember(repository, audioService, weeklyQintoId) {
         val selectedQinto = QintoId(weeklyQintoId)
@@ -73,6 +75,7 @@ fun ShhimoHymnDetails(
         onRecordingSelected = { melody, recording -> onRecordingSelected(melody.value, recording.value) },
         onBack = onBack,
         onNextItem = onNextItem,
-        onPreviousItem = onPreviousItem
+        onPreviousItem = onPreviousItem,
+        onSearch = onSearch
     )
 }
