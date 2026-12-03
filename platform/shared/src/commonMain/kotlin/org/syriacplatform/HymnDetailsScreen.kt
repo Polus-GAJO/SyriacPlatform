@@ -197,7 +197,8 @@ internal fun HymnDetailsScreen(
         (MelodyId, MediaAssetId) -> Unit,
     onBack: () -> Unit,
     onNextItem: (() -> Unit)? = null,
-    onPreviousItem: (() -> Unit)? = null
+    onPreviousItem: (() -> Unit)? = null,
+    onSearch: (() -> Unit)? = null
 ) {
     val parchmentBackground = LocalParchmentHymnBackground.current
     val itemResult by produceState<Result<ResolvedLiturgicalItem>?>(
@@ -1215,10 +1216,17 @@ internal fun HymnDetailsScreen(
                 }
             }
             }
-            androidx.compose.material3.TextButton(
-                onClick = { audioService?.stop(); onBack() },
-                modifier = Modifier.align(Alignment.CenterStart)
-            ) { LocalizedControlText(stringResource(Res.string.return_to_prayer)) }
+            androidx.compose.foundation.layout.Row(
+                modifier = Modifier.align(Alignment.CenterStart),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                androidx.compose.material3.TextButton(
+                    onClick = { audioService?.stop(); onBack() }
+                ) { LocalizedControlText(stringResource(Res.string.return_to_prayer)) }
+                if (!notationOpen) onSearch?.let {
+                    org.syriacplatform.presentation.search.SearchEntryButton(it)
+                }
+            }
         }
     }
     val audioPlayerVisible = audioService != null &&
