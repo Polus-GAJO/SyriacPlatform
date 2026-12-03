@@ -238,7 +238,7 @@ fun ShhimoDailyScreen(
     }
 }
 
-private fun dayLabel(id: Long): String = when (id) {
+fun dayLabel(id: Long): String = when (id) {
     1L -> "ܚܰܕ ܒܫܰܒܳܐ"
     2L -> "ܬܪܶܝܢ ܒܫܰܒܳܐ"
     3L -> "ܬܠܳܬܳܐ ܒܫܰܒܳܐ"
