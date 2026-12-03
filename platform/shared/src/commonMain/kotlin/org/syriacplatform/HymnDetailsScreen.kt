@@ -201,7 +201,10 @@ internal fun HymnDetailsScreen(
     onNextItem: (() -> Unit)? = null,
     onPreviousItem: (() -> Unit)? = null,
     onSearch: (() -> Unit)? = null,
-    searchContext: org.syriacplatform.search.models.SearchLiturgicalContext? = null
+    searchContext: org.syriacplatform.search.models.SearchLiturgicalContext? = null,
+    searchQuery: org.syriacplatform.search.models.SearchQuery? = null,
+    searchField: org.syriacplatform.search.models.SearchField? = null,
+    searchArrival: Int = 0
 ) {
     val parchmentBackground = LocalParchmentHymnBackground.current
     val itemResult by produceState<Result<ResolvedLiturgicalItem>?>(
@@ -351,10 +354,15 @@ internal fun HymnDetailsScreen(
     )
 
     val hymnScrollState = rememberScrollState()
-    val searchRequester = remember(searchContext) { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-    var searchAnchorReady by remember(searchContext) { mutableStateOf(false) }
-    LaunchedEffect(searchContext, searchAnchorReady) {
-        if (searchContext != null && searchAnchorReady) searchRequester.bringIntoView()
+    val searchRequester = remember(searchContext, searchArrival) { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    var searchAnchorReady by remember(searchContext, searchArrival) { mutableStateOf(false) }
+    var highlightVisible by remember(searchContext, searchArrival) { mutableStateOf(searchContext != null) }
+    LaunchedEffect(searchContext, searchArrival, searchAnchorReady) {
+        if (searchContext != null && (searchAnchorReady || searchContext.versePosition == null)) {
+            if (searchAnchorReady) searchRequester.bringIntoView()
+            kotlinx.coroutines.delay(8000)
+            highlightVisible = false
+        }
     }
     fun isSearchVerse(position: Int, id: org.syriacplatform.common.types.TextOccurrenceId): Boolean =
         searchContext?.itemId == liturgicalItemId && searchContext.versePosition == position && searchContext.occurrenceId == id
@@ -553,6 +561,8 @@ internal fun HymnDetailsScreen(
                             ) {
                                 VerseTextWithTranslation(
                                     verseNumber = index + 1,
+                                    searchQuery = searchQuery.takeIf { highlightVisible && isSearchVerse(index, verse.id) },
+                                    searchField = searchField,
                                     petgomo = verse.petgomo?.syriac,
                                     syriacText = verse.text.syriac,
                                     petgomoTranslations = verse.petgomo?.translations.orEmpty(),
@@ -1120,6 +1130,8 @@ internal fun HymnDetailsScreen(
                                 ) {
                                     VerseTextWithTranslation(
                                         verseNumber = verseIndex + 1,
+                                    searchQuery = searchQuery.takeIf { highlightVisible && isSearchVerse(verseIndex, verse.id) },
+                                    searchField = searchField,
                                         petgomo = verse.petgomo?.syriac,
                                         syriacText = verse.text.syriac,
                                         petgomoTranslations = verse.petgomo?.translations.orEmpty(),
@@ -1134,6 +1146,8 @@ internal fun HymnDetailsScreen(
                 } else if (target is ResolvedLiturgicalItemTarget.Text && searchContext != null) {
                     VerseTextWithTranslation(
                         verseNumber = 1,
+                        searchQuery = searchQuery.takeIf { highlightVisible },
+                        searchField = searchField,
                         petgomo = target.petgomo?.syriac,
                         syriacText = target.text.syriac,
                         petgomoTranslations = target.petgomo?.translations.orEmpty(),
@@ -1146,7 +1160,8 @@ internal fun HymnDetailsScreen(
                         Column(Modifier.fillMaxWidth().then(searchAnchor(index, verse.id))) {
                             VerseTextWithTranslation(index + 1, verse.petgomo?.syriac, verse.text.syriac,
                                 verse.petgomo?.translations.orEmpty(), verse.text.translations,
-                                selectedTranslationLanguage, onShowTranslation = { shownTranslation = it })
+                                selectedTranslationLanguage, onShowTranslation = { shownTranslation = it },
+                                searchQuery = searchQuery.takeIf { highlightVisible && isSearchVerse(index, verse.id) }, searchField = searchField)
                         }
                     }
                 } else {
