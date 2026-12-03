@@ -601,10 +601,8 @@ fun App(
                                 TextButton(onClick = { openResult(use, choice) }) {
                                     val context = use.navigationTarget?.context
                                     val label = listOfNotNull(choice.occasionName, use.labels?.prayerName,
-                                        use.labels?.locationTitle, use.labels?.qoloName,
-                                        context?.let { "#${it.itemPosition + 1}" },
-                                        context?.versePosition?.let { stringResource(Res.string.search_verse, it + 1) })
-                                    Text(label.joinToString(" - "), style = SyriacTextStyles.reading(label.joinToString(" ")))
+                                        use.labels?.locationTitle, use.labels?.qoloName)
+                                    org.syriacplatform.presentation.search.SearchPathText(label.joinToString(" - "))
                                 }
                             }
                         }
