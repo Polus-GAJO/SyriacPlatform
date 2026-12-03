@@ -38,7 +38,12 @@ fun ShhimoHymnDetails(
     weeklyQintoId: Long = 1L,
     onPreviousItem: (() -> Unit)? = null,
     sharedRepository: ApplicationPackageContentRepository? = null,
-    onSearch: (() -> Unit)? = null
+    onSearch: (() -> Unit)? = null,
+    searchContext: org.syriacplatform.search.models.SearchLiturgicalContext? = null,
+    searchQuery: org.syriacplatform.search.models.SearchQuery? = null,
+    searchField: org.syriacplatform.search.models.SearchField? = null,
+    searchTranslationTag: String? = null,
+    searchArrival: Int = 0
 ) {
     val repository = remember(source, sharedRepository) {
         sharedRepository ?: ApplicationPackageContentRepository(ApplicationPackageLoader(source), CoreCompatibilityDefaults.CURRENT)
@@ -76,6 +81,11 @@ fun ShhimoHymnDetails(
         onBack = onBack,
         onNextItem = onNextItem,
         onPreviousItem = onPreviousItem,
-        onSearch = onSearch
+        onSearch = onSearch,
+        searchContext = searchContext,
+        searchQuery = searchQuery,
+        searchField = searchField,
+        searchTranslationTag = searchTranslationTag,
+        searchArrival = searchArrival
     )
 }
