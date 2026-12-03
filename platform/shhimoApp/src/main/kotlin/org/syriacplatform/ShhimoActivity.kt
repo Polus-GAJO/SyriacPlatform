@@ -1,7 +1,6 @@
 package org.syriacplatform
 
 import android.os.Bundle
-import org.syriacplatform.resources.search_failed
 import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
 import org.syriacplatform.presentation.theme.LandscapeFontScale
@@ -26,9 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -308,25 +304,15 @@ class ShhimoActivity : ComponentActivity() {
                 )
             }
             if (choices.isNotEmpty()) {
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { choices = emptyList() },
-                    confirmButton = {},
-                    text = {
-                        androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 480.dp)) {
-                            items(choices.indices.toList()) { i ->
-                                androidx.compose.material3.TextButton(onClick = { openResult(choices[i]) }) {
-                                    androidx.compose.material3.Text(choiceLabels[i], style = org.syriacplatform.presentation.theme.SyriacTextStyles.reading(choiceLabels[i]))
-                                }
-                            }
-                        }
-                    }
+                org.syriacplatform.presentation.search.SearchNavigationChoices(
+                    labels = choiceLabels,
+                    onSelect = { index -> openResult(choices[index]) },
+                    onDismiss = { choices = emptyList() }
                 )
             }
             if (navigationFailed) {
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { navigationFailed = false },
-                    confirmButton = { androidx.compose.material3.TextButton(onClick = { navigationFailed = false }) { androidx.compose.material3.Text("OK") } },
-                    text = { androidx.compose.material3.Text(org.jetbrains.compose.resources.stringResource(org.syriacplatform.resources.Res.string.search_failed)) }
+                org.syriacplatform.presentation.search.SearchNavigationFailure(
+                    onDismiss = { navigationFailed = false }
                 )
             }
             }
