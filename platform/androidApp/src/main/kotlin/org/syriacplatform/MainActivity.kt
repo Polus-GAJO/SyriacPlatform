@@ -9,6 +9,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import org.syriacplatform.search.session.SearchSessionController
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
@@ -29,6 +31,8 @@ import org.syriacplatform.user.storage.AndroidUserPreferencesStore
 
 class RetainedPlatformModel : ViewModel() {
     private var retained: PlatformContext? = null
+    var searchController: SearchSessionController? = null
+        private set
 
     fun getOrCreate(activity: ComponentActivity): PlatformContext {
         retained?.let { return it }
@@ -37,10 +41,15 @@ class RetainedPlatformModel : ViewModel() {
             audioPlayerBackend = backend,
             userPreferencesStore = AndroidUserPreferencesStore(activity.applicationContext)
         )
-        return PlatformBootstrap.create(dependencies).also { retained = it }
+        return PlatformBootstrap.create(dependencies).also {
+            retained = it
+            searchController = it.search?.let { service -> SearchSessionController(service, viewModelScope) }
+        }
     }
 
     override fun onCleared() {
+        searchController?.close()
+        searchController = null
         retained?.shutdown()
         retained = null
         super.onCleared()
@@ -57,8 +66,8 @@ class MainActivity : ComponentActivity() {
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
 
-        val platform = ViewModelProvider(this)[RetainedPlatformModel::class.java]
-            .getOrCreate(this)
+        val model = ViewModelProvider(this)[RetainedPlatformModel::class.java]
+        val platform = model.getOrCreate(this)
 
         sessionSnapshot = restoreSession(savedInstanceState).normalized()
         platform.navigation.navigateTo(sessionSnapshot.destination)
@@ -70,6 +79,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 App(
                     platform = platform,
+                    retainedSearchController = model.searchController,
                     initialSession = sessionSnapshot,
                     landscapeFontScale = if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) LandscapeFontScale else 1f,
                     onSessionChanged = { updated -> sessionSnapshot = updated }
