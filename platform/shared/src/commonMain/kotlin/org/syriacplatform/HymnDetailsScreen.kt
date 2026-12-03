@@ -2,6 +2,8 @@ package org.syriacplatform
 
 import org.syriacplatform.presentation.theme.LocalizedControlText
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -198,7 +200,8 @@ internal fun HymnDetailsScreen(
     onBack: () -> Unit,
     onNextItem: (() -> Unit)? = null,
     onPreviousItem: (() -> Unit)? = null,
-    onSearch: (() -> Unit)? = null
+    onSearch: (() -> Unit)? = null,
+    searchContext: org.syriacplatform.search.models.SearchLiturgicalContext? = null
 ) {
     val parchmentBackground = LocalParchmentHymnBackground.current
     val itemResult by produceState<Result<ResolvedLiturgicalItem>?>(
@@ -348,6 +351,16 @@ internal fun HymnDetailsScreen(
     )
 
     val hymnScrollState = rememberScrollState()
+    val searchRequester = remember(searchContext) { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    var searchAnchorReady by remember(searchContext) { mutableStateOf(false) }
+    LaunchedEffect(searchContext, searchAnchorReady) {
+        if (searchContext != null && searchAnchorReady) searchRequester.bringIntoView()
+    }
+    fun isSearchVerse(position: Int, id: org.syriacplatform.common.types.TextOccurrenceId): Boolean =
+        searchContext?.itemId == liturgicalItemId && searchContext.versePosition == position && searchContext.occurrenceId == id
+    fun searchAnchor(position: Int, id: org.syriacplatform.common.types.TextOccurrenceId): Modifier =
+        if (isSearchVerse(position, id)) Modifier.bringIntoViewRequester(searchRequester)
+            .onGloballyPositioned { searchAnchorReady = true } else Modifier
     LaunchedEffect(liturgicalItemId) { hymnScrollState.scrollTo(0) }
 
     androidx.compose.foundation.layout.Box(
@@ -515,7 +528,7 @@ internal fun HymnDetailsScreen(
                             Surface(
                                 shape = RoundedCornerShape(4.dp),
                                 color = if (parchmentBackground) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.surfaceVariant,
-                                modifier = Modifier.fillMaxWidth().clickable(
+                                modifier = Modifier.fillMaxWidth().then(searchAnchor(index, verse.id)).clickable(
                                     enabled = selectedPerformance != null &&
                                         services.performanceTextPlayback != null,
                                     onClick = {
@@ -1059,7 +1072,7 @@ internal fun HymnDetailsScreen(
                                 Surface(
                                     shape = RoundedCornerShape(4.dp),
                                     color = if (parchmentBackground) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.surfaceVariant,
-                                    modifier = Modifier.fillMaxWidth().clickable(
+                                    modifier = Modifier.fillMaxWidth().then(searchAnchor(verseIndex, verse.id)).clickable(
                                         enabled = selectedPerformance != null &&
                                             services.performanceTextPlayback != null,
                                         onClick = {
@@ -1116,6 +1129,14 @@ internal fun HymnDetailsScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+                } else if (target is ResolvedLiturgicalItemTarget.UnresolvedQolo) {
+                    target.verses.forEachIndexed { index, verse ->
+                        Column(Modifier.fillMaxWidth().then(searchAnchor(index, verse.id))) {
+                            VerseTextWithTranslation(index + 1, verse.petgomo?.syriac, verse.text.syriac,
+                                verse.petgomo?.translations.orEmpty(), verse.text.translations,
+                                selectedTranslationLanguage, onShowTranslation = { shownTranslation = it })
                         }
                     }
                 } else {
