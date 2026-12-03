@@ -68,7 +68,28 @@ class ShhimoSessionViewModel : ViewModel() {
     fun searchController(source: PackageSource): org.syriacplatform.search.session.SearchSessionController =
         retainedSearchController ?: org.syriacplatform.search.service.RepositorySearchService(repository(source))
             .also { it.initialize(); retainedSearch = it }
-            .let { org.syriacplatform.search.session.SearchSessionController(it, viewModelScope) }
+            .let { service ->
+                org.syriacplatform.search.session.SearchSessionController(
+                    org.syriacplatform.search.presentation.SearchPresentationSource { query ->
+                        when (val result = service.searchPresentation(query)) {
+                            is Result.Failure -> result
+                            is Result.Success -> {
+                                val days = dailyNavigation(source).days
+                                val names = days.flatMap { day ->
+                                    day.prayers.map { prayer ->
+                                        prayer.sequenceId to (day.dayName?.takeIf { it.isNotBlank() }
+                                            ?: org.syriacplatform.presentation.shhimo.dayLabel(day.dayId))
+                                    }
+                                }.toMap()
+                                fun decorate(hit: org.syriacplatform.search.presentation.SearchResultPresentation): org.syriacplatform.search.presentation.SearchResultPresentation =
+                                    hit.copy(dayName = names[hit.hit.context?.sequenceId?.value],
+                                        canonicalUses = hit.canonicalUses.map { decorate(it) })
+                                Result.Success(result.data.copy(results = result.data.results.map { decorate(it) }))
+                            }
+                        }
+                    }, viewModelScope
+                )
+            }
             .also { retainedSearchController = it }
 
     val notationCache = NotationSessionCache()
