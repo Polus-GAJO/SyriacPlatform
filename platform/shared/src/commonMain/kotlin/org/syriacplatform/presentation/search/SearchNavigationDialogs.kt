@@ -23,7 +23,7 @@ fun SearchNavigationChoices(labels: List<String>, onSelect: (Int) -> Unit, onDis
             LazyColumn(Modifier.heightIn(max = 480.dp)) {
                 itemsIndexed(labels) { index, label ->
                     TextButton(onClick = { onSelect(index) }) {
-                        Text(label, style = SyriacTextStyles.reading(label))
+                        Text(label, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, style = SyriacTextStyles.reading(label))
                     }
                 }
             }
