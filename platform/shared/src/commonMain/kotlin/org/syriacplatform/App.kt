@@ -176,7 +176,8 @@ fun App(
     platform: PlatformContext,
     initialSession: AppSessionState = AppSessionState(),
     onSessionChanged: (AppSessionState) -> Unit = {},
-    landscapeFontScale: Float = 1f
+    landscapeFontScale: Float = 1f,
+    retainedSearchController: SearchSessionController? = null
 ) {
     val navigationState by
     platform.navigation.state.collectAsState()
@@ -186,12 +187,12 @@ fun App(
         Density(systemDensity.density, systemDensity.fontScale * userPreferences.fontScale * landscapeFontScale)
     }
     val preferencesScope = rememberCoroutineScope()
-    val searchController = remember(platform, preferencesScope) {
-        platform.search?.let { SearchSessionController(it, preferencesScope) }
+    val searchController = remember(platform, preferencesScope, retainedSearchController) {
+        retainedSearchController ?: platform.search?.let { SearchSessionController(it, preferencesScope) }
     }
-    var searchOpen by remember { mutableStateOf(false) }
-    DisposableEffect(searchController) {
-        onDispose { searchController?.close() }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    DisposableEffect(searchController, retainedSearchController) {
+        onDispose { if (retainedSearchController == null) searchController?.close() }
     }
     val openSearch: (() -> Unit)? = searchController?.let { { searchOpen = true } }
     var fontSizeDialogOpen by remember { mutableStateOf(false) }
