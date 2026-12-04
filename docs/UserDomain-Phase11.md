@@ -1,0 +1,13 @@
+# Phase 11 — User Domain
+Inventory date: 2026-12-04. Source checkpoint 7ff4a44.
+
+## 11.1 Existing implementation
+Shared user/models/UserPreferences.kt defines nullable interfaceLanguage and translationLanguage plus finite positive fontScale (default 1). PreferencesService extends PlatformService and exposes StateFlow and suspend update; DefaultPreferencesService delegates to UserPreferencesStore. InMemoryUserPreferencesStore supports tests/previews only.
+AndroidUserPreferencesStore is duplicated in androidApp and shhimoApp; same keys interface_language, translation_language, font_scale; separate default file names syriacplatform.user.preferences.v1 and syriacplatform.shhimo.user.preferences.v1. Uses application context, synchronous SharedPreferences.commit(), throws on failure, updates StateFlow after success. Invalid nonpositive/nonfinite stored scale falls back to 1. Preserve existing names and keys during refactoring.
+Occasions MainActivity supplies the store to platform bootstrap; App consumes platform.preferences. Standalone ShhimoActivity directly constructs/collects the store and saves via coroutine; weekly_qinto_id is read/written directly in the Shhimo preferences file, range 1–8. Shared ShhimoReadingSettings exposes interface language and scale 0.8–1.6. Translation preference is supported by storage; complete UI persistence wiring requires further verification.
+AppSessionState contains navigation IDs and notation state, not canonical content. SearchSessionController retains session query/results/scroll, not durable user records. No favorites or personal notes domain found in inspected tree. Editorial Notes are not personal notes.
+Existing tests: InMemoryUserPreferencesStoreTest, AndroidUserPreferencesStoreTest (new instance restoration, nullable values, invalid scale), AppSessionStateTest. Tests inspected, not executed during inventory.
+
+## Findings and next decisions
+Reuse existing contracts; do not replace persistence merely to add favorites. Consider consolidating Android implementation while preserving application-specific file names and app sandbox separation. Review synchronous disk writes, concurrent full-snapshot updates and error handling before changes. Do not move app-specific qinto state into generic preferences without a requirement. Separate durable preferences, transient session and durable favorite records.
+11.2 must agree favorite target identity (canonical vs contextual), user-visible behavior, qinto semantics, ordering, deletion and package update handling. Inspect stable package identity guarantees before 11.3–11.5. No automatic inference or deletion of unresolved favorites. No runtime code changes at this checkpoint.
