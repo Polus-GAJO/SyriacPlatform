@@ -201,6 +201,7 @@ internal fun HymnDetailsScreen(
     onNextItem: (() -> Unit)? = null,
     onPreviousItem: (() -> Unit)? = null,
     onSearch: (() -> Unit)? = null,
+    favoriteControl: @Composable () -> Unit = {},
     searchContext: org.syriacplatform.search.models.SearchLiturgicalContext? = null,
     searchQuery: org.syriacplatform.search.models.SearchQuery? = null,
     searchField: org.syriacplatform.search.models.SearchField? = null,
@@ -1303,6 +1304,7 @@ internal fun HymnDetailsScreen(
                 androidx.compose.material3.TextButton(
                     onClick = { if (searchContext == null) audioService?.stop(); onBack() }
                 ) { LocalizedControlText(stringResource(Res.string.return_to_prayer)) }
+                if (!notationOpen) favoriteControl()
                 if (!notationOpen) onSearch?.let {
                     org.syriacplatform.presentation.search.SearchEntryButton(it)
                 }
