@@ -94,6 +94,8 @@ class ShhimoActivity : ComponentActivity() {
             var favoritesReady by remember { mutableStateOf(false) }
             var favoriteFailed by remember { mutableStateOf(false) }
             var favoriteBusy by remember { mutableStateOf(false) }
+            var userMenuOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+            var userSettingsOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
             val favoriteEntries by favorites.entries.collectAsState()
             var daily by remember { mutableStateOf<org.syriacplatform.packageformat.loading.ShhimoDailyNavigation?>(null) }
             LaunchedEffect(favorites) {
@@ -317,7 +319,7 @@ class ShhimoActivity : ComponentActivity() {
                         sharedRepository = repository,
                         onSearch = { session.searchOpen = true },
                         serviceControl = {
-                            if (favoritesReady) FavoritesEntryButton { session.favoritesOpen = true }
+                            UserServiceMenuButton { userMenuOpen = true }
                         },
                         navigationState = session.navigation,
                         onOpenLiturgicalItem = { _, _ -> },
@@ -340,11 +342,6 @@ class ShhimoActivity : ComponentActivity() {
                                     audio.stop()
                                     session.selectWeeklyQinto(id)
                                 }
-                            }
-                        },
-                        settings = {
-                            ShhimoReadingSettings(preferences) { updated ->
-                                scope.launch { preferenceStore.save(updated) }
                             }
                         },
                         queueActive = queueActive,
@@ -381,6 +378,23 @@ class ShhimoActivity : ComponentActivity() {
                             onClose = { session.stopPrayer(); audio.stop() },
                             modifier = androidx.compose.ui.Modifier.navigationBarsPadding()
                         )
+                    }
+                }
+            }
+            if (userMenuOpen) {
+                UserServiceMenu(
+                    onFavorites = {
+                        userMenuOpen = false
+                        if (favoritesReady) session.favoritesOpen = true else favoriteFailed = true
+                    },
+                    onSettings = { userMenuOpen = false; userSettingsOpen = true },
+                    onDismiss = { userMenuOpen = false }
+                )
+            }
+            if (userSettingsOpen) {
+                UserSettingsDialog(onDismiss = { userSettingsOpen = false }) {
+                    ShhimoReadingSettings(preferences) { updated ->
+                        scope.launch { preferenceStore.save(updated) }
                     }
                 }
             }
