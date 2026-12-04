@@ -1,6 +1,11 @@
 package org.syriacplatform.presentation.favorites
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
@@ -75,7 +80,10 @@ fun FavoritesDialog(entries: List<FavoriteEntry>, onOpen: (FavoriteEntry) -> Uni
             color = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.surface else Color(0xFFF6F0E2),
             contentColor = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.onSurface else Color(0xFF30291E)) {
             Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).padding(16.dp)) {
-                Text(words("المفضلة", "Favorites", "Favoris", "Favoriten"), style = MaterialTheme.typography.titleLarge)
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(words("المفضلة", "Favorites", "Favoris", "Favoriten"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    UserActionIcon("close", words("إغلاق", "Close", "Fermer", "Schließen"), onDismiss)
+                }
                 if (entries.isEmpty()) Text(words("لا توجد مفضلات", "No favorites", "Aucun favori", "Keine Favoriten"))
                 LazyColumn(Modifier.weight(1f, fill = false)) {
                     items(entries, key = { it.target.toString() }) { entry ->
@@ -84,12 +92,11 @@ fun FavoritesDialog(entries: List<FavoriteEntry>, onOpen: (FavoriteEntry) -> Uni
                                 FavoriteLabel(entry.displaySnapshot.title)
                                 FavoriteLabel(entry.displaySnapshot.path, secondary = true)
                             }
-                            TextButton(onClick = { onRemove(entry) }) { Text(words("حذف", "Remove", "Retirer", "Entfernen")) }
+                            UserActionIcon("trash", words("حذف", "Remove", "Retirer", "Entfernen")) { onRemove(entry) }
                         }
                         HorizontalDivider()
                     }
                 }
-                TextButton(onClick = onDismiss) { Text(words("إغلاق", "Close", "Fermer", "Schließen")) }
             }
         }
     }
@@ -104,4 +111,66 @@ fun FavoritesErrorDialog(onDismiss: () -> Unit) {
             "Impossible de terminer l’opération. Le contenu ou le stockage peut être indisponible.",
             "Der Vorgang konnte nicht abgeschlossen werden. Inhalt oder Speicher sind möglicherweise nicht verfügbar.")) },
         confirmButton = { TextButton(onClick = onDismiss) { Text(words("إغلاق", "Close", "Fermer", "Schließen")) } })
+}
+
+@Composable
+private fun UserActionIcon(kind: String, description: String, onClick: () -> Unit) {
+    val color = MaterialTheme.colorScheme.onSurface
+    IconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = description }) {
+        Canvas(Modifier.size(24.dp)) {
+            val u = size.width / 24f
+            fun line(x1: Float, y1: Float, x2: Float, y2: Float) =
+                drawLine(color, Offset(x1*u,y1*u), Offset(x2*u,y2*u), 1.8f*u, StrokeCap.Round)
+            when (kind) {
+                "trash" -> {
+                    line(3f,6f,21f,6f); line(9f,3f,15f,3f)
+                    line(9f,3f,9f,6f); line(15f,3f,15f,6f)
+                    drawRect(color, Offset(6f*u,6f*u), Size(12f*u,15f*u), style = Stroke(1.8f*u))
+                    line(10f,10f,10f,17f); line(14f,10f,14f,17f)
+                }
+                "menu" -> { line(3f,5f,21f,5f); line(3f,12f,21f,12f); line(3f,19f,21f,19f) }
+                else -> { line(6f,6f,18f,18f); line(18f,6f,6f,18f) }
+            }
+        }
+    }
+}
+
+@Composable
+fun UserServiceMenuButton(onClick: () -> Unit) {
+    UserActionIcon("menu", words("القائمة", "Menu", "Menu", "Menü"), onClick)
+}
+
+@Composable
+fun UserServiceMenu(onFavorites: () -> Unit, onSettings: () -> Unit, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = MaterialTheme.shapes.large) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(words("القائمة", "Menu", "Menu", "Menü"), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    UserActionIcon("close", words("إغلاق", "Close", "Fermer", "Schließen"), onDismiss)
+                }
+                TextButton(onClick = onFavorites, modifier = Modifier.fillMaxWidth()) {
+                    Text("★  " + words("المفضلة", "Favorites", "Favoris", "Favoriten"))
+                }
+                TextButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) {
+                    Text(words("الإعدادات", "Settings", "Paramètres", "Einstellungen"))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun UserSettingsDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = MaterialTheme.shapes.large) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(words("الإعدادات", "Settings", "Paramètres", "Einstellungen"), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    UserActionIcon("close", words("إغلاق", "Close", "Fermer", "Schließen"), onDismiss)
+                }
+                content()
+            }
+        }
+    }
 }
