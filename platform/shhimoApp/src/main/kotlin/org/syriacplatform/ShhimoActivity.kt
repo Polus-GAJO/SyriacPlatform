@@ -1,6 +1,12 @@
 package org.syriacplatform
 
 import android.os.Bundle
+import androidx.compose.runtime.LaunchedEffect
+import org.syriacplatform.user.models.*
+import org.syriacplatform.user.navigation.FavoriteNavigationResolver
+import org.syriacplatform.presentation.favorites.*
+import org.syriacplatform.common.types.LiturgicalItemId
+import org.syriacplatform.content.models.LiturgicalItemTarget
 import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
 import org.syriacplatform.presentation.theme.LandscapeFontScale
@@ -72,6 +78,7 @@ class ShhimoActivity : ComponentActivity() {
         }
         val repository = session.repository(source)
         val searchController = session.searchController(source)
+        val favorites = session.favorites(applicationContext)
         setContent {
             val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
             SideEffect {
@@ -84,6 +91,80 @@ class ShhimoActivity : ComponentActivity() {
             var choices by remember { mutableStateOf<List<org.syriacplatform.search.presentation.SearchResultPresentation>>(emptyList()) }
             var choiceLabels by remember { mutableStateOf<List<String>>(emptyList()) }
             var navigationFailed by remember { mutableStateOf(false) }
+            var favoritesReady by remember { mutableStateOf(false) }
+            var favoriteFailed by remember { mutableStateOf(false) }
+            var favoriteBusy by remember { mutableStateOf(false) }
+            val favoriteEntries by favorites.entries.collectAsState()
+            var daily by remember { mutableStateOf<org.syriacplatform.packageformat.loading.ShhimoDailyNavigation?>(null) }
+            LaunchedEffect(favorites) {
+                try {
+                    favorites.initialize()
+                    daily = session.dailyNavigation(source)
+                    favoritesReady = true
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) { favoriteFailed = true }
+            }
+            fun currentFavorite(id: Long): FavoriteTarget.BookPrayer? {
+                val nav = daily ?: return null
+                val day = nav.days.singleOrNull { it.dayId == session.navigation.selectedDay } ?: return null
+                val prayer = day.prayers.singleOrNull { it.sequenceId == session.navigation.selectedSequence } ?: return null
+                return FavoriteTarget.BookPrayer(nav.bookId, day.dayId, prayer.prayerId, id)
+            }
+            fun favoriteOperation(block: suspend () -> Unit) {
+                if (favoriteBusy) return
+                favoriteBusy = true
+                scope.launch {
+                    try { block() }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (e: Exception) { favoriteFailed = true }
+                    finally { favoriteBusy = false }
+                }
+            }
+            fun toggleFavorite(target: FavoriteTarget.BookPrayer) = favoriteOperation {
+                if (favorites.entries.value.any { it.target == target }) {
+                    favorites.remove(target)
+                } else {
+                    val store = (repository.loadRuntimeStore() as? org.syriacplatform.common.result.Result.Success)?.data
+                        ?: error("Content unavailable")
+                    val nav = requireNotNull(daily)
+                    val resolved = requireNotNull(FavoriteNavigationResolver(store.index, nav).resolve(target))
+                    require(resolved.sequenceId.value == session.navigation.selectedSequence)
+                    val item = store.index.liturgicalItemsById.getValue(LiturgicalItemId(target.liturgicalItemId))
+                    val textId = when (val value = item.target) {
+                        is LiturgicalItemTarget.Text -> value.textId
+                        is LiturgicalItemTarget.Qolo -> value.verses.firstOrNull()?.textId
+                        is LiturgicalItemTarget.NonMelodicText -> value.verses.firstOrNull()?.textId
+                        is LiturgicalItemTarget.UnresolvedQolo -> value.verses.firstOrNull()?.textId
+                    }
+                    val qoloName = (item.target as? LiturgicalItemTarget.Qolo)?.let { store.index.qolosById[it.qoloId]?.name }
+                    val title = qoloName?.takeIf { it.isNotBlank() }
+                        ?: textId?.let { store.index.textsById[it]?.syriac }?.take(120)
+                        ?: item.locationTitle ?: target.liturgicalItemId.toString()
+                    val day = nav.days.single { it.dayId == target.dayId }
+                    val prayer = store.index.prayersById[org.syriacplatform.common.types.PrayerId(target.prayerId)]?.name
+                    val path = listOfNotNull(day.dayName ?: org.syriacplatform.presentation.shhimo.dayLabel(day.dayId), prayer, item.locationTitle).joinToString(" - ")
+                    favorites.add(FavoriteEntry(target, System.currentTimeMillis(), FavoriteDisplaySnapshot(title, path)))
+                }
+            }
+            fun openFavorite(entry: FavoriteEntry) = favoriteOperation {
+                val target = entry.target as? FavoriteTarget.BookPrayer ?: error("Wrong favorite type")
+                val store = (repository.loadRuntimeStore() as? org.syriacplatform.common.result.Result.Success)?.data
+                    ?: error("Content unavailable")
+                val resolved = requireNotNull(FavoriteNavigationResolver(store.index, daily).resolve(target))
+                val sequence = store.index.prayerSequencesById.getValue(resolved.sequenceId)
+                session.stopPrayer()
+                audio.stop()
+                session.clearSearchAnchor()
+                session.navigation.selectedDay = target.dayId
+                session.navigation.selectedSequence = resolved.sequenceId.value
+                session.prayerItemIds = sequence.liturgicalItemIds.map { it.value }
+                session.selectedItemPosition = resolved.itemPosition
+                session.selectedMelodyId = null
+                session.notationOpen = false
+                session.notationPage = 0
+                session.selectedHymnId = resolved.itemId.value
+                session.favoritesOpen = false
+            }
             fun openResult(result: org.syriacplatform.search.presentation.SearchResultPresentation) {
                 scope.launch {
                     try {
@@ -172,6 +253,11 @@ class ShhimoActivity : ComponentActivity() {
                         source = source,
                         sharedRepository = repository,
                         onSearch = { session.searchOpen = true },
+                        favoriteControl = {
+                            if (favoritesReady) currentFavorite(hymnId)?.let { target ->
+                                FavoriteStar(favoriteEntries.any { it.target == target }) { toggleFavorite(target) }
+                            }
+                        },
                         audioService = audio,
                         itemId = hymnId,
                         searchContext = session.searchContext,
@@ -230,6 +316,9 @@ class ShhimoActivity : ComponentActivity() {
                         source = source,
                         sharedRepository = repository,
                         onSearch = { session.searchOpen = true },
+                        serviceControl = {
+                            if (favoritesReady) FavoritesEntryButton { session.favoritesOpen = true }
+                        },
                         navigationState = session.navigation,
                         onOpenLiturgicalItem = { _, _ -> },
                         onOpenPosition = { id, prayerItems, position ->
@@ -294,6 +383,14 @@ class ShhimoActivity : ComponentActivity() {
                         )
                     }
                 }
+            }
+            if (session.favoritesOpen) {
+                FavoritesDialog(favoriteEntries, ::openFavorite,
+                    { entry -> favoriteOperation { favorites.remove(entry.target) } },
+                    { session.favoritesOpen = false })
+            }
+            if (favoriteFailed) {
+                FavoritesErrorDialog { favoriteFailed = false }
             }
             if (session.searchOpen) {
                 org.syriacplatform.presentation.search.SearchOverlay(
