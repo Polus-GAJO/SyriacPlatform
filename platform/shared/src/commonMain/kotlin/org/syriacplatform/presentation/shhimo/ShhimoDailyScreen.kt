@@ -65,6 +65,7 @@ fun ShhimoDailyScreen(
     onStopPrayer: () -> Unit = {},
     queueControls: @Composable () -> Unit = {},
     onSearch: (() -> Unit)? = null,
+    serviceControl: @Composable () -> Unit = {},
     sharedRepository: org.syriacplatform.content.repository.ApplicationPackageContentRepository? = null,
     onOpenPosition: ((Long, List<Long>, Int) -> Unit)? = null
 ) {
@@ -166,6 +167,7 @@ fun ShhimoDailyScreen(
             )
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (day == null) serviceControl()
                     onSearch?.let { org.syriacplatform.presentation.search.SearchEntryButton(it) }
                     qintoSelector()
                 }
