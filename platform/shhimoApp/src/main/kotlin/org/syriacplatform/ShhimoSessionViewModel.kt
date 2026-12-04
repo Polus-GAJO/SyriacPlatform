@@ -37,6 +37,15 @@ import org.syriacplatform.presentation.shhimo.ShhimoNavigationState
  * ViewModel survives rotation, but is cleared when the Activity finishes.
  */
 class ShhimoSessionViewModel : ViewModel() {
+    private var retainedFavorites: org.syriacplatform.user.contracts.FavoritesService? = null
+    fun favorites(context: Context): org.syriacplatform.user.contracts.FavoritesService =
+        retainedFavorites ?: org.syriacplatform.user.services.DefaultFavoritesService(
+            org.syriacplatform.user.storage.JsonFavoritesStore(
+                org.syriacplatform.user.storage.AndroidFavoritesPersistence(context)
+            )
+        ).also { retainedFavorites = it }
+
+    var favoritesOpen by mutableStateOf(false)
     private var retainedRepository: ApplicationPackageContentRepository? = null
     private var retainedSearch: org.syriacplatform.search.service.RepositorySearchService? = null
     private var retainedSearchController: org.syriacplatform.search.session.SearchSessionController? = null
