@@ -15,6 +15,38 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import org.syriacplatform.presentation.locale.LocalAppLocale
 import org.syriacplatform.user.models.FavoriteEntry
+import org.syriacplatform.presentation.theme.LiturgicalFontFamilies
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.sp
+
+@Composable
+private fun FavoriteLabel(value: String, secondary: Boolean = false) {
+    val syriac = LiturgicalFontFamilies.syriac()
+    val arabic = LiturgicalFontFamilies.arabic()
+    val latin = LiturgicalFontFamilies.latin()
+    val annotated = buildAnnotatedString {
+        val runs = Regex("[\\u0700-\\u074F\\u0860-\\u086F]+|[\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF]+|[^\\u0700-\\u074F\\u0860-\\u086F\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF]+")
+        runs.findAll(value).forEach { run ->
+            val first = run.value.first()
+            val family = when (first) {
+                in '\u0700'..'\u074F', in '\u0860'..'\u086F' -> syriac
+                in '\u0600'..'\u06FF', in '\u0750'..'\u077F', in '\u08A0'..'\u08FF' -> arabic
+                else -> latin
+            }
+            withStyle(SpanStyle(fontFamily = family)) { append(run.value) }
+        }
+    }
+    Text(annotated,
+        style = (if (secondary) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyLarge)
+            .copy(textDirection = TextDirection.Content, fontSize = if (secondary) 16.sp else 24.sp),
+        color = if (secondary) {
+            if (isSystemInDarkTheme()) Color(0xFFAAAAAA) else Color(0xFF777777)
+        } else Color.Unspecified)
+}
+
 
 @Composable
 private fun words(ar: String, en: String, fr: String, de: String): String =
@@ -49,8 +81,8 @@ fun FavoritesDialog(entries: List<FavoriteEntry>, onOpen: (FavoriteEntry) -> Uni
                     items(entries, key = { it.target.toString() }) { entry ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Column(Modifier.weight(1f).clickable { onOpen(entry) }.padding(vertical = 12.dp)) {
-                                Text(entry.displaySnapshot.title)
-                                Text(entry.displaySnapshot.path, style = MaterialTheme.typography.bodySmall, color = if (isSystemInDarkTheme()) Color(0xFFAAAAAA) else Color(0xFF777777))
+                                FavoriteLabel(entry.displaySnapshot.title)
+                                FavoriteLabel(entry.displaySnapshot.path, secondary = true)
                             }
                             TextButton(onClick = { onRemove(entry) }) { Text(words("حذف", "Remove", "Retirer", "Entfernen")) }
                         }
