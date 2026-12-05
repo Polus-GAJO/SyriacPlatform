@@ -1301,9 +1301,10 @@ internal fun HymnDetailsScreen(
                 modifier = Modifier.align(Alignment.CenterStart),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                androidx.compose.material3.TextButton(
-                    onClick = { if (searchContext == null) audioService?.stop(); onBack() }
-                ) { LocalizedControlText(stringResource(Res.string.return_to_prayer)) }
+                org.syriacplatform.presentation.navigation.BackNavigationButton {
+                    if (searchContext == null) audioService?.stop()
+                    onBack()
+                }
                 if (!notationOpen) favoriteControl()
                 if (!notationOpen) onSearch?.let {
                     org.syriacplatform.presentation.search.SearchEntryButton(it)
