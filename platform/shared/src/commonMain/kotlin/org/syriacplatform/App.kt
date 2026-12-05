@@ -630,6 +630,7 @@ fun App(
             }
         }
         if (userMenuOpen) UserServiceMenu(
+            appName = "SyriacPlatform — Occasions",
             onFavorites = {
                 userMenuOpen = false
                 if (favoritesReady) favoritesOpen = true else favoriteFailed = true
