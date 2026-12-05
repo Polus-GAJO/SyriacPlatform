@@ -150,7 +150,15 @@ fun ShhimoDailyScreen(
             Column {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        qintoSelector()
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (day != null) org.syriacplatform.presentation.navigation.BackNavigationButton {
+                                if (prayer != null) {
+                                    onStopPrayer()
+                                    navigationState.selectedSequence = null
+                                } else navigationState.selectedDay = null
+                            }
+                            if (day == null) qintoSelector()
+                        }
                     }
                     if (!compact) {
                         Text(title, style = titleStyle, textAlign = TextAlign.Center,
@@ -159,18 +167,13 @@ fun ShhimoDailyScreen(
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (day == null) serviceControl()
-                            else TextButton(onClick = {
-                                if (prayer != null) {
-                                    onStopPrayer()
-                                    navigationState.selectedSequence = null
-                                } else navigationState.selectedDay = null
-                            }) { LocalizedControlText(stringResource(Res.string.back)) }
                             onSearch?.let { org.syriacplatform.presentation.search.SearchEntryButton(it) }
                         }
                     }
                 }
                 if (compact) Text(title, style = titleStyle, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth())
+                if (day != null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { qintoSelector() }
             }
         }
         if (day == null) settings()
