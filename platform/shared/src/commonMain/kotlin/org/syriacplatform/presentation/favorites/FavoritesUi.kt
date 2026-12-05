@@ -14,7 +14,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -141,23 +146,113 @@ fun UserServiceMenuButton(onClick: () -> Unit) {
 }
 
 @Composable
-fun UserServiceMenu(onFavorites: () -> Unit, onSettings: () -> Unit, onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = MaterialTheme.shapes.large) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+fun UserServiceMenu(onFavorites: () -> Unit, onSettings: () -> Unit, onDismiss: () -> Unit,
+                    appName: String = "SyriacPlatform", appVersion: String? = null) {
+    var page by remember { mutableStateOf("menu") }
+    val uri = LocalUriHandler.current
+    var linkFailed by remember { mutableStateOf(false) }
+    val close = words("إغلاق", "Close", "Fermer", "Schließen")
+    val title = when (page) {
+        "contact" -> words("اتصل بنا", "Contact us", "Contact", "Kontakt")
+        "about" -> words("حول التطبيق", "About", "À propos", "Über die App")
+        else -> words("القائمة", "Menu", "Menu", "Menü")
+    }
+    Dialog(onDismissRequest = { if (page == "menu") onDismiss() else page = "menu" }) {
+        Surface(shape = MaterialTheme.shapes.large,
+            color = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.surface else Color(0xFFF6F0E2),
+            contentColor = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.onSurface else Color(0xFF30291E)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text(words("القائمة", "Menu", "Menu", "Menü"), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    UserActionIcon("close", words("إغلاق", "Close", "Fermer", "Schließen"), onDismiss)
+                    if (page != "menu") org.syriacplatform.presentation.navigation.BackNavigationButton { page = "menu" }
+                    FavoriteLabel(title)
+                    Spacer(Modifier.weight(1f))
+                    UserActionIcon("close", close, onDismiss)
                 }
-                TextButton(onClick = onFavorites, modifier = Modifier.fillMaxWidth()) {
-                    Text("★  " + words("المفضلة", "Favorites", "Favoris", "Favoriten"))
-                }
-                TextButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) {
-                    Text(words("الإعدادات", "Settings", "Paramètres", "Einstellungen"))
+                HorizontalDivider()
+                if (page == "menu") {
+                    ServiceMenuRow("star", words("المفضلة", "Favorites", "Favoris", "Favoriten"), onFavorites)
+                    ServiceMenuRow("settings", words("الإعدادات", "Settings", "Paramètres", "Einstellungen"), onSettings)
+                    ServiceMenuRow("mail", words("اتصل بنا", "Contact us", "Contact", "Kontakt")) { page = "contact" }
+                    ServiceMenuRow("info", words("حول التطبيق", "About", "À propos", "Über die App")) { page = "about" }
+                } else {
+                    Spacer(Modifier.height(12.dp))
+                    if (page == "about") {
+                        FavoriteLabel(appName)
+                        appVersion?.let { Text(it) }
+                        FavoriteLabel(words("منصة للتراث السرياني والنصوص والألحان الليتورجية.",
+                            "A platform for Syriac heritage, liturgical texts and chants.",
+                            "Une plateforme pour le patrimoine syriaque, les textes et chants liturgiques.",
+                            "Eine Plattform für das syrische Erbe, liturgische Texte und Gesänge."), true)
+                    } else {
+                        FavoriteLabel(words("للتواصل والاستفسارات، يرجى زيارة موقعنا واستخدام قسم الاتصال.",
+                            "For questions and feedback, visit the contact section of our website.",
+                            "Pour vos questions et remarques, consultez la rubrique Contact de notre site.",
+                            "Für Fragen und Rückmeldungen besuchen Sie den Kontaktbereich unserer Website."), true)
+                    }
+                    TextButton(onClick = {
+                        try { uri.openUri("https://polusgajo.com") } catch (_: Exception) { linkFailed = true }
+                    }) { Text("polusgajo.com") }
+                    if (linkFailed) FavoriteLabel(words("تعذر فتح الموقع", "Unable to open website", "Impossible d’ouvrir le site", "Website konnte nicht geöffnet werden"), true)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ServiceMenuRow(kind: String, label: String, onClick: () -> Unit) {
+    val color = if (kind == "star") Color(0xFFB88B2D) else LocalContentColor.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(vertical = 8.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Canvas(Modifier.size(24.dp)) {
+            val u = size.width / 24f
+            fun line(x1: Float,y1: Float,x2: Float,y2: Float) =
+                drawLine(color,Offset(x1*u,y1*u),Offset(x2*u,y2*u),1.8f*u,StrokeCap.Round)
+            when(kind) {
+                "star" -> {
+                    val path = androidx.compose.ui.graphics.Path()
+                    repeat(10) { i ->
+                        val angle = -kotlin.math.PI / 2 + i * kotlin.math.PI / 5
+                        val radius = if (i % 2 == 0) 10f else 4.5f
+                        val x = (12f + radius * kotlin.math.cos(angle).toFloat()) * u
+                        val y = (12f + radius * kotlin.math.sin(angle).toFloat()) * u
+                        if (i == 0) path.moveTo(x,y) else path.lineTo(x,y)
+                    }
+                    path.close(); drawPath(path,color)
+                }
+                "settings" -> {
+                    drawCircle(color,7f*u,style=Stroke(2f*u))
+                    drawCircle(color,2.5f*u,style=Stroke(1.8f*u))
+                    repeat(8) { i ->
+                        val a = i*kotlin.math.PI/4
+                        val x = kotlin.math.cos(a).toFloat()
+                        val y = kotlin.math.sin(a).toFloat()
+                        line(12+7*x,12+7*y,12+10*x,12+10*y)
+                    }
+                }
+                "mail" -> {
+                    drawRect(color,Offset(3f*u,5f*u),Size(18f*u,14f*u),style=Stroke(1.8f*u))
+                    line(3f,5f,12f,12f);line(12f,12f,21f,5f)
+                }
+                else -> {
+                    drawCircle(color,10f*u,style=Stroke(1.8f*u))
+                    drawCircle(color,1f*u,Offset(12f*u,7f*u))
+                    line(12f,11f,12f,17f)
+                }
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Box(Modifier.weight(1f)) { FavoriteLabel(label, true) }
+        Canvas(Modifier.size(18.dp)) {
+            val u = size.width / 18f
+            val tip = if (rtl) 6f else 12f
+            val tail = if (rtl) 12f else 6f
+            drawLine(color,Offset(tail*u,3*u),Offset(tip*u,9*u),1.5f*u,StrokeCap.Round)
+            drawLine(color,Offset(tip*u,9*u),Offset(tail*u,15*u),1.5f*u,StrokeCap.Round)
+        }
+    }
+    HorizontalDivider()
 }
 
 @Composable
