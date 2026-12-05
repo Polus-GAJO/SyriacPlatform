@@ -31,7 +31,7 @@ class FavoriteNavigationResolver(
         val group = when (val target = entry.target) {
             is FavoriteTarget.OccasionPrayer -> index.occasionsById[OccasionId(target.occasionId)]?.name
             is FavoriteTarget.BookPrayer -> dailyNavigation?.days?.firstOrNull { it.dayId == target.dayId }?.let {
-                it.dayName ?: org.syriacplatform.presentation.shhimo.dayLabel(it.dayId)
+                it.dayName ?: entry.displaySnapshot.path.substringBefore(" - ")
             }
         }
         val prayer = index.prayerSequencesById[resolved.sequenceId]?.prayerId?.let { index.prayersById[it]?.name }
@@ -61,7 +61,7 @@ class FavoriteNavigationResolver(
             entry to rank
         }
         return ranked.sortedWith(compareBy({ it.second?.group ?: Int.MAX_VALUE },
-            { it.second?.prayer ?: Int.MAX_VALUE }, { it.second?.item ?: Int.MAX_VALUE })).map { it.first }
+            { it.second?.prayer ?: Int.MAX_VALUE }, { it.second?.item ?: Int.MAX_VALUE })).map { refreshed(it.first) }
     }
 
     fun resolve(target: FavoriteTarget): FavoriteNavigationTarget? {
