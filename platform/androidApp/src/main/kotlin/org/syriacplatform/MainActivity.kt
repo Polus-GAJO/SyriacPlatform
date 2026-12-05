@@ -31,6 +31,10 @@ import org.syriacplatform.user.storage.AndroidUserPreferencesStore
 
 class RetainedPlatformModel : ViewModel() {
     private var retained: PlatformContext? = null
+    var favorites: org.syriacplatform.user.contracts.FavoritesService? = null
+        private set
+    var favoriteContent: org.syriacplatform.content.runtime.RuntimeContentSource? = null
+        private set
     var searchController: SearchSessionController? = null
         private set
 
@@ -41,6 +45,10 @@ class RetainedPlatformModel : ViewModel() {
             audioPlayerBackend = backend,
             userPreferencesStore = AndroidUserPreferencesStore(activity.applicationContext)
         )
+        favorites = org.syriacplatform.user.services.DefaultFavoritesService(
+            org.syriacplatform.user.storage.JsonFavoritesStore(
+                org.syriacplatform.user.storage.AndroidFavoritesPersistence(activity.applicationContext)))
+        favoriteContent = dependencies.contentRepository as? org.syriacplatform.content.runtime.RuntimeContentSource
         return PlatformBootstrap.create(dependencies).also {
             retained = it
             searchController = it.search?.let { service -> SearchSessionController(service, viewModelScope) }
@@ -80,6 +88,8 @@ class MainActivity : ComponentActivity() {
                 App(
                     platform = platform,
                     retainedSearchController = model.searchController,
+                    favorites = model.favorites,
+                    favoriteContent = model.favoriteContent,
                     initialSession = sessionSnapshot,
                     landscapeFontScale = if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) LandscapeFontScale else 1f,
                     onSessionChanged = { updated -> sessionSnapshot = updated }
