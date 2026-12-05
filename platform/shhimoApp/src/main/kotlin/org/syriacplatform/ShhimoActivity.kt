@@ -385,6 +385,7 @@ class ShhimoActivity : ComponentActivity() {
             }
             if (userMenuOpen) {
                 UserServiceMenu(
+                    appName = "Shḥīmē",
                     onFavorites = {
                         userMenuOpen = false
                         if (favoritesReady) session.favoritesOpen = true else favoriteFailed = true
