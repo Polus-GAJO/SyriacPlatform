@@ -1,5 +1,12 @@
 package org.syriacplatform
 
+import org.syriacplatform.user.models.*
+import org.syriacplatform.user.navigation.FavoriteNavigationResolver
+import org.syriacplatform.presentation.favorites.*
+import org.syriacplatform.content.models.LiturgicalItemTarget
+import org.syriacplatform.content.runtime.RuntimeContentSource
+import org.syriacplatform.user.contracts.FavoritesService
+
 import org.syriacplatform.presentation.theme.LocalizedControlText
 import org.syriacplatform.presentation.search.SearchEntryButton
 import org.syriacplatform.presentation.search.SearchOverlay
@@ -179,7 +186,10 @@ fun App(
     initialSession: AppSessionState = AppSessionState(),
     onSessionChanged: (AppSessionState) -> Unit = {},
     landscapeFontScale: Float = 1f,
-    retainedSearchController: SearchSessionController? = null
+    retainedSearchController: SearchSessionController? = null,
+    favorites: FavoritesService? = null,
+    favoriteContent: RuntimeContentSource? = null,
+    favoriteClock: () -> Long = { 0L }
 ) {
     val navigationState by
     platform.navigation.state.collectAsState()
@@ -242,6 +252,65 @@ fun App(
             >()
         }
 
+    var userMenuOpen by rememberSaveable { mutableStateOf(false) }
+    var userSettingsOpen by rememberSaveable { mutableStateOf(false) }
+    var favoritesOpen by rememberSaveable { mutableStateOf(false) }
+    var favoritesReady by remember { mutableStateOf(false) }
+    var favoriteFailed by remember { mutableStateOf(false) }
+    var favoriteBusy by remember { mutableStateOf(false) }
+    val favoriteEntries = favorites?.entries?.collectAsState()?.value.orEmpty()
+    var favoriteIndex by remember(favoriteContent) { mutableStateOf<org.syriacplatform.content.runtime.RuntimeContentIndex?>(null) }
+    LaunchedEffect(favorites, favoriteContent) {
+        if (favorites != null && favoriteContent != null) {
+            try {
+                favorites.initialize()
+                favoriteIndex = (favoriteContent.loadRuntimeStore() as? Result.Success)?.data?.index
+                    ?: error("Content unavailable")
+                favoritesReady = true
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { favoriteFailed = true }
+        }
+    }
+    fun favoriteOperation(block: suspend () -> Unit) {
+        if (favoriteBusy) return
+        favoriteBusy = true
+        preferencesScope.launch {
+            try { block() }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { favoriteFailed = true }
+            finally { favoriteBusy = false }
+        }
+    }
+    fun currentFavorite(id: LiturgicalItemId): FavoriteTarget.OccasionPrayer? {
+        val occasion = selectedOccasionId ?: return null
+        val sequence = favoriteIndex?.prayerSequencesById?.get(selectedPrayerSequenceId) ?: return null
+        val target = FavoriteTarget.OccasionPrayer(occasion.value, sequence.prayerId.value, id.value)
+        val resolved = FavoriteNavigationResolver(requireNotNull(favoriteIndex)).resolve(target) ?: return null
+        return target.takeIf { resolved.sequenceId == sequence.id }
+    }
+    fun toggleFavorite(target: FavoriteTarget.OccasionPrayer) = favoriteOperation {
+        val service = requireNotNull(favorites)
+        if (service.entries.value.any { it.target == target }) service.remove(target)
+        else {
+            val index = requireNotNull(favoriteIndex)
+            val item = index.liturgicalItemsById.getValue(LiturgicalItemId(target.liturgicalItemId))
+            val textId = when (val value = item.target) {
+                is LiturgicalItemTarget.Text -> value.textId
+                is LiturgicalItemTarget.Qolo -> value.verses.firstOrNull()?.textId
+                is LiturgicalItemTarget.NonMelodicText -> value.verses.firstOrNull()?.textId
+                is LiturgicalItemTarget.UnresolvedQolo -> value.verses.firstOrNull()?.textId
+            }
+            val qoloName = (item.target as? LiturgicalItemTarget.Qolo)?.let { index.qolosById[it.qoloId]?.name }
+            val title = qoloName?.takeIf { it.isNotBlank() }
+                ?: textId?.let { index.textsById[it]?.syriac }?.take(120)
+                ?: item.locationTitle ?: target.liturgicalItemId.toString()
+            val path = listOfNotNull(index.occasionsById[OccasionId(target.occasionId)]?.name,
+                index.prayersById[org.syriacplatform.common.types.PrayerId(target.prayerId)]?.name,
+                item.locationTitle).joinToString(" - ")
+            service.add(FavoriteEntry(target, favoriteClock(), FavoriteDisplaySnapshot(title, path)))
+        }
+    }
+
     fun publishSession(destination: AppDestination) {
         onSessionChanged(
             AppSessionState(
@@ -273,8 +342,7 @@ fun App(
                 HomeScreen(
                     platform = platform,
                     onSearch = openSearch,
-                    onOpenFontSize = { fontSizeDialogOpen = true },
-                    onOpenLanguage = { languageDialogOpen = true },
+                    onOpenUserMenu = { userMenuOpen = true },
 
                     onOpenOccasion = { occasionId ->
                         selectedOccasionId =
@@ -325,6 +393,11 @@ fun App(
                             override val performanceTextPlayback = platform.performanceTextPlayback
                         },
                         audioService = platform.audio,
+                        favoriteControl = {
+                            if (favoritesReady) currentFavorite(liturgicalItemId)?.let { target ->
+                                FavoriteStar(favoriteEntries.any { it.target == target }) { toggleFavorite(target) }
+                            }
+                        },
                         onSearch = openSearch,
                         searchContext = searchAnchorContext?.takeIf { it.itemId == liturgicalItemId },
                         searchQuery = searchReadingQuery,
@@ -556,6 +629,45 @@ fun App(
                 }
             }
         }
+        if (userMenuOpen) UserServiceMenu(
+            onFavorites = {
+                userMenuOpen = false
+                if (favoritesReady) favoritesOpen = true else favoriteFailed = true
+            },
+            onSettings = { userMenuOpen = false; userSettingsOpen = true },
+            onDismiss = { userMenuOpen = false }
+        )
+        if (userSettingsOpen) UserSettingsDialog(onDismiss = { userSettingsOpen = false }) {
+            org.syriacplatform.presentation.shhimo.ShhimoReadingSettings(userPreferences) { updated ->
+                preferencesScope.launch { platform.preferences.update(updated) }
+            }
+        }
+        if (favoritesOpen) FavoritesDialog(favoriteEntries, onOpen = { entry ->
+            favoriteOperation {
+                val target = entry.target as? FavoriteTarget.OccasionPrayer ?: error("Wrong favorite type")
+                val resolved = requireNotNull(FavoriteNavigationResolver(requireNotNull(favoriteIndex)).resolve(target))
+                val loaded = platform.content.loadLiturgicalItem(resolved.itemId)
+                require(loaded is Result.Success)
+                platform.audio?.stop()
+                selectedOccasionId = OccasionId(target.occasionId)
+                selectedPrayerSequenceId = resolved.sequenceId
+                selectedLiturgicalItemId = resolved.itemId
+                selectedItemPosition = resolved.itemPosition
+                selectedQoloId = null
+                melodySession = null
+                notationOpenSession = false
+                notationPageSession = 0
+                searchAnchorContext = null
+                searchReadingQuery = null
+                searchReadingField = null
+                searchTranslationTag = null
+                favoritesOpen = false
+                publishSession(AppDestination.HYMN_DETAILS)
+                platform.navigation.navigateTo(AppDestination.HYMN_DETAILS)
+            }
+        }, onRemove = { entry -> favoriteOperation { requireNotNull(favorites).remove(entry.target) } },
+            onDismiss = { favoritesOpen = false })
+        if (favoriteFailed) FavoritesErrorDialog { favoriteFailed = false }
         if (searchOpen && searchController != null) {
             var selectedResult by remember { mutableStateOf<org.syriacplatform.search.presentation.SearchResultPresentation?>(null) }
             fun openResult(result: org.syriacplatform.search.presentation.SearchResultPresentation, path: org.syriacplatform.search.navigation.SearchOccasionPath) {
@@ -670,8 +782,7 @@ fun App(
 private fun HomeScreen(
     platform: PlatformContext,
     onSearch: (() -> Unit)?,
-    onOpenFontSize: () -> Unit,
-    onOpenLanguage: () -> Unit,
+    onOpenUserMenu: () -> Unit,
     onOpenOccasion: (OccasionId) -> Unit
 ) {
     val occasionsResult by
@@ -701,12 +812,7 @@ private fun HomeScreen(
             textAlign = TextAlign.Center
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = onOpenFontSize) {
-                LocalizedControlText(stringResource(Res.string.settings_font_size))
-            }
-            TextButton(onClick = onOpenLanguage) {
-                LocalizedControlText(stringResource(Res.string.settings_interface_language))
-            }
+            UserServiceMenuButton(onOpenUserMenu)
             onSearch?.let { SearchEntryButton(it) }
         }
         HorizontalDivider(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
