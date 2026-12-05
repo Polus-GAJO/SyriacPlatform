@@ -98,10 +98,12 @@ class ShhimoActivity : ComponentActivity() {
             var userSettingsOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
             val favoriteEntries by favorites.entries.collectAsState()
             var daily by remember { mutableStateOf<org.syriacplatform.packageformat.loading.ShhimoDailyNavigation?>(null) }
+            var favoriteIndex by remember { mutableStateOf<org.syriacplatform.content.runtime.RuntimeContentIndex?>(null) }
             LaunchedEffect(favorites) {
                 try {
                     favorites.initialize()
                     daily = session.dailyNavigation(source)
+                    favoriteIndex = (repository.loadRuntimeStore() as? org.syriacplatform.common.result.Result.Success)?.data?.index ?: error("Content unavailable")
                     favoritesReady = true
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (e: Exception) { favoriteFailed = true }
@@ -399,7 +401,7 @@ class ShhimoActivity : ComponentActivity() {
                 }
             }
             if (session.favoritesOpen) {
-                FavoritesDialog(favoriteEntries, ::openFavorite,
+                FavoritesDialog(favoriteIndex?.let { FavoriteNavigationResolver(it, daily).ordered(favoriteEntries) } ?: favoriteEntries, ::openFavorite,
                     { entry -> favoriteOperation { favorites.remove(entry.target) } },
                     { session.favoritesOpen = false })
             }
