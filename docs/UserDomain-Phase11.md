@@ -33,3 +33,18 @@ Before model freeze verify actual package navigation for multi-day occasions, st
 
 ### Author identity confirmation — 2026-12-05
 The database author confirms ExistsIn.ID remains unchanged during text corrections, occurrence reordering and melody changes. Deleted identifiers cannot be reused for new occurrences. Historical bulk deletion/recreation was rare and is no longer considered part of the current editorial workflow because content is substantially stable. Treat source identity lifecycle as confirmed by the author, not independently audited against the live database. No new UUID or Access schema change required for current favorites design. Retain missing-target handling for actual deletions/exclusions; never infer replacement identity. Remaining verification: actual multi-day Occasion navigation, package namespace and old/new package compatibility fixtures. No runtime changes.
+
+
+## 2026-12-05 — Implementation and practical acceptance checkpoint
+
+Implementation branch: feature/search-domain. Implementation/test checkpoint: d4798d6.
+
+- Shared contextual FavoriteTarget, FavoriteEntry, FavoritesService, JSON store and Android AtomicFile persistence implemented. Existing preferences storage retained. Separate app sandboxes.
+- Occasions identity: occasionId/prayerId/ExistsIn.ID; Shhimo identity: bookId/dayId/prayerId/ExistsIn.ID. Current sequence and item position resolved from validated content; no qinto in identity.
+- Initial filtered user-domain host builds reported successful by author, including navigation fixture tests (d48d9b1). Android practical acceptance reported for both applications: star toggle, persistence, opening saved context, deletion, settings and navigation. Shhimo qinto independence accepted in practical testing. No independent device logs or instrumented atomic-write test supplied.
+- Shared service menu: Favorites, Settings, Contact, About. Contact opens https://polusgajo.com; About uses provisional app names and descriptions. Final version, rights/privacy and publication metadata deferred to production readiness. No accounts, payments or cloud sync.
+- UI convention approved: recognizable action icons with localized accessibility descriptions; back arrow follows layout direction; Serto Jerusalem for Syriac, existing Arabic/Latin font families; warm ivory #F6F0E2, gold #B88B2D, gray paths; dark theme supported. User accepted practical UI refinements including Shhimo header distribution and back controls.
+- Favorites displayed in current liturgical order (occasion/day, prayer, item position), not insertion order. Unresolved entries retained at end. Current labels projected from runtime content at display time, original stored snapshot retained as fallback; missing day name falls back to saved path prefix. No automatic snapshot rewrite.
+- Latest label refresh and ordering regression test committed, awaiting local execution. Real package replacement regression, Android persistence instrumentation, iOS, process-death and multi-day Occasion identity coverage remain unverified. Inline prayer-only text favorites are not exposed in current UI. Existing preferences architecture consolidation deferred.
+- Phase 11 implementation substantially complete for current Android scope; final acceptance pending full host regression and both debug builds. No beta version bump, merge, tag or production release performed.
+
