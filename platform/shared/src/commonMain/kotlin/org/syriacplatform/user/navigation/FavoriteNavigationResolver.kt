@@ -15,6 +15,31 @@ class FavoriteNavigationResolver(
     private val index: RuntimeContentIndex,
     private val dailyNavigation: ShhimoDailyNavigation? = null
 ) {
+    fun ordered(entries: List<org.syriacplatform.user.models.FavoriteEntry>): List<org.syriacplatform.user.models.FavoriteEntry> {
+        data class Rank(val group: Int, val prayer: Int, val item: Int)
+        val occasionOrder = index.occasionsById.keys.withIndex().associate { it.value to it.index }
+        val ranked = entries.map { entry ->
+            val resolved = resolve(entry.target)
+            val rank = if (resolved == null) null else when (val target = entry.target) {
+                is FavoriteTarget.OccasionPrayer -> {
+                    val id = OccasionId(target.occasionId)
+                    val group = occasionOrder[id]
+                    val prayer = index.occasionsById[id]?.prayerSequenceIds?.indexOf(resolved.sequenceId)
+                    if (group != null && prayer != null && prayer >= 0) Rank(group, prayer, resolved.itemPosition) else null
+                }
+                is FavoriteTarget.BookPrayer -> {
+                    val days = dailyNavigation?.days.orEmpty()
+                    val group = days.indexOfFirst { it.dayId == target.dayId }
+                    val prayer = days.getOrNull(group)?.prayers?.indexOfFirst { it.sequenceId == resolved.sequenceId.value }
+                    if (group >= 0 && prayer != null && prayer >= 0) Rank(group, prayer, resolved.itemPosition) else null
+                }
+            }
+            entry to rank
+        }
+        return ranked.sortedWith(compareBy({ it.second?.group ?: Int.MAX_VALUE },
+            { it.second?.prayer ?: Int.MAX_VALUE }, { it.second?.item ?: Int.MAX_VALUE })).map { it.first }
+    }
+
     fun resolve(target: FavoriteTarget): FavoriteNavigationTarget? {
         val itemId = LiturgicalItemId(target.liturgicalItemId)
         if (itemId !in index.liturgicalItemsById) return null
