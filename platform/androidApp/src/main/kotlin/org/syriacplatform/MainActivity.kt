@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
                     retainedSearchController = model.searchController,
                     favorites = model.favorites,
                     favoriteContent = model.favoriteContent,
+                    favoriteClock = { System.currentTimeMillis() },
                     initialSession = sessionSnapshot,
                     landscapeFontScale = if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) LandscapeFontScale else 1f,
                     onSessionChanged = { updated -> sessionSnapshot = updated }
