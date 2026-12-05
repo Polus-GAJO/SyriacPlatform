@@ -48,3 +48,11 @@ Implementation branch: feature/search-domain. Implementation/test checkpoint: d4
 - Latest label refresh and ordering regression test committed, awaiting local execution. Real package replacement regression, Android persistence instrumentation, iOS, process-death and multi-day Occasion identity coverage remain unverified. Inline prayer-only text favorites are not exposed in current UI. Existing preferences architecture consolidation deferred.
 - Phase 11 implementation substantially complete for current Android scope; final acceptance pending full host regression and both debug builds. No beta version bump, merge, tag or production release performed.
 
+
+## Phase 11 Android acceptance — 2026-12-05
+
+Code checkpoint d4798d6; pre-acceptance documentation checkpoint a646106; branch feature/search-domain. Author reported successful full shared Android host regression and both debug builds: `./gradlew.bat :shared:testAndroidHostTest :androidApp:assembleDebug :shhimoApp:assembleDebug`, BUILD SUCCESSFUL in 32s, 109 tasks (20 executed, 10 from cache, 79 up-to-date). Existing Kotlin/Compose/Android deprecation and redundancy warnings remain non-blocking. Individual XML test reports and a post-refresh device run were not supplied. Earlier practical acceptance of favorites and service menu in both apps was reported by the author.
+
+Phase 11 accepted for current Android functional scope: contextual favorites with stable authored identities, versioned local JSON and atomic Android persistence adapter, current liturgical ordering and display labels, shared service menu and localized direction-aware controls. Existing preferences retained; no qinto in favorite identity. Missing/ambiguous targets retained without silent remapping. See UserDomain-Phase11.md for design and limitations.
+
+Deferred verification: actual package replacement and multi-day Occasion coverage, Android persistence instrumentation, iOS, process-death, and inline prayer-only favorites. Final About/version/rights/privacy metadata and backup policy belong to production readiness. No release, beta increment, tag or merge. Next: Phase 12A content audit, package sizes and release/update compatibility, then Phase 13 iOS foundation, then Phase 12B production policies and distribution.
