@@ -15,6 +15,30 @@ class FavoriteNavigationResolver(
     private val index: RuntimeContentIndex,
     private val dailyNavigation: ShhimoDailyNavigation? = null
 ) {
+    fun refreshed(entry: org.syriacplatform.user.models.FavoriteEntry): org.syriacplatform.user.models.FavoriteEntry {
+        val resolved = resolve(entry.target) ?: return entry
+        val item = index.liturgicalItemsById[resolved.itemId] ?: return entry
+        val textId = when (val target = item.target) {
+            is org.syriacplatform.content.models.LiturgicalItemTarget.Text -> target.textId
+            is org.syriacplatform.content.models.LiturgicalItemTarget.Qolo -> target.verses.firstOrNull()?.textId
+            is org.syriacplatform.content.models.LiturgicalItemTarget.NonMelodicText -> target.verses.firstOrNull()?.textId
+            is org.syriacplatform.content.models.LiturgicalItemTarget.UnresolvedQolo -> target.verses.firstOrNull()?.textId
+        }
+        val qolo = (item.target as? org.syriacplatform.content.models.LiturgicalItemTarget.Qolo)?.let { index.qolosById[it.qoloId]?.name }
+        val title = qolo?.takeIf { it.isNotBlank() }
+            ?: textId?.let { index.textsById[it]?.syriac }?.take(120)
+            ?: item.locationTitle ?: entry.displaySnapshot.title
+        val group = when (val target = entry.target) {
+            is FavoriteTarget.OccasionPrayer -> index.occasionsById[OccasionId(target.occasionId)]?.name
+            is FavoriteTarget.BookPrayer -> dailyNavigation?.days?.firstOrNull { it.dayId == target.dayId }?.let {
+                it.dayName ?: org.syriacplatform.presentation.shhimo.dayLabel(it.dayId)
+            }
+        }
+        val prayer = index.prayerSequencesById[resolved.sequenceId]?.prayerId?.let { index.prayersById[it]?.name }
+        val path = listOfNotNull(group, prayer, item.locationTitle).joinToString(" - ").ifBlank { entry.displaySnapshot.path }
+        return entry.copy(displaySnapshot = org.syriacplatform.user.models.FavoriteDisplaySnapshot(title, path))
+    }
+
     fun ordered(entries: List<org.syriacplatform.user.models.FavoriteEntry>): List<org.syriacplatform.user.models.FavoriteEntry> {
         data class Rank(val group: Int, val prayer: Int, val item: Int)
         val occasionOrder = index.occasionsById.keys.withIndex().associate { it.value to it.index }
