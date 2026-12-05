@@ -53,6 +53,20 @@ class FavoriteNavigationResolverTest {
         assertNull(resolver.resolve(target.copy(prayerId = 4)))
     }
 
+    @Test fun favoritesFollowCurrentOrderAndKeepMissingEntries() {
+        fun entry(id: Long) = org.syriacplatform.user.models.FavoriteEntry(
+            FavoriteTarget.OccasionPrayer(1, 3, id), id,
+            org.syriacplatform.user.models.FavoriteDisplaySnapshot("saved title", "saved path"))
+        val entries = listOf(entry(99), entry(10), entry(11))
+        val resolver = FavoriteNavigationResolver(index(1, listOf(other, item)))
+        val ordered = resolver.ordered(entries)
+        assertEquals(listOf(11L, 10L, 99L), ordered.map { it.target.liturgicalItemId })
+        assertEquals(entries.first(), ordered.last())
+        assertEquals("A", ordered.first().displaySnapshot.path)
+        assertEquals(listOf(10L, 11L, 99L),
+            FavoriteNavigationResolver(index(1, listOf(item, other))).ordered(entries).map { it.target.liturgicalItemId })
+    }
+
     @Test fun ambiguousRepeatedReferenceDoesNotResolve() {
         val resolver = FavoriteNavigationResolver(index(1, listOf(item, item)))
         assertNull(resolver.resolve(FavoriteTarget.OccasionPrayer(1, 3, 10)))
