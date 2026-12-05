@@ -18,11 +18,11 @@ import org.syriacplatform.resources.Res
 import org.syriacplatform.resources.back
 
 @Composable
-fun BackNavigationButton(onClick: () -> Unit) {
+fun BackNavigationButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val color = MaterialTheme.colorScheme.onSurface
     val description = stringResource(Res.string.back)
-    IconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = description }) {
+    IconButton(onClick = onClick, modifier = modifier.semantics { contentDescription = description }) {
         Canvas(Modifier.size(24.dp)) {
             val u = size.width / 24f
             fun point(x: Float, y: Float) = Offset((if (rtl) 24f - x else x) * u, y * u)
