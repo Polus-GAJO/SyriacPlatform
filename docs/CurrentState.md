@@ -1,6 +1,6 @@
 # SyriacPlatform --- Current State
 
-> **Latest checkpoint: 2026-12-03.** See the final section for the current branch, code checkpoint and restart priorities. Earlier header metadata is historical.
+> **Latest checkpoint: 2026-12-05.** See the final section for the current branch, code checkpoint and restart priorities. Earlier header metadata is historical.
 
 > **2026-11-19 supplemental checkpoint:** Interface localization (Arabic, English, French, German), Android RTL/LTR navigation, playback controls, dropdown anchoring, and regression guidance are documented in [InterfaceLocalizationAndDirection.md](InterfaceLocalizationAndDirection.md). This supplemental record does not retroactively change the historical baseline or branch metadata below.
 
@@ -4152,3 +4152,11 @@ Remaining verification: rebuild both Android apps and smoke-test latest weekly m
 
 
 **Final Android acceptance — 2026-12-03:** Following the final weekly melody relationship correction and documentation checkpoint `143829a`, the user confirmed that current practical use works without observed errors. Phase 10 is accepted as complete for the current Android scope at code checkpoint `50e1061`. Quantitative device profiling, iOS validation and previously documented secondary limitations remain deferred; no merge into the earlier stable branch is claimed. Review the roadmap before starting the next phase.
+
+## Phase 11 Android acceptance — 2026-12-05
+
+Code checkpoint d4798d6; pre-acceptance documentation checkpoint a646106; branch feature/search-domain. Author reported successful full shared Android host regression and both debug builds: `./gradlew.bat :shared:testAndroidHostTest :androidApp:assembleDebug :shhimoApp:assembleDebug`, BUILD SUCCESSFUL in 32s, 109 tasks (20 executed, 10 from cache, 79 up-to-date). Existing Kotlin/Compose/Android deprecation and redundancy warnings remain non-blocking. Individual XML test reports and a post-refresh device run were not supplied. Earlier practical acceptance of favorites and service menu in both apps was reported by the author.
+
+Phase 11 accepted for current Android functional scope: contextual favorites with stable authored identities, versioned local JSON and atomic Android persistence adapter, current liturgical ordering and display labels, shared service menu and localized direction-aware controls. Existing preferences retained; no qinto in favorite identity. Missing/ambiguous targets retained without silent remapping. See UserDomain-Phase11.md for design and limitations.
+
+Deferred verification: actual package replacement and multi-day Occasion coverage, Android persistence instrumentation, iOS, process-death, and inline prayer-only favorites. Final About/version/rights/privacy metadata and backup policy belong to production readiness. No release, beta increment, tag or merge. Next: Phase 12A content audit, package sizes and release/update compatibility, then Phase 13 iOS foundation, then Phase 12B production policies and distribution.
