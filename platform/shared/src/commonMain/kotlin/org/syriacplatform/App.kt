@@ -642,7 +642,7 @@ fun App(
                 preferencesScope.launch { platform.preferences.update(updated) }
             }
         }
-        if (favoritesOpen) FavoritesDialog(favoriteEntries, onOpen = { entry ->
+        if (favoritesOpen) FavoritesDialog(favoriteIndex?.let { FavoriteNavigationResolver(it).ordered(favoriteEntries) } ?: favoriteEntries, onOpen = { entry ->
             favoriteOperation {
                 val target = entry.target as? FavoriteTarget.OccasionPrayer ?: error("Wrong favorite type")
                 val resolved = requireNotNull(FavoriteNavigationResolver(requireNotNull(favoriteIndex)).resolve(target))
@@ -910,9 +910,9 @@ private fun LiturgicalBackNavigation(onClick: () -> Unit, title: String? = null,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = if (onSearch != null) 64.dp else 0.dp).align(Alignment.Center)
             )
         }
-        TextButton(onClick = onClick, modifier = Modifier.align(Alignment.CenterStart)) {
-            LocalizedControlText(stringResource(Res.string.back))
-        }
+        org.syriacplatform.presentation.navigation.BackNavigationButton(
+            modifier = Modifier.align(Alignment.CenterStart), onClick = onClick
+        )
         onSearch?.let { SearchEntryButton(it, Modifier.align(Alignment.CenterEnd)) }
     }
     HorizontalDivider(
@@ -1408,13 +1408,9 @@ private fun MissingPrayerSelectionScreen(
                 TextAlign.Center
         )
 
-        Button(
-            onClick = onBack,
-            modifier =
-                Modifier.padding(top = 8.dp)
-        ) {
-            LocalizedControlText(stringResource(Res.string.back))
-        }
+        org.syriacplatform.presentation.navigation.BackNavigationButton(
+            modifier = Modifier.padding(top = 8.dp), onClick = onBack
+        )
     }
 }
 
@@ -1646,15 +1642,9 @@ private fun QoloDetailsScreen(
             }
         }
 
-        Button(
-            onClick = onBack,
-            modifier =
-                Modifier.padding(
-                    top = 24.dp
-                )
-        ) {
-            LocalizedControlText(stringResource(Res.string.back))
-        }
+        org.syriacplatform.presentation.navigation.BackNavigationButton(
+            modifier = Modifier.padding(top = 24.dp), onClick = onBack
+        )
     }
 }
 
@@ -1681,15 +1671,9 @@ private fun MissingOccasionSelectionScreen(
                 TextAlign.Center
         )
 
-        Button(
-            onClick = onBack,
-            modifier =
-                Modifier.padding(
-                    top = 24.dp
-                )
-        ) {
-            LocalizedControlText(stringResource(Res.string.back))
-        }
+        org.syriacplatform.presentation.navigation.BackNavigationButton(
+            modifier = Modifier.padding(top = 24.dp), onClick = onBack
+        )
     }
 }
 
@@ -1716,15 +1700,9 @@ private fun MissingQoloSelectionScreen(
                 TextAlign.Center
         )
 
-        Button(
-            onClick = onBack,
-            modifier =
-                Modifier.padding(
-                    top = 24.dp
-                )
-        ) {
-            LocalizedControlText(stringResource(Res.string.back))
-        }
+        org.syriacplatform.presentation.navigation.BackNavigationButton(
+            modifier = Modifier.padding(top = 24.dp), onClick = onBack
+        )
     }
 }
 
@@ -1885,15 +1863,9 @@ private fun MissingHymnSelectionScreen(
                 TextAlign.Center
         )
 
-        Button(
-            onClick = onBack,
-            modifier =
-                Modifier.padding(
-                    top = 24.dp
-                )
-        ) {
-            LocalizedControlText(stringResource(Res.string.back))
-        }
+        org.syriacplatform.presentation.navigation.BackNavigationButton(
+            modifier = Modifier.padding(top = 24.dp), onClick = onBack
+        )
     }
 }
 
