@@ -1,6 +1,5 @@
 package org.syriacplatform.buildtools.packagebuilder
 
-import java.nio.file.Files
 import java.nio.file.Path
 import org.syriacplatform.buildtools.preview.DevelopmentPreviewSlice
 import org.syriacplatform.buildtools.schema.SchemaV1CanonicalMapper
@@ -111,34 +110,13 @@ class OccasionPackageBuilder(
                 .toAbsolutePath()
                 .normalize()
 
-        require(
-            normalizedSourceDirectory !=
-                    normalizedOutputDirectory
-        ) {
-            "Source and output directories must be different."
+        require(normalizedMediaSourceDirectory == null || normalizedMediaLibraryRoot != null) {
+            "A mediaLibraryRoot is required for a media-aware build."
         }
-
-        if (normalizedMediaSourceDirectory != null) {
-            require(
-                normalizedMediaLibraryRoot != null
-            ) {
-                "A mediaLibraryRoot is required for a media-aware build."
-            }
-
-            require(
-                normalizedMediaSourceDirectory !=
-                        normalizedOutputDirectory
-            ) {
-                "Media source and output directories must be different."
-            }
-
-            require(
-                normalizedMediaLibraryRoot !=
-                        normalizedOutputDirectory
-            ) {
-                "Media library root and output directory must be different."
-            }
-        }
+        val protectedDirectories = listOfNotNull(
+            normalizedSourceDirectory, normalizedMediaSourceDirectory, normalizedMediaLibraryRoot
+        )
+        OccasionOutputSafety.validate(normalizedOutputDirectory, protectedDirectories)
 
         val source =
             loader.load(
@@ -233,20 +211,7 @@ class OccasionPackageBuilder(
              notes = packageNotes
             )
 
-        if (
-            Files.exists(
-                normalizedOutputDirectory
-            )
-        ) {
-            check(
-                normalizedOutputDirectory
-                    .toFile()
-                    .deleteRecursively()
-            ) {
-                "Could not clear package output directory: " +
-                        normalizedOutputDirectory
-            }
-        }
+        OccasionOutputSafety.clear(normalizedOutputDirectory, protectedDirectories)
 
         writer.write(
             packageData = packageData,
