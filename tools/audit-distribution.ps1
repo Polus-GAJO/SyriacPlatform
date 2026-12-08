@@ -21,7 +21,7 @@ function Get-RegularFiles([System.IO.DirectoryInfo]$directory) {
     }
 }
 $files = @(Get-RegularFiles $root)
-"LIBRARY files=$($files.Count) bytes=$(Sum-Bytes $files.Length)"
+"LIBRARY files=$($files.Count) bytes=$(Sum-Bytes ($files | ForEach-Object { $_.Length }))"
 foreach ($group in $files | Group-Object Extension | Sort-Object Name) {
     "LIBRARY_TYPE extension=$($group.Name) files=$($group.Count) bytes=$(Sum-Bytes $group.Group.Length)"
 }
@@ -33,7 +33,7 @@ foreach ($path in $ApkPaths) {
     $zip = [IO.Compression.ZipFile]::OpenRead($apk.FullName)
     try {
         $entries = @($zip.Entries | Where-Object { -not $_.FullName.EndsWith('/') })
-        "APK path=$($apk.FullName) bytes=$($apk.Length) entries=$($entries.Count) expandedBytes=$(Sum-Bytes $entries.Length) compressedEntryBytes=$(Sum-Bytes $entries.CompressedLength)"
+        "APK path=$($apk.FullName) bytes=$($apk.Length) entries=$($entries.Count) expandedBytes=$(Sum-Bytes ($entries | ForEach-Object { $_.Length })) compressedEntryBytes=$(Sum-Bytes $entries.CompressedLength)"
         $groups = $entries | Group-Object {
             if ($_.FullName -match '^assets/(shhimo|occasion)(/|$)') { "assets/$($Matches[1])" }
             elseif ($_.FullName -match '^assets/composeResources/') { 'assets/composeResources' }
