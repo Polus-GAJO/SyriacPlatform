@@ -1,4 +1,5 @@
 Attribute VB_Name = "modSchemaExporter"
+
 Option Compare Database
 
 Option Explicit
@@ -95,7 +96,7 @@ ErrorHandler:
 
     MsgBox _
         "Schema export failed." & vbCrLf & vbCrLf & _
-        "Error " & Err.Number & ":" & vbCrLf & _
+        "Error " & Err.number & ":" & vbCrLf & _
         Err.Description, _
         vbCritical, _
         "SyriacPlatform Schema Exporter"
@@ -157,13 +158,13 @@ Private Function BuildSingleTableJson( _
 
     Dim Result As String
     Dim i As Long
-    Dim fld As DAO.Field
+    Dim fld As DAO.field
 
     Result = Spaces(indent) & "{" & vbCrLf
 
     Result = Result & _
         Spaces(indent + 2) & _
-        """name"": " & JsonString(tdf.Name) & "," & vbCrLf
+        """name"": " & JsonString(tdf.name) & "," & vbCrLf
 
     Result = Result & _
         Spaces(indent + 2) & _
@@ -188,14 +189,14 @@ Private Function BuildSingleTableJson( _
         Spaces(indent + 2) & _
         """columns"": [" & vbCrLf
 
-    For i = 0 To tdf.fields.Count - 1
+    For i = 0 To tdf.Fields.Count - 1
 
-        Set fld = tdf.fields(i)
+        Set fld = tdf.Fields(i)
 
         Result = Result & _
             BuildFieldJson(tdf, fld, i, indent + 4)
 
-        If i < tdf.fields.Count - 1 Then
+        If i < tdf.Fields.Count - 1 Then
             Result = Result & ","
         End If
 
@@ -218,7 +219,7 @@ End Function
 
 Private Function BuildFieldJson( _
     ByVal tdf As DAO.TableDef, _
-    ByVal fld As DAO.Field, _
+    ByVal fld As DAO.field, _
     ByVal ordinal As Long, _
     ByVal indent As Long _
 ) As String
@@ -229,7 +230,7 @@ Private Function BuildFieldJson( _
 
     Result = Result & _
         Spaces(indent + 2) & _
-        """name"": " & JsonString(fld.Name) & "," & vbCrLf
+        """name"": " & JsonString(fld.name) & "," & vbCrLf
 
     Result = Result & _
         Spaces(indent + 2) & _
@@ -254,7 +255,7 @@ Private Function BuildFieldJson( _
     Result = Result & _
         Spaces(indent + 2) & _
         """primaryKey"": " & _
-        JsonBoolean(IsPrimaryKeyField(tdf, fld.Name)) & "," & vbCrLf
+        JsonBoolean(IsPrimaryKeyField(tdf, fld.name)) & "," & vbCrLf
 
     Result = Result & _
         Spaces(indent + 2) & _
@@ -353,13 +354,13 @@ Private Function BuildSingleRelationshipJson( _
 
     Dim Result As String
     Dim i As Long
-    Dim fld As DAO.Field
+    Dim fld As DAO.field
 
     Result = Spaces(indent) & "{" & vbCrLf
 
     Result = Result & _
         Spaces(indent + 2) & _
-        """name"": " & JsonString(rel.Name) & "," & vbCrLf
+        """name"": " & JsonString(rel.name) & "," & vbCrLf
 
     Result = Result & _
         Spaces(indent + 2) & _
@@ -392,16 +393,16 @@ Private Function BuildSingleRelationshipJson( _
         Spaces(indent + 2) & _
         """columns"": [" & vbCrLf
 
-    For i = 0 To rel.fields.Count - 1
+    For i = 0 To rel.Fields.Count - 1
 
-        Set fld = rel.fields(i)
+        Set fld = rel.Fields(i)
 
         Result = Result & _
             Spaces(indent + 4) & "{" & vbCrLf
 
         Result = Result & _
             Spaces(indent + 6) & _
-            """primaryColumn"": " & JsonString(fld.Name) & "," & vbCrLf
+            """primaryColumn"": " & JsonString(fld.name) & "," & vbCrLf
 
         Result = Result & _
             Spaces(indent + 6) & _
@@ -410,7 +411,7 @@ Private Function BuildSingleRelationshipJson( _
         Result = Result & _
             Spaces(indent + 4) & "}"
 
-        If i < rel.fields.Count - 1 Then
+        If i < rel.Fields.Count - 1 Then
             Result = Result & ","
         End If
 
@@ -517,17 +518,17 @@ Private Function BuildSingleIndexJson( _
 
     Dim Result As String
     Dim i As Long
-    Dim fld As DAO.Field
+    Dim fld As DAO.field
 
     Result = Spaces(indent) & "{" & vbCrLf
 
     Result = Result & _
         Spaces(indent + 2) & _
-        """table"": " & JsonString(tdf.Name) & "," & vbCrLf
+        """table"": " & JsonString(tdf.name) & "," & vbCrLf
 
     Result = Result & _
         Spaces(indent + 2) & _
-        """name"": " & JsonString(idx.Name) & "," & vbCrLf
+        """name"": " & JsonString(idx.name) & "," & vbCrLf
 
     Result = Result & _
         Spaces(indent + 2) & _
@@ -549,16 +550,16 @@ Private Function BuildSingleIndexJson( _
         Spaces(indent + 2) & _
         """columns"": [" & vbCrLf
 
-    For i = 0 To idx.fields.Count - 1
+    For i = 0 To idx.Fields.Count - 1
 
-        Set fld = idx.fields(i)
+        Set fld = idx.Fields(i)
 
         Result = Result & _
             Spaces(indent + 4) & "{" & vbCrLf
 
         Result = Result & _
             Spaces(indent + 6) & _
-            """name"": " & JsonString(fld.Name) & "," & vbCrLf
+            """name"": " & JsonString(fld.name) & "," & vbCrLf
 
         Result = Result & _
             Spaces(indent + 6) & _
@@ -572,7 +573,7 @@ Private Function BuildSingleIndexJson( _
         Result = Result & _
             Spaces(indent + 4) & "}"
 
-        If i < idx.fields.Count - 1 Then
+        If i < idx.Fields.Count - 1 Then
             Result = Result & ","
         End If
 
@@ -599,8 +600,8 @@ End Function
 
 Private Function IsUserTable(ByVal tdf As DAO.TableDef) As Boolean
 
-    If Left$(tdf.Name, 4) = "MSys" Then Exit Function
-    If Left$(tdf.Name, 1) = "~" Then Exit Function
+    If Left$(tdf.name, 4) = "MSys" Then Exit Function
+    If Left$(tdf.name, 1) = "~" Then Exit Function
 
     If (tdf.Attributes And dbSystemObject) <> 0 Then Exit Function
 
@@ -618,21 +619,21 @@ End Function
 
 Private Function IsPrimaryKeyField( _
     ByVal tdf As DAO.TableDef, _
-    ByVal fieldName As String _
+    ByVal FieldName As String _
 ) As Boolean
 
     Dim idx As DAO.Index
-    Dim fld As DAO.Field
+    Dim fld As DAO.field
 
     For Each idx In tdf.Indexes
 
         If idx.Primary Then
 
-            For Each fld In idx.fields
+            For Each fld In idx.Fields
 
                 If StrComp( _
-                    fld.Name, _
-                    fieldName, _
+                    fld.name, _
+                    FieldName, _
                     vbTextCompare) = 0 Then
 
                     IsPrimaryKeyField = True
@@ -650,7 +651,7 @@ End Function
 
 
 Private Function IsAutoIncrementField( _
-    ByVal fld As DAO.Field _
+    ByVal fld As DAO.field _
 ) As Boolean
 
     IsAutoIncrementField = _
@@ -660,14 +661,14 @@ End Function
 
 
 Private Function SafeFieldRequired( _
-    ByVal fld As DAO.Field _
+    ByVal fld As DAO.field _
 ) As Boolean
 
     On Error Resume Next
 
     SafeFieldRequired = fld.Required
 
-    If Err.Number <> 0 Then
+    If Err.number <> 0 Then
         Err.Clear
         SafeFieldRequired = False
     End If
@@ -678,7 +679,7 @@ End Function
 
 
 Private Function GetAllowZeroLength( _
-    ByVal fld As DAO.Field _
+    ByVal fld As DAO.field _
 ) As Variant
 
     On Error Resume Next
@@ -688,7 +689,7 @@ Private Function GetAllowZeroLength( _
     Dim value As Variant
     value = fld.AllowZeroLength
 
-    If Err.Number <> 0 Then
+    If Err.number <> 0 Then
 
         Err.Clear
         GetAllowZeroLength = Null
@@ -705,7 +706,7 @@ End Function
 
 
 Private Function GetFieldProperty( _
-    ByVal fld As DAO.Field, _
+    ByVal fld As DAO.field, _
     ByVal propertyName As String _
 ) As Variant
 
@@ -716,7 +717,7 @@ Private Function GetFieldProperty( _
     Dim value As Variant
     value = fld.Properties(propertyName).value
 
-    If Err.Number <> 0 Then
+    If Err.number <> 0 Then
 
         Err.Clear
         GetFieldProperty = Null
@@ -856,7 +857,7 @@ Private Function GetUserTableNames( _
 
         If IsUserTable(tdf) Then
 
-            names(Count) = tdf.Name
+            names(Count) = tdf.name
             Count = Count + 1
 
         End If
@@ -901,7 +902,7 @@ Private Function GetRelationNames( _
 
         If Not IsSystemRelation(rel) Then
 
-            names(Count) = rel.Name
+            names(Count) = rel.name
             Count = Count + 1
 
         End If
@@ -919,7 +920,7 @@ Private Function IsSystemRelation( _
     ByVal rel As DAO.Relation _
 ) As Boolean
 
-    If Left$(rel.Name, 4) = "MSys" Then
+    If Left$(rel.name, 4) = "MSys" Then
         IsSystemRelation = True
         Exit Function
     End If
@@ -960,7 +961,7 @@ Private Function GetIndexNames( _
 
     For Each idx In tdf.Indexes
 
-        names(Count) = idx.Name
+        names(Count) = idx.name
         Count = Count + 1
 
     Next idx
@@ -1296,7 +1297,7 @@ ErrorHandler:
 
     MsgBox _
         "Media data export failed." & vbCrLf & vbCrLf & _
-        "Error " & Err.Number & ":" & vbCrLf & _
+        "Error " & Err.number & ":" & vbCrLf & _
         Err.Description, _
         vbCritical, _
         "SyriacPlatform Media Export"
@@ -1404,7 +1405,7 @@ Public Sub ExportLegacyNotationInventory()
 ErrorHandler:
     MsgBox _
         "Legacy notation inventory export failed." & vbCrLf & _
-        "Error " & Err.Number & ": " & Err.Description, _
+        "Error " & Err.number & ": " & Err.Description, _
         vbCritical, _
         "SyriacPlatform Notation Inventory"
 
@@ -1424,7 +1425,7 @@ Public Sub CheckLegacyNotationFiles(ByVal legacyRoot As String)
     Dim db As DAO.Database
     Dim rs As DAO.Recordset
     Dim fso As Object
-    Dim report As String
+    Dim Report As String
     Dim relativePath As String
     Dim fullPath As String
     Dim extension As String
@@ -1449,7 +1450,7 @@ Public Sub CheckLegacyNotationFiles(ByVal legacyRoot As String)
         "SELECT MNN, LinkAdres FROM MusicNotes ORDER BY MNN;", _
         dbOpenSnapshot)
 
-    report = "MNN,LinkAdres,Status" & vbCrLf
+    Report = "MNN,LinkAdres,Status" & vbCrLf
 
     Do While Not rs.EOF
         relativePath = Trim$(Nz(rs!LinkAdres, ""))
@@ -1460,7 +1461,7 @@ Public Sub CheckLegacyNotationFiles(ByVal legacyRoot As String)
             InStr(relativePath, ":") > 0 Or _
             InStr(relativePath, "..") > 0 Then
 
-            report = report & CsvValue(rs!MNN) & "," & _
+            Report = Report & CsvValue(rs!MNN) & "," & _
                 CsvValue(relativePath) & "," & CsvValue("INVALID_PATH") & vbCrLf
             invalidCount = invalidCount + 1
 
@@ -1469,7 +1470,7 @@ Public Sub CheckLegacyNotationFiles(ByVal legacyRoot As String)
             If extension <> "jpg" And extension <> "jpeg" And _
                 extension <> "png" Then
 
-                report = report & CsvValue(rs!MNN) & "," & _
+                Report = Report & CsvValue(rs!MNN) & "," & _
                     CsvValue(relativePath) & "," & CsvValue("INVALID_EXTENSION") & vbCrLf
                 invalidCount = invalidCount + 1
 
@@ -1477,11 +1478,11 @@ Public Sub CheckLegacyNotationFiles(ByVal legacyRoot As String)
                 fullPath = fso.BuildPath(root, relativePath)
 
                 If fso.FileExists(fullPath) Then
-                    report = report & CsvValue(rs!MNN) & "," & _
+                    Report = Report & CsvValue(rs!MNN) & "," & _
                         CsvValue(relativePath) & "," & CsvValue("FOUND") & vbCrLf
                     foundCount = foundCount + 1
                 Else
-                    report = report & CsvValue(rs!MNN) & "," & _
+                    Report = Report & CsvValue(rs!MNN) & "," & _
                         CsvValue(relativePath) & "," & CsvValue("MISSING") & vbCrLf
                     missingCount = missingCount + 1
                 End If
@@ -1495,7 +1496,7 @@ Public Sub CheckLegacyNotationFiles(ByVal legacyRoot As String)
     Set rs = Nothing
     Set db = Nothing
 
-    WriteUtf8File MEDIA_EXPORT_ROOT & "\NotationSourcePreflight.csv", report
+    WriteUtf8File MEDIA_EXPORT_ROOT & "\NotationSourcePreflight.csv", Report
 
     MsgBox "Notation source preflight completed (read-only)." & vbCrLf & _
         "Found: " & foundCount & vbCrLf & _
@@ -1506,7 +1507,7 @@ Public Sub CheckLegacyNotationFiles(ByVal legacyRoot As String)
     Exit Sub
 
 ErrorHandler:
-    MsgBox "Notation preflight failed: " & Err.Number & _
+    MsgBox "Notation preflight failed: " & Err.number & _
         " - " & Err.Description, vbCritical, _
         "SyriacPlatform Notation Preflight"
 
@@ -1543,7 +1544,7 @@ ErrorHandler:
 
     MsgBox _
         "Representative data export failed." & vbCrLf & vbCrLf & _
-        "Error " & Err.Number & ":" & vbCrLf & _
+        "Error " & Err.number & ":" & vbCrLf & _
         Err.Description, _
         vbCritical, _
         "SyriacPlatform Representative Export"
@@ -1597,7 +1598,7 @@ ErrorHandler:
 
     MsgBox _
         "Occasion data export failed." & vbCrLf & vbCrLf & _
-        "Error " & Err.Number & ":" & vbCrLf & _
+        "Error " & Err.number & ":" & vbCrLf & _
         Err.Description, _
         vbCritical, _
         "SyriacPlatform Occasion Export"
@@ -2089,14 +2090,14 @@ Private Sub WriteRecordsetToUtf8Csv( _
     Dim output As String
     Dim fieldIndex As Long
 
-    For fieldIndex = 0 To rs.fields.Count - 1
+    For fieldIndex = 0 To rs.Fields.Count - 1
 
         If fieldIndex > 0 Then
             output = output & ","
         End If
 
         output = output & _
-            CsvValue(rs.fields(fieldIndex).Name)
+            CsvValue(rs.Fields(fieldIndex).name)
 
     Next fieldIndex
 
@@ -2104,14 +2105,14 @@ Private Sub WriteRecordsetToUtf8Csv( _
 
     Do While Not rs.EOF
 
-        For fieldIndex = 0 To rs.fields.Count - 1
+        For fieldIndex = 0 To rs.Fields.Count - 1
 
             If fieldIndex > 0 Then
                 output = output & ","
             End If
 
             output = output & _
-                CsvValue(rs.fields(fieldIndex).value)
+                CsvValue(rs.Fields(fieldIndex).value)
 
         Next fieldIndex
 
@@ -2307,6 +2308,8 @@ Public Sub ExportBookData(ByVal bookId As Long)
     Exit Sub
 
 ErrorHandler:
-    MsgBox "Book export failed: " & Err.Number & vbCrLf & _
+    MsgBox "Book export failed: " & Err.number & vbCrLf & _
         Err.Description, vbCritical, "SyriacPlatform Book Export"
 End Sub
+
+
