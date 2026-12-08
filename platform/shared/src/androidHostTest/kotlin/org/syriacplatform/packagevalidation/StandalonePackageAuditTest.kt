@@ -43,11 +43,13 @@ class StandalonePackageAuditTest {
                 null
             }
         }
+        var dailyNavigation: ShhimoDailyNavigation? = null
         if (content != null) {
             println("Package: ${content.manifest.packageId}; profile: ${content.manifest.profile}")
             if (content.manifest.profile == PackageProfile.SHHIMA) {
                 try {
                     val navigation = ShhimoDailyNavigationLoader(source).load()
+                    dailyNavigation = navigation
                     issues.addAll(ShhimoNavigationContentValidator().validate(navigation, content))
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
@@ -64,5 +66,9 @@ class StandalonePackageAuditTest {
         }
         println("PACKAGE AUDIT SUMMARY: fatal=${report.fatalIssues.size}, recoverable=${report.recoverableIssues.size}, warnings=${report.warnings.size}, information=${report.information.size}")
         assertTrue(report.isValid, "Package audit failed.")
+        if (content != null) {
+            PackageCoverageAudit(content).report(dailyNavigation).forEach { println(it) }
+            PackageSizeAudit.report(root, content).forEach { println(it) }
+        }
     }
 }
