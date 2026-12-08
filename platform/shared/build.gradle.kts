@@ -133,11 +133,17 @@ val effectiveOccasionId =
 
 tasks.withType<Test>().configureEach {
     if (name == "testAndroidHostTest") {
-        dependsOn(
-            buildtoolsProject.tasks.named(
-                "buildOccasionPreview"
+        val auditPackageDir = providers.gradleProperty("auditPackageDir").orNull
+        if (auditPackageDir != null) {
+            systemProperty("syriacplatform.audit.packageDir", auditPackageDir)
+            filter.includeTestsMatching("org.syriacplatform.packagevalidation.StandalonePackageAuditTest")
+            outputs.upToDateWhen { false }
+            testLogging.showStandardStreams = true
+        } else {
+            dependsOn(
+                buildtoolsProject.tasks.named("buildOccasionPreview")
             )
-        )
+        }
 
         providers.gradleProperty("searchBenchmarkPackage").orNull?.let { path ->
             systemProperty("syriacplatform.search.benchmark.package", path)
