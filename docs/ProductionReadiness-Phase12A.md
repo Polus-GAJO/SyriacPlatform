@@ -580,3 +580,42 @@ remain Phase 12A.7 measurements. No release or version increment.
 Coverage label correction and distribution rerun pending local verification.
 Proceed to package compatibility after verification; editorial completeness and
 size reduction are not acceptance blockers for the current engineering scope.
+
+
+## 17. Phase 12A.5 — compatibility and traceability acceptance (2026-12-08)
+
+Comparison tooling: 61f3cb5 and be49120. Read-only validation and comparison
+of existing packages; stable daily prayer context is book/day/prayer, not
+sequence ID. Author reported successful real comparison. Prior comparison
+summary records 11 changed daily sequence IDs and one removed context;
+old item count 431, new 469 (63 added, 25 removed, 58 changed, 348 unchanged).
+Earlier inventory counts are historical, not interchangeable with this baseline.
+Distribution aggregate correction and coverage label regression reported successful.
+AUD-004/005 optimization remains deferred by author decision.
+
+Traceability implemented in 5dfad57 for main Occasion and Shhimo CLI paths.
+SHA-256 over sorted relative content/media paths, lengths and bytes, excluding
+manifest; generation UTC instant and Git HEAD with tracked dirty marker or
+unknown fallback. No schema, package identity or application version change.
+Not a signature, runtime verification or proof of clean build inputs; untracked
+files are not included in dirty status. Other writer entry points are not covered.
+
+Author reported general regression BUILD SUCCESSFUL (17s, shared host tests
+from cache), Occasion rebuild successful (18s). Repeated Occasion generation
+confirmed SameContentVersion=True, SamePackageId=True, NewGenerationTime=True.
+Occasion 379 fingerprint:
+sha256:9e0b21752f0f78ec1463dd2f713c3d8d11b26823e8a4f7a744af8938e8a862d9
+Shhimo generation successful (14s), standalone audit successful (6s).
+New package retained locally:
+D:\SyriacPlatformLocalBackups\Phase12A\shhimo-traceability-20261208-223632
+Fingerprint:
+sha256:0437974aa8e166998a5d1df3e1ba57f60d9726800778ad13a3bf514c5730212c
+Generated 2026-12-08T21:36:47.056186100Z; revision 5dfad57ab8cab0deec01a2eb30d9110692bdb5bd.
+7 days, 77 sequences, 469 items, 2503 occurrences, 148 performance links,
+558 melody media links, 598 assets; 302 notation headers inspected, none unreadable.
+Full final audit severity counts were not supplied; successful test reported.
+AUD-006 accepted within CLI traceability scope. 12A.5 accepted within read-only
+comparison and generation scope, not actual package replacement.
+Next 12A.6: stable contextual favorites and preferences across content updates,
+missing/reappearing/ambiguous targets and Android update without uninstall.
+Preserve old and new packages; no release/version change without author decision.
