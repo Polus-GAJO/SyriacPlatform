@@ -75,6 +75,21 @@ class CanonicalIdUniquenessRule :
                 collectionName = "qintos",
                 ids = value.qintos.map { it.id.value }
             )
+
+            checkDuplicates(
+                collectionName = "performanceMedia",
+                ids = value.performanceMedia.map { it.id.value }
+            )
+
+            checkDuplicates(
+                collectionName = "mediaTimingSets",
+                ids = value.mediaTimingSets.map { it.id.value }
+            )
+
+            checkDuplicates(
+                collectionName = "mediaSegments",
+                ids = value.mediaSegments.map { it.id.value }
+            )
         }
     }
 
