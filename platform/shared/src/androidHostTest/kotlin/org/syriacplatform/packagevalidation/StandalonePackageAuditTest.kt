@@ -39,7 +39,7 @@ class StandalonePackageAuditTest {
                 result.packageData
             }
             is PackageLoadResult.Failure -> {
-                issues.add(ValidationIssue(ValidationSeverity.FATAL, result.error.code, result.error.message))
+                issues.add(ValidationIssue(ValidationSeverity.FATAL, result.error.code, result.error.message ?: "Unable to load package."))
                 null
             }
         }
