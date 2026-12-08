@@ -32,6 +32,20 @@ android {
         versionName = "0.1.0-beta.2"
     }
 
+    // Optional existing beta debug key; never copy the key into the repository.
+    // Without this property, retain the normal local Android debug signing config.
+    providers.gradleProperty("shhimoBetaKeystore").orNull?.let { path ->
+        require(path.isNotBlank()) { "shhimoBetaKeystore must not be blank" }
+        val betaKey = file(path)
+        require(betaKey.isFile) { "Shhimo beta keystore does not exist: $betaKey" }
+        signingConfigs.getByName("debug").apply {
+            storeFile = betaKey
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     // Debug assets are loaded from shhimoApp/src/debug/assets by Android Gradle Plugin.
     // Keep the local Shhimo media package independent of androidApp.
 
