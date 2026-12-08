@@ -91,6 +91,7 @@ fun main(args: Array<String>) {
         }
     }
     ShhimoDailyPackageWriter().write(bookId, packageData, outputDirectory, mediaLibraryRoot, selectedSourceMedia)
+    PackageTraceability.finalizePackage(outputDirectory)
     println("Shhimo daily package written to $outputDirectory")
     println("Days: ${packageData.days.size}")
     println("Prayer sequences: ${packageData.content.prayerSequences.size}")

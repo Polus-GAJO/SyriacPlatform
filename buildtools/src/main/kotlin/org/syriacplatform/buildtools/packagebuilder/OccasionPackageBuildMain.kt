@@ -158,6 +158,8 @@ fun main(args: Array<String>) {
             )
         }
 
+    PackageTraceability.finalizePackage(result.outputDirectory)
+
     println(
         "Occasion ${result.occasionId} package built successfully."
     )
