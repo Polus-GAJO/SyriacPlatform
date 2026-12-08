@@ -225,3 +225,19 @@ Pending:
 - Installation of the exported APK as an update over beta.2.
 
 The first complete controlled export is planned for beta.3 when a new distributable content or application update is ready.
+ 
+## 9. Local development signing — 2026-12-09
+
+Shhimo debug signing optionally uses Gradle property shhimoBetaKeystore
+(171985f). Without it the normal local debug key is used. On Surface Pro 11,
+set the following in user-level ~/.gradle/gradle.properties (not project Git):
+
+    shhimoBetaKeystore=D:/SyriacPlatformSigning/shhimo-beta.keystore
+
+Use the actual local key path on other machines. Sync Android Studio and verify
+:shhimoApp:signingReport and APK apksigner SHA-256 against section 5 before
+installing with adb install -r. Never approve uninstall to resolve signing
+mismatch if user data must be retained. The property itself does not enforce
+the trusted fingerprint. Official exports remain on the primary computer.
+Same-version update verified with user data retained; controlled beta.3
+export/archive/update and production signing remain pending.

@@ -18,7 +18,7 @@ Supersedes forward priorities in Roadmap v1.4; historical decisions and detailed
 | 9 | Audio | Android functional scope accepted; further regression and iOS pending |
 | 10 | Search | Android accepted 2026-12-03; device profiling and iOS deferred |
 | 11 | User Domain | Android functional scope accepted 2026-12-05; deferred verification recorded |
-| 12 | Production applications | Existing Android apps advanced; production readiness pending |
+| 12 | Production applications | 12A accepted 2026-12-09 within Android scope; 12B pending |
 | 13 | iOS | Pending |
 
 ## Agreed forward order
@@ -53,3 +53,18 @@ Code checkpoint d4798d6; pre-acceptance documentation checkpoint a646106; branch
 Phase 11 accepted for current Android functional scope: contextual favorites with stable authored identities, versioned local JSON and atomic Android persistence adapter, current liturgical ordering and display labels, shared service menu and localized direction-aware controls. Existing preferences retained; no qinto in favorite identity. Missing/ambiguous targets retained without silent remapping. See UserDomain-Phase11.md for design and limitations.
 
 Deferred verification: actual package replacement and multi-day Occasion coverage, Android persistence instrumentation, iOS, process-death, and inline prayer-only favorites. Final About/version/rights/privacy metadata and backup policy belong to production readiness. No release, beta increment, tag or merge. Next: Phase 12A content audit, package sizes and release/update compatibility, then Phase 13 iOS foundation, then Phase 12B production policies and distribution.
+
+## Phase 12A acceptance — 2026-12-09
+
+Code checkpoint 171985fa955c94f06f39c02a890bca5e692d57f1;
+branch feature/search-domain; AuthorDB a8cf87b. All eight steps accepted
+within current Build Tools, Android host and tested Shhimo device scope.
+See ProductionReadiness-Phase12A.md sections 16–20 for evidence, limitations
+and deferred findings. Same-version signed APK update retained user data;
+subsequent explicit uninstall reset it. Local signing property configured.
+Device functional tests passed as reported; historical bitmap drawing crashes
+only in supplied log, memory snapshots from different PIDs. No claim of
+leak-free operation, universal image safety, installed size or iOS readiness.
+Occasion 379 shared audits passed; equivalent device update not tested.
+Size optimization deferred by author decision. No release, version increment,
+tag or merge. Next: Phase 13 iOS Foundation, then Phase 12B.

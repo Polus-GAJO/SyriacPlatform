@@ -619,3 +619,79 @@ comparison and generation scope, not actual package replacement.
 Next 12A.6: stable contextual favorites and preferences across content updates,
 missing/reappearing/ambiguous targets and Android update without uninstall.
 Preserve old and new packages; no release/version change without author decision.
+
+## 18. Phase 12A.6 — user data update acceptance (2026-12-08)
+
+Host comparison at 841c185 and af37156: 431 saved contextual favorites,
+406 retained, 25 missing, zero ambiguous, 54 renumbered and 110 reordered
+(overlapping categories). Persistence unchanged; synthetic missing/ambiguous/
+restored target and label refresh regression passed. Author reported successful
+host tests (6s). This is in-memory persistence verification, not instrumentation.
+
+The old installed APK was retained locally outside assets; its static manifest
+does not establish byte equality with the old local comparison package.
+The new traceability package from section 17 replaced debug assets; old assets
+were backed up outside the repository. The installed APK certificate matched
+the distributed beta certificate, whereas the Surface default debug key differed.
+At 171985f Shhimo gained an optional shhimoBetaKeystore Gradle property; default
+debug signing remains unchanged when absent. The author copied the approved
+beta key outside the repository and verified the APK certificate with apksigner.
+Build successful (17s); adb install -r succeeded. Version 0.1.0-beta.2/code 3
+unchanged; firstInstallTime 2026-11-27 11:55:03 unchanged; lastUpdateTime
+2026-12-08 23:41:58. Author observed favorites, language, qinto and font size
+unchanged. This verifies a same-version Android APK update with changed content,
+not a controlled beta.2-to-beta.3 export or independent qinto persistence test.
+
+A subsequent Android Studio Run without the property prompted uninstall;
+author accepted and local data reset. This is not an update failure. Signing
+mismatch is the likely explanation, not independently verified for that APK.
+Author configured the property in user-level Gradle properties and confirmed
+success. Official exports remain on the primary computer. No release increment.
+
+## 19. Phase 12A.7 — Android readiness acceptance (2026-12-09)
+
+Author reported successful practical tests on Samsung SM-S938B: offline startup,
+navigation, qinto, search, audio/timing, sequential playback, notation and stability.
+No observed functional failure. Device memory snapshots (KiB):
+
+| Metric | Initial | After exercises |
+|---|---:|---:|
+| PID | 26018 | 26545 |
+| Total PSS | 134610 | 259926 |
+| Total RSS | 242652 | 384880 |
+| Heap allocated | 18194 | 83085 |
+| Graphics PSS | 45084 | 97548 |
+| Native heap PSS (App Summary) | 14584 | 54768 |
+| Swap PSS | 66 | 58 |
+
+Second snapshot includes eight malloced bitmaps, 48806 KiB. Different PIDs
+prevent same-process retention conclusions; restart cause not established.
+Not peak memory, leak analysis, installed size measurement or multi-device proof.
+
+Crash log reviewed: 25 Shhimo process entries, all November 27, last
+16:36:40.652. All Canvas too-large bitmap exceptions: 189635648 bytes (23),
+386705200 (1), 556855488 (1). No current-test Shhimo crash entry in supplied
+log. Historical failure is a drawing limit, not proof of heap exhaustion.
+New package maximum estimated RGBA size 153278832 bytes; not a universal
+safe limit. Retain bounded decoding/large-image resilience as future work,
+preserving original assets. No new crash reproduced in current exercises.
+
+## 20. Phase 12A.8 — acceptance and handoff (2026-12-09)
+
+All eight steps accepted within current Build Tools, Android host and tested
+Shhimo device scope. Shared audit mechanisms also exercised on Occasion 379;
+no equivalent Occasion device update test or multi-day acceptance claimed.
+Code checkpoint 171985fa955c94f06f39c02a890bca5e692d57f1;
+AuthorDB checkpoint a8cf87b. Sections 16–19 supersede earlier pending labels
+where verification was subsequently reported. AUD-004/005 remain deferred;
+14 incomplete media findings and one extension warning remain editorial/
+media follow-up. No mandatory completeness threshold imposed.
+Installed size, AAB audit, peak/long-session memory, large-image resilience,
+process death, instrumentation, multi-day Occasion and iOS remain unverified
+or deferred. No production signing, licensing, controlled beta export,
+store preparation, merge, tag, release or version change.
+Next: Phase 13 iOS Foundation, beginning with actual KMP/Apple target inventory
+and build environment verification; then Phase 12B production policies and
+distribution. Preserve Access authority, stable identities, offline operation,
+shared domain contracts and separation of user data. No speculative new
+database, server or account infrastructure.

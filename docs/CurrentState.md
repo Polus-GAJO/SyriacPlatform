@@ -1,6 +1,6 @@
 # SyriacPlatform --- Current State
 
-> **Latest checkpoint: 2026-12-05.** See the final section for the current branch, code checkpoint and restart priorities. Earlier header metadata is historical.
+> **Latest checkpoint: 2026-12-09.** See the final section for the current branch, code checkpoint and restart priorities. Earlier header metadata is historical.
 
 > **2026-11-19 supplemental checkpoint:** Interface localization (Arabic, English, French, German), Android RTL/LTR navigation, playback controls, dropdown anchoring, and regression guidance are documented in [InterfaceLocalizationAndDirection.md](InterfaceLocalizationAndDirection.md). This supplemental record does not retroactively change the historical baseline or branch metadata below.
 
@@ -4221,3 +4221,18 @@ See ProductionReadiness-Phase12A.md section 15 for commands, checkpoints,
 audit register dispositions and limitations. No release, merge or version change.
 
 Next: 12A.3 — Content Coverage Audit.
+
+## Phase 12A acceptance — 2026-12-09
+
+Code checkpoint 171985fa955c94f06f39c02a890bca5e692d57f1;
+branch feature/search-domain; AuthorDB a8cf87b. All eight steps accepted
+within current Build Tools, Android host and tested Shhimo device scope.
+See ProductionReadiness-Phase12A.md sections 16–20 for evidence, limitations
+and deferred findings. Same-version signed APK update retained user data;
+subsequent explicit uninstall reset it. Local signing property configured.
+Device functional tests passed as reported; historical bitmap drawing crashes
+only in supplied log, memory snapshots from different PIDs. No claim of
+leak-free operation, universal image safety, installed size or iOS readiness.
+Occasion 379 shared audits passed; equivalent device update not tested.
+Size optimization deferred by author decision. No release, version increment,
+tag or merge. Next: Phase 13 iOS Foundation, then Phase 12B.
