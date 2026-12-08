@@ -5,12 +5,14 @@ import org.syriacplatform.common.types.*
 import org.syriacplatform.content.models.*
 import org.syriacplatform.content.runtime.*
 import org.syriacplatform.packageformat.loading.*
-import org.syriacplatform.user.models.FavoriteTarget
+import org.syriacplatform.user.models.*
+import org.syriacplatform.user.storage.*
+import kotlinx.coroutines.test.runTest
 
 class FavoriteNavigationResolverTest {
     private val item = LiturgicalItemId(10)
     private val other = LiturgicalItemId(11)
-    private fun index(sequence: Long, items: List<LiturgicalItemId>) =
+    private fun index(sequence: Long, items: List<LiturgicalItemId>, text: String = "original") =
         RuntimeContentIndex.from(RuntimeContent(
             entryPoints = emptyList(),
             occasions = listOf(Occasion(OccasionId(1), "A", null, listOf(PrayerSequenceId(sequence))),
@@ -18,7 +20,7 @@ class FavoriteNavigationResolverTest {
             prayers = emptyList(),
             prayerSequences = listOf(PrayerSequence(PrayerSequenceId(sequence), PrayerId(3), items)),
             liturgicalItems = listOf(item, other).map { LiturgicalItem(it, LiturgicalItemTarget.Text(TextId(1), null)) },
-            texts = emptyList(), petgomos = emptyList(), qolos = emptyList(),
+            texts = listOf(TextContent(TextId(1), text, emptyList())), petgomos = emptyList(), qolos = emptyList(),
             melodies = emptyList(), qintos = emptyList(), melodyQintoAssignments = emptyList()
         ))
 
@@ -70,5 +72,35 @@ class FavoriteNavigationResolverTest {
     @Test fun ambiguousRepeatedReferenceDoesNotResolve() {
         val resolver = FavoriteNavigationResolver(index(1, listOf(item, item)))
         assertNull(resolver.resolve(FavoriteTarget.OccasionPrayer(1, 3, 10)))
+    }
+
+    @Test fun persistedBookFavoriteSurvivesMissingAmbiguousAndRestoredContent() = runTest {
+        val persistence = object : FavoritesPersistence {
+            var raw: String? = null
+            override suspend fun read() = raw
+            override suspend fun writeAtomically(content: String) { raw = content }
+        }
+        val target = FavoriteTarget.BookPrayer(1, 2, 3, 10)
+        val entry = FavoriteEntry(target, 123L, FavoriteDisplaySnapshot("original", "saved path"))
+        JsonFavoritesStore(persistence).add(entry)
+        val originalBytes = persistence.raw
+        val missing = FavoriteNavigationResolver(index(9, listOf(other)), daily(9))
+        val ambiguous = FavoriteNavigationResolver(index(9, listOf(item,item)), daily(9))
+        val restored = FavoriteNavigationResolver(index(12, listOf(other,item), "edited text"), daily(12))
+        for (resolver in listOf(missing, ambiguous)) {
+            val store = JsonFavoritesStore(persistence)
+            store.initialize()
+            assertNull(resolver.resolve(target))
+            assertEquals(listOf(entry),resolver.ordered(store.entries.value))
+            assertEquals(originalBytes,persistence.raw)
+        }
+        val reopened = JsonFavoritesStore(persistence)
+        reopened.initialize()
+        assertEquals(FavoriteNavigationTarget(PrayerSequenceId(12),item,1),restored.resolve(target))
+        val refreshed = restored.refreshed(reopened.entries.value.single())
+        assertEquals("edited text",refreshed.displaySnapshot.title)
+        assertEquals(entry.target,refreshed.target)
+        assertEquals(entry.addedAtEpochMillis,refreshed.addedAtEpochMillis)
+        assertEquals(originalBytes,persistence.raw)
     }
 }
