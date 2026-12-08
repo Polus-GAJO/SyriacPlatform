@@ -134,7 +134,17 @@ val effectiveOccasionId =
 tasks.withType<Test>().configureEach {
     if (name == "testAndroidHostTest") {
         val auditPackageDir = providers.gradleProperty("auditPackageDir").orNull
-        if (auditPackageDir != null) {
+        val compareOld = providers.gradleProperty("compareOldPackageDir").orNull
+        val compareNew = providers.gradleProperty("compareNewPackageDir").orNull
+        require((compareOld == null) == (compareNew == null)) { "Both comparison directories are required." }
+        require(auditPackageDir == null || compareOld == null) { "Choose audit or comparison, not both." }
+        if (compareOld != null && compareNew != null) {
+            systemProperty("syriacplatform.compare.old", compareOld)
+            systemProperty("syriacplatform.compare.new", compareNew)
+            filter.includeTestsMatching("org.syriacplatform.packagevalidation.StandalonePackageComparisonTest")
+            outputs.upToDateWhen { false }
+            testLogging.showStandardStreams = true
+        } else if (auditPackageDir != null) {
             systemProperty("syriacplatform.audit.packageDir", auditPackageDir)
             filter.includeTestsMatching("org.syriacplatform.packagevalidation.StandalonePackageAuditTest")
             outputs.upToDateWhen { false }
