@@ -39,5 +39,6 @@ class StandalonePackageComparisonTest {
         PackageComparison.report(old,new,oldNav,newNav).forEach { println(it) }
         assertTrue(PackageComparison.identityDifferences(old,new).isEmpty(), "Package identity mismatch")
         assertEquals(oldNav?.bookId,newNav?.bookId,"Book identity mismatch")
+        if (oldNav != null && newNav != null) FavoriteUpdateAudit.verify(old,new,oldNav,newNav)
     }
 }
