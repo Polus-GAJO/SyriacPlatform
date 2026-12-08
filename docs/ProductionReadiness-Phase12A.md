@@ -431,3 +431,117 @@ The next implementation step is 12A.2.1:
 Audit result model.
 
 No production code changes were made during 12A.1.
+
+## 15. Phase 12A.2 acceptance — 2026-12-08
+
+Accepted within the implemented Android host and Build Tools integrity scope.
+Platform code checkpoint: ab77b74; AuthorDB checkpoint: a8cf87b.
+Branches remain feature/search-domain and cleanup/access-stabilization-20261105.
+
+### Implementation checkpoints
+
+| Step | Commits | Result |
+|---|---|---|
+| 12A.2.1 | 62d675e | AuditReport, stable rule IDs, ERROR/WARNING/INCOMPLETE/INFO |
+| 12A.2.2 | c145d0c | Shared weekly OccN=0 selector for preflight and build |
+| 12A.2.3 | ebef1f3, 336c006, 5b2d102, 4c9bfeb, 58d0aab | Source inventory, identity, reference and semantic audits |
+| 12A.2.4 | d79b74e, 9dad805, f7c8bf9, d2abcd4 | Media identity, author timing and physical library audits |
+| 12A.2.5 | 1cbf725, afcbcf5, fdcd3d9, 9a52435, 8a3d071, 6d30281, 1642a87, fcb1c3e | Shared package integrity, navigation, notes, physical media and standalone host audit |
+| 12A.2.6 | 5410b49, b483db6, ab77b74 | Real package verification, Occasion output safety, Shhimo notes and exporter synchronization |
+
+Source timing fields use numeric MMSSmmm; package timing uses elapsed milliseconds.
+Audit checks nonnegative bounds, valid source seconds, end greater than start,
+positive unique sequence within a timing set and performance/timing asset consistency.
+Nullable bounds and absent timing sets remain permitted incomplete content.
+No inferred relationships, overlap prohibition or duration verification.
+
+### Repeatable audit commands
+
+Run from D:\SyriacPlatform\platform in PowerShell.
+
+```powershell
+.\gradlew.bat :buildtools:auditSourceExport -PauditProfile=SHHIMO "-PsourceDir=D:\SyriacPlatform\author-database\exports\book-1" --console=plain
+.\gradlew.bat :buildtools:auditSourceExport -PauditProfile=OCCASION "-PsourceDir=D:\SyriacPlatform\author-database\exports\occasion-379" --console=plain
+.\gradlew.bat :buildtools:auditMediaExport "-PmediaSourceDir=D:\SyriacPlatform\author-database\exports\media" "-PmediaLibraryRoot=D:\SyriacPlatformMedia" --console=plain
+.\gradlew.bat :shared:testAndroidHostTest "-PauditPackageDir=D:\SyriacPlatformLocalBackups\Phase12A\shhimo-audit-20261208-194244" --console=plain
+.\gradlew.bat :shared:testAndroidHostTest "-PauditPackageDir=D:\SyriacPlatform\buildtools\build\generated\occasion-379-preview" --console=plain
+```
+
+The standalone audit selects only its host test and does not regenerate
+the input package. Normal host regression retains the Occasion preview dependency.
+
+### Observed results
+
+- Source Shhimo: 0 errors, 0 warnings, 0 incomplete, 1 information (empty Notes.csv).
+- Source Occasion 379: all counts zero.
+- Media: 0 errors, 1 warning, 14 incomplete, 0 information.
+- Incomplete: MediaSegment 641 lacks bounds; published performance links
+  77, 78, 79, 81, 82, 83, 84, 93, 144, 146, 190, 191, 225 lack timing sets.
+- Warning: AUDIO MediaAsset 466 has .mp4 extension; actual codec not inspected.
+- Old Shhimo, new Shhimo and Occasion 379 standalone package audits:
+  zero fatal, recoverable, warning and information issues.
+- Negative test: deleting media-000007.mp3 from a temporary Occasion copy
+  correctly produced a fatal missing-file diagnostic and failed the audit.
+- Occasion rebuild after output protection: 43 media assets, 1 prayer, 23 items.
+
+New Shhimo package built separately, preserving existing app assets:
+D:\SyriacPlatformLocalBackups\Phase12A\shhimo-audit-20261208-194244.
+Seven days, 77 sequences, 469 items, 2503 text occurrences,
+148 performance recordings, 558 melody media links, 598 media files,
+615 total files, approximately 1048.5 MiB.
+Previous package: 416 items, 2431 occurrences, 575 files, 838.06 MiB.
+Size and content differences are not attributed solely to code changes.
+
+### Exporter synchronization
+
+Live Access module exported by the author on 2026-12-08.
+All 18 book CSV files refreshed at 17:46:55–17:46:58;
+ExistsInMedia.csv refreshed at 17:47:00 and includes QintoN.
+Both repository copies replaced with the live module, with LF text normalization.
+AuthorDB a8cf87b and Platform ab77b74 share Git blob
+5abff16cd9e9d6f7c9f77ba93ddb061c8c284708.
+Remote readback and author local normalized text comparison succeeded.
+AuthorDB is the source-code reference; Platform keeps a synchronized exporter copy.
+No Access module replacement or database mutation performed.
+
+### Audit register disposition
+
+AUD-007, AUD-009, AUD-012, AUD-014, AUD-015 and AUD-017 accepted within
+implemented scope. AUD-008 timing integrity accepted; actual duration and
+incomplete timing coverage remain open for later measurement.
+AUD-016 accepted for current exports and implemented inventory/group checks.
+AUD-004/005 remain for 12A.4; AUD-006 for 12A.5; AUD-010/013 for 12A.3;
+AUD-011 for 12A.6. Earlier baseline dispositions remain historical.
+
+### Final regression
+
+Author reported on 2026-12-08:
+
+```powershell
+.\gradlew.bat :buildtools:test :shared:testAndroidHostTest :androidApp:assembleDebug :shhimoApp:assembleDebug --rerun-tasks --console=plain
+```
+
+BUILD SUCCESSFUL in 1m 25s; 112 actionable tasks, 112 executed.
+Individual test XML and Problems report were not inspected.
+No new device test, package installation, release, version increment or merge.
+
+### Limitations and handoff
+
+Source audit is not exhaustive: book membership and day/scope semantics,
+all required field values, melody references, optional malformed values and
+ordering rules are not comprehensively audited. No claim of complete source
+validation or full multi-day Occasion support.
+Physical audit checks path containment, existence, nonempty files and
+initial readability, not full decoding, hashes, durations or dimensions.
+Occasion output safety uses manifest presence as a heuristic, not proof of
+ownership; junction/race protection is not exhaustively tested.
+Shhimo note propagation covers linked published notes, not standalone PRAYER_NOTE.
+Real package audits predate the final note fix; the actual book Notes.csv was
+empty and synthetic note regression tests passed. Final full regression passed.
+The 14 incomplete media findings and extension warning are retained, not repaired.
+No iOS, production signing or actual user-data update acceptance claimed.
+
+Next: 12A.3 Content Coverage Audit. Measure published coverage separately
+from integrity, by language, day, prayer, qinto and media type, distinguishing
+unique assets from user-visible coverage. No requirement for every translation
+or recording to exist before a release decision.
