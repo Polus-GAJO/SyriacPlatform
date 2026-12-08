@@ -21,7 +21,8 @@ class ShhimoDailyPackageBuilder(
     private val slices: BookPrayerPackageSliceBuilder = BookPrayerPackageSliceBuilder(),
     private val canonicalMapper: SchemaV1CanonicalMapper = SchemaV1CanonicalMapper(),
     private val assembler: SchemaV1PreviewPackageAssembler = SchemaV1PreviewPackageAssembler(),
-    private val mediaSelector: SchemaV1PackageMediaSelector = SchemaV1PackageMediaSelector()
+    private val mediaSelector: SchemaV1PackageMediaSelector = SchemaV1PackageMediaSelector(),
+    private val noteSelector: SchemaV1PackageNoteSelector = SchemaV1PackageNoteSelector()
 ) {
     fun build(source: AuthorSourceData, bookId: Long, media: SchemaV1CanonicalMedia = SchemaV1CanonicalMedia(emptyList(), emptyList()), dayNames: Map<Long, String> = emptyMap()): ShhimoDailyPackage {
         require(bookId > 0L)
@@ -50,30 +51,30 @@ class ShhimoDailyPackageBuilder(
             packageName = "Shhimo daily prayers",
             contentVersion = "shhimo-book-$bookId-daily-preview"
         )
+        val composition = SchemaV1CompositionDraft(
+            occasionId = internalOccasionId,
+            prayers = slicesByPrayer.map { (entry, slice) ->
+                SchemaV1PrayerCompositionDraft(
+                    prayerId = entry.prayerId,
+                    orderedSourceItemIds = slice.sequence.liturgicalItemIds,
+                    resolvedItems = slice.liturgicalItems,
+                    blockedItemIds = emptyList()
+                )
+            },
+            diagnostics = emptyList()
+        )
+        val navigation = SchemaV1NavigationContent(
+            entryPoints = emptyList(),
+            occasions = emptyList(),
+            prayerSequences = sequences
+        )
         val assembled = assembler.assemble(
-            canonical = canonicalMapper.map(
-                source,
-                selectedMedia
-            ),
-            composition = SchemaV1CompositionDraft(
-                occasionId = internalOccasionId,
-                prayers = slicesByPrayer.map { (entry, slice) ->
-                    SchemaV1PrayerCompositionDraft(
-                        prayerId = entry.prayerId,
-                        orderedSourceItemIds = slice.sequence.liturgicalItemIds,
-                        resolvedItems = slice.liturgicalItems,
-                        blockedItemIds = emptyList()
-                    )
-                },
-                diagnostics = emptyList()
-            ),
-            navigation = SchemaV1NavigationContent(
-                entryPoints = emptyList(),
-                occasions = emptyList(),
-                prayerSequences = sequences
-            ),
+            canonical = canonicalMapper.map(source, selectedMedia),
+            composition = composition,
+            navigation = navigation,
             config = config,
-            media = selectedMedia
+            media = selectedMedia,
+            notes = noteSelector.selectNotes(source, navigation, composition)
         )
         val qintos = source.qintos.filter { it.id > 0L && it.id != 22L }
         val qintoIds = qintos.map { it.id }.toSet()
