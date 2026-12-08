@@ -545,3 +545,38 @@ Next: 12A.3 Content Coverage Audit. Measure published coverage separately
 from integrity, by language, day, prayer, qinto and media type, distinguishing
 unique assets from user-visible coverage. No requirement for every translation
 or recording to exist before a release decision.
+
+## 16. Phase 12A.3 / 12A.4 — measured baseline and scope decision
+
+Host coverage and size tools introduced in bdb9515; distribution inventory and
+regression tests in 23640e0. Author reported all tests successful. Both real
+package audits returned zero fatal, recoverable, warning and information issues.
+Shhimo: 7 days, 77 sequences, 469 items, 1459 texts, 2503 nonblank text positions,
+101 petgomos, 110 qolos, 285 melodies, 598 assets. Occasion 379: 23 items,
+79 texts, 3 petgomos, 11 qolos, 11 melodies, 43 assets. Published nonblank text
+translations (ar/en/fr/de): Shhimo 9/3/2/0; Occasion 56/67/2/0.
+Initial candidate-availability counts must not be interpreted as resolved melodies.
+Coverage labels now distinguish explicit resolution, candidate availability,
+unknown Qolo, no candidate, single/multiple candidates and deferred weekly selection.
+These are structural observations, not a replacement for runtime selection.
+
+Package sizes: Shhimo approximately 1048.5 MiB; Occasion 102534116 bytes.
+No byte-identical redundant registered media reported in either package.
+Existing debug APKs (not rebuilt from the new Shhimo audit package):
+androidApp 120671477 bytes; shhimoApp 998770023 bytes. Both contain
+104325188 compressed bytes of shared composeResources; neither reports backup
+name candidates. AUD-004/005 measured, optimization deferred. Distribution
+aggregate array-length bug corrected in 27d5d2d; rerun pending.
+
+Author decision: defer size optimization, audio compression, stereo-to-mono
+conversion, image optimization and media hosting. Future Shhimo and Occasion
+packages should retain liturgical-occurrence performance recordings rather than
+melody recordings; Bethkazo will need melody recordings. Preserve both media
+relationships and original assets in the shared architecture and author library.
+No selection policy change now. Future online media access is a separate design
+activity; no server or dependency introduced. Device memory and installed size
+remain Phase 12A.7 measurements. No release or version increment.
+
+Coverage label correction and distribution rerun pending local verification.
+Proceed to package compatibility after verification; editorial completeness and
+size reduction are not acceptance blockers for the current engineering scope.

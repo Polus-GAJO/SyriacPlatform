@@ -72,14 +72,23 @@ internal class PackageCoverageAudit(private val content: ParsedApplicationPackag
                 else -> verses(item).mapNotNull { it.petgomoId }
             }
         }
-        val resolved = chants.filter { candidates(it, tone).isNotEmpty() }
+        val available = chants.filter { candidates(it, tone).isNotEmpty() }
+        val explicitlyResolved = chants.count { item ->
+            val target = item.target as? LiturgicalItemTarget.Qolo
+            target?.effectiveMelodyId != null && target.effectiveMelodyId in candidates(item, tone)
+        }
+        val unknownQolo = chants.count { it.target is LiturgicalItemTarget.UnresolvedQolo }
+        val weeklyDeferred = available.count { it.usesWeeklyQinto && tone == null }
+        val singleCandidate = available.count { candidates(it, tone).size == 1 }
+        val multipleCandidates = available.size - singleCandidate
+        val noCandidate = chants.size - available.size - unknownQolo
         fun hasMedia(item: LiturgicalItem, role: String, type: String) =
             candidates(item, tone).any { id -> media[id].orEmpty().any {
                 it.role == role && assets[it.mediaAssetId]?.type == type
             } || (role == "RECORDING" && melodies[id]?.recordingIds.orEmpty().any { assets[it]?.type == type }) }
         return buildList {
-            add("COVERAGE scope=$label items=${selected.size} chants=${chants.size} resolved=${resolved.size} unresolved=${chants.size-resolved.size} textPositions=${refs.size} explicitOccurrences=${selected.sumOf { verses(it).size }} nonblankTexts=${refs.count { texts[it]?.syriac?.isNotBlank() == true }}")
-            add("COVERAGE_MEDIA scope=$label melodyRecordingItems=${resolved.count { hasMedia(it, "RECORDING", "AUDIO") }}/${resolved.size} notationItems=${resolved.count { hasMedia(it, "NOTATION", "NOTATION") }}/${resolved.size} performanceItems=${chants.count { recordings(it,tone).isNotEmpty() }}/${chants.size} fullyTimedPerformanceItems=${chants.count { item -> recordings(item,tone).any { timed(item,it) } }}/${chants.count { recordings(it,tone).isNotEmpty() }}")
+            add("COVERAGE scope=$label items=${selected.size} chants=${chants.size} candidateAvailable=${available.size} noCandidate=$noCandidate unknownQolo=$unknownQolo explicitlyResolved=$explicitlyResolved weeklyDeferred=$weeklyDeferred singleCandidate=$singleCandidate multipleCandidates=$multipleCandidates textPositions=${refs.size} explicitOccurrences=${selected.sumOf { verses(it).size }} nonblankTexts=${refs.count { texts[it]?.syriac?.isNotBlank() == true }}")
+            add("COVERAGE_MEDIA scope=$label candidateRecordingItems=${available.count { hasMedia(it, "RECORDING", "AUDIO") }}/${available.size} candidateNotationItems=${available.count { hasMedia(it, "NOTATION", "NOTATION") }}/${available.size} performanceItems=${chants.count { recordings(it,tone).isNotEmpty() }}/${chants.size} fullyTimedPerformanceItems=${chants.count { item -> recordings(item,tone).any { timed(item,it) } }}/${chants.count { recordings(it,tone).isNotEmpty() }}")
             for (language in languages) {
                 add("COVERAGE_TRANSLATION scope=$label language=$language textPositions=${refs.count { texts[it]?.let { t -> translated(t.translations,language) } == true }}/${refs.size} petgomoPositions=${petRefs.count { petgomos[it]?.let { p -> translated(p.translations,language) } == true }}/${petRefs.size}")
             }
