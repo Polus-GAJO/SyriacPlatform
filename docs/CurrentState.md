@@ -4160,3 +4160,44 @@ Code checkpoint d4798d6; pre-acceptance documentation checkpoint a646106; branch
 Phase 11 accepted for current Android functional scope: contextual favorites with stable authored identities, versioned local JSON and atomic Android persistence adapter, current liturgical ordering and display labels, shared service menu and localized direction-aware controls. Existing preferences retained; no qinto in favorite identity. Missing/ambiguous targets retained without silent remapping. See UserDomain-Phase11.md for design and limitations.
 
 Deferred verification: actual package replacement and multi-day Occasion coverage, Android persistence instrumentation, iOS, process-death, and inline prayer-only favorites. Final About/version/rights/privacy metadata and backup policy belong to production readiness. No release, beta increment, tag or merge. Next: Phase 12A content audit, package sizes and release/update compatibility, then Phase 13 iOS foundation, then Phase 12B production policies and distribution.
+
+## Phase 12A.1 — Baseline and Inventory — 2026-12-08
+
+Phase 12A.1 baseline verification and architectural inventory
+completed on Surface Pro 11.
+
+Platform baseline: a41f02b6, branch feature/search-domain.
+AuthorDB baseline: 2e2260f, branch
+cleanup/access-stabilization-20261105.
+
+The author confirmed successful execution of:
+- Shared Android host tests.
+- Both Android debug application builds.
+- Build Tools tests.
+
+A local Shhimo APK packaging issue was identified:
+three backup directories were included in debug assets.
+The directories were moved outside the repository,
+and a targeted clean rebuild reduced the APK size
+from 2378.94 MiB to 952.50 MiB.
+
+Final APK inspection confirmed zero backup entries.
+
+The architectural review identified 17 audit findings,
+including existing validation coverage, content selection
+differences, media timing integrity, exporter synchronization,
+package metadata and distribution artifact verification.
+
+See ProductionReadiness-Phase12A.md for the complete
+baseline, audit register, architectural decisions,
+implementation plan and review limitations.
+
+Phase 12A will reuse existing validation infrastructure.
+Audit operations are read-only by default.
+Shhimo remains the initial reference application.
+
+No production code, database schema, application version,
+release, tag or branch merge was changed.
+
+Next implementation step:
+12A.2.1 — Audit result model.

@@ -3718,3 +3718,94 @@ Code checkpoint d4798d6; pre-acceptance documentation checkpoint a646106; branch
 Phase 11 accepted for current Android functional scope: contextual favorites with stable authored identities, versioned local JSON and atomic Android persistence adapter, current liturgical ordering and display labels, shared service menu and localized direction-aware controls. Existing preferences retained; no qinto in favorite identity. Missing/ambiguous targets retained without silent remapping. See UserDomain-Phase11.md for design and limitations.
 
 Deferred verification: actual package replacement and multi-day Occasion coverage, Android persistence instrumentation, iOS, process-death, and inline prayer-only favorites. Final About/version/rights/privacy metadata and backup policy belong to production readiness. No release, beta increment, tag or merge. Next: Phase 12A content audit, package sizes and release/update compatibility, then Phase 13 iOS foundation, then Phase 12B production policies and distribution.
+
+## 2026-12-08 — Phase 12A.1 baseline and architectural inventory
+
+Baseline repositories:
+- SyriacPlatform: a41f02b6, feature/search-domain.
+- SyriacAuthorDB: 2e2260f,
+  cleanup/access-stabilization-20261105.
+
+The author synchronized both repositories on Surface Pro 11
+and preserved all existing untracked local files.
+
+Baseline Android host tests, both debug application builds
+and Build Tools tests completed successfully.
+
+### Distribution artifact observation
+
+APK inspection confirmed that three local backup directories
+under Shhimo debug assets were included in the APK.
+
+The directories were relocated outside the repository
+without deletion.
+
+An incremental rebuild removed their ZIP entries but did
+not materially reduce the APK file size.
+
+A targeted Shhimo clean rebuild reduced the APK size
+from 2378.94 MiB to 952.50 MiB.
+
+Final verification:
+- 818 total APK entries.
+- 575 Shhimo package entries.
+- Zero backup entries.
+- Five residual intermediate backup directories were empty.
+
+The exact internal cause of retained incremental APK size
+was not established.
+
+Engineering decision: distribution verification must inspect
+the actual APK or other distribution artifact, not only
+the source package directory.
+
+### Architectural review
+
+Reviewed relevant source validation, package validation,
+canonical mapping, media selection, package writing,
+package loading, AuthorDB export procedures and Gradle
+host-test infrastructure.
+
+Existing validation mechanisms will be reused rather
+than duplicated.
+
+Four independent audit responsibilities were established:
+- Integrity.
+- Coverage.
+- Compatibility.
+- Distribution.
+
+Audit operations must not modify source content or packages.
+
+Shhimo-specific completeness requirements must remain
+separate from shared package integrity rules.
+
+Missing content must not automatically be classified
+as invalid content.
+
+Existing stable authored identities and contextual
+favorite identities must be preserved.
+
+The Access exporter snapshots in the two repositories
+differ. The live Access module must be verified before
+any exporter synchronization or replacement.
+
+No standalone JVM target or additional architectural
+dependency is currently justified without further evidence.
+
+### Handoff
+
+The detailed findings AUD-001 through AUD-017,
+coverage matrix, implementation sequence and acceptance
+criteria are recorded in:
+
+ProductionReadiness-Phase12A.md
+
+Phase 12A.1 is complete for planning purposes.
+The review was targeted, not an exhaustive review
+of every source file or test body.
+
+Next: 12A.2.1 — Audit result model.
+
+No production code changes or release actions were
+performed during this baseline phase.
