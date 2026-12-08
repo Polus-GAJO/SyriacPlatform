@@ -200,3 +200,13 @@ tasks.register<JavaExec>("buildShhimoDailyPackage") {
         args(bookId.get(), sourceDir.get(), outputDir.get())
     }
 }
+
+tasks.register<JavaExec>("auditSourceExport") {
+    group = "syriacplatform"
+    description = "Read-only integrity audit of a Shhimo or Occasion CSV export."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("org.syriacplatform.buildtools.audit.SourceAuditMainKt")
+    val auditProfile = providers.gradleProperty("auditProfile")
+    val sourceDir = providers.gradleProperty("sourceDir")
+    doFirst { args(auditProfile.get(), sourceDir.get()) }
+}
