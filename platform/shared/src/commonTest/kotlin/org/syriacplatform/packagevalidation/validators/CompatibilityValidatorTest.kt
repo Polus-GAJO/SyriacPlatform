@@ -79,6 +79,13 @@ class CompatibilityValidatorTest {
     }
 
     @Test
+    fun unknownOptionalFeatureDoesNotPreventLoading() {
+        val manifest = validManifest()
+        assertTrue(validator.validate(manifest.copy(compatibility =
+            manifest.compatibility.copy(supportedFeatures = listOf("future-optional-feature")))).isEmpty())
+    }
+
+    @Test
     fun targetSchemaMismatchIsCollectedByValidator() {
         val manifest =
             validManifest().copy(

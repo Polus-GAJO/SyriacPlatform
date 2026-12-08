@@ -27,6 +27,13 @@ internal object PackageComparison {
                 if (keys.isNotEmpty()) add("COMPARE_IDS name=$label kind=$kind ids=${keys.map { it.toString() }.sorted().joinToString(",")}")
             }
         }
+        add("COMPARE_COMPATIBILITY old=${old.manifest.compatibility} new=${new.manifest.compatibility}")
+        compare("entryPoints",old.entryPoints.associateBy { it.id },new.entryPoints.associateBy { it.id })
+        compare("occasions",old.occasions.associateBy { it.id },new.occasions.associateBy { it.id })
+        compare("prayers",old.prayers.associateBy { it.id },new.prayers.associateBy { it.id })
+        compare("qintos",old.qintos.associateBy { it.id },new.qintos.associateBy { it.id })
+        compare("melodyMedia",old.melodyMedia.associateBy { it.id },new.melodyMedia.associateBy { it.id })
+        compare("melodyQintoAssignments",old.melodyQintoAssignments.groupBy { it.melodyId to it.qintoId }.mapValues { it.value.toSet() },new.melodyQintoAssignments.groupBy { it.melodyId to it.qintoId }.mapValues { it.value.toSet() })
         compare("texts",old.texts.associateBy { it.id },new.texts.associateBy { it.id })
         compare("petgomos",old.petgomos.associateBy { it.id },new.petgomos.associateBy { it.id })
         compare("qolos",old.qolos.associateBy { it.id },new.qolos.associateBy { it.id })
