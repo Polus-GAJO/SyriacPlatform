@@ -3,6 +3,7 @@ package org.syriacplatform.packagevalidation
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.LinkOption
+import java.util.stream.Collectors
 import java.security.MessageDigest
 import javax.imageio.ImageIO
 import org.syriacplatform.packageformat.parsed.ParsedApplicationPackage
@@ -11,7 +12,7 @@ import org.syriacplatform.packageformat.parsed.ParsedApplicationPackage
 internal object PackageSizeAudit {
     fun report(root: Path, content: ParsedApplicationPackage): List<String> = buildList {
         val files = Files.walk(root).use { stream ->
-            stream.filter { Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) }.toList()
+            stream.filter { Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) }.collect(Collectors.toList())
         }
         val sizes = files.associateWith { Files.size(it) }
         val registered = content.mediaAssets.associateBy { root.resolve(it.path).normalize() }
