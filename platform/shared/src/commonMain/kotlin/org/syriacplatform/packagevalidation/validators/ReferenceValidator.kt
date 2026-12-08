@@ -3,6 +3,7 @@ package org.syriacplatform.packagevalidation.validators
 import org.syriacplatform.packageformat.parsed.ParsedApplicationPackage
 import org.syriacplatform.packagevalidation.PackageValidationRule
 import org.syriacplatform.packagevalidation.ValidationIssue
+import org.syriacplatform.packagevalidation.validators.references.NoteReferenceRule
 import org.syriacplatform.packagevalidation.validators.references.EntryPointReferenceRule
 import org.syriacplatform.packagevalidation.validators.references.OccasionReferenceRule
 import org.syriacplatform.packagevalidation.validators.references.PrayerSequenceReferenceRule
@@ -38,7 +39,8 @@ class ReferenceValidator(
             PerformanceMediaReferenceRule(),
             MediaTimingSetReferenceRule(),
             MediaSegmentReferenceRule(),
-            TextOccurrenceMediaSegmentReferenceRule()
+            TextOccurrenceMediaSegmentReferenceRule(),
+            NoteReferenceRule()
         )
 ) : PackageValidationRule<ParsedApplicationPackage> {
 

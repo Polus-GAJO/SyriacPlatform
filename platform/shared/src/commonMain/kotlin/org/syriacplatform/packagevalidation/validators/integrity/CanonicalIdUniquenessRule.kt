@@ -90,6 +90,11 @@ class CanonicalIdUniquenessRule :
                 collectionName = "mediaSegments",
                 ids = value.mediaSegments.map { it.id.value }
             )
+
+            checkDuplicates(
+                collectionName = "notes",
+                ids = value.notes.map { it.id }
+            )
         }
     }
 
