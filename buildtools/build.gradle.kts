@@ -210,3 +210,14 @@ tasks.register<JavaExec>("auditSourceExport") {
     val sourceDir = providers.gradleProperty("sourceDir")
     doFirst { args(auditProfile.get(), sourceDir.get()) }
 }
+
+tasks.register<JavaExec>("auditMediaExport") {
+    group = "syriacplatform"
+    description = "Read-only audit of the shared media export and physical library."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("org.syriacplatform.buildtools.audit.MediaAuditMainKt")
+    val sourceDir = providers.gradleProperty("mediaSourceDir")
+        .orElse(mediaSourceDirectory.asFile.absolutePath)
+    val libraryDir = file(mediaLibraryRoot).absolutePath
+    doFirst { args(sourceDir.get(), libraryDir) }
+}
