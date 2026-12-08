@@ -5,6 +5,7 @@ import java.nio.file.Path
 import org.syriacplatform.buildtools.source.AuthorSourceData
 import org.syriacplatform.buildtools.source.AuthorSourceMapper
 import org.syriacplatform.buildtools.source.MediaSourceDataLoader
+import org.syriacplatform.buildtools.schema.ShhimoWeeklyContentSelector
 import org.syriacplatform.buildtools.schema.SchemaV1MediaMapper
 import org.syriacplatform.buildtools.schema.SchemaV1CanonicalMedia
 import org.syriacplatform.buildtools.source.CsvTableReader
@@ -76,9 +77,9 @@ fun main(args: Array<String>) {
     val media = if (mediaSourceDirectory != null)
         SchemaV1MediaMapper().map(MediaSourceDataLoader().load(mediaSourceDirectory))
     else SchemaV1CanonicalMedia(emptyList(), emptyList())
-    val weeklyIds = source.occasionLinks.filter { it.occasionId == 0L }
-        .mapNotNull { it.existsInId }.toSet()
-    val weeklySource = source.copy(existsIn = source.existsIn.filter { it.id in weeklyIds })
+    val weeklySource = source.copy(
+        existsIn = ShhimoWeeklyContentSelector().select(source.existsIn, source.occasionLinks)
+    )
     val packageData = ShhimoDailyPackageBuilder().build(weeklySource, bookId, media, dayNames)
     val selectedSourceMedia = packageData.content.mediaAssets.map { packaged ->
         media.mediaAssets.single { it.id == packaged.id }

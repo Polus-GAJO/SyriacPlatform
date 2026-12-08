@@ -8,7 +8,7 @@ import org.syriacplatform.buildtools.source.models.ExistsInTextSource
 
 /**
  * Checks every daily Shhimo sequence against the Access CSV occurrence order.
- * This is a preflight, not yet a Schema-v1 book package writer.
+ * Uses the same weekly membership selection as the package builder.
  */
 fun main(args: Array<String>) {
     require(args.size == 2) { "Usage: <bookId> <sourceDirectory>" }
@@ -20,7 +20,10 @@ fun main(args: Array<String>) {
         require(Files.isRegularFile(it)) { "Missing $name: $it" }
         csv.read(it).rows
     }
-    val items = read("ExistsIn.csv").map(mapper::toExistsIn)
+    val items = ShhimoWeeklyContentSelector().select(
+        read("ExistsIn.csv").map(mapper::toExistsIn),
+        read("OccaExis.csv").map(mapper::toOccaExis)
+    )
     val verses = read("ExistsInText.csv").map(mapper::toExistsInText)
     val plan = ShhimoDailySequencePlanner().plan(items, bookId)
     require(plan.isNotEmpty()) { "No daily prayers for book $bookId." }
@@ -49,5 +52,5 @@ fun main(args: Array<String>) {
         itemCount += selected.size
     }
     println("Shhimo daily preflight OK: ${plan.size} unique prayer sequences, $itemCount items, $verseCount verse occurrences")
-    println("Excluded DayN=0: ${items.count { it.bookId == bookId && it.dayId == 0L }} items")
+    println("Excluded weekly DayN=0: ${items.count { it.bookId == bookId && it.dayId == 0L }} items")
 }
