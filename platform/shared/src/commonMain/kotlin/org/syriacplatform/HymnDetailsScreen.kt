@@ -5,6 +5,8 @@ import org.syriacplatform.presentation.components.glass.GlassDesignTokens
 import org.syriacplatform.presentation.components.glass.GlassFloatingToolbar
 import org.syriacplatform.presentation.components.glass.GlassButtonGroup
 import org.syriacplatform.presentation.components.glass.GlassTextButton
+import org.syriacplatform.presentation.components.glass.GlassIconButton
+import org.syriacplatform.presentation.components.NotationIcon
 
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -99,6 +101,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -423,6 +426,18 @@ internal fun HymnDetailsScreen(
         50.dp + if (parchmentBackground) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() else 0.dp
     }
 
+    val audioPlayerVisible = audioService != null &&
+        playbackState.mediaAssetId != null &&
+        playbackState.status != PlaybackStatus.Idle &&
+        playbackState.status != PlaybackStatus.Error
+    var audioPlayerHeightPx by remember { mutableStateOf(0) }
+    val audioPlayerHeight = if (!audioPlayerVisible) 0.dp else if (audioPlayerHeightPx > 0) {
+        with(LocalDensity.current) { audioPlayerHeightPx.toDp() }
+    } else 64.dp
+    val audioPlayerClearance = if (audioPlayerVisible) maxOf(64.dp, audioPlayerHeight + 6.dp) else 0.dp
+    val bottomSystemInset = if (parchmentBackground)
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp
+
     androidx.compose.foundation.layout.Box(
         modifier = if (parchmentBackground) Modifier.fillMaxSize() else Modifier.fillMaxSize().safeDrawingPadding()
     ) {
@@ -435,7 +450,7 @@ internal fun HymnDetailsScreen(
                 start = 24.dp,
                 end = 24.dp,
                 top = toolbarTopPadding,
-                bottom = 92.dp
+                bottom = if (audioPlayerVisible) maxOf(92.dp, audioPlayerClearance + bottomSystemInset + 6.dp) else 92.dp
             )
     ) {
         when (val result = itemResult) {
@@ -1255,7 +1270,8 @@ internal fun HymnDetailsScreen(
             }
         }
         Box(Modifier.padding(horizontal = GlassDesignTokens.controlHorizontalGap)) {
-            GlassTextButton(
+            GlassIconButton(
+                description = stringResource(Res.string.notation),
                 enabled = notationCount > 0,
                 onClick = {
                     if (notationCount == 1) {
@@ -1264,7 +1280,7 @@ internal fun HymnDetailsScreen(
                     }
                     else notationChoiceOpen = true
                 },
-            ) { LocalizedControlText(stringResource(Res.string.notation)) }
+            ) { NotationIcon() }
             androidx.compose.material3.DropdownMenu(
                 expanded = notationChoiceOpen,
                 onDismissRequest = { notationChoiceOpen = false }
@@ -1324,10 +1340,6 @@ internal fun HymnDetailsScreen(
             }
         }
     }
-    val audioPlayerVisible = audioService != null &&
-        playbackState.mediaAssetId != null &&
-        playbackState.status != PlaybackStatus.Idle &&
-        playbackState.status != PlaybackStatus.Error
     if (audioPlayerVisible && audioService != null) {
         val segmentVerses = when (
             val target = (itemResult as? Result.Success)?.data?.target
@@ -1382,6 +1394,8 @@ internal fun HymnDetailsScreen(
             },
             modifier = Modifier.align(Alignment.BottomCenter)
                 .then(if (parchmentBackground) Modifier.navigationBarsPadding() else Modifier)
+                .onSizeChanged { audioPlayerHeightPx = it.height },
+            glassStyle = true
         )
     }
     shownTranslation?.let { translation ->
@@ -1393,7 +1407,7 @@ internal fun HymnDetailsScreen(
                 .fillMaxWidth()
                 .then(if (parchmentBackground) Modifier.navigationBarsPadding() else Modifier)
                 .padding(horizontal = 12.dp)
-                .padding(bottom = if (audioPlayerVisible) 64.dp else 0.dp),
+                .padding(bottom = audioPlayerClearance),
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.93f),
             shadowElevation = 8.dp
