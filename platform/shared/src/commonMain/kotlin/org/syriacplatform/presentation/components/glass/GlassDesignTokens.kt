@@ -35,7 +35,7 @@ internal object GlassDesignTokens {
     val shadowElevation = 5.dp
     val rimWidth = 0.8.dp
 
-    // Shared navigation lists and headers. Reserve room for shadows and
+    // Shared navigation lists and headers. Keep long labels inset and
     // allow longer entries to wrap without clipping.
     val listHorizontalPadding = 5.dp
     val listVerticalPadding = 6.dp
@@ -70,19 +70,9 @@ internal object GlassDesignTokens {
         rimWidth = rimWidth
     )
 
-    // Keep the parchment visible through a warm, near-white tint. Avoid
-    // drawing an elevation shadow beneath this highly translucent surface:
-    // it can show through as a gray fill, rather than as an outer shadow.
-    val listItemAppearance = GlassSurfaceAppearance(
-        topTintAlpha = 0.36f,
-        middleTintAlpha = 0.28f,
-        bottomTintAlpha = 0.22f,
-        topRimAlpha = 0.65f,
-        middleRimAlpha = 0.25f,
-        bottomRimAlpha = 0.26f,
-        shadowElevation = 0.dp,
-        rimWidth = 0.6.dp,
-        tintColor = Color(0xFFFFFCF4),
-        bottomRimColor = Color(0xFFB4AA94)
-    )
+    // A restrained shadow on the glyphs, never on the list background.
+    val listTextShadowColor = Color(0x405A3B29)
+    val listTextShadowOffsetX = 0.4.dp
+    val listTextShadowOffsetY = 0.8.dp
+    val listTextShadowBlur = 1.2.dp
 }

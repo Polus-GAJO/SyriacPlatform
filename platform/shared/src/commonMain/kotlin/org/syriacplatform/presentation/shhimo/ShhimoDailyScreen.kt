@@ -4,7 +4,8 @@ import org.syriacplatform.presentation.theme.LocalizedControlText
 import org.syriacplatform.presentation.components.glass.GlassDesignTokens
 import org.syriacplatform.presentation.components.glass.GlassListContentPadding
 import org.syriacplatform.presentation.components.glass.GlassNavigationHeader
-import org.syriacplatform.presentation.components.glass.GlassNavigationItem
+import org.syriacplatform.presentation.components.glass.LiturgicalNavigationItem
+import org.syriacplatform.presentation.components.glass.withNavigationItemShadow
 import org.syriacplatform.presentation.components.glass.GlassTextButton
 
 import androidx.compose.foundation.clickable
@@ -208,7 +209,7 @@ fun ShhimoDailyScreen(
                         verticalArrangement = Arrangement.spacedBy(GlassDesignTokens.listItemSpacing)
                     ) {
                         itemsIndexed(prayer.itemIds) { position, id ->
-                            GlassNavigationItem(
+                            LiturgicalNavigationItem(
                                 onClick = {
                                     if (onOpenPosition != null) onOpenPosition(id, prayer.itemIds, position)
                                     else onOpenLiturgicalItem(id, prayer.itemIds)
@@ -216,7 +217,7 @@ fun ShhimoDailyScreen(
                             ) {
                                 Text(
                                     text = current.itemTitles[id] ?: "ܩܳܠܳܐ",
-                                    style = LiturgicalTextStyles.section(),
+                                    style = LiturgicalTextStyles.section().withNavigationItemShadow(),
                                     textAlign = TextAlign.Center
                                 )
                             }
@@ -230,13 +231,13 @@ fun ShhimoDailyScreen(
                         verticalArrangement = Arrangement.spacedBy(GlassDesignTokens.listItemSpacing)
                     ) {
                         items(day.prayers) { entry ->
-                            GlassNavigationItem(
+                            LiturgicalNavigationItem(
                                 onClick = { navigationState.selectedSequence = entry.sequenceId },
                                 verticalPadding = 10.dp
                             ) {
                                 Text(
                                     entry.name,
-                                    style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer),
+                                    style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer).withNavigationItemShadow(),
                                     textAlign = TextAlign.Center
                                 )
                             }

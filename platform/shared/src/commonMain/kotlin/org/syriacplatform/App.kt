@@ -11,7 +11,8 @@ import org.syriacplatform.presentation.theme.LocalizedControlText
 import org.syriacplatform.presentation.components.glass.GlassDesignTokens
 import org.syriacplatform.presentation.components.glass.GlassListContentPadding
 import org.syriacplatform.presentation.components.glass.GlassNavigationHeader
-import org.syriacplatform.presentation.components.glass.GlassNavigationItem
+import org.syriacplatform.presentation.components.glass.LiturgicalNavigationItem
+import org.syriacplatform.presentation.components.glass.withNavigationItemShadow
 import org.syriacplatform.presentation.components.glass.GlassFloatingToolbar
 import org.syriacplatform.presentation.components.glass.GlassTextButton
 import org.syriacplatform.presentation.search.SearchEntryButton
@@ -1033,20 +1034,20 @@ private fun OccasionDetailsScreen(
                             runtimeOccasion
                                 .prayerSequences
                         ) { sequence ->
-                            GlassNavigationItem(
+                            LiturgicalNavigationItem(
                                 onClick = { onOpenPrayer(sequence.sequence.id) },
                                 verticalPadding = 10.dp
                             ) {
                                 Text(
                                     text = sequence.prayer.name,
-                                    style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer),
+                                    style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer).withNavigationItemShadow(),
                                     textAlign = TextAlign.Center
                                 )
                                 sequence.prayer.description?.let { description ->
                                     Text(
                                         text = description,
                                         modifier = Modifier.padding(top = 4.dp),
-                                        style = LiturgicalTextStyles.secondary(MaterialTheme.typography.bodyMedium),
+                                        style = LiturgicalTextStyles.secondary(MaterialTheme.typography.bodyMedium).withNavigationItemShadow(),
                                         textAlign = TextAlign.Center
                                     )
                                 }
@@ -1429,7 +1430,7 @@ private fun ResolvedLiturgicalItemView(
         }
 
         is ResolvedLiturgicalItemTarget.Qolo -> {
-            GlassNavigationItem(
+            LiturgicalNavigationItem(
                 onClick = { onOpenHymn(item.item.id) }
             ) {
                 val locationTitle = item.item.locationTitle
@@ -1440,21 +1441,21 @@ private fun ResolvedLiturgicalItemView(
                     text = listOfNotNull(locationTitle, qoloName)
                         .joinToString(": ")
                         .ifBlank { "Qolo" },
-                    style = LiturgicalTextStyles.section(),
+                    style = LiturgicalTextStyles.section().withNavigationItemShadow(),
                     textAlign = TextAlign.Center
                 )
             }
         }
 
         is ResolvedLiturgicalItemTarget.NonMelodicText -> {
-            GlassNavigationItem(
+            LiturgicalNavigationItem(
                 onClick = { onOpenHymn(item.item.id) }
             ) {
                 Text(
                     text = item.item.locationTitle
                         ?.takeIf { it.isNotBlank() }
                         ?: stringResource(Res.string.generic_text),
-                    style = LiturgicalTextStyles.section(),
+                    style = LiturgicalTextStyles.section().withNavigationItemShadow(),
                     textAlign = TextAlign.Center
                 )
             }

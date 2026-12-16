@@ -17,7 +17,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -26,48 +30,59 @@ import org.syriacplatform.presentation.search.SearchEntryButton
 import org.syriacplatform.presentation.theme.LiturgicalTextStyles
 import org.syriacplatform.presentation.theme.LiturgicalTitleLevel
 
-/** Space at the viewport edges keeps the list-item shadows visible. */
+/** Keep long list labels comfortably inset from the viewport edges. */
 internal val GlassListContentPadding = PaddingValues(
     horizontal = GlassDesignTokens.listHorizontalPadding,
     vertical = GlassDesignTokens.listVerticalPadding
 )
 
 /**
- * A navigation surface. Typical single-line items are capsules; longer
- * descriptions can wrap with a capped corner radius. Continuous prayer
- * text remains directly on the parchment.
+ * A clickable list entry directly on the parchment, with no visible surface.
+ * Keep the previous content-sized touch target and spacing while retaining
+ * accessibility semantics and click feedback.
  */
 @Composable
-internal fun GlassNavigationItem(
+internal fun LiturgicalNavigationItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     verticalPadding: Dp = 8.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    // Only the transparent alignment box fills the list width. The glass
-    // and its touch target wrap their actual content, bounded by the viewport.
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        GlassSurface(
-            shape = RoundedCornerShape(GlassDesignTokens.listItemCornerRadius),
-            appearance = GlassDesignTokens.listItemAppearance
-        ) {
-            Column(
-                modifier = Modifier
-                    .defaultMinSize(
-                        minWidth = GlassDesignTokens.listItemMinWidth,
-                        minHeight = GlassDesignTokens.listItemMinHeight
-                    )
-                    .clickable(role = Role.Button, onClick = onClick)
-                    .padding(
-                        horizontal = GlassDesignTokens.listItemHorizontalPadding,
-                        vertical = verticalPadding
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                content = content
+        Column(
+            modifier = Modifier
+                .defaultMinSize(
+                    minWidth = GlassDesignTokens.listItemMinWidth,
+                    minHeight = GlassDesignTokens.listItemMinHeight
+                )
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(
+                    horizontal = GlassDesignTokens.listItemHorizontalPadding,
+                    vertical = verticalPadding
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            content = content
+        )
+    }
+}
+
+/** A subtle, warm glyph shadow for clickable list labels only. */
+@Composable
+internal fun TextStyle.withNavigationItemShadow(): TextStyle {
+    val density = LocalDensity.current
+    return copy(
+        shadow = with(density) {
+            Shadow(
+                color = GlassDesignTokens.listTextShadowColor,
+                offset = Offset(
+                    GlassDesignTokens.listTextShadowOffsetX.toPx(),
+                    GlassDesignTokens.listTextShadowOffsetY.toPx()
+                ),
+                blurRadius = GlassDesignTokens.listTextShadowBlur.toPx()
             )
         }
-    }
+    )
 }
 
 /**
