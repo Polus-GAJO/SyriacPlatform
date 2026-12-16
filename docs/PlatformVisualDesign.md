@@ -1,8 +1,9 @@
 # SyriacPlatform — shared visual design
 
 Date: 2026-12-16  
-Branch: `feature/hymn-liquid-glass`  
-Accepted hymn UI code checkpoint: `3054567e4f900bb7c3abe2b47b3ccdca927e8d32` (accepted in the author-tested Android scope for both applications; separate automated logs and quantitative profiling not supplied).
+Branch: `feature/shared-navigation-ui`  
+Accepted internal-page UI code checkpoint: `fd5ccc70f7cf744f944e62156e55f8782c427be4` (SN.4; author acceptance in the Android visual/device scope).  
+Historical accepted hymn UI code checkpoint: `3054567e4f900bb7c3abe2b47b3ccdca927e8d32` (branch `feature/hymn-liquid-glass`; LG.7 documentation checkpoint `1e77920`). Separate automated logs and quantitative profiling not supplied.
 
 ## 1. Agreed visual identity
 
@@ -11,13 +12,13 @@ Shhimo and Occasions should share the design of their internal liturgical pages 
 | Page type | Agreed direction | Implementation status |
 |---|---|---|
 | First / home page | App-specific background and content composition, including a meaningful icon representing the application's content. Do not force the shared parchment treatment on this page. | Design to be developed and approved separately. |
-| Prayer list | Use the same approved parchment background as the hymn details page. Extend the glass design to the list contents and controls, using circular or capsule-shaped surfaces sized to their content. | Agreed direction; not yet migrated. |
-| Hymn / liturgical item list | Same parchment and glass design as the prayer list and hymn details page. | Agreed direction; not yet migrated. |
+| Prayer list | Shared parchment; centered, directly clickable titles and descriptions, a subtle warm glyph shadow, no visible list-item surface; floating glass navigation and other controls. | Implemented and accepted in the Android visual scope. |
+| Hymn / liturgical item list | Same parchment and clickable text treatment; continuous prayer text remains directly on the page; glass controls for navigation and playback. | Implemented and accepted in the Android visual scope. |
 | Hymn details | Parchment reading surface, fully transparent toolbar gaps, floating glass controls, transparent system navigation background and compact glass audio player. | Implemented and accepted by the author in both Android applications. |
 
-List presentation must preserve authored ordering, titles, hierarchy, navigation, qinto selection, search/favorites and queue behavior. Group related controls in shared capsules; keep independent controls circular where appropriate. The precise arrangement, sizes and treatment of longer list items will be reviewed on-device. Do not wrap the actual continuous reading text in decorative glass containers.
+List presentation must preserve authored ordering, titles, hierarchy, navigation, qinto selection, search/favorites and queue behavior. Group related controls in shared capsules; keep independent controls circular where appropriate. Glass surfaces are reserved for controls, not clickable list text or continuous reading text. Longer list items wrap naturally; their accessible touch targets retain a minimum size.
 
-Reuse a single approved parchment asset and a shared background mechanism, rather than duplicating the image or independently tuning each application. Extend the Android background wrapper to internal list pages when those pages are migrated. The current background asset is local development content at `platform/shared/src/androidMain/assets/shhimo-parchment.jpg`; preserve local assets and do not assume the image is committed to GitHub.
+Reuse a single approved parchment asset and a shared background mechanism, rather than duplicating the image or independently tuning each application. The Android background wrapper now covers the internal prayer and hymn-list pages as well as hymn details. The current background asset is local development content at `platform/shared/src/androidMain/assets/shhimo-parchment.jpg`; preserve local assets and do not assume the image is committed to GitHub.
 
 ## 2. Accepted hymn visual baseline
 
@@ -31,7 +32,7 @@ The following commits implement the trial:
 
 Shared reusable components live in `platform/shared/src/commonMain/kotlin/org/syriacplatform/presentation/components/glass/` (GlassDesignTokens and GlassComponents). Current glass tokens: top/middle/bottom tint alpha 0.74/0.86/0.72; reflected rim; shadow 5 dp. Toolbar gaps have no continuous surface. Keep the accepted balance between translucency and legibility.
 
-The musical notation symbol is language-neutral; retain its localized accessibility description and existing single/multiple/unavailable notation behavior. The audio player's glass style is currently enabled only by `HymnDetailsScreen`; other player call sites retain the original visual style. Apply the same shared styling to the list-page player when that page is migrated.
+The musical notation symbol is language-neutral; retain its localized accessibility description and existing single/multiple/unavailable notation behavior. The glass compact player is enabled on hymn details and on the internal Shhimo prayer-queue player after SN.1. Prayer-list playback controls in both apps use shared glass controls. Keep app-specific home-page presentation separate.
 
 The glass look is simulated by alpha gradients, rim highlights and shadows, with no backdrop sampling, live blur or optical refraction. The author accepted the current result and prefers performance preservation over a true backdrop blur if it costs speed or resources. A real blur remains deferred; consider it only with measured rendering/memory impact and a safe fallback.
 
@@ -45,8 +46,32 @@ The author progressively approved spacing, operation of the toolbar controls, la
 
 The requested regression command was `./gradlew.bat :shared:testAndroidHostTest :androidApp:assembleDebug :shhimoApp:assembleDebug`. Separate Gradle output and individual test reports were not supplied; do not record an independently verified automated regression result. The author's device observation is not quantitative performance or memory profiling, exhaustive regression coverage, or iOS validation. Retain those checks as separate verification items before broader production acceptance.
 
-The branch remains an accepted, isolated visual baseline. No branch merge, release, version increment or tag. Retain the existing Phase 13 iOS Foundation and Phase 12B roadmap.
-
-The list-page migration and individual home-page design are a distinct next UI scope. Reuse the approved components rather than creating different effects for each screen. No change to content source, package format, application version, signing or release policy is implied.
+The hymn trial was accepted on its isolated branch; the subsequent internal list-page migration is recorded in section 4. No branch merge, release, version increment or tag. The individual home-page designs remain a distinct future UI scope. No change to content source, package format, application version, signing or release policy is implied.
 
 This direction supersedes the earlier hymn-only parchment and full-width translucent toolbar design restriction in `shhimo-ui-baseline-and-eight-qine-2026-11-23.md` for future visual migrations. Preserve its functional and data decisions.
+
+## 4. Shared navigation visual baseline — SN.1–SN.4
+
+The list migration is a follow-on to LG.7, not a numbered platform phase. The branch `feature/shared-navigation-ui` descends from the hymn acceptance documentation checkpoint `1e77920`.
+
+| Step | Code checkpoint | Decision and evidence |
+|---|---|---|
+| SN.1 | `abf5632` | Extend shared parchment, floating glass header and playback controls to the internal list pages in both Android apps. Full-width glass list items worked in the author's tests of both applications, but appeared visually too busy. |
+| SN.2 | `329ba54` | Center content-sized translucent capsules, preserve minimum touch targets and reduce opacity/elevation. The author reported much better sizing but an unattractive gray fill. |
+| SN.3 | `7901b08` | Trial a warm, highly translucent tint with no elevation and a soft rim. The author concluded that even this treatment was not harmonious with the bare manuscript background. |
+| SN.4 | `fd5ccc7` | Remove list capsules entirely. Render clickable text directly on the parchment with a subtle warm glyph shadow. Retain accepted glass control surfaces. The author explicitly accepted the final visual design on 2026-12-16. |
+
+### Implementation and visual rules
+
+- Android `ParchmentHymnBackground` is reused for Occasions occasion/prayer/hymn details and for Shhimo selected-day/prayer/hymn pages. First/home pages are not included in this migration. The asset remains local (`platform/shared/src/androidMain/assets/shhimo-parchment.jpg`); it is not in the Git tree at this checkpoint. Preserve it locally and transfer it when preparing another workstation.
+- `GlassNavigationHeader` provides transparent header gaps, centered localized titles, back/search controls and the existing Shhimo qinto selector where applicable. The approved LG control appearance remains unchanged: tint alpha 0.74/0.86/0.72 with rim and 5 dp elevation.
+- `LiturgicalNavigationItem` in `GlassNavigationComponents.kt` is a shared, centered, content-sized clickable column with no visible background, border or elevation. It retains click feedback, button semantics, minimum 48 dp touch dimensions, 18 dp horizontal padding and wrapping. List spacing is 8 dp; vertical item padding is 8 dp or 10 dp for prayer names.
+- `withNavigationItemShadow()` applies a text glyph shadow, not a shadow beneath a rectangle. Shared tokens: warm brown ARGB `0x405A3B29` (approximately 25% opacity), x/y offsets 0.4/0.8 dp, blur radius 1.2 dp, converted to pixels via local density. Existing fonts, language direction, title colors and text hierarchy are retained. Occasions prayer descriptions receive the same restrained shadow. Continuous reading text and first/home page text are not changed by this list treatment.
+- Glass remains for actions (back, search, qinto, play all, queue navigation, hymn toolbar, notation and player controls); list entries are textual navigation, not decorative buttons. No true backdrop blur or optical refraction; no new rendering dependency.
+- Preserve authored content, ordering, selection, search, favorites, queue/audio behavior and navigation identities. Do not reinterpret the SN.1–SN.3 trials as the accepted list style.
+
+### Acceptance and handoff
+
+**SN.4 accepted — 2026-12-16.** The author reported functional list testing of both applications earlier in SN, gave screenshot-based visual feedback on capsule size and color, requested their complete removal, and expressly accepted the resulting visual milestone. Final separate build/test logs, detailed final per-device coverage, quantitative rendering/memory measurements and iOS validation were not supplied. This is an author-approved visual baseline, not a claim of independent automated or production regression completion.
+
+The current code checkpoint is `fd5ccc70f7cf744f944e62156e55f8782c427be4`. Documentation of this acceptance is separate and changes no Kotlin code. Retain both visual branches and the Phase 12A accepted base; do not silently merge into main or the Phase 13 working branch. Resume the existing Phase 13 iOS Foundation and then Phase 12B as planned; reconcile the accepted shared UI branch with the active iOS work explicitly before integrating. Individually designed Home pages remain open. No package/content migration, release, version increment, tag or signing changes.

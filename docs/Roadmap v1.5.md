@@ -81,3 +81,18 @@ the planned shared parchment and glass migration of prayer/hymn lists.
 Each application's first/home page retains its own visual identity.
 No merge, release, tag, version change or change to the agreed order of
 Phase 13 and Phase 12B.
+
+## Shared internal-page visual acceptance — 2026-12-16
+
+SN.1–SN.4 accepted as a parallel Android visual-design scope.
+Branch `feature/shared-navigation-ui`, code checkpoint `fd5ccc7`;
+descends from LG.7 acceptance documentation `1e77920`.
+The approved shared layout now includes parchment prayer and hymn
+lists, glass navigation/playback controls and clickable list text with
+light glyph shadows instead of capsules. Supersedes the preceding
+planned glass list-item treatment. Individual Home designs remain
+pending. See `PlatformVisualDesign.md` and `CurrentState.md`.
+Final automated logs, quantitative profiling and iOS validation
+remain separate from the author-approved visual result. Resume
+Phase 13, review integration with active iOS work, then Phase 12B.
+No merge, release, version change or alteration of the numbered roadmap.

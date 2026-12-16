@@ -1,6 +1,6 @@
 # SyriacPlatform --- Current State
 
-> **Latest checkpoint: 2026-12-09.** See the final section for the current branch, code checkpoint and restart priorities. Earlier header metadata is historical.
+> **Latest checkpoint: 2026-12-16 (parallel visual-design acceptance).** See the final section for the accepted UI branch, code checkpoint and restart priorities. Phase 12A acceptance and the Phase 13/12B roadmap remain in force. Earlier header metadata is historical.
 
 > **2026-11-19 supplemental checkpoint:** Interface localization (Arabic, English, French, German), Android RTL/LTR navigation, playback controls, dropdown anchoring, and regression guidance are documented in [InterfaceLocalizationAndDirection.md](InterfaceLocalizationAndDirection.md). This supplemental record does not retroactively change the historical baseline or branch metadata below.
 
@@ -4275,3 +4275,35 @@ Next UI scope: migrate the prayer and hymn lists to the shared parchment
 and glass components, with a separately designed first/home page for
 each application. Maintain content/navigation semantics and existing
 roadmap. See PlatformVisualDesign.md.
+
+## Shared internal-page visual acceptance — 2026-12-16
+
+Branch: `feature/shared-navigation-ui`; accepted code checkpoint
+`fd5ccc70f7cf744f944e62156e55f8782c427be4` (SN.4).
+Parent visual acceptance: `feature/hymn-liquid-glass`, code `3054567`,
+documentation `1e77920`. Phase 12A implementation/documentation
+checkpoints remain `171985f` / `3f7201f` on `feature/search-domain`.
+
+The author accepted the shared internal-page visual baseline for Shhimo
+and Occasions. SN.1 extends parchment and floating glass navigation/playback
+controls to prayer and hymn lists; SN.2 and SN.3 refine capsule size and
+color but are visually superseded. SN.4 removes list capsules completely:
+clickable centered text directly on the parchment, with a subtle warm
+glyph shadow. Glass toolbar, independent controls, compact audio player
+and notation icon remain approved; first/home pages retain separate
+future designs. Use `PlatformVisualDesign.md` as the current design
+authority, superseding the earlier planned glass treatment of list entries.
+
+Earlier device testing of both apps was reported by the author, followed
+by visual feedback and explicit final design acceptance. Final separate
+build/test logs, per-device test matrix, quantitative profiling and iOS
+validation were not supplied. The parchment asset remains local and is
+not tracked in Git. Preserve it and other untracked local files.
+
+Handoff to the existing SyriacPlatform 7 development session: resume
+Phase 13 iOS Foundation and cross-platform validation, then Phase 12B.
+Inspect the active working branch before explicit integration of the
+accepted shared UI branch; do not assume any local iOS changes are already
+included. Home-page visual design remains pending. No merge, tag, release,
+version increment, signing or package-format change. This acceptance
+commit is documentation only.

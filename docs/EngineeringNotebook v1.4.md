@@ -3851,3 +3851,36 @@ traceability rather than authentication. Preserve original media and both
 melody/performance relationships; defer compression and hosting. Separate
 local beta signing configuration from production policy. Treat device snapshots
 as observations rather than proof of absence of leaks.
+
+## Shared internal-page visual design acceptance — 2026-12-16
+
+### Decision
+
+Retain the accepted LG.1–LG.7 glass treatment for action controls and the
+shared parchment reading surface. Extend both to the internal lists of
+Shhimo and Occasions but do not put clickable liturgical list titles in
+decorative glass containers. Use centered, directly clickable titles
+with a subtle warm glyph shadow and consistent touch target sizing.
+Keep each application's first/home page separately designed.
+
+### Reason
+
+Testing SN.1–SN.3 established that full-width capsules were visually
+busy, content-sized capsules improved proportions but appeared gray,
+and even warm translucent capsules did not harmonize with bare
+manuscript parchment. The author preferred SN.4's quiet manuscript-like
+text presentation and explicitly accepted it. Glass is appropriate for
+actions rather than every piece of navigable content. Shared tokens
+and components avoid parallel divergent implementations. No backdrop
+blur or extra rendering dependency is justified by the accepted effect.
+
+### Impact and verification
+
+Branch `feature/shared-navigation-ui`, code `fd5ccc70f7cf744f944e62156e55f8782c427be4`.
+See `PlatformVisualDesign.md` for exact visual tokens, intermediate
+checkpoints, Android page scope and the local parchment asset.
+Earlier both-app device-functional testing and final visual acceptance
+are author-reported; automated final logs, profiling and iOS
+verification are separate pending checks. Preserve the accepted
+Phase 12A base and the Phase 13 / Phase 12B sequence. Do not infer
+a production release, version increment, merge or home-page acceptance.
