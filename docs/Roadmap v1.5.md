@@ -68,3 +68,16 @@ leak-free operation, universal image safety, installed size or iOS readiness.
 Occasion 379 shared audits passed; equivalent device update not tested.
 Size optimization deferred by author decision. No release, version increment,
 tag or merge. Next: Phase 13 iOS Foundation, then Phase 12B.
+
+## Shared hymn visual design acceptance — 2026-12-16
+
+Parallel visual-design scope (not a new numbered platform phase).
+Code checkpoint 3054567 on feature/hymn-liquid-glass. LG.1–LG.7 accepted
+within author-reported Android visual and functional testing of Shhimo
+and Occasions. Separate automated regression outputs, quantitative
+profiling and iOS validation not supplied. See PlatformVisualDesign.md
+for the accepted glass/transparent toolbar/notation/audio treatment and
+the planned shared parchment and glass migration of prayer/hymn lists.
+Each application's first/home page retains its own visual identity.
+No merge, release, tag, version change or change to the agreed order of
+Phase 13 and Phase 12B.

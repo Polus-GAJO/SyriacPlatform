@@ -2,7 +2,7 @@
 
 Date: 2026-12-16  
 Branch: `feature/hymn-liquid-glass`  
-Accepted hymn UI code checkpoint: `3054567e4f900bb7c3abe2b47b3ccdca927e8d32` (author's visual and functional observation; full cross-application regression pending).
+Accepted hymn UI code checkpoint: `3054567e4f900bb7c3abe2b47b3ccdca927e8d32` (accepted in the author-tested Android scope for both applications; separate automated logs and quantitative profiling not supplied).
 
 ## 1. Agreed visual identity
 
@@ -13,7 +13,7 @@ Shhimo and Occasions should share the design of their internal liturgical pages 
 | First / home page | App-specific background and content composition, including a meaningful icon representing the application's content. Do not force the shared parchment treatment on this page. | Design to be developed and approved separately. |
 | Prayer list | Use the same approved parchment background as the hymn details page. Extend the glass design to the list contents and controls, using circular or capsule-shaped surfaces sized to their content. | Agreed direction; not yet migrated. |
 | Hymn / liturgical item list | Same parchment and glass design as the prayer list and hymn details page. | Agreed direction; not yet migrated. |
-| Hymn details | Parchment reading surface, fully transparent toolbar gaps, floating glass controls, transparent system navigation background and compact glass audio player. | Implemented and author-approved in the trial. |
+| Hymn details | Parchment reading surface, fully transparent toolbar gaps, floating glass controls, transparent system navigation background and compact glass audio player. | Implemented and accepted by the author in both Android applications. |
 
 List presentation must preserve authored ordering, titles, hierarchy, navigation, qinto selection, search/favorites and queue behavior. Group related controls in shared capsules; keep independent controls circular where appropriate. The precise arrangement, sizes and treatment of longer list items will be reviewed on-device. Do not wrap the actual continuous reading text in decorative glass containers.
 
@@ -39,12 +39,13 @@ Android native navigation icons remain system-owned; do not draw replacement con
 
 ## 3. Verification and next work
 
-The author progressively approved spacing, operation of the toolbar controls, landscape, smooth scrolling during audio playback, readability after tint tuning, shadow refinement, transparent navigation area and the final audio/notation icon trial. The instructed device test path was Shhimo Android; no independent device test, quantitative profiling, full regression logs, equivalent post-change Occasions test or iOS validation have been supplied in this trial.
+The author progressively approved spacing, operation of the toolbar controls, landscape, smooth scrolling during audio playback, readability after tint tuning, shadow refinement, transparent navigation area and the final audio/notation icon trial.
 
-Before accepting LG.7 and integrating this branch:
-- Run `:shared:testAndroidHostTest`, `:androidApp:assembleDebug` and `:shhimoApp:assembleDebug` using the existing local packages.
-- Verify both Android applications on-device in portrait and landscape: toolbar/notation, translation while playing, seeking including verse intervals, favorites/search/back navigation, system icon legibility and restoration outside parchment pages.
-- Retain the existing Phase 13 iOS Foundation and Phase 12B roadmap; this is an isolated visual-design trial, not an iOS or distribution acceptance.
+**LG.7 acceptance — 2026-12-16:** the author reported testing both Android applications, confirmed that the changes are good and do not adversely affect application operation, and explicitly accepted the design. LG.1–LG.7 are accepted within that reported device-functional and visual scope. Code checkpoint remains `3054567e4f900bb7c3abe2b47b3ccdca927e8d32`.
+
+The requested regression command was `./gradlew.bat :shared:testAndroidHostTest :androidApp:assembleDebug :shhimoApp:assembleDebug`. Separate Gradle output and individual test reports were not supplied; do not record an independently verified automated regression result. The author's device observation is not quantitative performance or memory profiling, exhaustive regression coverage, or iOS validation. Retain those checks as separate verification items before broader production acceptance.
+
+The branch remains an accepted, isolated visual baseline. No branch merge, release, version increment or tag. Retain the existing Phase 13 iOS Foundation and Phase 12B roadmap.
 
 The list-page migration and individual home-page design are a distinct next UI scope. Reuse the approved components rather than creating different effects for each screen. No change to content source, package format, application version, signing or release policy is implied.
 

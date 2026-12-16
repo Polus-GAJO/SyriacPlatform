@@ -4255,3 +4255,23 @@ future visual migration, not implemented by this checkpoint. The existing
 audio player on list pages retains its previous style until migration.
 Actual backdrop blur deferred to avoid unmeasured performance cost.
 See PlatformVisualDesign.md for the design decision, checkpoints and scope.
+
+## Shared hymn Liquid Glass acceptance — 2026-12-16
+
+Branch: feature/hymn-liquid-glass; code checkpoint 3054567;
+pre-acceptance documentation checkpoint 38c05d5.
+
+The author reported device testing of both Shhimo and Occasions, confirmed
+that the visual changes are good and do not adversely affect application
+operation, and explicitly accepted the result. LG.1–LG.7 accepted within
+the reported Android device-functional and visual scope. Approved design
+is the shared baseline for the hymn page and future internal list pages.
+Separate Gradle output and test reports were not supplied; no claim of
+independent automated regression, exhaustive coverage, quantitative
+performance/memory profiling or iOS validation. No code change, release,
+version increment, tag or merge.
+
+Next UI scope: migrate the prayer and hymn lists to the shared parchment
+and glass components, with a separately designed first/home page for
+each application. Maintain content/navigation semantics and existing
+roadmap. See PlatformVisualDesign.md.
