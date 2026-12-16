@@ -21,7 +21,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 
-/** Shared parchment layer for the hymn details screen in both Android apps. */
+/** Shared parchment layer for internal liturgical pages in both Android apps. */
 @Composable
 fun ParchmentHymnBackground(enabled: Boolean = true, content: @Composable () -> Unit) {
     val context = LocalContext.current

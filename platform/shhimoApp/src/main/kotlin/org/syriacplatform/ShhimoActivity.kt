@@ -244,10 +244,11 @@ class ShhimoActivity : ComponentActivity() {
                 LocalLayoutDirection provides direction
             ) {
             PlatformTypographyTheme {
+            val hymnId = session.selectedHymnId
+            val internalPage = hymnId != null || session.navigation.selectedDay != null
+            ParchmentHymnBackground(enabled = internalPage) {
             Column {
-                val hymnId = session.selectedHymnId
                 if (hymnId != null) {
-                    ParchmentHymnBackground {
                     androidx.compose.foundation.layout.Box(
                         Modifier
                     ) {
@@ -314,7 +315,6 @@ class ShhimoActivity : ComponentActivity() {
                     )
                     }
                     }
-                    }
                 } else {
                     ShhimoDailyScreen(
                         source = source,
@@ -378,10 +378,12 @@ class ShhimoActivity : ComponentActivity() {
                             },
                             onSeek = { audio.seekTo(it) },
                             onClose = { session.stopPrayer(); audio.stop() },
-                            modifier = androidx.compose.ui.Modifier.navigationBarsPadding()
+                            modifier = androidx.compose.ui.Modifier.navigationBarsPadding(),
+                            glassStyle = internalPage
                         )
                     }
                 }
+            }
             }
             if (userMenuOpen) {
                 UserServiceMenu(

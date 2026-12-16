@@ -19,6 +19,18 @@ internal object GlassDesignTokens {
     val shadowElevation = 5.dp
     val rimWidth = 0.8.dp
 
+    // Shared navigation lists and headers. Reserve room for shadows and
+    // allow longer entries to wrap without clipping.
+    val listHorizontalPadding = 5.dp
+    val listVerticalPadding = 6.dp
+    val listItemSpacing = 8.dp
+    val listItemCornerRadius = 24.dp
+    val listItemHorizontalPadding = 18.dp
+    val listItemMinHeight = 48.dp
+    val navigationHeaderCompactWidth = 380.dp
+    val navigationHeaderSideWidth = 48.dp
+    val navigationHeaderGap = 6.dp
+
     // A denser core mutes scrolling glyphs under the controls without
     // turning the transparent toolbar gaps into a continuous scrim.
     const val topTintAlpha = 0.74f

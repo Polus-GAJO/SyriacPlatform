@@ -8,6 +8,12 @@ import org.syriacplatform.content.runtime.RuntimeContentSource
 import org.syriacplatform.user.contracts.FavoritesService
 
 import org.syriacplatform.presentation.theme.LocalizedControlText
+import org.syriacplatform.presentation.components.glass.GlassDesignTokens
+import org.syriacplatform.presentation.components.glass.GlassListContentPadding
+import org.syriacplatform.presentation.components.glass.GlassNavigationHeader
+import org.syriacplatform.presentation.components.glass.GlassNavigationItem
+import org.syriacplatform.presentation.components.glass.GlassFloatingToolbar
+import org.syriacplatform.presentation.components.glass.GlassTextButton
 import org.syriacplatform.presentation.search.SearchEntryButton
 import org.syriacplatform.presentation.search.SearchOverlay
 import org.syriacplatform.search.session.SearchSessionController
@@ -902,24 +908,7 @@ private fun OccasionListItem(
 
 @Composable
 private fun LiturgicalBackNavigation(onClick: () -> Unit, title: String? = null, onSearch: (() -> Unit)? = null) {
-    androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxWidth()) {
-        if (title != null) {
-            Text(
-                text = title,
-                style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = if (onSearch != null) 64.dp else 0.dp).align(Alignment.Center)
-            )
-        }
-        org.syriacplatform.presentation.navigation.BackNavigationButton(
-            modifier = Modifier.align(Alignment.CenterStart), onClick = onClick
-        )
-        onSearch?.let { SearchEntryButton(it, Modifier.align(Alignment.CenterEnd)) }
-    }
-    HorizontalDivider(
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
-        color = MaterialTheme.colorScheme.outlineVariant
-    )
+    GlassNavigationHeader(title = title, onBack = onClick, onSearch = onSearch)
 }
 
 @Composable
@@ -957,7 +946,8 @@ private fun OccasionDetailsScreen(
             .fillMaxSize()
             .safeDrawingPadding()
             .background(
-                MaterialTheme.colorScheme.surface
+                if (LocalParchmentHymnBackground.current) androidx.compose.ui.graphics.Color.Transparent
+                else MaterialTheme.colorScheme.surface
             )
             .padding(16.dp)
     ) {
@@ -1020,8 +1010,8 @@ private fun OccasionDetailsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        verticalArrangement =
-                            Arrangement.spacedBy(6.dp)
+                        contentPadding = GlassListContentPadding,
+                        verticalArrangement = Arrangement.spacedBy(GlassDesignTokens.listItemSpacing)
                     ) {
                         val noteText = (noteResult as? Result.Success)?.data?.text
                         if (!noteText.isNullOrBlank()) {
@@ -1043,40 +1033,23 @@ private fun OccasionDetailsScreen(
                             runtimeOccasion
                                 .prayerSequences
                         ) { sequence ->
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth()
-                                    .clickable { onOpenPrayer(sequence.sequence.id) }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                            GlassNavigationItem(
+                                onClick = { onOpenPrayer(sequence.sequence.id) },
+                                verticalPadding = 10.dp
                             ) {
-                                Column(
-                                    modifier =
-                                        Modifier.fillMaxWidth(),
-                                    horizontalAlignment =
-                                        Alignment.CenterHorizontally
-                                ) {
+                                Text(
+                                    text = sequence.prayer.name,
+                                    style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer),
+                                    textAlign = TextAlign.Center
+                                )
+                                sequence.prayer.description?.let { description ->
                                     Text(
-                                        text = sequence.prayer.name,
-                                        style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer),
+                                        text = description,
+                                        modifier = Modifier.padding(top = 4.dp),
+                                        style = LiturgicalTextStyles.secondary(MaterialTheme.typography.bodyMedium),
                                         textAlign = TextAlign.Center
                                     )
-
-                                    sequence.prayer.description?.let {
-                                            description ->
-                                        Text(
-                                            text = description,
-                                            modifier =
-                                                Modifier.padding(
-                                                    top = 4.dp
-                                                ),
-                                            style =
-                                                LiturgicalTextStyles.secondary(MaterialTheme.typography.bodyMedium),
-                                            textAlign =
-                                                TextAlign.Center
-                                        )
-                                    }
                                 }
-                            }
                             }
                         }
                     }
@@ -1191,7 +1164,8 @@ private fun PrayerDetailsScreen(
             .fillMaxSize()
             .safeDrawingPadding()
             .background(
-                MaterialTheme.colorScheme.surface
+                if (LocalParchmentHymnBackground.current) androidx.compose.ui.graphics.Color.Transparent
+                else MaterialTheme.colorScheme.surface
             )
             .padding(16.dp)
     ) {
@@ -1259,23 +1233,22 @@ private fun PrayerDetailsScreen(
                     androidx.compose.runtime.CompositionLocalProvider(
                         LocalLayoutDirection provides queueLayoutDirection
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
-                            horizontalArrangement = Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically
+                        GlassFloatingToolbar(
+                            modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)
                         ) {
                             if (queueActive) {
-                                androidx.compose.material3.TextButton(
+                                GlassTextButton(
                                     enabled = queueState.currentIndex != null,
                                     onClick = { queueController?.next() }
                                 ) { Text(if (arabicQueueControls) "⏮" else "⏭") }
-                                androidx.compose.material3.TextButton(
+                                GlassTextButton(
                                     onClick = {
                                         playAllMessage = null
                                         queueController?.stop()
                                     }
                                 ) { LocalizedControlText("■ " + stringResource(Res.string.stop_playback)) }
-                                TextButton(
+                                GlassTextButton(
                                     enabled = queueState.status != PlaybackQueueStatus.Loading,
                                     onClick = {
                                         if (queueState.status == PlaybackQueueStatus.Playing)
@@ -1287,12 +1260,12 @@ private fun PrayerDetailsScreen(
                                         if (queueState.status == PlaybackQueueStatus.Playing) "⏸" else "▶"
                                     )
                                 }
-                                androidx.compose.material3.TextButton(
+                                GlassTextButton(
                                     enabled = queueState.currentIndex != null,
                                     onClick = { queueController?.previous() }
                                 ) { Text(if (arabicQueueControls) "⏭" else "⏮") }
                             } else {
-                                TextButton(
+                                GlassTextButton(
                                     enabled = queueController != null,
                                     onClick = {
                                         playAllMessage = null
@@ -1364,8 +1337,8 @@ private fun PrayerDetailsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f),
-                            verticalArrangement =
-                                Arrangement.spacedBy(4.dp)
+                            contentPadding = GlassListContentPadding,
+                            verticalArrangement = Arrangement.spacedBy(GlassDesignTokens.listItemSpacing)
                         ) {
                             itemsIndexed(sequence.items) { position, item ->
                                 ResolvedLiturgicalItemView(
@@ -1456,11 +1429,8 @@ private fun ResolvedLiturgicalItemView(
         }
 
         is ResolvedLiturgicalItemTarget.Qolo -> {
-            Column(
-                modifier = Modifier.fillMaxWidth()
-                    .clickable { onOpenHymn(item.item.id) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            GlassNavigationItem(
+                onClick = { onOpenHymn(item.item.id) }
             ) {
                 val locationTitle = item.item.locationTitle
                     ?.takeIf { it.isNotBlank() }
@@ -1477,11 +1447,8 @@ private fun ResolvedLiturgicalItemView(
         }
 
         is ResolvedLiturgicalItemTarget.NonMelodicText -> {
-            Column(
-                modifier = Modifier.fillMaxWidth()
-                    .clickable { onOpenHymn(item.item.id) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            GlassNavigationItem(
+                onClick = { onOpenHymn(item.item.id) }
             ) {
                 Text(
                     text = item.item.locationTitle

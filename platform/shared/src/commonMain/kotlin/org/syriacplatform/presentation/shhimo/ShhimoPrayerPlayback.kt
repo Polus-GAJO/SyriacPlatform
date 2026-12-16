@@ -1,6 +1,10 @@
 package org.syriacplatform.presentation.shhimo
 
 import org.syriacplatform.presentation.theme.LocalizedControlText
+import org.syriacplatform.presentation.components.glass.GlassFloatingToolbar
+import org.syriacplatform.presentation.components.glass.GlassTextButton
+import org.syriacplatform.presentation.components.glass.GlassSurface
+import androidx.compose.ui.unit.dp
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -29,10 +33,15 @@ fun ShhimoPrayerPlaybackControls(
     if (preparing) Text(stringResource(Res.string.loading))
     if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
     if (state.status in listOf(PlaybackQueueStatus.Loading, PlaybackQueueStatus.Playing, PlaybackQueueStatus.Paused)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onPrevious) { LocalizedControlText(stringResource(Res.string.previous)) }
-            Text("${(state.currentIndex ?: 0) + 1} / ${state.entries.size}")
-            TextButton(onClick = onNext) { LocalizedControlText(stringResource(Res.string.next)) }
+        GlassFloatingToolbar {
+            GlassTextButton(onClick = onPrevious) { LocalizedControlText(stringResource(Res.string.previous)) }
+            GlassSurface {
+                Box(Modifier.defaultMinSize(minHeight = 48.dp).padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center) {
+                    Text("${(state.currentIndex ?: 0) + 1} / ${state.entries.size}")
+                }
+            }
+            GlassTextButton(onClick = onNext) { LocalizedControlText(stringResource(Res.string.next)) }
         }
     }
 }

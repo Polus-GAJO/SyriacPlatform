@@ -83,7 +83,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             val navigation by platform.navigation.state.collectAsState()
             ParchmentHymnBackground(
-                enabled = navigation.currentDestination == AppDestination.HYMN_DETAILS
+                enabled = when (navigation.currentDestination) {
+                    AppDestination.OCCASION_DETAILS,
+                    AppDestination.PRAYER_DETAILS,
+                    AppDestination.HYMN_DETAILS -> true
+                    else -> false
+                }
             ) {
                 App(
                     platform = platform,

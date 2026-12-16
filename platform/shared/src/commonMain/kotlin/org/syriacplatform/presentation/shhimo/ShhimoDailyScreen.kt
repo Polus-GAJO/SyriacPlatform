@@ -1,6 +1,11 @@
 package org.syriacplatform.presentation.shhimo
 
 import org.syriacplatform.presentation.theme.LocalizedControlText
+import org.syriacplatform.presentation.components.glass.GlassDesignTokens
+import org.syriacplatform.presentation.components.glass.GlassListContentPadding
+import org.syriacplatform.presentation.components.glass.GlassNavigationHeader
+import org.syriacplatform.presentation.components.glass.GlassNavigationItem
+import org.syriacplatform.presentation.components.glass.GlassTextButton
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +24,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.ui.text.style.TextAlign
 import org.jetbrains.compose.resources.stringResource
 import org.syriacplatform.resources.Res
@@ -140,87 +144,102 @@ fun ShhimoDailyScreen(
         val day = ready?.days?.firstOrNull { it.id == navigationState.selectedDay }
         val prayer = day?.prayers?.firstOrNull { it.sequenceId == navigationState.selectedSequence }
 
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val compact = maxWidth < 380.dp
-            val title = if (day == null) "ܫܚܺܝܡܳܐ"
-                else if (prayer != null) prayer.name else day.dayName ?: dayLabel(day.id)
-            val titleStyle = LiturgicalTextStyles.title(
-                if (day == null) LiturgicalTitleLevel.Occasion else LiturgicalTitleLevel.Prayer
-            )
-            Column {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (day != null) org.syriacplatform.presentation.navigation.BackNavigationButton {
-                                if (prayer != null) {
-                                    onStopPrayer()
-                                    navigationState.selectedSequence = null
-                                } else navigationState.selectedDay = null
+        if (day == null) {
+            // Preserve the existing home page until its independent design is approved.
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val compact = maxWidth < 380.dp
+                val title = "ܫܚܺܝܡܳܐ"
+                val titleStyle = LiturgicalTextStyles.title(LiturgicalTitleLevel.Occasion)
+                Column {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                            Row(verticalAlignment = Alignment.CenterVertically) { qintoSelector() }
+                        }
+                        if (!compact) {
+                            Text(title, style = titleStyle, textAlign = TextAlign.Center,
+                                modifier = Modifier.weight(1f))
+                        }
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                serviceControl()
+                                onSearch?.let { org.syriacplatform.presentation.search.SearchEntryButton(it) }
                             }
-                            if (day == null) qintoSelector()
                         }
                     }
-                    if (!compact) {
-                        Text(title, style = titleStyle, textAlign = TextAlign.Center,
-                            modifier = Modifier.weight(1f))
-                    }
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (day == null) serviceControl()
-                            onSearch?.let { org.syriacplatform.presentation.search.SearchEntryButton(it) }
-                        }
-                    }
+                    if (compact) Text(title, style = titleStyle, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth())
                 }
-                if (compact) Text(title, style = titleStyle, textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth())
-                if (day != null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { qintoSelector() }
             }
+            settings()
+            HorizontalDivider(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+        } else {
+            GlassNavigationHeader(
+                title = prayer?.name ?: day.dayName ?: dayLabel(day.id),
+                onBack = {
+                    if (prayer != null) {
+                        onStopPrayer()
+                        navigationState.selectedSequence = null
+                    } else navigationState.selectedDay = null
+                },
+                onSearch = onSearch,
+                auxiliaryControl = qintoSelector
+            )
         }
-        if (day == null) settings()
-
-        HorizontalDivider(
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
-            color = MaterialTheme.colorScheme.outlineVariant
-        )
 
         when (val current = state) {
             ShhimoScreenState.Loading -> Text(stringResource(Res.string.loading))
             is ShhimoScreenState.Error -> Text(current.message, color = MaterialTheme.colorScheme.error)
             is ShhimoScreenState.Ready -> when {
                 prayer != null -> {
-                    TextButton(
-                        onClick = { if (queueActive || queuePreparing) onStopPrayer() else onPlayPrayer(prayer.itemIds) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        LocalizedControlText(stringResource(if (queueActive || queuePreparing) Res.string.stop_playback else Res.string.play_all))
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        GlassTextButton(
+                            onClick = { if (queueActive || queuePreparing) onStopPrayer() else onPlayPrayer(prayer.itemIds) }
+                        ) {
+                            LocalizedControlText(stringResource(if (queueActive || queuePreparing) Res.string.stop_playback else Res.string.play_all))
+                        }
                     }
                     queueControls()
-                    LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = GlassListContentPadding,
+                        verticalArrangement = Arrangement.spacedBy(GlassDesignTokens.listItemSpacing)
+                    ) {
                         itemsIndexed(prayer.itemIds) { position, id ->
-                            Text(
-                                text = current.itemTitles[id] ?: "ܩܳܠܳܐ",
-                                style = LiturgicalTextStyles.section(),
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
-                                    .clickable {
-                                        if (onOpenPosition != null) onOpenPosition(id, prayer.itemIds, position)
-                                        else onOpenLiturgicalItem(id, prayer.itemIds)
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
+                            GlassNavigationItem(
+                                onClick = {
+                                    if (onOpenPosition != null) onOpenPosition(id, prayer.itemIds, position)
+                                    else onOpenLiturgicalItem(id, prayer.itemIds)
+                                }
+                            ) {
+                                Text(
+                                    text = current.itemTitles[id] ?: "ܩܳܠܳܐ",
+                                    style = LiturgicalTextStyles.section(),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                         }
                     }
                 }
                 day != null -> {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = GlassListContentPadding,
+                        verticalArrangement = Arrangement.spacedBy(GlassDesignTokens.listItemSpacing)
+                    ) {
                         items(day.prayers) { entry ->
-                            Text(
-                                entry.name,
-                                style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer),
-                                modifier = Modifier.fillMaxWidth()
-                                    .clickable { navigationState.selectedSequence = entry.sequenceId }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
-                            )
+                            GlassNavigationItem(
+                                onClick = { navigationState.selectedSequence = entry.sequenceId },
+                                verticalPadding = 10.dp
+                            ) {
+                                Text(
+                                    entry.name,
+                                    style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                         }
                     }
                 }

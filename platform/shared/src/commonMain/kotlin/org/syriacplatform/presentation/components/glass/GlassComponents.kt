@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
@@ -35,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 @Composable
 internal fun GlassSurface(
     modifier: Modifier = Modifier,
+    shape: Shape = CircleShape,
     content: @Composable () -> Unit
 ) {
     val surface = MaterialTheme.colorScheme.surface
@@ -51,10 +53,10 @@ internal fun GlassSurface(
     )
     androidx.compose.foundation.layout.Box(
         modifier = modifier
-            .shadow(GlassDesignTokens.shadowElevation, CircleShape, clip = false)
-            .clip(CircleShape)
-            .background(tint, CircleShape)
-            .border(GlassDesignTokens.rimWidth, rim, CircleShape),
+            .shadow(GlassDesignTokens.shadowElevation, shape, clip = false)
+            .clip(shape)
+            .background(tint, shape)
+            .border(GlassDesignTokens.rimWidth, rim, shape),
         contentAlignment = Alignment.Center
     ) {
         CompositionLocalProvider(LocalContentColor provides onSurface) {
@@ -136,6 +138,7 @@ internal fun GlassTextButton(
 @Composable
 internal fun GlassFloatingToolbar(
     modifier: Modifier = Modifier,
+    horizontalArrangement: Arrangement.Horizontal = Arrangement.SpaceBetween,
     content: @Composable () -> Unit
 ) {
     FlowRow(
@@ -143,7 +146,7 @@ internal fun GlassFloatingToolbar(
             horizontal = GlassDesignTokens.toolbarHorizontalPadding,
             vertical = GlassDesignTokens.toolbarVerticalPadding
         ),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = horizontalArrangement,
         verticalArrangement = Arrangement.spacedBy(GlassDesignTokens.wrappedRowGap)
     ) {
         content()
