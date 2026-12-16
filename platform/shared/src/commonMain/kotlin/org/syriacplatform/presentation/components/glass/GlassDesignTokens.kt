@@ -16,7 +16,7 @@ internal object GlassDesignTokens {
     val wrappedRowGap = 6.dp
     val textHorizontalPadding = 10.dp
     val textVerticalPadding = 8.dp
-    val shadowElevation = 3.dp
+    val shadowElevation = 5.dp
     val rimWidth = 0.8.dp
 
     // A denser core mutes scrolling glyphs under the controls without
