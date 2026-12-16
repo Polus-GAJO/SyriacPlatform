@@ -1,0 +1,122 @@
+package org.syriacplatform.presentation.components.glass
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+
+/**
+ * The surface follows the size of its content: a square control becomes a
+ * circle, while horizontally arranged controls share a capsule. No full-width
+ * background or interaction handler is installed here.
+ */
+@Composable
+internal fun GlassSurface(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val surface = MaterialTheme.colorScheme.surface
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val tint = Brush.verticalGradient(
+        0f to surface.copy(alpha = GlassDesignTokens.topTintAlpha),
+        0.48f to surface.copy(alpha = GlassDesignTokens.middleTintAlpha),
+        1f to surface.copy(alpha = GlassDesignTokens.bottomTintAlpha)
+    )
+    val rim = Brush.verticalGradient(
+        0f to Color.White.copy(alpha = GlassDesignTokens.topRimAlpha),
+        0.48f to Color.White.copy(alpha = GlassDesignTokens.middleRimAlpha),
+        1f to onSurface.copy(alpha = GlassDesignTokens.bottomRimAlpha)
+    )
+    androidx.compose.foundation.layout.Box(
+        modifier = modifier
+            .shadow(GlassDesignTokens.shadowElevation, CircleShape, clip = false)
+            .clip(CircleShape)
+            .background(tint, CircleShape)
+            .border(GlassDesignTokens.rimWidth, rim, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        CompositionLocalProvider(LocalContentColor provides onSurface) {
+            content()
+        }
+    }
+}
+
+/** A shared glass capsule for related, independently clickable controls. */
+@Composable
+internal fun GlassButtonGroup(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    GlassSurface(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            content()
+        }
+    }
+}
+
+/** Keep Material's button semantics, ripple and enabled/disabled behavior. */
+@Composable
+internal fun GlassTextButton(
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    GlassSurface(modifier) {
+        TextButton(
+            onClick = onClick,
+            enabled = enabled,
+            colors = ButtonDefaults.textButtonColors(
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                disabledContentColor = MaterialTheme.colorScheme.onSurface
+                    .copy(alpha = GlassDesignTokens.disabledContentAlpha)
+            ),
+            contentPadding = PaddingValues(
+                horizontal = GlassDesignTokens.textHorizontalPadding,
+                vertical = GlassDesignTokens.textVerticalPadding
+            )
+        ) {
+            content()
+        }
+    }
+}
+
+/**
+ * Transparent toolbar with content-sized floating groups. Narrow screens or
+ * larger system fonts can wrap controls instead of overlapping them.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun GlassFloatingToolbar(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    FlowRow(
+        modifier = modifier.fillMaxWidth().padding(
+            horizontal = GlassDesignTokens.toolbarHorizontalPadding,
+            vertical = GlassDesignTokens.toolbarVerticalPadding
+        ),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(GlassDesignTokens.wrappedRowGap)
+    ) {
+        content()
+    }
+}

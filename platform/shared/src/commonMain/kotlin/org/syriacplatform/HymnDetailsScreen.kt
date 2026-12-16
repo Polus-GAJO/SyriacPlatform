@@ -1,6 +1,10 @@
 package org.syriacplatform
 
 import org.syriacplatform.presentation.theme.LocalizedControlText
+import org.syriacplatform.presentation.components.glass.GlassDesignTokens
+import org.syriacplatform.presentation.components.glass.GlassFloatingToolbar
+import org.syriacplatform.presentation.components.glass.GlassButtonGroup
+import org.syriacplatform.presentation.components.glass.GlassTextButton
 
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -96,6 +100,10 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -406,6 +414,15 @@ internal fun HymnDetailsScreen(
             .onGloballyPositioned { searchAnchorReady = true } else Modifier
     LaunchedEffect(liturgicalItemId) { hymnScrollState.scrollTo(0) }
 
+    // Reserve the actual toolbar height, including system insets and any wrapped row.
+    // The content still scrolls behind the floating controls.
+    var toolbarHeightPx by remember { mutableStateOf(0) }
+    val toolbarTopPadding = if (toolbarHeightPx > 0) {
+        with(LocalDensity.current) { toolbarHeightPx.toDp() }
+    } else {
+        50.dp + if (parchmentBackground) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() else 0.dp
+    }
+
     androidx.compose.foundation.layout.Box(
         modifier = if (parchmentBackground) Modifier.fillMaxSize() else Modifier.fillMaxSize().safeDrawingPadding()
     ) {
@@ -417,7 +434,7 @@ internal fun HymnDetailsScreen(
             .padding(
                 start = 24.dp,
                 end = 24.dp,
-                top = 50.dp + if (parchmentBackground) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() else 0.dp,
+                top = toolbarTopPadding,
                 bottom = 92.dp
             )
     ) {
@@ -1217,19 +1234,55 @@ internal fun HymnDetailsScreen(
         }
 
     }
-    androidx.compose.material3.Surface(
-        modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
-            .then(if (parchmentBackground) Modifier.statusBarsPadding() else Modifier),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.60f),
-        border = null,
-        tonalElevation = 0.dp,
-        shadowElevation = 1.dp
+    GlassFloatingToolbar(
+        modifier = Modifier.align(Alignment.TopCenter)
+            .onSizeChanged { toolbarHeightPx = it.height }
+            .then(if (parchmentBackground) Modifier.statusBarsPadding() else Modifier)
+            .then(if (parchmentBackground) {
+                Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            } else Modifier)
     ) {
-        androidx.compose.foundation.layout.Box(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+        GlassButtonGroup(
+            modifier = Modifier.padding(horizontal = GlassDesignTokens.controlHorizontalGap)
         ) {
-            Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-            androidx.compose.material3.TextButton(
+            org.syriacplatform.presentation.navigation.BackNavigationButton {
+                if (searchContext == null) audioService?.stop()
+                onBack()
+            }
+            if (!notationOpen) favoriteControl()
+            if (!notationOpen) onSearch?.let {
+                org.syriacplatform.presentation.search.SearchEntryButton(it)
+            }
+        }
+        Box(Modifier.padding(horizontal = GlassDesignTokens.controlHorizontalGap)) {
+            GlassTextButton(
+                enabled = notationCount > 0,
+                onClick = {
+                    if (notationCount == 1) {
+                        notationRequestedPage = 0
+                        notationOpenRequest++
+                    }
+                    else notationChoiceOpen = true
+                },
+            ) { LocalizedControlText(stringResource(Res.string.notation)) }
+            androidx.compose.material3.DropdownMenu(
+                expanded = notationChoiceOpen,
+                onDismissRequest = { notationChoiceOpen = false }
+            ) {
+                repeat(notationCount) { index ->
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { LocalizedControlText(stringResource(Res.string.notation_number, index + 1)) },
+                        onClick = {
+                            notationChoiceOpen = false
+                            notationRequestedPage = index
+                            notationOpenRequest++
+                        }
+                    )
+                }
+            }
+        }
+        Box(Modifier.padding(horizontal = GlassDesignTokens.controlHorizontalGap)) {
+            GlassTextButton(
                 onClick = { translationMenuOpen = true },
                 enabled = toolbarLanguages.isNotEmpty(),
             ) { LocalizedControlText(stringResource(Res.string.translation)) }
@@ -1267,47 +1320,6 @@ internal fun HymnDetailsScreen(
                             translationMenuOpen = false
                         }
                     )
-                }
-            }
-            }
-            Box(modifier = Modifier.align(Alignment.Center)) {
-            androidx.compose.material3.TextButton(
-                enabled = notationCount > 0,
-                onClick = {
-                    if (notationCount == 1) {
-                        notationRequestedPage = 0
-                        notationOpenRequest++
-                    }
-                    else notationChoiceOpen = true
-                },
-            ) { LocalizedControlText(stringResource(Res.string.notation)) }
-            androidx.compose.material3.DropdownMenu(
-                expanded = notationChoiceOpen,
-                onDismissRequest = { notationChoiceOpen = false }
-            ) {
-                repeat(notationCount) { index ->
-                    androidx.compose.material3.DropdownMenuItem(
-                        text = { LocalizedControlText(stringResource(Res.string.notation_number, index + 1)) },
-                        onClick = {
-                            notationChoiceOpen = false
-                            notationRequestedPage = index
-                            notationOpenRequest++
-                        }
-                    )
-                }
-            }
-            }
-            androidx.compose.foundation.layout.Row(
-                modifier = Modifier.align(Alignment.CenterStart),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                org.syriacplatform.presentation.navigation.BackNavigationButton {
-                    if (searchContext == null) audioService?.stop()
-                    onBack()
-                }
-                if (!notationOpen) favoriteControl()
-                if (!notationOpen) onSearch?.let {
-                    org.syriacplatform.presentation.search.SearchEntryButton(it)
                 }
             }
         }

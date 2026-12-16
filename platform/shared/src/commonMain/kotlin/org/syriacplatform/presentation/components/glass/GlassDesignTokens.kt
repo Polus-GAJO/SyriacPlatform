@@ -1,0 +1,29 @@
+package org.syriacplatform.presentation.components.glass
+
+import androidx.compose.ui.unit.dp
+
+/**
+ * Experimental hymn glass style. Keep tuning values here so that the same
+ * controls can be shared by Shhimo and Occasions, and later by iOS.
+ *
+ * This lightweight treatment uses translucent tint and reflected light;
+ * it deliberately does not sample or blur the content behind the controls.
+ */
+internal object GlassDesignTokens {
+    val toolbarHorizontalPadding = 5.dp
+    val toolbarVerticalPadding = 4.dp
+    val controlHorizontalGap = 3.dp
+    val wrappedRowGap = 6.dp
+    val textHorizontalPadding = 10.dp
+    val textVerticalPadding = 8.dp
+    val shadowElevation = 3.dp
+    val rimWidth = 0.8.dp
+
+    const val topTintAlpha = 0.78f
+    const val middleTintAlpha = 0.36f
+    const val bottomTintAlpha = 0.58f
+    const val topRimAlpha = 0.88f
+    const val middleRimAlpha = 0.28f
+    const val bottomRimAlpha = 0.16f
+    const val disabledContentAlpha = 0.48f
+}
