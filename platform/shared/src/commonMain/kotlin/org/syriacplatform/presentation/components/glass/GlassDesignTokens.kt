@@ -19,9 +19,11 @@ internal object GlassDesignTokens {
     val shadowElevation = 3.dp
     val rimWidth = 0.8.dp
 
-    const val topTintAlpha = 0.78f
-    const val middleTintAlpha = 0.36f
-    const val bottomTintAlpha = 0.58f
+    // A denser core mutes scrolling glyphs under the controls without
+    // turning the transparent toolbar gaps into a continuous scrim.
+    const val topTintAlpha = 0.74f
+    const val middleTintAlpha = 0.86f
+    const val bottomTintAlpha = 0.72f
     const val topRimAlpha = 0.88f
     const val middleRimAlpha = 0.28f
     const val bottomRimAlpha = 0.16f
