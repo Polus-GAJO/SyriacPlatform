@@ -4236,3 +4236,22 @@ leak-free operation, universal image safety, installed size or iOS readiness.
 Occasion 379 shared audits passed; equivalent device update not tested.
 Size optimization deferred by author decision. No release, version increment,
 tag or merge. Next: Phase 13 iOS Foundation, then Phase 12B.
+
+## Shared hymn Liquid Glass visual trial — 2026-12-16
+
+Branch: feature/hymn-liquid-glass; code checkpoint 3054567.
+Author accepted the shared hymn visual trial (floating glass toolbar, readable
+tint, 5 dp shadow, transparent Android navigation background, glass compact
+audio player and musical notation icon). Device observations reported by
+author; the instructed trial was Shhimo Android. LG.7 remains pending:
+full shared Android host/build regression and equivalent Occasions device
+verification. No iOS verification, profiling, release, version increment
+or branch merge.
+
+Agreed forward visual design: the first page of each application has its
+own background/content and meaningful content icon. Prayer and hymn lists
+will reuse the approved hymn parchment and glass components. This is a
+future visual migration, not implemented by this checkpoint. The existing
+audio player on list pages retains its previous style until migration.
+Actual backdrop blur deferred to avoid unmeasured performance cost.
+See PlatformVisualDesign.md for the design decision, checkpoints and scope.

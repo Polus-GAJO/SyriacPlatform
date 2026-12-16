@@ -85,3 +85,15 @@ Code checkpoint: `36c5929` on `feature/notation-media-selection`.
 - Position reporting remains 250 ms; no author database timing changes or artificial offsets. Full recording preparation remains unclipped. User approved result in conversation. No independent build, automated suite, measured audio boundary accuracy, or Apple validation established. Verify pause/resume, replay, seek, interval switching and prayer queue regression; clipped duration semantics warrant further regression coverage.
 - Intermittent locale issue remains under observation; no explicit closure reported. Preserve rollback baseline.
 - Next functional milestone must be reconciled with official roadmap before implementation; continue authoritative Access source, shared Core Engine, incremental testing and documentation.
+
+## 2026-12-16 — Visual baseline supersession
+
+The author approved the new shared hymn Liquid Glass trial in
+`feature/hymn-liquid-glass` (code checkpoint `3054567`) and agreed that
+prayer and hymn list pages should later share the hymn parchment and glass
+design. The first/home page will keep an app-specific background, content
+composition and meaningful icon. This supersedes the earlier visual
+restriction to parchment only on hymn details and the earlier full-width
+translucent toolbar style. See [PlatformVisualDesign.md](PlatformVisualDesign.md)
+for the current approved direction, implementation status and remaining
+verification. Earlier functional/data decisions remain in force.
