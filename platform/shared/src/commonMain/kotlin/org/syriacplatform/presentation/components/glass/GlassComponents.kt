@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 
 /**
  * The surface follows the size of its content: a square control becomes a
@@ -40,7 +41,7 @@ internal fun GlassSurface(
     appearance: GlassSurfaceAppearance = GlassDesignTokens.controlAppearance,
     content: @Composable () -> Unit
 ) {
-    val surface = MaterialTheme.colorScheme.surface
+    val surface = appearance.tintColor ?: MaterialTheme.colorScheme.surface
     val onSurface = MaterialTheme.colorScheme.onSurface
     val tint = Brush.verticalGradient(
         0f to surface.copy(alpha = appearance.topTintAlpha),
@@ -50,11 +51,15 @@ internal fun GlassSurface(
     val rim = Brush.verticalGradient(
         0f to Color.White.copy(alpha = appearance.topRimAlpha),
         0.48f to Color.White.copy(alpha = appearance.middleRimAlpha),
-        1f to onSurface.copy(alpha = appearance.bottomRimAlpha)
+        1f to (appearance.bottomRimColor ?: onSurface).copy(alpha = appearance.bottomRimAlpha)
     )
     androidx.compose.foundation.layout.Box(
         modifier = modifier
-            .shadow(appearance.shadowElevation, shape, clip = false)
+            .then(
+                if (appearance.shadowElevation > 0.dp)
+                    Modifier.shadow(appearance.shadowElevation, shape, clip = false)
+                else Modifier
+            )
             .clip(shape)
             .background(tint, shape)
             .border(appearance.rimWidth, rim, shape),

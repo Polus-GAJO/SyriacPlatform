@@ -1,5 +1,6 @@
 package org.syriacplatform.presentation.components.glass
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -12,7 +13,9 @@ internal data class GlassSurfaceAppearance(
     val middleRimAlpha: Float,
     val bottomRimAlpha: Float,
     val shadowElevation: Dp,
-    val rimWidth: Dp
+    val rimWidth: Dp,
+    val tintColor: Color? = null,
+    val bottomRimColor: Color? = null
 )
 
 /**
@@ -67,16 +70,19 @@ internal object GlassDesignTokens {
         rimWidth = rimWidth
     )
 
-    // List text does not scroll beneath other list text; a quiet, much more
-    // transparent surface and shallow shadow suffice. Tune independently.
+    // Keep the parchment visible through a warm, near-white tint. Avoid
+    // drawing an elevation shadow beneath this highly translucent surface:
+    // it can show through as a gray fill, rather than as an outer shadow.
     val listItemAppearance = GlassSurfaceAppearance(
         topTintAlpha = 0.36f,
         middleTintAlpha = 0.28f,
         bottomTintAlpha = 0.22f,
-        topRimAlpha = 0.44f,
-        middleRimAlpha = 0.14f,
-        bottomRimAlpha = 0.06f,
-        shadowElevation = 1.5.dp,
-        rimWidth = 0.6.dp
+        topRimAlpha = 0.65f,
+        middleRimAlpha = 0.25f,
+        bottomRimAlpha = 0.26f,
+        shadowElevation = 0.dp,
+        rimWidth = 0.6.dp,
+        tintColor = Color(0xFFFFFCF4),
+        bottomRimColor = Color(0xFFB4AA94)
     )
 }
