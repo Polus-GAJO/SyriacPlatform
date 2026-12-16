@@ -37,26 +37,27 @@ import androidx.compose.ui.semantics.semantics
 internal fun GlassSurface(
     modifier: Modifier = Modifier,
     shape: Shape = CircleShape,
+    appearance: GlassSurfaceAppearance = GlassDesignTokens.controlAppearance,
     content: @Composable () -> Unit
 ) {
     val surface = MaterialTheme.colorScheme.surface
     val onSurface = MaterialTheme.colorScheme.onSurface
     val tint = Brush.verticalGradient(
-        0f to surface.copy(alpha = GlassDesignTokens.topTintAlpha),
-        0.48f to surface.copy(alpha = GlassDesignTokens.middleTintAlpha),
-        1f to surface.copy(alpha = GlassDesignTokens.bottomTintAlpha)
+        0f to surface.copy(alpha = appearance.topTintAlpha),
+        0.48f to surface.copy(alpha = appearance.middleTintAlpha),
+        1f to surface.copy(alpha = appearance.bottomTintAlpha)
     )
     val rim = Brush.verticalGradient(
-        0f to Color.White.copy(alpha = GlassDesignTokens.topRimAlpha),
-        0.48f to Color.White.copy(alpha = GlassDesignTokens.middleRimAlpha),
-        1f to onSurface.copy(alpha = GlassDesignTokens.bottomRimAlpha)
+        0f to Color.White.copy(alpha = appearance.topRimAlpha),
+        0.48f to Color.White.copy(alpha = appearance.middleRimAlpha),
+        1f to onSurface.copy(alpha = appearance.bottomRimAlpha)
     )
     androidx.compose.foundation.layout.Box(
         modifier = modifier
-            .shadow(GlassDesignTokens.shadowElevation, shape, clip = false)
+            .shadow(appearance.shadowElevation, shape, clip = false)
             .clip(shape)
             .background(tint, shape)
-            .border(GlassDesignTokens.rimWidth, rim, shape),
+            .border(appearance.rimWidth, rim, shape),
         contentAlignment = Alignment.Center
     ) {
         CompositionLocalProvider(LocalContentColor provides onSurface) {

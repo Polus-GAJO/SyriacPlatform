@@ -1,9 +1,22 @@
 package org.syriacplatform.presentation.components.glass
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+/** Visual parameters for independent glass surfaces, sharing one renderer. */
+internal data class GlassSurfaceAppearance(
+    val topTintAlpha: Float,
+    val middleTintAlpha: Float,
+    val bottomTintAlpha: Float,
+    val topRimAlpha: Float,
+    val middleRimAlpha: Float,
+    val bottomRimAlpha: Float,
+    val shadowElevation: Dp,
+    val rimWidth: Dp
+)
+
 /**
- * Experimental hymn glass style. Keep tuning values here so that the same
+ * Shared liturgical glass style. Keep tuning values here so that the same
  * controls can be shared by Shhimo and Occasions, and later by iOS.
  *
  * This lightweight treatment uses translucent tint and reflected light;
@@ -27,6 +40,7 @@ internal object GlassDesignTokens {
     val listItemCornerRadius = 24.dp
     val listItemHorizontalPadding = 18.dp
     val listItemMinHeight = 48.dp
+    val listItemMinWidth = 48.dp
     val navigationHeaderCompactWidth = 380.dp
     val navigationHeaderSideWidth = 48.dp
     val navigationHeaderGap = 6.dp
@@ -40,4 +54,29 @@ internal object GlassDesignTokens {
     const val middleRimAlpha = 0.28f
     const val bottomRimAlpha = 0.16f
     const val disabledContentAlpha = 0.48f
+
+    // Preserve the accepted toolbar, qinto, and audio control appearance.
+    val controlAppearance = GlassSurfaceAppearance(
+        topTintAlpha = topTintAlpha,
+        middleTintAlpha = middleTintAlpha,
+        bottomTintAlpha = bottomTintAlpha,
+        topRimAlpha = topRimAlpha,
+        middleRimAlpha = middleRimAlpha,
+        bottomRimAlpha = bottomRimAlpha,
+        shadowElevation = shadowElevation,
+        rimWidth = rimWidth
+    )
+
+    // List text does not scroll beneath other list text; a quiet, much more
+    // transparent surface and shallow shadow suffice. Tune independently.
+    val listItemAppearance = GlassSurfaceAppearance(
+        topTintAlpha = 0.36f,
+        middleTintAlpha = 0.28f,
+        bottomTintAlpha = 0.22f,
+        topRimAlpha = 0.44f,
+        middleRimAlpha = 0.14f,
+        bottomRimAlpha = 0.06f,
+        shadowElevation = 1.5.dp,
+        rimWidth = 0.6.dp
+    )
 }

@@ -44,22 +44,29 @@ internal fun GlassNavigationItem(
     verticalPadding: Dp = 8.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    GlassSurface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(GlassDesignTokens.listItemCornerRadius)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth()
-                .defaultMinSize(minHeight = GlassDesignTokens.listItemMinHeight)
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(
-                    horizontal = GlassDesignTokens.listItemHorizontalPadding,
-                    vertical = verticalPadding
-                ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            content = content
-        )
+    // Only the transparent alignment box fills the list width. The glass
+    // and its touch target wrap their actual content, bounded by the viewport.
+    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        GlassSurface(
+            shape = RoundedCornerShape(GlassDesignTokens.listItemCornerRadius),
+            appearance = GlassDesignTokens.listItemAppearance
+        ) {
+            Column(
+                modifier = Modifier
+                    .defaultMinSize(
+                        minWidth = GlassDesignTokens.listItemMinWidth,
+                        minHeight = GlassDesignTokens.listItemMinHeight
+                    )
+                    .clickable(role = Role.Button, onClick = onClick)
+                    .padding(
+                        horizontal = GlassDesignTokens.listItemHorizontalPadding,
+                        vertical = verticalPadding
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                content = content
+            )
+        }
     }
 }
 
