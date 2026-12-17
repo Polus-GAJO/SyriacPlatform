@@ -436,3 +436,26 @@ DirectoryProperty output) and the debug variant's
 read-only as an input; only the task-owned generated output is synchronized.
 No opt-out property, schema/asset changes, app version or branch merge.
 The build command is unchanged. New Windows compile/device results pending.
+
+## MO.2.2 successful build and initial device navigation — 2026-12-17
+
+Code checkpoint `f923599` on `feature/occasions-library`. After the AGP
+9 generated-assets correction, the author supplied:
+
+```text
+BUILD SUCCESSFUL in 58s
+59 actionable tasks: 16 executed, 4 from cache, 39 up-to-date
+Configuration cache entry stored.
+```
+
+The initial installation command did not find adb in Windows PATH;
+this was a workstation command-resolution issue, not an APK or Gradle
+failure. The author subsequently reported testing the application on the
+phone and easy switching between the two occasions. The precise adb
+invocation/install output was not supplied. This confirms the successful
+opt-in debug build and author-reported initial device navigation. Explicit
+observations of recording/notation isolation, rotation, restart and the
+separate common host and original single-preview/Shhimo regression remain
+pending. No claim of completed full MO.2 regression, persistent download,
+iOS validation or release readiness. No code, version or branch merge in
+this documentation checkpoint.
