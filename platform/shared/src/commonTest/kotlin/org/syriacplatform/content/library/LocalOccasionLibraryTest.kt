@@ -2,6 +2,7 @@ package org.syriacplatform.content.library
 
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -18,6 +19,12 @@ import org.syriacplatform.common.types.OccasionId
 import org.syriacplatform.content.runtime.ResolvedLiturgicalItemTarget
 import org.syriacplatform.packageformat.loading.PackagePaths
 import org.syriacplatform.packageformat.loading.PackageSource
+import org.syriacplatform.search.models.SearchField
+import org.syriacplatform.search.models.SearchQuery
+import org.syriacplatform.search.models.SearchResultMode
+import org.syriacplatform.search.presentation.SearchPresentationPage
+import org.syriacplatform.search.service.OccasionLibrarySearchSource
+import org.syriacplatform.search.service.OccasionSearchRoute
 
 class LocalOccasionLibraryTest {
     @Test
@@ -114,6 +121,102 @@ class LocalOccasionLibraryTest {
         assertEquals(1, library.entries().size)
     }
 
+    @Test
+    fun librarySearchPagesAcrossPackagesAndResolvesExactScope() = runTest {
+        val library = LocalOccasionLibrary()
+        // Intentionally admit in non-ID order. Both packages share text/item IDs,
+        // but contain different texts and independently authored prayer sequences.
+        assertIs<Result.Success<OccasionLibraryEntry>>(library.admit("b", OccasionId(379),
+            fixture("b", 379, "B", searchText = "ܫܠܡܐ B")))
+        assertIs<Result.Success<OccasionLibraryEntry>>(library.admit("a", OccasionId(378),
+            fixture("a", 378, "A", searchText = "ܫܠܡܐ A")))
+        val source = OccasionLibrarySearchSource.create(library, StandardTestDispatcher(testScheduler))
+        try {
+            val query = SearchQuery("ܫܠܡܐ", fields = setOf(SearchField.TEXT), limit = 1)
+            val first = assertIs<Result.Success<SearchPresentationPage>>(source.search(query)).data
+            assertEquals(1, first.nextOffset)
+            val second = assertIs<Result.Success<SearchPresentationPage>>(
+                source.search(query.copy(offset = requireNotNull(first.nextOffset)))).data
+            assertNull(second.nextOffset)
+            val a = first.results.single()
+            val b = second.results.single()
+            assertEquals("ܫܠܡܐ B", a.originalText)
+            assertEquals("ܫܠܡܐ A", b.originalText)
+            assertEquals(a.hit.match.content, b.hit.match.content)
+            assertEquals(a.hit.context?.itemId, b.hit.context?.itemId)
+            assertEquals(OccasionId(379), a.occasionScope?.occasionId)
+            assertEquals(OccasionId(378), b.occasionScope?.occasionId)
+            assertEquals("b", a.occasionScope?.packageId)
+            assertEquals("revision-A", b.occasionScope?.contentVersion)
+            val firstRoute = assertIs<Result.Success<OccasionSearchRoute>>(source.resolve(a)).data
+            val secondRoute = assertIs<Result.Success<OccasionSearchRoute>>(source.resolve(b)).data
+            assertEquals(OccasionId(379), firstRoute.path.occasionId)
+            assertEquals(OccasionId(378), secondRoute.path.occasionId)
+            assertEquals(a.hit.context, firstRoute.context)
+            assertEquals(b.hit.context, secondRoute.context)
+            assertIs<Result.Failure>(source.resolve(a.copy(occasionScope = b.occasionScope)))
+            assertIs<Result.Failure>(source.resolve(a, secondRoute.path))
+            val both = assertIs<Result.Success<SearchPresentationPage>>(
+                source.search(query.copy(limit = 2))).data
+            assertEquals(listOf(a, b), both.results)
+            assertNull(both.nextOffset)
+            val beyond = assertIs<Result.Success<SearchPresentationPage>>(
+                source.search(query.copy(offset = 2))).data
+            assertTrue(beyond.results.isEmpty())
+            assertNull(beyond.nextOffset)
+
+            val canonical = assertIs<Result.Success<SearchPresentationPage>>(
+                source.search(query.copy(resultMode = SearchResultMode.CANONICAL, limit = 2))).data
+            assertEquals(2, canonical.results.size)
+            for (result in canonical.results) {
+                assertIs<Result.Failure>(source.resolve(result))
+                val use = result.canonicalUses.single()
+                assertEquals(result.occasionScope, use.occasionScope)
+                assertIs<Result.Success<OccasionSearchRoute>>(source.resolve(use))
+            }
+        } finally {
+            source.close()
+        }
+    }
+
+    @Test
+    fun librarySearchRejectsStaleMembershipAndClosedSnapshot() = runTest {
+        val library = LocalOccasionLibrary()
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val empty = OccasionLibrarySearchSource.create(library, dispatcher)
+        val query = SearchQuery("ܫܠܡܐ", fields = setOf(SearchField.TEXT))
+        try {
+            assertTrue(assertIs<Result.Success<SearchPresentationPage>>(empty.search(query))
+                .data.results.isEmpty())
+            assertIs<Result.Success<OccasionLibraryEntry>>(library.admit("a", OccasionId(378),
+                fixture("a", 378, "A", searchText = "ܫܠܡܐ A")))
+            assertEquals(ErrorCode.INVALID_STATE, assertIs<Result.Failure>(empty.search(query)).error.code)
+        } finally {
+            empty.close()
+        }
+        val first = OccasionLibrarySearchSource.create(library, dispatcher)
+        val old = try {
+            val result = assertIs<Result.Success<SearchPresentationPage>>(first.search(query)).data.results.single()
+            assertIs<Result.Success<OccasionLibraryEntry>>(library.admit("b", OccasionId(379),
+                fixture("b", 379, "B", searchText = "ܫܠܡܐ B")))
+            assertEquals(ErrorCode.INVALID_STATE, assertIs<Result.Failure>(first.search(query)).error.code)
+            assertEquals(ErrorCode.INVALID_STATE, assertIs<Result.Failure>(first.resolve(result)).error.code)
+            result
+        } finally {
+            first.close()
+        }
+        val current = OccasionLibrarySearchSource.create(library, dispatcher)
+        try {
+            val results = assertIs<Result.Success<SearchPresentationPage>>(current.search(query)).data.results
+            assertEquals(2, results.size)
+            assertEquals(ErrorCode.INVALID_STATE, assertIs<Result.Failure>(current.resolve(old)).error.code)
+            assertIs<Result.Success<OccasionSearchRoute>>(current.resolve(results.first()))
+        } finally {
+            current.close()
+        }
+        assertEquals(ErrorCode.INVALID_STATE, assertIs<Result.Failure>(current.search(query)).error.code)
+    }
+
     private class FakeSource(private val files: Map<String, ByteArray>) : PackageSource {
         var manifestReads = 0
             private set
@@ -125,7 +228,8 @@ class LocalOccasionLibraryTest {
 
     private fun fixture(
         packageId: String, occasionId: Long, label: String,
-        brokenReference: Boolean = false, includeMedia: Boolean = true
+        brokenReference: Boolean = false, includeMedia: Boolean = true,
+        searchText: String = label
     ): FakeSource {
         val seq = (occasionId shl 32) or 401L
         fun collection(items: String) = """{"items":[$items]}""".encodeToByteArray()
@@ -147,7 +251,7 @@ class LocalOccasionLibraryTest {
                 """{"id":$seq,"prayerId":401,"liturgicalItemIds":[501]}"""),
             PackagePaths.LITURGICAL_ITEMS to collection(
                 """{"id":501,"type":"text","targetId":${if (brokenReference) 999 else 601}}"""),
-            PackagePaths.TEXTS to collection("""{"id":601,"syriac":"$label"}"""),
+            PackagePaths.TEXTS to collection("""{"id":601,"syriac":"$searchText"}"""),
             PackagePaths.MEDIA_ASSETS to collection(
                 """{"id":701,"type":"image","path":"media/notation/same.png"}""")
         )

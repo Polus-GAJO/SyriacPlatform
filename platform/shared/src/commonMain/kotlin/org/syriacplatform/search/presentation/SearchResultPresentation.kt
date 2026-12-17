@@ -1,5 +1,6 @@
 package org.syriacplatform.search.presentation
 
+import org.syriacplatform.common.types.OccasionId
 import org.syriacplatform.search.models.SearchHit
 import org.syriacplatform.search.navigation.SearchNavigationTarget
 
@@ -16,6 +17,15 @@ data class SearchContextLabels(
     val melodyName: String?
 )
 
+/** Identity of one admitted immutable package; absent in single-package search. */
+data class OccasionSearchScope(
+    val packageId: String,
+    val contentVersion: String,
+    val occasionId: OccasionId,
+    val occasionName: String,
+    val libraryRevision: Long
+)
+
 data class SearchResultPresentation(
     val hit: SearchHit,
     val originalText: String,
@@ -23,5 +33,6 @@ data class SearchResultPresentation(
     val labels: SearchContextLabels?,
     val navigationTarget: SearchNavigationTarget? = null,
     val canonicalUses: List<SearchResultPresentation> = emptyList(),
-    val dayName: String? = null
+    val dayName: String? = null,
+    val occasionScope: OccasionSearchScope? = null
 )

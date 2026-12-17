@@ -4003,3 +4003,54 @@ separate common host and original single-preview/Shhimo regression remain
 pending. No claim of completed full MO.2 regression, persistent download,
 iOS validation or release readiness. No code, version or branch merge in
 this documentation checkpoint.
+
+## MO.2 device-functional acceptance — 2026-12-17
+
+On code `f923599` (documentation `6b5b495`), the author explicitly
+confirmed successful phone testing of the two-Occasion selection,
+recording playback, musical notation, and switches in portrait and
+landscape, without observed faults. Combined with the earlier two-real-
+package host results and debug-build output, MO.2 is accepted within
+this author-reported local Android prototype scope. No independent
+exhaustive test matrix, memory profiling, restart/process-death result,
+new full Shhimo/single-preview regression or iOS result is claimed.
+Preserve the accepted reading screens; real download/install remains
+future work. No release, merge or version change.
+
+## MO.3.1 — Common scoped library search foundation — 2026-12-17
+
+Add an immutable registry snapshot with membership revision, and a
+common OccasionLibrarySearchSource implementing the existing
+SearchPresentationSource contract. Search admits only the snapshot's
+validated sessions using one lazy RepositorySearchService per package.
+Keep package/revision/Occasion/membership scope on each result and
+canonical use, including identical canonical IDs from different packages.
+Reuse existing lexical engine, filters, precision, translations, result
+presenter and navigation resolver; do not merge runtime indexes or
+change Shhimo/single-preview behavior. The shared result card can display
+the owning Occasion name, including canonical results.
+
+Global result streams are concatenated in captured library admission
+order (not authored calendar order), preserving each package's existing
+presentation ordering. Apply one offset/limit globally, with one result
+of lookahead and bounded per-package requests (at most 200); preceding
+pages are re-scanned for arbitrary offsets. This is a correctness-first
+prototype, not a scalability or ranking claim. Do not deduplicate by
+bare IDs. A source failure propagates rather than being treated as an
+empty package. Cancellation is propagated and closing the source shuts
+down its owned repository search services. Membership change invalidates
+the old snapshot and old results cannot resolve in a newer revision.
+Before opening, re-resolve hit and exact selected path in the owning
+repository; canonical results require an exact contextual use. No
+physical media or second audio backend is created by searching.
+
+The existing LocalOccasionLibraryTest adds global page boundaries,
+non-ID admission order, identity collision, canonical contextual uses,
+wrong scope/path rejection, empty library and stale/closed snapshot
+checks. Existing real-package test remains unchanged. New code was
+statically inspected only; compile and test output pending author run.
+MO.3.2 will attach this source to the library's retained search session
+and reuse the existing screen and exact reading navigation. Favorites,
+revision/removal lifecycle, and full performance/profiling remain
+separate. No green cover changes yet. No external package changes,
+release, version increment, branch merge, or iOS verification.

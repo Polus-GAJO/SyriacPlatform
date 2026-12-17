@@ -73,6 +73,11 @@ class OccasionPackageSession internal constructor(
     }
 }
 
+internal data class OccasionLibrarySnapshot(
+    val revision: Long,
+    val sessions: List<OccasionPackageSession>
+)
+
 /**
  * MO.2.1 in-memory local-library foundation. Loading/validation uses the
  * existing per-package repository. Sources must be prepared immutable roots.
@@ -88,9 +93,14 @@ class LocalOccasionLibrary(
 ) {
     private val mutex = Mutex()
     private val sessions = linkedMapOf<OccasionId, OccasionPackageSession>()
+    private var revision = 0L
 
     suspend fun entries(): List<OccasionLibraryEntry> =
         mutex.withLock { sessions.values.map { it.entry } }
+
+    /** Atomic ordered membership for an immutable library-search snapshot. */
+    internal suspend fun snapshot(): OccasionLibrarySnapshot =
+        mutex.withLock { OccasionLibrarySnapshot(revision, sessions.values.toList()) }
 
     suspend fun open(occasionId: OccasionId): Result<OccasionPackageSession> =
         mutex.withLock {
@@ -143,6 +153,7 @@ class LocalOccasionLibrary(
                     "Occasion or package is already present; replacement is not implicit.")
             }
             sessions[occasion.id] = session
+            revision++
             Result.Success(entry)
         }
     }

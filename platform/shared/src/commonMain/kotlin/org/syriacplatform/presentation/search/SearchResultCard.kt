@@ -19,7 +19,7 @@ import org.syriacplatform.search.presentation.SearchResultPresentation
 fun SearchResultCard(result: SearchResultPresentation, onClick: (() -> Unit)?) {
     val content: @Composable () -> Unit = {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            (listOfNotNull(result.dayName) + result.navigationTarget?.occasionPaths.orEmpty()
+            (listOfNotNull(result.dayName, result.occasionScope?.occasionName) + result.navigationTarget?.occasionPaths.orEmpty()
                 .map { it.occasionName }).distinct().forEach { name ->
                     Text(name, color = searchPathColor(), style = if (name.any { it in '\u0700'..'\u074F' })
                         SyriacTextStyles.body() else MaterialTheme.typography.labelLarge)
