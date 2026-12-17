@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -31,7 +32,9 @@ import org.syriacplatform.common.types.OccasionId
 import org.syriacplatform.content.library.OccasionLibraryEntry
 import org.syriacplatform.presentation.locale.LocalAppLocale
 import org.syriacplatform.presentation.search.SearchEntryButton
-import org.syriacplatform.presentation.favorites.FavoritesEntryButton
+import org.syriacplatform.presentation.favorites.UserServiceMenuButton
+import org.syriacplatform.presentation.components.glass.GlassFloatingToolbar
+import org.syriacplatform.presentation.components.glass.GlassSurface
 import org.syriacplatform.presentation.theme.LiturgicalTextStyles
 import org.syriacplatform.presentation.theme.LiturgicalTitleLevel
 import org.syriacplatform.presentation.theme.PlatformTypographyTheme
@@ -53,7 +56,7 @@ fun OccasionLibraryPreviewHome(
     landscapeFontScale: Float = 1f,
     onOpen: (OccasionId) -> Unit,
     onSearch: (() -> Unit)? = null,
-    onFavorites: (() -> Unit)? = null
+    onOpenMenu: (() -> Unit)? = null
 ) {
     OccasionLibraryPresentationTheme(preferences, landscapeFontScale) {
         Column(
@@ -61,6 +64,16 @@ fun OccasionLibraryPreviewHome(
                 .safeDrawingPadding().padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            if (!loading && !opening && (onSearch != null || onOpenMenu != null)) {
+                GlassFloatingToolbar(horizontalArrangement = Arrangement.End) {
+                    GlassSurface(shape = RoundedCornerShape(24.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            onOpenMenu?.let { UserServiceMenuButton(it) }
+                            onSearch?.let { SearchEntryButton(it) }
+                        }
+                    }
+                }
+            }
             val title = stringResource(Res.string.occasions_title)
             Text(
                 text = title,
@@ -69,12 +82,6 @@ fun OccasionLibraryPreviewHome(
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center
             )
-            if (!loading && !opening) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    onSearch?.let { SearchEntryButton(it) }
-                    onFavorites?.let { FavoritesEntryButton(it) }
-                }
-            }
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().weight(1f),

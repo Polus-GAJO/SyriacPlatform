@@ -8,6 +8,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -34,6 +38,10 @@ import org.syriacplatform.presentation.library.OccasionLibrarySearchOverlay
 import org.syriacplatform.presentation.search.SearchNavigationFailure
 import org.syriacplatform.presentation.favorites.FavoritesDialog
 import org.syriacplatform.presentation.favorites.FavoritesErrorDialog
+import org.syriacplatform.presentation.favorites.UserServiceMenu
+import org.syriacplatform.presentation.favorites.UserSettingsDialog
+import org.syriacplatform.presentation.favorites.UserSettingsErrorDialog
+import org.syriacplatform.presentation.shhimo.ShhimoReadingSettings
 import org.syriacplatform.search.navigation.SearchOccasionPath
 import org.syriacplatform.search.presentation.SearchReadingArrival
 import org.syriacplatform.search.presentation.SearchResultPresentation
@@ -46,6 +54,7 @@ import org.syriacplatform.user.storage.JsonFavoritesStore
 import org.syriacplatform.user.contracts.FavoritesService
 import org.syriacplatform.user.services.DefaultFavoritesService
 import org.syriacplatform.user.models.FavoriteEntry
+import org.syriacplatform.user.models.UserPreferences
 import org.syriacplatform.user.navigation.OccasionLibraryFavoriteNavigator
 import org.syriacplatform.user.navigation.OccasionLibraryFavoritesPresentation
 
@@ -68,7 +77,9 @@ internal data class LibraryPreviewState(
     val searchFailed: Boolean = false,
     val favoritesOpen: Boolean = false,
     val favoritesPresentation: OccasionLibraryFavoritesPresentation? = null,
-    val favoritesFailed: Boolean = false
+    val favoritesFailed: Boolean = false,
+    val settingsSaving: Boolean = false,
+    val settingsFailed: Boolean = false
 )
 
 /**
@@ -296,6 +307,35 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
         )
     }
 
+    /** Update the existing library-wide preferences, independently of any reader. */
+    fun saveUserPreferences(updated: UserPreferences) {
+        if (mutableState.value.settingsSaving) return
+        mutableState.value = mutableState.value.copy(settingsSaving = true, settingsFailed = false)
+        viewModelScope.launch {
+            try {
+                // This dialog edits interface language and font scale only.
+                // Preserve the current translation preference and use the same store as readers.
+                val current = preferencesStore.preferences.value
+                val next = current.copy(
+                    interfaceLanguage = updated.interfaceLanguage,
+                    fontScale = updated.fontScale
+                )
+                withContext(Dispatchers.IO) { preferencesStore.save(next) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                android.util.Log.w("OccasionLibraryPreview", "Unable to save settings", error)
+                mutableState.value = mutableState.value.copy(settingsFailed = true)
+            } finally {
+                mutableState.value = mutableState.value.copy(settingsSaving = false)
+            }
+        }
+    }
+
+    fun dismissSettingsFailure() {
+        mutableState.value = mutableState.value.copy(settingsFailed = false)
+    }
+
     fun dismissFavoritesFailure() {
         mutableState.value = mutableState.value.copy(favoritesFailed = false)
     }
@@ -418,12 +458,14 @@ internal fun OccasionLibraryPreviewContent(model: OccasionLibraryPreviewModel) {
     val preferences by model.preferences.collectAsState()
     val landscapeScale = if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE)
         LandscapeFontScale else 1f
+    var userMenuOpen by rememberSaveable { mutableStateOf(false) }
+    var userSettingsOpen by rememberSaveable { mutableStateOf(false) }
     val reader = state.reader
     val controller = model.searchController
     val openSearch: (() -> Unit)? = if (controller != null) model::showSearch else null
     if (reader == null) {
         OccasionLibraryPreviewHome(state.entries, state.loading, state.opening, state.errors,
-            preferences, landscapeScale, model::open, openSearch, model::showFavorites)
+            preferences, landscapeScale, model::open, openSearch, { userMenuOpen = true })
     } else key(reader) {
         val navigation by reader.platform.navigation.state.collectAsState()
         // New composition after rotation resumes the retained reader's latest snapshot.
@@ -452,8 +494,26 @@ internal fun OccasionLibraryPreviewContent(model: OccasionLibraryPreviewModel) {
             )
         }
     }
-    if ((state.searchOpen && controller != null) || state.searchFailed || state.favoritesOpen || state.favoritesFailed) {
+    if ((state.searchOpen && controller != null) || state.searchFailed || state.favoritesOpen || state.favoritesFailed ||
+        userMenuOpen || userSettingsOpen || state.settingsFailed) {
         OccasionLibraryPresentationTheme(preferences, landscapeScale) {
+            if (userMenuOpen) {
+                UserServiceMenu(
+                    appName = "SyriacPlatform — Occasions",
+                    onFavorites = { userMenuOpen = false; model.showFavorites() },
+                    onSettings = { userMenuOpen = false; userSettingsOpen = true },
+                    onDismiss = { userMenuOpen = false }
+                )
+            }
+            if (userSettingsOpen) {
+                UserSettingsDialog(onDismiss = {
+                    if (!state.settingsSaving) userSettingsOpen = false
+                }) {
+                    if (state.settingsSaving) LinearProgressIndicator()
+                    else ShhimoReadingSettings(preferences, model::saveUserPreferences)
+                }
+            }
+            if (state.settingsFailed) UserSettingsErrorDialog(model::dismissSettingsFailure)
             if (state.searchOpen && controller != null) {
                 OccasionLibrarySearchOverlay(
                     controller, model::dismissSearch, model::openSearchResult, model::reportSearchFailure

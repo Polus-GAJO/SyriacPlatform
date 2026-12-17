@@ -290,3 +290,19 @@ fun UserSettingsDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
         }
     }
 }
+
+/** Settings failures are reported without mislabeling them as a favorites error. */
+@Composable
+fun UserSettingsErrorDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(words("الإعدادات", "Settings", "Paramètres", "Einstellungen")) },
+        text = { Text(words("تعذر حفظ الإعدادات، يرجى المحاولة مرة أخرى.",
+            "Settings could not be saved. Please try again.",
+            "Impossible d’enregistrer les paramètres. Veuillez réessayer.",
+            "Die Einstellungen konnten nicht gespeichert werden. Bitte erneut versuchen.")) },
+        confirmButton = { TextButton(onClick = onDismiss) {
+            Text(words("إغلاق", "Close", "Fermer", "Schließen"))
+        } }
+    )
+}

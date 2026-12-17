@@ -152,3 +152,15 @@ the local multi-package library foundation first, then implement the
 visual home against installed occasions and an addition/catalog entry.
 Exact Syriac title, ordered list and final artwork remain pending.
 See `OccasionsLibrary-MO.md`. Shhimo remains accepted and unchanged.
+
+### Occasions library menu trial — 2026-12-17
+
+Following author-reported acceptance of unified library favorites at
+`56ab50c`, reuse the Shhimo shared service menu (Favorites, Settings,
+Contact, About) and the approved glass capsule for the menu/search
+controls in the neutral Occasions index. The existing shared settings
+UI updates the library-wide preference store. No final Occasions cover,
+title, catalog ordering, menu placement or green texture approved by
+this trial; MO.4 remains a separate visual design task. New Android
+menu device/build and ordinary baseline regression pending. Preserve
+the accepted Shhimo visuals and internal reading pages.

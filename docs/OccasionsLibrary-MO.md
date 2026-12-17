@@ -661,3 +661,54 @@ silently deleted. Test rotation and search-to-favorite navigation.
 The green cover and final menu arrangement remain MO.4. After functional
 acceptance, run the separate original single-preview and Shhimo regression
 before final visual integration.
+
+## MO.3.3 device acceptance and MO.3.4 shared library menu — 2026-12-17
+
+At code checkpoint `56ab50c`, the author reported all requested phone
+favorites tests successful, including adding in both occasions, unified
+list/navigation, persistence on reopening and explicit test removal.
+Accept MO.3.3 within the author-reported Android device scope. No new
+individual build/host report or exhaustive baseline regression log was
+supplied in that message. The author requested the same menu as Shhimo:
+Favorites, Settings, Contact us, About the application.
+
+MO.3.4 replaces the neutral library index's standalone Favorites text
+button with the existing UserServiceMenuButton alongside SearchEntryButton,
+grouped in the approved shared GlassFloatingToolbar/GlassSurface treatment.
+Use the existing UserServiceMenu, UserSettingsDialog and common reading
+settings controls, including their existing localized contact/About text
+and site link. No separate settings/menu rendering implementation.
+Favorites still opens the unified library list. Language and font scale
+settings use the one retained AndroidUserPreferencesStore already used by
+all Occasions readers; the menu preserves the current translation-language
+preference and writes only when the user saves. Saving is serialized by
+an in-flight guard, with localized error feedback and no forced reset.
+Settings/menu presentation can be restored across configuration changes.
+No stored favorite or preference migration; Shhimo UI/source path,
+package roots and accepted internal pages are preserved. The library index
+remains a neutral trial; the dark-green cover and exact title/menu
+placement await MO.4 visual acceptance.
+
+New code was statically inspected; compile and phone verification pending.
+Test the menu, Favorites, switch UI language, font-size save and persistence
+after closing/reopening, confirm settings apply in search/index/reader,
+contact/About navigation, and both orientations. Separate ordinary
+single-Occasion/Shhimo full regression and future iOS validation remain
+pending. No release, merge, version change or author-source deletion.
+
+### Author verification
+
+In `D:\\SyriacPlatform\\platform` after fast-forwarding to this checkpoint,
+use the same opt-in debug build and install:
+```powershell
+.\\gradlew.bat :androidApp:assembleDebug "-PlibraryPreviewOccasionIds=378,379" --console=plain
+$adb = "$env:LOCALAPPDATA\\Android\\Sdk\\platform-tools\\adb.exe"
+& $adb install -r .\\androidApp\\build\\outputs\\apk\\debug\\androidApp-debug.apk
+```
+
+After confirming the menu we will verify the ordinary shared host suite
+and both non-library debug builds separately; the command may regenerate
+ordinary configured build output and therefore is not run as part of this
+read-only input preview. Keep the verified original source packages and
+local assets intact. Do not interpret successful menu testing as a full
+cross-platform regression.
