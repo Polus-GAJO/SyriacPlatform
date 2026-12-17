@@ -3905,3 +3905,17 @@ and scope a pale yellow-ivory surface and readable ink to that shared
 screen. Do not modify search behavior or session restoration; preserve
 accent colors and match highlighting. Both apps share this presentation.
 The user-requested cosmetic trial remains pending device confirmation.
+
+## Shhimo launcher identity — 2026-12-17
+
+Following the author's approval of the search visual refinement
+(`37b0a62`), reuse the approved Shhimo cover velvet and font in an
+independent static Android launcher artwork: only the two requested
+Syriac words in normal cover gold. Keep separate adaptive background
+and transparent text layers and existing themed declaration; retain
+legacy density variants and a 512 px store artwork candidate.
+The composition is platform-independent as visual artwork, not a
+duplicated runtime rendering implementation. Validate actual launcher
+masks and installation on Android before final author acceptance.
+See ShhimoHomeVisualTrial.md for resource and image checks.
+No versions, releases, merges, or Occasions artwork changed.

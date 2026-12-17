@@ -145,3 +145,29 @@ navigation callbacks. This shared screen is used by both applications.
 No new texture or image is required. The search visual change needs
 Android visual/functional confirmation; no independent Gradle log or
 iOS validation is claimed.
+
+## Search visual approval and Shhimo launcher artwork trial (2026-12-17)
+
+The author confirmed the search visual finish at `37b0a62` and requested
+a final Shhimo-specific launcher icon: only ܫܚܝܡܐ above ܣܘܪܝܝܐ,
+on the same burgundy velvet as the cover. Use the bundled Serto
+Jerusalem font and the accepted normal gold (#C5A05D), without a frame,
+medallion, or decoration. The book name is slightly larger.
+
+- Source: commonMain Compose resource `drawable/shhimo_home_velvet.jpg`,
+  center square crop, and `font/serto_jerusalem.otf`. Both lines are
+  shaped right-to-left using the original Syriac strings rather than
+  mechanically reversed text. Static artwork, no runtime UI logic.
+- Android adaptive artwork has a 108 dp canvas with separate velvet
+  and transparent lettering layers. All ink fits inside the central
+  66 dp circular safe area; the measured greatest ink radius is 28.9 dp.
+  The existing adaptive and themed icon declarations are retained.
+  Legacy square/round launcher images use the centered 72 dp composition
+  at mdpi through xxxhdpi; the opaque 512 px PNG is the store artwork
+  candidate, not a store upload.
+- Verified generated image decoding, dimensions, alpha where needed,
+  safe-area bounds, and preview at 512/240/120/48 px. Android install,
+  launcher masks, themed icons and final author acceptance are pending.
+  No Occasions artwork, app versions, identifiers, package contents,
+  navigation, or release/merge changes. A future iOS asset can use
+  the same visual source and typography; iOS has not been built.

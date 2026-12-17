@@ -119,3 +119,15 @@ scroll, results and accent/highlight colors; scope the palette to the
 search screen. This refinement applies to both apps through commonMain,
 without changing the approved home or hymn artwork. Device verification
 of the search styling remains pending.
+
+### Shhimo launcher artwork (2026-12-17; pending author verification)
+
+The author confirmed the search visual refinement at `37b0a62` and
+requested the final Shhimo visual asset: simple gold Syriac lettering
+(ܫܚܝܡܐ above ܣܘܪܝܝܐ) over the exact approved burgundy velvet
+source, with no medallion, border or extra text. Use Serto Jerusalem and
+normal cover gold #C5A05D, with the title slightly larger.
+Android adaptive, round, legacy and 512 px store-candidate artworks are
+provided only for Shhimo. See ShhimoHomeVisualTrial.md for generation
+and verification details. Pending Android device confirmation; no
+iOS, release, or Occasions icon acceptance implied.

@@ -4331,3 +4331,14 @@ logic, saved scroll state, playback or navigation. Because SearchScreen
 is shared, both applications receive the refinement. Search device
 verification is pending; Occasions home remains the next design scope.
 No release, version, merge, independent test log or iOS claim.
+
+## Shhimo launcher artwork trial — 2026-12-17
+
+The author accepted the shared search visual refinement at `37b0a62`
+and requested a Shhimo-only launcher design: two gold Syriac words on
+the approved burgundy velvet. New Android launcher layers, legacy
+square/round variants and a store artwork candidate are prepared;
+image formats, dimensions and adaptive safe area checked, with Android
+build/device and author icon confirmation pending. No independent
+search regression log, iOS validation, release, version or merge.
+Occasions home remains the next visual design scope.
