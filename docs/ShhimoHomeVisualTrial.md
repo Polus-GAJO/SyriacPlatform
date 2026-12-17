@@ -171,3 +171,14 @@ medallion, or decoration. The book name is slightly larger.
   No Occasions artwork, app versions, identifiers, package contents,
   navigation, or release/merge changes. A future iOS asset can use
   the same visual source and typography; iOS has not been built.
+
+## Final author visual acceptance — 2026-12-17
+
+Following launcher artwork checkpoint `3233524`, the author explicitly
+confirmed that the Shhimo visual design is complete and asked to begin
+the Occasions design. This supersedes pending author visual approval
+statements in the preceding trials; it does not supply a new independent
+Gradle log, detailed Android launcher-mask/device checks, or iOS
+verification. The Shhimo visual scope is closed unless the author later
+requests a change. Keep shared UI, navigation and liturgical behavior
+unchanged. No merge, version increment, tag, or release.

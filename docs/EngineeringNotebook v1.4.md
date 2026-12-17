@@ -3919,3 +3919,13 @@ duplicated runtime rendering implementation. Validate actual launcher
 masks and installation on Android before final author acceptance.
 See ShhimoHomeVisualTrial.md for resource and image checks.
 No versions, releases, merges, or Occasions artwork changed.
+
+## Final Shhimo visual acceptance — 2026-12-17
+
+The author explicitly accepted the completed Shhimo visual design
+following `3233524` and authorized moving to the Occasions design.
+Earlier author-reported device tests and the generated icon checks
+remain the available evidence, not an independent final regression
+or iOS test report. Preserve the accepted UI and separate visual
+identity of each application; discuss Occasions home before code
+changes. No merge, tag, version increment, release, or Phase 13 change.

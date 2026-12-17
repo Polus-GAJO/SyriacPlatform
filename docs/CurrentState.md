@@ -4342,3 +4342,15 @@ image formats, dimensions and adaptive safe area checked, with Android
 build/device and author icon confirmation pending. No independent
 search regression log, iOS validation, release, version or merge.
 Occasions home remains the next visual design scope.
+
+## Shhimo visual design acceptance — 2026-12-17
+
+The author explicitly declared the Shhimo visual design complete after
+the launcher artwork checkpoint `3233524` and authorized moving to
+Occasions visual design. The home cover, adaptive orientation layouts,
+weekday highlight, day/prayer lists, shared search finish and launcher
+identity constitute the accepted design baseline. Earlier practical
+Android testing was author-reported. No new independent build logs,
+launcher-mask/device matrix, iOS validation or production release
+are claimed. Begin Occasions home visual discussion before implementation;
+preserve the approved shared internal UI and Phase 13 deferral.

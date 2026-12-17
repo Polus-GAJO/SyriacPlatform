@@ -131,3 +131,13 @@ Android adaptive, round, legacy and 512 px store-candidate artworks are
 provided only for Shhimo. See ShhimoHomeVisualTrial.md for generation
 and verification details. Pending Android device confirmation; no
 iOS, release, or Occasions icon acceptance implied.
+
+### Final Shhimo visual acceptance — 2026-12-17
+
+At launcher checkpoint `3233524` the author explicitly confirmed that
+the Shhimo visual design has no remaining deficiencies and requested
+the transition to Occasions. This closes the Shhimo visual design scope
+(including HP.5/HP.6, shared search finish and launcher artwork) as the
+author-approved baseline. Preserve that baseline; a separate Android
+regression log and iOS verification are not implied. Occasions home
+requires an independently agreed visual identity before implementation.
