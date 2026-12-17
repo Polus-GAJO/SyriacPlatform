@@ -4369,3 +4369,19 @@ No runtime changes, test executions, version/merge/release or actual
 download implementation. Next: select two real exports and MO.2 local
 prototype, then MO.3 search/favorites before MO.4 visual home.
 Phase 13 remains temporarily deferred; Phase 12B unchanged.
+
+## MO.2.1 — local Occasion library foundation (2026-12-17)
+
+Branch `feature/occasions-library` from MO.1 `d6ae2c9`.
+Author reported exports; choose 378 and 379 for the initial trial,
+370 for later addition. Implement in-memory LocalOccasionLibrary
+with isolated validated repository/store/source sessions, expected
+logical and authored identity checks, duplicate rejection and scoped
+media bytes. The repository caches manifest and runtime store from
+one validated load. Add collision/failure common tests and optional
+read-only two-real-package Android host integration. No actual
+persistent installs, app UI integration or global search yet.
+See OccasionsLibrary-MO.md section 10 for Windows test commands.
+Tests/build/device verification pending; accepted Shhimo visuals,
+single-occasion preview, package schema, versions and visual branch
+remain unchanged. No release or merge.

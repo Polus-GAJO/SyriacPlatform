@@ -10,6 +10,7 @@ import org.syriacplatform.common.types.QintoId
 import org.syriacplatform.content.models.Qolo
 import org.syriacplatform.packageformat.loading.ApplicationPackageLoader
 import org.syriacplatform.packageformat.loading.PackageLoadResult
+import org.syriacplatform.packageformat.models.PackageManifest
 import org.syriacplatform.packagevalidation.compatibility.CoreCompatibility
 import org.syriacplatform.content.runtime.RuntimeContent
 import org.syriacplatform.content.runtime.RuntimeContentSource
@@ -45,8 +46,7 @@ class ApplicationPackageContentRepository(
 
     private val storeMutex = Mutex()
 
-    private var cachedStore:
-            RuntimeContentStore? = null
+    private var cachedSnapshot: ValidatedPackageSnapshot? = null
 
     override suspend fun loadQolo(
         id: QoloId
@@ -107,11 +107,18 @@ class ApplicationPackageContentRepository(
 
     override suspend fun loadRuntimeStore(): Result<RuntimeContentStore> = loadStore()
 
-    private suspend fun loadStore():
-            Result<RuntimeContentStore> = storeMutex.withLock {
+    private suspend fun loadStore(): Result<RuntimeContentStore> =
+        when (val result = loadValidatedSnapshot()) {
+            is Result.Success -> Result.Success(result.data.store)
+            is Result.Failure -> result
+        }
 
-        cachedStore?.let { store ->
-            return@withLock Result.Success(store)
+    /** Manifest and runtime store come from the same successful load. */
+    internal suspend fun loadValidatedSnapshot():
+            Result<ValidatedPackageSnapshot> = storeMutex.withLock {
+
+        cachedSnapshot?.let { snapshot ->
+            return@withLock Result.Success(snapshot)
         }
 
         when (
@@ -127,9 +134,13 @@ class ApplicationPackageContentRepository(
                         result.packageData
                     )
 
-                cachedStore = store
+                val snapshot = ValidatedPackageSnapshot(
+                    manifest = result.packageData.manifest,
+                    store = store
+                )
+                cachedSnapshot = snapshot
 
-                Result.Success(store)
+                Result.Success(snapshot)
             }
 
             is PackageLoadResult.ValidationFailed -> {

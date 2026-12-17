@@ -270,3 +270,66 @@ Next: choose two real exports and create a dedicated implementation
 branch from this accepted visual baseline (when agreed), then MO.2
 small tested changes. Keep author-visible verification separate from
 automated results.
+
+## 10. MO.2.1 — Local validated session foundation (2026-12-17)
+
+The author reported existing exports for 107, 127, 2, 3, 370, 378, 379,
+4, 41, 64, 79, 84, and identified 370/378/379 (380 export possible) as
+appropriate candidates. Use 378 (cross procession rite) and 379 (cross
+veneration rite) as the first distinct packages, retain 370 as a
+possible subsequent addition; actual relationship/overlap and freshness
+are not yet verified. Occasion 378 has OccSort 74; 379 has OccSort 85.
+Start separate branch `feature/occasions-library` from MO.1
+`d6ae2c9`; the visual branch remains unchanged.
+
+Implemented a small, in-memory `LocalOccasionLibrary` in commonMain:
+admit a prepared immutable PackageSource with expected manifest ID
+and authored Occasion ID; require OCCASION profile, exactly one matching
+Occasion, stable nonblank content revision and no duplicate logical
+package/Occasion mapping. It uses the existing repository/loader/
+validator. Repository caches a validated manifest/store snapshot
+together, preserving one canonical read per source and existing
+repository APIs; no schema change. Duplicate, unreadable, invalid
+or mismatched sources leave earlier admissions intact. Two concurrent
+admissions cannot overwrite each other. Open by Occasion ID returns
+the per-package session with its original repository, store and
+source-bound small media reads; no cross-package fallback.
+The registry is in memory, retains the two test stores, and validates
+metadata only. It is not a persistent installer or a physical media
+integrity guarantee; streaming audio, Android source/URI adapter,
+navigation/UI switching, cache/eviction, cross-library search,
+favorites, updates/removal and remote transport are later work.
+
+Added four common tests (same item/media IDs and path with different
+content; A/B/A and single manifest read; mismatch/duplicate/broken
+reference; missing media/read failure; concurrent duplicate checks).
+Added an opt-in Android host test for two actual generated preview
+directories, which admits independently, resolves all prayer/items,
+checks declared media presence/nonempty beneath its owning root,
+reports actual overlaps and tests A/B/A with no replacement. This is
+read-only file/path availability, not decode/playback/byte authentication.
+Host integration Gradle properties select the two test classes and
+avoid the default preview generation dependency; all existing modes
+and default task behavior are retained.
+
+Run from the author's Windows platform directory after preparing both
+existing individual previews. Do not replace an existing generated
+directory or application assets without author agreement.
+```powershell
+.\gradlew.bat :buildtools:buildOccasionPreview -PoccasionId=378 --console=plain
+.\gradlew.bat :buildtools:buildOccasionPreview -PoccasionId=379 --console=plain
+.\gradlew.bat :shared:testAndroidHostTest "-PlibraryPackageA=D:\SyriacPlatform\buildtools\build\generated\occasion-378-preview" "-PlibraryPackageB=D:\SyriacPlatform\buildtools\build\generated\occasion-379-preview" -PlibraryOccasionA=378 -PlibraryOccasionB=379 --console=plain
+```
+Only run a preview build when the corresponding output directory does
+not already exist or the author explicitly agrees to rebuilding it.
+The host test deliberately does not regenerate the directories.
+An old existing preview is an immutable test snapshot, not evidence
+of the latest AuthorDB export. Full baseline test and debug builds
+after the focused test will be separate checks.
+
+Verification: static source consistency review only. The execution
+environment has no configured Gradle/Android workspace or actual
+author/media data; no local compile, test run, APK or device verification
+claimed. Pending author logs and then MO.2.2 Android local-source and
+navigation integration, with one shared reading UI. No Shhimo UI,
+version, release, merges or local file deletion.

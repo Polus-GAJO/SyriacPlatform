@@ -137,8 +137,34 @@ tasks.withType<Test>().configureEach {
         val compareOld = providers.gradleProperty("compareOldPackageDir").orNull
         val compareNew = providers.gradleProperty("compareNewPackageDir").orNull
         require((compareOld == null) == (compareNew == null)) { "Both comparison directories are required." }
+        val libraryA = providers.gradleProperty("libraryPackageA").orNull
+        val libraryB = providers.gradleProperty("libraryPackageB").orNull
+        val libraryOccasionA = providers.gradleProperty("libraryOccasionA").orNull
+        val libraryOccasionB = providers.gradleProperty("libraryOccasionB").orNull
+        val libraryInputs = listOf(libraryA, libraryB, libraryOccasionA, libraryOccasionB)
+        val libraryRequested = libraryInputs.any { it != null }
+        require(!libraryRequested || libraryInputs.all { !it.isNullOrBlank() }) {
+            "Specify both library package directories and both Occasion IDs."
+        }
+        require(!libraryRequested || (auditPackageDir == null && compareOld == null)) {
+            "Choose library integration, audit, or comparison separately."
+        }
         require(auditPackageDir == null || compareOld == null) { "Choose audit or comparison, not both." }
-        if (compareOld != null && compareNew != null) {
+        if (libraryRequested) {
+            require(libraryOccasionA?.toLongOrNull()?.let { it > 0L } == true &&
+                libraryOccasionB?.toLongOrNull()?.let { it > 0L } == true &&
+                libraryOccasionA?.toLongOrNull() != libraryOccasionB?.toLongOrNull()) {
+                "Specify two distinct positive library Occasion IDs."
+            }
+            systemProperty("syriacplatform.library.packageA", requireNotNull(libraryA))
+            systemProperty("syriacplatform.library.packageB", requireNotNull(libraryB))
+            systemProperty("syriacplatform.library.occasionA", requireNotNull(libraryOccasionA))
+            systemProperty("syriacplatform.library.occasionB", requireNotNull(libraryOccasionB))
+            filter.includeTestsMatching("org.syriacplatform.content.library.LocalOccasionLibraryTest")
+            filter.includeTestsMatching("org.syriacplatform.content.library.LocalOccasionPackageIntegrationTest")
+            outputs.upToDateWhen { false }
+            testLogging.showStandardStreams = true
+        } else if (compareOld != null && compareNew != null) {
             systemProperty("syriacplatform.compare.old", compareOld)
             systemProperty("syriacplatform.compare.new", compareNew)
             filter.includeTestsMatching("org.syriacplatform.packagevalidation.StandalonePackageComparisonTest")

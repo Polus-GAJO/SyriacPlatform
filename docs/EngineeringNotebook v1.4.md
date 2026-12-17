@@ -3943,3 +3943,19 @@ Do not deduplicate by ID/path or claim current fingerprint authenticates
 a download. See `OccasionsLibrary-MO.md` for the complete source audit,
 decision rationale and staged tests. This is static design, no
 implementation, independent runtime test, version change or merge.
+
+## MO.2.1 — validated local package sessions (2026-12-17)
+
+The selected real package fixtures are 378 and 379 (author-reported
+exports); 370 remains a candidate third occasion. Preserve the
+manifest together with the repository's already cached runtime store,
+rather than rereading it or putting package metadata inside
+RuntimeContent. Library admission is explicit and serialized at commit,
+rejects duplicate mappings, keeps one source per session; same bare
+item ID and media path cannot cause A/B crossover. Added common
+synthetic tests and opt-in host verification of two prepared package
+directories, without generating or replacing packages during the test.
+This first step is not an installed library on the device or an
+implemented global search, atomic update, media URI or UI flow.
+See OccasionsLibrary-MO.md section 10. Compile and test pending Windows
+results, no version, merge, release or changes to Shhimo UI.

@@ -1,0 +1,139 @@
+package org.syriacplatform.content.library
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.syriacplatform.common.result.Result
+import org.syriacplatform.common.types.ErrorCode
+import org.syriacplatform.common.types.MediaAssetId
+import org.syriacplatform.common.types.OccasionId
+import org.syriacplatform.common.types.PlatformError
+import org.syriacplatform.content.models.Occasion
+import org.syriacplatform.content.repository.ApplicationPackageContentRepository
+import org.syriacplatform.content.runtime.RuntimeContentStore
+import org.syriacplatform.packageformat.loading.ApplicationPackageLoader
+import org.syriacplatform.packageformat.loading.PackageSource
+import org.syriacplatform.packageformat.models.PackageProfile
+import org.syriacplatform.packagevalidation.compatibility.CoreCompatibility
+import org.syriacplatform.packagevalidation.compatibility.CoreCompatibilityDefaults
+
+/** Immutable snapshot identity, not a version ordering or a favorite key. */
+data class OccasionLibraryEntry(
+    val packageId: String,
+    val contentVersion: String,
+    val occasion: Occasion
+)
+
+/**
+ * One validated package, one source and one repository; never resolves a
+ * bare ID against another package. The caller owns the immutable source.
+ */
+class OccasionPackageSession internal constructor(
+    val entry: OccasionLibraryEntry,
+    val repository: ApplicationPackageContentRepository,
+    private val store: RuntimeContentStore,
+    private val source: PackageSource
+) {
+    /**
+     * Read declared media in this package only (for notation or small reads).
+     * Streaming/native audio URI resolution belongs to the platform adapter.
+     */
+    suspend fun readMediaBytes(id: MediaAssetId): Result<ByteArray> {
+        val asset = store.index.mediaAssetsById[id] ?: return failure(
+            ErrorCode.ENTITY_NOT_FOUND, "Media asset ${id.value} is not declared in ${entry.packageId}."
+        )
+        return try {
+            val bytes = source.readBytesOrNull(asset.path)
+            if (bytes == null || bytes.isEmpty()) failure(
+                ErrorCode.RESOURCE_NOT_FOUND, "Media unavailable in ${entry.packageId}: ${asset.path}"
+            ) else Result.Success(bytes)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.Failure(PlatformError(
+                ErrorCode.RESOURCE_UNAVAILABLE,
+                "Cannot read media from ${entry.packageId}: ${asset.path}", error
+            ))
+        }
+    }
+}
+
+/**
+ * MO.2.1 in-memory local-library foundation. Loading/validation uses the
+ * existing per-package repository. Sources must be prepared immutable roots.
+ * No durable install, removal, update, download or global search yet.
+ *
+ * Admission validates manifest identity and package data only; complete
+ * physical media audit and transactional installation are separate gates.
+ * Concurrent admissions commit under one mutex; failed/duplicate admission
+ * never replaces an earlier session.
+ */
+class LocalOccasionLibrary(
+    private val compatibility: CoreCompatibility = CoreCompatibilityDefaults.CURRENT
+) {
+    private val mutex = Mutex()
+    private val sessions = linkedMapOf<OccasionId, OccasionPackageSession>()
+
+    suspend fun entries(): List<OccasionLibraryEntry> =
+        mutex.withLock { sessions.values.map { it.entry } }
+
+    suspend fun open(occasionId: OccasionId): Result<OccasionPackageSession> =
+        mutex.withLock {
+            sessions[occasionId]?.let { Result.Success(it) } ?: failure(
+                ErrorCode.CONTENT_NOT_FOUND, "Occasion ${occasionId.value} is not in the local library."
+            )
+        }
+
+    suspend fun admit(
+        expectedPackageId: String,
+        expectedOccasionId: OccasionId,
+        source: PackageSource
+    ): Result<OccasionLibraryEntry> {
+        if (expectedPackageId.isBlank() || expectedOccasionId.value <= 0) return failure(
+            ErrorCode.INVALID_ARGUMENT, "A package ID and positive Occasion ID are required."
+        )
+
+        val repository = ApplicationPackageContentRepository(ApplicationPackageLoader(source), compatibility)
+        val loaded = try {
+            repository.loadValidatedSnapshot()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            return Result.Failure(PlatformError(
+                ErrorCode.PACKAGE_READ_FAILED, "Cannot read package $expectedPackageId.", error
+            ))
+        }
+        val snapshot = when (val result = loaded) {
+            is Result.Success -> result.data
+            is Result.Failure -> return result
+        }
+        val manifest = snapshot.manifest
+        if (manifest.profile != PackageProfile.OCCASION) return failure(
+            ErrorCode.UNSUPPORTED_PACKAGE_PROFILE, "Only Occasion packages can enter this library."
+        )
+        if (manifest.packageId != expectedPackageId || manifest.contentVersion.isBlank()) return failure(
+            ErrorCode.INVALID_PACKAGE_DATA, "Package identity or content revision does not match the admission request."
+        )
+        val occasion = snapshot.store.content.occasions.singleOrNull()
+        if (occasion == null || occasion.id != expectedOccasionId) return failure(
+            ErrorCode.INVALID_PACKAGE_DATA, "Expected exactly Occasion ${expectedOccasionId.value} in ${manifest.packageId}."
+        )
+
+        val entry = OccasionLibraryEntry(manifest.packageId, manifest.contentVersion, occasion)
+        val session = OccasionPackageSession(entry, repository, snapshot.store, source)
+        return mutex.withLock {
+            currentCoroutineContext().ensureActive()
+            if (sessions.containsKey(occasion.id) || sessions.values.any { it.entry.packageId == entry.packageId }) {
+                return@withLock failure(ErrorCode.DUPLICATE_IDENTIFIER,
+                    "Occasion or package is already present; replacement is not implicit.")
+            }
+            sessions[occasion.id] = session
+            Result.Success(entry)
+        }
+    }
+}
+
+private fun failure(code: ErrorCode, message: String): Result.Failure =
+    Result.Failure(PlatformError(code, message))
