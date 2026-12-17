@@ -56,3 +56,38 @@ system bar contrast and the unchanged internal pages in both applications.
 Record actual build output, screenshots and device observations before acceptance.
 No iOS build or device verification claimed; Phase 13 remains deferred.
 No version, branch merge, content package, signing or release changes.
+
+## HP.4 — Second visual trial (2026-12-17)
+
+The author reported that the first portrait cover looked excellent, but asked
+for a slightly larger medallion, tighter ray spacing and a prominent
+ܫܚܝܡܐ book title above the existing inscription. The supplied landscape
+screenshot showed the original square composition extending below the viewport.
+
+- Portrait target medallion diameter grows from 41% to 45% of the wheel width
+  (subject to label fit), radial gap reduced from 6 to 2 dp; measured labels
+  retain 48 dp minimum touch targets. A 44sp Syriac book name precedes the
+  existing exact inscription. The lower inscription remains optional in portrait.
+- Dedicated shared landscape geometry places four days right and three left,
+  with shallow 2–12 degree rotations. The first visible lazy-list item is the
+  complete center composition; title and lower inscription are scrollable
+  before and after it. The automatic landscape reading-font multiplier is not
+  applied to the standalone Shhimo cover, but user and system font settings are
+  respected; internal reading and hymn behavior are unchanged. Extremely short
+  or enlarged-text windows retain the accessible list fallback.
+- In the Shhimo day/prayer lists and the Occasion/prayer lists, replace the
+  fixed-height header/list split with one full scrolling viewport and floating
+  back/search/(when present) qinto controls. Initial content clearance is based
+  on measured controls; scrolling exposes text in the gaps between capsules.
+  The page title is a larger scrollable heading with a fine warm divider;
+  descriptions, notes and prayer playback controls scroll with content.
+  Existing queue callbacks, authored item order and search arrival are retained
+  (Occasion prayer search index accounts for the new heading item).
+- This is a separate pending UI trial; the hymn reader and artwork assets are
+  unchanged. Occasion home design remains a later scope. No release, merge,
+  version, signing, package or domain changes.
+- Added shared geometry test cases for wide/compact landscape and accessibility
+  fallback. The previous first-trial Android screenshots are author evidence;
+  this second trial requires a fresh Android build and device validation of
+  both orientations, all controls, search navigation and playback. No iOS or
+  device acceptance claimed.

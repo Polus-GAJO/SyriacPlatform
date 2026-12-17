@@ -1,30 +1,24 @@
 package org.syriacplatform.presentation.shhimo
 
 import org.syriacplatform.presentation.theme.LocalizedControlText
-import org.syriacplatform.presentation.components.glass.GlassDesignTokens
-import org.syriacplatform.presentation.components.glass.GlassListContentPadding
-import org.syriacplatform.presentation.components.glass.GlassNavigationHeader
+import org.syriacplatform.presentation.components.glass.GlassScrollingList
+import org.syriacplatform.presentation.components.glass.LiturgicalPageHeading
 import org.syriacplatform.presentation.components.glass.LiturgicalNavigationItem
 import org.syriacplatform.presentation.components.glass.withNavigationItemShadow
 import org.syriacplatform.presentation.components.glass.GlassTextButton
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.style.TextAlign
 import org.jetbrains.compose.resources.stringResource
 import org.syriacplatform.resources.Res
-import org.syriacplatform.resources.loading
 import org.syriacplatform.resources.play_all
 import org.syriacplatform.resources.stop_playback
 import androidx.compose.runtime.Composable
@@ -153,12 +147,11 @@ fun ShhimoDailyScreen(
         return
     }
 
-    Column(
-        modifier.fillMaxSize().safeDrawingPadding().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        GlassNavigationHeader(
-            title = prayer?.name ?: day.dayName ?: dayLabel(day.id),
+    // The heading and playback preparation controls travel with the list.
+    // Keep back/search/qinto floating, so their transparent gaps never clip text.
+    androidx.compose.runtime.key(day.id, prayer?.sequenceId) {
+        GlassScrollingList(
+            modifier = modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp),
             onBack = {
                 if (prayer != null) {
                     onStopPrayer()
@@ -167,13 +160,12 @@ fun ShhimoDailyScreen(
             },
             onSearch = onSearch,
             auxiliaryControl = qintoSelector
-        )
-
-        when (val current = state) {
-            ShhimoScreenState.Loading -> Text(stringResource(Res.string.loading))
-            is ShhimoScreenState.Error -> Text(current.message, color = MaterialTheme.colorScheme.error)
-            is ShhimoScreenState.Ready -> when {
-                prayer != null -> {
+        ) {
+            item(key = "heading") {
+                LiturgicalPageHeading(prayer?.name ?: day.dayName ?: dayLabel(day.id))
+            }
+            if (prayer != null) {
+                item(key = "playback") {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         GlassTextButton(
                             onClick = { if (queueActive || queuePreparing) onStopPrayer() else onPlayPrayer(prayer.itemIds) }
@@ -181,49 +173,35 @@ fun ShhimoDailyScreen(
                             LocalizedControlText(stringResource(if (queueActive || queuePreparing) Res.string.stop_playback else Res.string.play_all))
                         }
                     }
-                    queueControls()
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        contentPadding = GlassListContentPadding,
-                        verticalArrangement = Arrangement.spacedBy(GlassDesignTokens.listItemSpacing)
-                    ) {
-                        itemsIndexed(prayer.itemIds) { position, id ->
-                            LiturgicalNavigationItem(
-                                onClick = {
-                                    if (onOpenPosition != null) onOpenPosition(id, prayer.itemIds, position)
-                                    else onOpenLiturgicalItem(id, prayer.itemIds)
-                                }
-                            ) {
-                                Text(
-                                    text = current.itemTitles[id] ?: "ܩܳܠܳܐ",
-                                    style = LiturgicalTextStyles.section().withNavigationItemShadow(),
-                                    textAlign = TextAlign.Center
-                                )
-                            }
+                }
+                item(key = "queue") { queueControls() }
+                itemsIndexed(prayer.itemIds) { position, id ->
+                    LiturgicalNavigationItem(
+                        onClick = {
+                            if (onOpenPosition != null) onOpenPosition(id, prayer.itemIds, position)
+                            else onOpenLiturgicalItem(id, prayer.itemIds)
                         }
+                    ) {
+                        Text(
+                            text = ready?.itemTitles?.get(id) ?: "ܩܳܠܳܐ",
+                            style = LiturgicalTextStyles.section().withNavigationItemShadow(),
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
-                else -> {
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        contentPadding = GlassListContentPadding,
-                        verticalArrangement = Arrangement.spacedBy(GlassDesignTokens.listItemSpacing)
+            } else {
+                items(day.prayers) { entry ->
+                    LiturgicalNavigationItem(
+                        onClick = { navigationState.selectedSequence = entry.sequenceId },
+                        verticalPadding = 10.dp
                     ) {
-                        items(day.prayers) { entry ->
-                            LiturgicalNavigationItem(
-                                onClick = { navigationState.selectedSequence = entry.sequenceId },
-                                verticalPadding = 10.dp
-                            ) {
-                                Text(
-                                    entry.name,
-                                    style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer).withNavigationItemShadow(),
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
+                        Text(
+                            entry.name,
+                            style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer).withNavigationItemShadow(),
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
-
             }
         }
     }

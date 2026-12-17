@@ -222,7 +222,9 @@ class ShhimoActivity : ComponentActivity() {
                 }
             }
             val systemDensity = LocalDensity.current
-            val landscapeFontScale = if (isLandscape) LandscapeFontScale else 1f
+            // The cover has its own adaptive wide layout; retain the reading multiplier elsewhere.
+            val onCover = session.selectedHymnId == null && session.navigation.selectedDay == null
+            val landscapeFontScale = if (isLandscape && !onCover) LandscapeFontScale else 1f
             val scaledDensity = remember(systemDensity, preferences.fontScale, landscapeFontScale) {
                 Density(systemDensity.density, systemDensity.fontScale * preferences.fontScale * landscapeFontScale)
             }

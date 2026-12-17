@@ -53,4 +53,32 @@ class ShhimoHomeWheelLayoutTest {
         assertNull(planShhimoWheel(328f, labels.map { it.copy(width = 170f, height = 72f) }))
         assertNull(planShhimoWheel(328f, labels + labels.first()))
     }
+
+    @Test
+    fun landscapeUsesShallowSideRaysAndKeepsAllTouchTargetsInBounds() {
+        val width = 740f
+        val height = 280f
+        val plan = assertNotNull(planShhimoLandscapeWheel(width, height, labels))
+        assertEquals((1L..7L).toList(), plan.labels.map { it.dayId })
+        assertEquals(4, plan.labels.count { it.x > 0 })
+        assertEquals(3, plan.labels.count { it.x < 0 })
+        assertTrue(plan.labels.all { abs(it.rotation) in 1f..12f })
+        assertTrue(plan.iconDiameter >= 180f)
+        for (day in plan.labels) {
+            val angle = day.rotation * 0.017453292519943295
+            val halfWidth = abs(cos(angle)) * day.width / 2 + abs(sin(angle)) * day.height / 2
+            val halfHeight = abs(sin(angle)) * day.width / 2 + abs(cos(angle)) * day.height / 2
+            assertTrue(abs(day.x) + halfWidth <= width / 2)
+            assertTrue(abs(day.y) + halfHeight <= height / 2)
+            assertTrue(abs(day.x) - halfWidth >= plan.iconDiameter / 2)
+        }
+    }
+
+    @Test
+    fun compactLandscapeAdaptsAngleOrFallsBackWithoutClipping() {
+        val compact = assertNotNull(planShhimoLandscapeWheel(600f, 240f, labels))
+        assertTrue(compact.labels.all { abs(it.rotation) <= 5f })
+        assertNull(planShhimoLandscapeWheel(600f, 150f, labels))
+        assertNull(planShhimoLandscapeWheel(740f, 280f, labels.map { it.copy(height = 100f) }))
+    }
 }

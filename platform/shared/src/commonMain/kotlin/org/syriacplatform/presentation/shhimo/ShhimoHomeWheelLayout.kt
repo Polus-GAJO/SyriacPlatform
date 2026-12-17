@@ -20,7 +20,7 @@ internal data class ShhimoWheelLayout(val iconDiameter: Float, val labels: List<
 // left, clockwise in existing day-ID order. No vertical or inverted labels.
 private val dayAngles = listOf(-65f, -22f, 22f, 65f, 130f, 177f, 230f)
 private const val radians = 0.017453292519943295
-private const val gap = 6f
+private const val gap = 2f
 private const val edge = 2f
 
 /**
@@ -34,7 +34,7 @@ internal fun planShhimoWheel(side: Float, labels: List<ShhimoWheelLabel>): Shhim
         labels.any { it.dayId !in 1L..7L || !it.width.isFinite() || !it.height.isFinite() ||
             it.width < 48f || it.height < 48f }) return null
 
-    var radius = side * 0.205f
+    var radius = side * 0.225f
     val half = side / 2f - edge
     for (label in labels) {
         val angle = dayAngles[(label.dayId - 1).toInt()] * radians
@@ -78,4 +78,62 @@ private fun overlap(a: ShhimoWheelPosition, b: ShhimoWheelPosition): Boolean {
         if (separation >= extent(a, axis) + extent(b, axis)) return false
     }
     return true
+}
+
+/**
+ * Wide-window variant: keep the original weekday slots but move the four and
+ * three rays to the sides of the icon. Left/right are physical, not RTL-relative.
+ * Label rotation is deliberately shallow. Bounds include the full touch targets.
+ */
+internal fun planShhimoLandscapeWheel(
+    width: Float,
+    height: Float,
+    labels: List<ShhimoWheelLabel>
+): ShhimoWheelLayout? {
+    if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f ||
+        labels.isEmpty() || labels.map { it.dayId }.distinct().size != labels.size ||
+        labels.any { it.dayId !in 1L..7L || !it.width.isFinite() || !it.height.isFinite() ||
+            it.width < 48f || it.height < 48f }) return null
+    val rotations = if (height < 270f) {
+        listOf(-5f, -2f, 2f, 5f, -5f, 2f, 5f)
+    } else listOf(-12f, -4f, 4f, 12f, -12f, 3f, 12f)
+    val rows = listOf(-1.5f, -0.5f, 0.5f, 1.5f, 1f, 0f, -1f)
+    fun halfWidth(label: ShhimoWheelLabel): Float {
+        val theta = rotations[(label.dayId - 1).toInt()] * radians
+        return (abs(cos(theta)) * label.width / 2.0 +
+            abs(sin(theta)) * label.height / 2.0).toFloat()
+    }
+    fun halfHeight(label: ShhimoWheelLabel): Float {
+        val theta = rotations[(label.dayId - 1).toInt()] * radians
+        return (abs(sin(theta)) * label.width / 2.0 +
+            abs(cos(theta)) * label.height / 2.0).toFloat()
+    }
+    val maxHalfHeight = labels.maxOf(::halfHeight)
+    val pitch = maxHalfHeight * 2f + 2f
+    if (labels.any { abs(rows[(it.dayId - 1).toInt()]) * pitch + halfHeight(it) > height / 2f - edge }) return null
+    val maxHalfWidth = labels.maxOf(::halfWidth)
+    val radius = minOf(height * 0.43f, width * 0.17f,
+        width / 2f - edge - 10f - 2f * maxHalfWidth)
+    if (radius < 38f) return null
+
+    val positions = labels.map { label ->
+        val index = (label.dayId - 1).toInt()
+        val direction = if (index < 4) 1f else -1f
+        ShhimoWheelPosition(
+            dayId = label.dayId,
+            x = direction * (radius + 10f + halfWidth(label)),
+            y = rows[index] * pitch,
+            rotation = rotations[index],
+            width = label.width,
+            height = label.height
+        )
+    }
+    // The extra side clearance is intentional; reject rather than clip.
+    if (positions.zip(labels).any { (p, l) ->
+            abs(p.x) + halfWidth(l) > width / 2f - edge
+        }) return null
+    for (i in positions.indices) for (j in i + 1 until positions.size) {
+        if (overlap(positions[i], positions[j])) return null
+    }
+    return ShhimoWheelLayout(radius * 2f, positions)
 }

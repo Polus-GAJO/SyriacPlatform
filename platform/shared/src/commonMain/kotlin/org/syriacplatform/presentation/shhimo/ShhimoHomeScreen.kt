@@ -12,20 +12,28 @@ import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -39,6 +47,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.painterResource
@@ -53,6 +62,7 @@ internal data class ShhimoHomeDay(val id: Long, val name: String)
 
 private val CoverGold = Color(0xFFC5A05D)
 private val CoverWine = Color(0xFF4D1121)
+private const val CoverBookName = "ܫܚܝܡܐ"
 private const val CoverTitle = "ܨ̈ܠܰܘܳܬܳܐ ܕܝܰܘ̈ܡܳܬܳܐ ܫܚܺܝ̈ܡܶܐ ܕܫܰܒܬܳܐ"
 private const val CoverSubtitle = "ܠܦܽܘܬ ܥܝܳܕܳܐ ܕܥܺܕܬܳܐ ܩܰܕܺܝܫܬܳܐ ܕܰܐܢܛܝܳܘܟܺܝܰܐ ܕܣܽܘܪ̈ܝܳܝܶܐ"
 
@@ -76,147 +86,206 @@ internal fun ShhimoHomeScreen(
             contentScale = ContentScale.FillBounds,
             modifier = Modifier.fillMaxSize()
         )
-        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 6.dp)) {
-            // Existing controls and behavior, using the already accepted glass surfaces.
-            GlassFloatingToolbar {
-                GlassSurface(shape = RoundedCornerShape(24.dp)) { qintoSelector() }
-                GlassSurface(shape = RoundedCornerShape(24.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        serviceControl()
-                        onSearch?.let { SearchEntryButton(it) }
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 6.dp)) {
+            val viewportHeight = maxHeight
+            val viewportWidth = maxWidth
+            val landscape = viewportWidth > viewportHeight
+            val density = LocalDensity.current
+            var toolbarHeightPx by remember { mutableIntStateOf(0) }
+            val toolbarHeight = with(density) { toolbarHeightPx.toDp() }
+            val side = minOf(viewportWidth, 420.dp)
+            val wheelWidth = if (landscape) minOf(viewportWidth, 760.dp) else side
+            val wheelHeight = if (landscape) (viewportHeight - toolbarHeight - 4.dp).coerceAtLeast(1.dp) else side
+            val font = LiturgicalFontFamilies.syriac()
+            val measure = rememberTextMeasurer()
+            val baseStyle = TextStyle(
+                fontFamily = font,
+                color = CoverGold,
+                textAlign = TextAlign.Center,
+                textDirection = TextDirection.Rtl
+            )
+            val bookStyle = baseStyle.copy(fontSize = 44.sp, lineHeight = 54.sp)
+            val titleStyle = baseStyle.copy(fontSize = 28.sp, lineHeight = 37.sp)
+            val subtitleStyle = baseStyle.copy(fontSize = 19.sp, lineHeight = 27.sp)
+            val labels = days.map { day ->
+                day.copy(name = day.name.takeIf { text ->
+                    text.any { it in '\u0700'..'\u074F' } &&
+                        text.none { it in 'A'..'Z' || it in 'a'..'z' || it in '\u0600'..'\u06FF' }
+                } ?: dayLabel(day.id))
+            }
+            var layout: ShhimoWheelLayout? = null
+            var dayStyle = baseStyle.copy(fontSize = 24.sp, lineHeight = 32.sp)
+            val sizes = if (density.fontScale <= 1.25f) listOf(24, 22, 20) else listOf(24)
+            for (size in sizes) {
+                val style = baseStyle.copy(fontSize = size.sp, lineHeight = (size + 8).sp)
+                val measured = labels.map { day ->
+                    val text = measure.measure(
+                        AnnotatedString(day.name), style = style, softWrap = false, maxLines = 1
+                    ).size
+                    with(density) {
+                        ShhimoWheelLabel(
+                            day.id,
+                            maxOf(48f, text.width.toDp().value + 6f),
+                            maxOf(48f, text.height.toDp().value + 4f)
+                        )
                     }
+                }
+                val candidate = if (landscape) {
+                    planShhimoLandscapeWheel(wheelWidth.value, wheelHeight.value, measured)
+                } else planShhimoWheel(side.value, measured)
+                if (candidate != null) {
+                    layout = candidate
+                    dayStyle = style
+                    break
                 }
             }
-            settings()
-            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                val viewportHeight = maxHeight
-                val side = minOf(maxWidth, 420.dp)
-                val density = LocalDensity.current
-                val font = LiturgicalFontFamilies.syriac()
-                val measure = rememberTextMeasurer()
-                val baseStyle = TextStyle(
-                    fontFamily = font,
-                    color = CoverGold,
-                    textAlign = TextAlign.Center,
-                    textDirection = TextDirection.Rtl
-                )
-                val titleStyle = baseStyle.copy(fontSize = 28.sp, lineHeight = 37.sp)
-                val subtitleStyle = baseStyle.copy(fontSize = 19.sp, lineHeight = 27.sp)
-                val labels = days.map { day ->
-                    // Preserve the authored Syriac label; use the existing canonical day label
-                    // if an optional package name is blank or not Syriac.
-                    day.copy(name = day.name.takeIf { text ->
-                        text.any { it in '\u0700'..'\u074F' } &&
-                            text.none { it in 'A'..'Z' || it in 'a'..'z' || it in '\u0600'..'\u06FF' }
-                    } ?: dayLabel(day.id))
-                }
-                var layout: ShhimoWheelLayout? = null
-                var dayStyle = baseStyle.copy(fontSize = 24.sp, lineHeight = 32.sp)
-                // On normal small phones try slightly smaller type before using
-                // the linear layout. Never shrink an enlarged accessibility font.
-                val sizes = if (density.fontScale <= 1.25f) listOf(24, 22, 20) else listOf(24)
-                for (size in sizes) {
-                    val style = baseStyle.copy(fontSize = size.sp, lineHeight = (size + 8).sp)
-                    val measured = labels.map { day ->
-                        val text = measure.measure(
-                            AnnotatedString(day.name),
-                            style = style,
-                            softWrap = false,
-                            maxLines = 1
-                        ).size
-                        with(density) {
-                            ShhimoWheelLabel(
-                                dayId = day.id,
-                                width = maxOf(48f, text.width.toDp().value + 8f),
-                                height = maxOf(48f, text.height.toDp().value + 4f)
-                            )
+            val textWidth = (viewportWidth - 16.dp).coerceAtLeast(1.dp)
+            val textConstraints = Constraints(maxWidth = with(density) { textWidth.roundToPx() })
+            fun measuredHeight(text: String, style: TextStyle): Dp = with(density) {
+                measure.measure(AnnotatedString(text), style, constraints = textConstraints).size.height.toDp()
+            }
+            val wheel = layout
+            val showSubtitle = wheel != null && viewportHeight >= toolbarHeight +
+                measuredHeight(CoverBookName, bookStyle) + measuredHeight(CoverTitle, titleStyle) +
+                side + measuredHeight(CoverSubtitle, subtitleStyle) + 36.dp
+
+            // The wheel is a full viewport item in landscape. Starting at item 1
+            // focuses the seven days instead of the preceding book title. Both
+            // inscriptions remain reachable by scrolling in either direction.
+            if (landscape) {
+                val listState = rememberLazyListState(initialFirstVisibleItemIndex = 1)
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    state = listState,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    item(key = "title") {
+                        Column(
+                            Modifier.fillMaxWidth().padding(top = toolbarHeight + 12.dp, bottom = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            CoverHeading(bookStyle, titleStyle)
                         }
                     }
-                    val candidate = planShhimoWheel(side.value, measured)
-                    if (candidate != null) {
-                        layout = candidate
-                        dayStyle = style
-                        break
+                    item(key = "wheel") {
+                        if (wheel != null) {
+                            Box(
+                                Modifier.fillMaxWidth().height(viewportHeight).padding(top = toolbarHeight),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CoverWheel(wheel, labels, dayStyle, wheelWidth, wheelHeight, onSelectDay)
+                            }
+                        } else {
+                            Column(
+                                Modifier.fillMaxWidth().heightIn(min = viewportHeight)
+                                    .padding(top = toolbarHeight + 8.dp, bottom = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                CoverCenterFallback(labels, dayStyle, loading, errorMessage,
+                                    minOf(side * 0.45f, 160.dp), onSelectDay)
+                            }
+                        }
+                    }
+                    item(key = "subtitle") {
+                        Text(CoverSubtitle, style = subtitleStyle,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 24.dp))
                     }
                 }
-                val textWidth = (maxWidth - 16.dp).coerceAtLeast(1.dp)
-                val textConstraints = Constraints(maxWidth = with(density) { textWidth.roundToPx() })
-                val titleHeight = with(density) {
-                    measure.measure(AnnotatedString(CoverTitle), titleStyle, constraints = textConstraints).size.height.toDp()
-                }
-                val subtitleHeight = with(density) {
-                    measure.measure(AnnotatedString(CoverSubtitle), subtitleStyle, constraints = textConstraints).size.height.toDp()
-                }
-                val showSubtitle = layout != null && viewportHeight >=
-                    titleHeight + side + subtitleHeight + 32.dp
-
+            } else {
                 Column(
                     modifier = Modifier.fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                         .heightIn(min = viewportHeight)
-                        .padding(vertical = 8.dp),
+                        .padding(top = toolbarHeight + 8.dp, bottom = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+                    verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
                 ) {
-                    Text(CoverTitle, style = titleStyle, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
-                    val wheel = layout
-                    when {
-                        loading || errorMessage != null || labels.isEmpty() -> {
-                            HomeMedallion(Modifier.size(minOf(side * 0.41f, 160.dp)))
-                            Text(
-                                text = errorMessage ?: if (loading) stringResource(Res.string.loading)
-                                    else stringResource(Res.string.shhimo_no_days),
-                                color = CoverGold,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(12.dp)
-                            )
-                        }
-                        wheel != null -> {
-                            Box(
-                                Modifier.size(side).semantics { isTraversalGroup = true },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                HomeMedallion(Modifier.size(wheel.iconDiameter.dp))
-                                for (position in wheel.labels) {
-                                    val day = labels.first { it.id == position.dayId }
-                                    HomeDayButton(
-                                        day = day,
-                                        style = dayStyle,
-                                        onClick = { onSelectDay(day.id) },
-                                        modifier = Modifier.align(Alignment.Center)
-                                            .absoluteOffset(position.x.dp, position.y.dp)
-                                            .rotate(position.rotation)
-                                            .size(position.width.dp, position.height.dp),
-                                        singleLine = true
-                                    )
-                                }
-                            }
-                        }
-                        else -> {
-                            // A narrow screen, short window or large font must not make a
-                            // day inaccessible. Keep the same ordered labels and callbacks.
-                            HomeMedallion(Modifier.size(minOf(side * 0.41f, 160.dp)))
-                            Column(
-                                modifier = Modifier.fillMaxWidth().semantics { isTraversalGroup = true },
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                labels.forEach { day ->
-                                    HomeDayButton(
-                                        day = day,
-                                        style = dayStyle,
-                                        onClick = { onSelectDay(day.id) },
-                                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
-                                            .padding(horizontal = 8.dp),
-                                        singleLine = false
-                                    )
-                                }
-                            }
-                        }
+                    CoverHeading(bookStyle, titleStyle)
+                    if (wheel != null) {
+                        CoverWheel(wheel, labels, dayStyle, side, side, onSelectDay)
+                    } else {
+                        CoverCenterFallback(labels, dayStyle, loading, errorMessage,
+                            minOf(side * 0.45f, 160.dp), onSelectDay)
                     }
                     if (showSubtitle) {
-                        Text(CoverSubtitle, style = subtitleStyle, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
+                        Text(CoverSubtitle, style = subtitleStyle,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
                     }
                 }
+            }
+
+            // Draw only the floating controls over the scroll viewport; do not
+            // reserve a solid/clipped strip above the content.
+            Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                .onSizeChanged { toolbarHeightPx = it.height }) {
+                GlassFloatingToolbar {
+                    GlassSurface(shape = RoundedCornerShape(24.dp)) { qintoSelector() }
+                    GlassSurface(shape = RoundedCornerShape(24.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            serviceControl()
+                            onSearch?.let { SearchEntryButton(it) }
+                        }
+                    }
+                }
+                settings()
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoverHeading(bookStyle: TextStyle, titleStyle: TextStyle) {
+    Text(CoverBookName, style = bookStyle, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
+    Text(CoverTitle, style = titleStyle, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
+}
+
+@Composable
+private fun CoverWheel(
+    wheel: ShhimoWheelLayout,
+    labels: List<ShhimoHomeDay>,
+    dayStyle: TextStyle,
+    width: Dp,
+    height: Dp,
+    onSelectDay: (Long) -> Unit
+) {
+    Box(Modifier.size(width, height).semantics { isTraversalGroup = true },
+        contentAlignment = Alignment.Center) {
+        HomeMedallion(Modifier.size(wheel.iconDiameter.dp))
+        for (position in wheel.labels) {
+            val day = labels.first { it.id == position.dayId }
+            HomeDayButton(
+                day, dayStyle, { onSelectDay(day.id) },
+                Modifier.align(Alignment.Center)
+                    .absoluteOffset(position.x.dp, position.y.dp)
+                    .rotate(position.rotation)
+                    .size(position.width.dp, position.height.dp),
+                singleLine = true
+            )
+        }
+    }
+}
+
+@Composable
+private fun CoverCenterFallback(
+    labels: List<ShhimoHomeDay>,
+    style: TextStyle,
+    loading: Boolean,
+    errorMessage: String?,
+    iconSize: Dp,
+    onSelectDay: (Long) -> Unit
+) {
+    HomeMedallion(Modifier.size(iconSize))
+    if (loading || errorMessage != null || labels.isEmpty()) {
+        Text(errorMessage ?: if (loading) stringResource(Res.string.loading)
+            else stringResource(Res.string.shhimo_no_days),
+            color = CoverGold, textAlign = TextAlign.Center, modifier = Modifier.padding(12.dp))
+    } else {
+        Column(Modifier.fillMaxWidth().semantics { isTraversalGroup = true },
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            labels.forEach { day ->
+                HomeDayButton(day, style, { onSelectDay(day.id) },
+                    Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).padding(horizontal = 8.dp),
+                    singleLine = false)
             }
         }
     }

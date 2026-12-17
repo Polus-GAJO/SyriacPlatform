@@ -9,8 +9,8 @@ import org.syriacplatform.user.contracts.FavoritesService
 
 import org.syriacplatform.presentation.theme.LocalizedControlText
 import org.syriacplatform.presentation.components.glass.GlassDesignTokens
-import org.syriacplatform.presentation.components.glass.GlassListContentPadding
-import org.syriacplatform.presentation.components.glass.GlassNavigationHeader
+import org.syriacplatform.presentation.components.glass.GlassScrollingList
+import org.syriacplatform.presentation.components.glass.LiturgicalPageHeading
 import org.syriacplatform.presentation.components.glass.LiturgicalNavigationItem
 import org.syriacplatform.presentation.components.glass.withNavigationItemShadow
 import org.syriacplatform.presentation.components.glass.GlassFloatingToolbar
@@ -908,11 +908,6 @@ private fun OccasionListItem(
 }
 
 @Composable
-private fun LiturgicalBackNavigation(onClick: () -> Unit, title: String? = null, onSearch: (() -> Unit)? = null) {
-    GlassNavigationHeader(title = title, onBack = onClick, onSearch = onSearch)
-}
-
-@Composable
 private fun OccasionDetailsScreen(
     platform: PlatformContext,
     onSearch: (() -> Unit)?,
@@ -942,122 +937,58 @@ private fun OccasionDetailsScreen(
         value = noteId?.let { platform.content.loadNote(it) }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .background(
-                if (LocalParchmentHymnBackground.current) androidx.compose.ui.graphics.Color.Transparent
-                else MaterialTheme.colorScheme.surface
-            )
-            .padding(16.dp)
+    GlassScrollingList(
+        modifier = Modifier.fillMaxSize().safeDrawingPadding()
+            .background(if (LocalParchmentHymnBackground.current) androidx.compose.ui.graphics.Color.Transparent
+                else MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 16.dp),
+        onBack = onBack,
+        onSearch = onSearch
     ) {
-        LiturgicalBackNavigation(onClick = onBack, onSearch = onSearch, title = (occasionResult as? Result.Success)?.data?.occasion?.name)
-
-        when (
-            val result =
-                occasionResult
-        ) {
-            null -> {
-                Text(
-                    text = stringResource(Res.string.loading)
-                )
+        when (val result = occasionResult) {
+            null -> item { Text(stringResource(Res.string.loading)) }
+            is Result.Failure -> item {
+                Text(result.error.message ?: stringResource(Res.string.occasion_failed),
+                    textAlign = TextAlign.Center)
             }
-
-            is Result.Failure -> {
-                Text(
-                    text =
-                        result.error.message
-                            ?: stringResource(Res.string.occasion_failed),
-                    textAlign =
-                        TextAlign.Center
-                )
-            }
-
             is Result.Success -> {
-                val runtimeOccasion =
-                    result.data
-
-                runtimeOccasion
-                    .occasion
-                    .description
-                    ?.let { description ->
-                        Text(
-                            text = description,
-                            modifier =
-                                Modifier.padding(
-                                    top = 8.dp,
-                                    bottom = 16.dp
-                                ),
-                            style = LiturgicalTextStyles.secondary(MaterialTheme.typography.bodyLarge)
-                        )
+                val runtimeOccasion = result.data
+                item(key = "heading") {
+                    LiturgicalPageHeading(runtimeOccasion.occasion.name)
+                    runtimeOccasion.occasion.description?.let { description ->
+                        Text(description, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
+                            style = LiturgicalTextStyles.secondary(MaterialTheme.typography.bodyLarge))
                     }
-
-                if (
-                    runtimeOccasion
-                        .prayerSequences
-                        .isEmpty()
-                ) {
-                    Text(
-                        text =
-                            stringResource(Res.string.prayers_empty),
-                        modifier =
-                            Modifier.padding(
-                                top = 24.dp
-                            )
-                    )
+                }
+                if (runtimeOccasion.prayerSequences.isEmpty()) {
+                    item { Text(stringResource(Res.string.prayers_empty), modifier = Modifier.padding(top = 24.dp)) }
                 } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentPadding = GlassListContentPadding,
-                        verticalArrangement = Arrangement.spacedBy(GlassDesignTokens.listItemSpacing)
-                    ) {
-                        val noteText = (noteResult as? Result.Success)?.data?.text
-                        if (!noteText.isNullOrBlank()) {
-                            item {
-                                Text(
-                                    text = LiturgicalNoteText.annotated(noteText),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 12.dp),
-                                    style = LiturgicalTextStyles.note(
-                                        MaterialTheme.typography.bodyMedium,
-                                        LiturgicalLanguage.Arabic
-                                    ),
-                                    textAlign = TextAlign.Right
-                                )
-                            }
+                    val noteText = (noteResult as? Result.Success)?.data?.text
+                    if (!noteText.isNullOrBlank()) {
+                        item(key = "note") {
+                            Text(
+                                text = LiturgicalNoteText.annotated(noteText),
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                                style = LiturgicalTextStyles.note(MaterialTheme.typography.bodyMedium, LiturgicalLanguage.Arabic),
+                                textAlign = TextAlign.Right
+                            )
                         }
-                        items(
-                            runtimeOccasion
-                                .prayerSequences
-                        ) { sequence ->
-                            LiturgicalNavigationItem(
-                                onClick = { onOpenPrayer(sequence.sequence.id) },
-                                verticalPadding = 10.dp
-                            ) {
-                                Text(
-                                    text = sequence.prayer.name,
-                                    style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer).withNavigationItemShadow(),
-                                    textAlign = TextAlign.Center
-                                )
-                                sequence.prayer.description?.let { description ->
-                                    Text(
-                                        text = description,
-                                        modifier = Modifier.padding(top = 4.dp),
-                                        style = LiturgicalTextStyles.secondary(MaterialTheme.typography.bodyMedium).withNavigationItemShadow(),
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
+                    }
+                    items(runtimeOccasion.prayerSequences) { sequence ->
+                        LiturgicalNavigationItem(onClick = { onOpenPrayer(sequence.sequence.id) }, verticalPadding = 10.dp) {
+                            Text(sequence.prayer.name,
+                                style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer).withNavigationItemShadow(),
+                                textAlign = TextAlign.Center)
+                            sequence.prayer.description?.let { description ->
+                                Text(description, modifier = Modifier.padding(top = 4.dp),
+                                    style = LiturgicalTextStyles.secondary(MaterialTheme.typography.bodyMedium).withNavigationItemShadow(),
+                                    textAlign = TextAlign.Center)
                             }
                         }
                     }
                 }
             }
         }
-
     }
 }
 
@@ -1160,203 +1091,166 @@ private fun PrayerDetailsScreen(
             }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .background(
-                if (LocalParchmentHymnBackground.current) androidx.compose.ui.graphics.Color.Transparent
-                else MaterialTheme.colorScheme.surface
-            )
-            .padding(16.dp)
+    val selectedSequence = (occasionResult as? Result.Success)?.data?.prayerSequences
+        ?.firstOrNull { it.sequence.id == prayerSequenceId }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(selectedSequence?.sequence?.id, searchContext, searchArrival) {
+        val sequence = selectedSequence ?: return@LaunchedEffect
+        val position = searchContext?.itemPosition
+        if (position != null && sequence.items.getOrNull(position)?.item?.id == searchContext.itemId) {
+            // Item 0 is the page heading, notes and playback controls.
+            listState.scrollToItem(position + 1)
+        }
+    }
+    GlassScrollingList(
+        modifier = Modifier.fillMaxSize().safeDrawingPadding()
+            .background(if (LocalParchmentHymnBackground.current) androidx.compose.ui.graphics.Color.Transparent
+                else MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 16.dp),
+        onBack = { queueController?.stop(); onBack() },
+        onSearch = onSearch,
+        state = listState
     ) {
-        LiturgicalBackNavigation(onClick = {
-            queueController?.stop()
-            onBack()
-        }, onSearch = onSearch, title = (occasionResult as? Result.Success)?.data?.prayerSequences
-            ?.firstOrNull { it.sequence.id == prayerSequenceId }?.prayer?.name)
-
-        when (
-            val result =
-                occasionResult
-        ) {
-            null -> {
-                Text(
-                    text = stringResource(Res.string.loading)
-                )
+        when (val result = occasionResult) {
+            null -> item { Text(stringResource(Res.string.loading)) }
+            is Result.Failure -> item {
+                Text(result.error.message ?: stringResource(Res.string.prayer_failed))
             }
-
-            is Result.Failure -> {
-                Text(
-                    text =
-                        result.error.message
-                            ?: stringResource(Res.string.prayer_failed)
-                )
-            }
-
             is Result.Success -> {
-                val sequence =
-                    result.data
-                        .prayerSequences
-                        .firstOrNull { item ->
-                            item.sequence.id ==
-                                    prayerSequenceId
-                        }
-
+                val sequence = selectedSequence
                 if (sequence == null) {
-                    Text(
-                        text =
-                            stringResource(Res.string.prayer_not_found)
-                    )
+                    item { Text(stringResource(Res.string.prayer_not_found)) }
                 } else {
-                    sequence.prayer.description?.let {
-                            description ->
-                        Text(
-                            text = description,
-                            modifier =
-                                Modifier.padding(
-                                    top = 8.dp,
-                                    bottom = 16.dp
-                                ),
-                            style = LiturgicalTextStyles.secondary(MaterialTheme.typography.bodyLarge)
-                        )
-                    }
+                    item(key = "heading") {
+                        Column(Modifier.fillMaxWidth()) {
+                            LiturgicalPageHeading(sequence.prayer.name)
+                            sequence.prayer.description?.let {
+                                    description ->
+                                Text(
+                                    text = description,
+                                    modifier =
+                                        Modifier.padding(
+                                            top = 8.dp,
+                                            bottom = 16.dp
+                                        ),
+                                    style = LiturgicalTextStyles.secondary(MaterialTheme.typography.bodyLarge)
+                                )
+                            }
 
-                    PrayerSequenceNotes(platform, sequence.sequence.noteIds)
+                            PrayerSequenceNotes(platform, sequence.sequence.noteIds)
 
-                    val queueActive = queueState.status == PlaybackQueueStatus.Loading ||
-                        queueState.status == PlaybackQueueStatus.Playing ||
-                        queueState.status == PlaybackQueueStatus.Paused
-                    // Keep the original Arabic queue order; mirror it for Latin UI languages.
-                    val queueLayoutDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl)
-                        LayoutDirection.Ltr else LayoutDirection.Rtl
-                    val arabicQueueControls = LocalLayoutDirection.current == LayoutDirection.Rtl
-                    androidx.compose.runtime.CompositionLocalProvider(
-                        LocalLayoutDirection provides queueLayoutDirection
-                    ) {
-                        GlassFloatingToolbar(
-                            modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)
-                        ) {
-                            if (queueActive) {
-                                GlassTextButton(
-                                    enabled = queueState.currentIndex != null,
-                                    onClick = { queueController?.next() }
-                                ) { Text(if (arabicQueueControls) "⏮" else "⏭") }
-                                GlassTextButton(
-                                    onClick = {
-                                        playAllMessage = null
-                                        queueController?.stop()
-                                    }
-                                ) { LocalizedControlText("■ " + stringResource(Res.string.stop_playback)) }
-                                GlassTextButton(
-                                    enabled = queueState.status != PlaybackQueueStatus.Loading,
-                                    onClick = {
-                                        if (queueState.status == PlaybackQueueStatus.Playing)
-                                            queueController?.pause()
-                                        else queueController?.resume()
-                                    }
+                            val queueActive = queueState.status == PlaybackQueueStatus.Loading ||
+                                queueState.status == PlaybackQueueStatus.Playing ||
+                                queueState.status == PlaybackQueueStatus.Paused
+                            // Keep the original Arabic queue order; mirror it for Latin UI languages.
+                            val queueLayoutDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl)
+                                LayoutDirection.Ltr else LayoutDirection.Rtl
+                            val arabicQueueControls = LocalLayoutDirection.current == LayoutDirection.Rtl
+                            androidx.compose.runtime.CompositionLocalProvider(
+                                LocalLayoutDirection provides queueLayoutDirection
+                            ) {
+                                GlassFloatingToolbar(
+                                    modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)
                                 ) {
-                                    Text(
-                                        if (queueState.status == PlaybackQueueStatus.Playing) "⏸" else "▶"
-                                    )
-                                }
-                                GlassTextButton(
-                                    enabled = queueState.currentIndex != null,
-                                    onClick = { queueController?.previous() }
-                                ) { Text(if (arabicQueueControls) "⏭" else "⏮") }
-                            } else {
-                                GlassTextButton(
-                                    enabled = queueController != null,
-                                    onClick = {
-                                        playAllMessage = null
-                                        coroutineScope.launch {
-                                            when (val built = PrayerPlaybackQueueBuilder(platform.content)
-                                                .build(sequence)) {
-                                                is Result.Failure ->
-                                                    playAllMessage = "prepare"
-                                                is Result.Success -> {
-                                                    if (built.data.isEmpty()) {
-                                                        playAllMessage = "empty"
-                                                    } else {
-                                                        when (queueController?.start(built.data)) {
-                                                            is Result.Success -> playAllMessage = null
-                                                            else -> playAllMessage = "start"
+                                    if (queueActive) {
+                                        GlassTextButton(
+                                            enabled = queueState.currentIndex != null,
+                                            onClick = { queueController?.next() }
+                                        ) { Text(if (arabicQueueControls) "⏮" else "⏭") }
+                                        GlassTextButton(
+                                            onClick = {
+                                                playAllMessage = null
+                                                queueController?.stop()
+                                            }
+                                        ) { LocalizedControlText("■ " + stringResource(Res.string.stop_playback)) }
+                                        GlassTextButton(
+                                            enabled = queueState.status != PlaybackQueueStatus.Loading,
+                                            onClick = {
+                                                if (queueState.status == PlaybackQueueStatus.Playing)
+                                                    queueController?.pause()
+                                                else queueController?.resume()
+                                            }
+                                        ) {
+                                            Text(
+                                                if (queueState.status == PlaybackQueueStatus.Playing) "⏸" else "▶"
+                                            )
+                                        }
+                                        GlassTextButton(
+                                            enabled = queueState.currentIndex != null,
+                                            onClick = { queueController?.previous() }
+                                        ) { Text(if (arabicQueueControls) "⏭" else "⏮") }
+                                    } else {
+                                        GlassTextButton(
+                                            enabled = queueController != null,
+                                            onClick = {
+                                                playAllMessage = null
+                                                coroutineScope.launch {
+                                                    when (val built = PrayerPlaybackQueueBuilder(platform.content)
+                                                        .build(sequence)) {
+                                                        is Result.Failure ->
+                                                            playAllMessage = "prepare"
+                                                        is Result.Success -> {
+                                                            if (built.data.isEmpty()) {
+                                                                playAllMessage = "empty"
+                                                            } else {
+                                                                when (queueController?.start(built.data)) {
+                                                                    is Result.Success -> playAllMessage = null
+                                                                    else -> playAllMessage = "start"
+                                                                }
+                                                            }
                                                         }
                                                     }
                                                 }
                                             }
-                                        }
+                                        ) { LocalizedControlText(stringResource(Res.string.play_all)) }
                                     }
-                                ) { LocalizedControlText(stringResource(Res.string.play_all)) }
+                                }
                             }
-                        }
-                    }
-                    if (queueActive) {
-                        val number = queueState.currentIndex?.plus(1)
-                        if (number != null) {
-                            Text(
-                                text = stringResource(Res.string.recording_progress, number, queueState.entries.size),
-                                modifier = Modifier.fillMaxWidth(),
-                                style = MaterialTheme.typography.labelSmall,
-                                textAlign = TextAlign.Right
-                            )
-                        }
-                    }
+                            if (queueActive) {
+                                val number = queueState.currentIndex?.plus(1)
+                                if (number != null) {
+                                    Text(
+                                        text = stringResource(Res.string.recording_progress, number, queueState.entries.size),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        textAlign = TextAlign.Right
+                                    )
+                                }
+                            }
 
-                    playAllMessage?.let {
-                            message ->
-                        Text(
-                            text = when (message) {
-                                "prepare" -> stringResource(Res.string.queue_prepare_failed)
-                                "empty" -> stringResource(Res.string.queue_empty)
-                                "start" -> stringResource(Res.string.queue_start_failed)
-                                else -> message
-                            },
-                            modifier =
-                                Modifier.padding(
-                                    bottom = 8.dp
+                            playAllMessage?.let {
+                                    message ->
+                                Text(
+                                    text = when (message) {
+                                        "prepare" -> stringResource(Res.string.queue_prepare_failed)
+                                        "empty" -> stringResource(Res.string.queue_empty)
+                                        "start" -> stringResource(Res.string.queue_start_failed)
+                                        else -> message
+                                    },
+                                    modifier =
+                                        Modifier.padding(
+                                            bottom = 8.dp
+                                        )
                                 )
-                        )
-                    }
+                            }
 
+
+                        }
+                    }
                     if (sequence.items.isEmpty()) {
-                        Text(
-                            text =
-                                stringResource(Res.string.liturgical_items_empty)
-                        )
+                        item { Text(stringResource(Res.string.liturgical_items_empty)) }
                     } else {
-                        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-                        LaunchedEffect(sequence.sequence.id, searchContext, searchArrival) {
-                            val position = searchContext?.itemPosition
-                            if (position != null && sequence.items.getOrNull(position)?.item?.id == searchContext.itemId) {
-                                listState.scrollToItem(position)
-                            }
-                        }
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            contentPadding = GlassListContentPadding,
-                            verticalArrangement = Arrangement.spacedBy(GlassDesignTokens.listItemSpacing)
-                        ) {
-                            itemsIndexed(sequence.items) { position, item ->
-                                ResolvedLiturgicalItemView(
-                                    item = item,
-                                    onOpenHymn = {
-                                            liturgicalItemId ->
-                                        queueController?.stop()
-                                        onOpenHymn(liturgicalItemId, position)
-                                    }
-                                )
-                            }
+                        itemsIndexed(sequence.items) { position, item ->
+                            ResolvedLiturgicalItemView(item = item, onOpenHymn = { liturgicalItemId ->
+                                queueController?.stop()
+                                onOpenHymn(liturgicalItemId, position)
+                            })
                         }
                     }
                 }
             }
         }
-
     }
 }
 
