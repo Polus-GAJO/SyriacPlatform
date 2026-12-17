@@ -71,7 +71,7 @@ private val CoverGreen = Color(0xFF123728)
 private val CoverGold = Color(0xFFC5A05D)
 private val CoverSecondaryGold = Color(0xFFDBC49A)
 private val CoverError = Color(0xFFFFB4AB)
-private const val CoverBookName = "ܛܟܣ̈ܐ"
+private const val CoverBookName = "ܡܥܰܕܥܕܳܢܳܐ"
 
 /**
  * Recolor the approved flat velvet texture without changing its light/shadow
@@ -150,11 +150,6 @@ fun OccasionLibraryPreviewHome(
                                 style = titleStyle,
                                 modifier = Modifier.fillMaxWidth().semantics { heading() }
                             )
-                            HorizontalDivider(
-                                modifier = Modifier.padding(top = if (compact) 8.dp else 18.dp)
-                                    .widthIn(max = 200.dp).fillMaxWidth(),
-                                color = CoverGold.copy(alpha = 0.55f)
-                            )
                             Text(
                                 contents,
                                 style = MaterialTheme.typography.titleLarge,
@@ -162,8 +157,13 @@ fun OccasionLibraryPreviewHome(
                                 fontFamily = localizedControlFont(contents),
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth()
-                                    .padding(top = 12.dp, bottom = if (compact) 4.dp else 16.dp)
+                                    .padding(top = if (compact) 12.dp else 24.dp, bottom = 8.dp)
                                     .semantics { heading() }
+                            )
+                            HorizontalDivider(
+                                modifier = Modifier.padding(bottom = if (compact) 4.dp else 14.dp)
+                                    .widthIn(max = 200.dp).fillMaxWidth(),
+                                color = CoverGold.copy(alpha = 0.55f)
                             )
                         }
                     }

@@ -4656,3 +4656,37 @@ status/navigation icon contrast on dark cover and on internal parchment.
 Static code/resource review only; Windows build, device verification,
 full regression and future iOS verification pending. No version change,
 merge, release, local file deletion or modification of authored packages.
+
+## MO.4.1 visual feedback and MO.4.2 final heading / launcher trial — 2026-12-17
+
+At `88e83a1` the author supplied portrait and landscape screenshots
+and confirmed the green cover, layout and remaining visual details
+looked excellent. The requested changes are exact title
+`ܡܥܰܕܥܕܳܢܳܐ` (replacing the provisional title), the index label
+`الرتب الطقسية` (localized equivalents: Liturgical rites, Rites
+liturgiques, Liturgische Riten), and moving the thin gold line beneath
+that label to introduce the actual contents. Keep all other cover
+layout, texture, navigation, and reading behavior unchanged.
+
+The author also requested the Occasions phone launcher to follow the
+accepted Shhimo model: the unvocalized text `ܡܥܕܥܕܢܐ` above
+`ܣܘܪܝܝܐ`, in cover gold #C5A05D over the same green cloth.
+Use the shared original velvet source and the exact green-cover
+channel mapping from MO.4.1, center square crop, and the bundled
+Serto Jerusalem OTF. Shape each logical-order Syriac string RTL using
+RAQM; no manually reversed glyphs. Static Android-only launcher
+resources use an opaque texture and transparent lettering on a 108 dp
+adaptive canvas, a central 72 dp legacy/store composition, and a
+monochrome lettering layer for themed launchers. The lines are centered
+at 43.5 and 64.4 dp, both 22 dp font size; measured ink radius 29.5 dp
+within the 33 dp central safe circle. Legacy and round icons are
+provided at the existing five density levels. The 512 px opaque PNG
+in androidApp/src/main is the store artwork candidate, not a store
+submission. Existing manifest resource names remain unchanged.
+
+Verified icon decoding, pixel dimensions, transparency, safe-area
+measurement and square/round small-size visual previews. New artwork
+and heading require an Android build and author device verification;
+the previous screenshots confirm MO.4.1 visually, not a complete
+regression or iOS result. No Shhimo artwork, content, app identifiers,
+versions, release or merge changes; no package or local file deletion.
