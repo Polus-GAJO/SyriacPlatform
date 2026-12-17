@@ -1,5 +1,7 @@
 # Occasions Library — MO.1 architecture and verification plan
 
+> **Latest status (2026-12-17):** MO.1 agreed, local MO.2 and MO.3.1–MO.3.4 tested/accepted in the documented Android scope, MO.4 visual design accepted; final launcher label confirmation pending. MO.5/MO.6 remain open. See the final verification ledger; the MO.1 inventory and gate definitions below are historical/planned context.
+
 Date: 2026-12-17. Source inspection checkpoint: `23f2ecb7475f7a4eda2e42700842f1254b2dcc58`,
 branch `feature/shared-navigation-ui`. Status: MO.1 design and static
 inventory; implementation and runtime verification are pending.
@@ -803,3 +805,109 @@ and heading require an Android build and author device verification;
 the previous screenshots confirm MO.4.1 visually, not a complete
 regression or iOS result. No Shhimo artwork, content, app identifiers,
 versions, release or merge changes; no package or local file deletion.
+
+## MO.4.2 author visual acceptance and MO.4.3 launcher label — 2026-12-17
+
+**Branch:** `feature/occasions-library`.
+**Accepted artwork checkpoint:** `97cee8c6617236caab5287b2bef6e7be3b65bd25`.
+**Final label-only code checkpoint:** `4d6fb7290530957d1e7d558acc900de24f80056e`.
+
+The author reported that the final green cover/heading and launcher
+artwork looked wonderful, with the sole remaining request to change the
+visible Android launcher label from SyriacPlatform to the exact
+unvocalized `ܡܥܕܥܕܢܐ`. MO.4.3 changes only
+`platform/androidApp/src/main/res/values/strings.xml` (`app_name`).
+The manifest already references this resource for the application label;
+no replacement app, package ID, version code, version name, signing,
+user-data migration, icon artwork or runtime UI change. The label may
+also be displayed by Android wherever it uses the application label.
+Shhimo's launcher label remains `ܫܚܝܡܐ`. The author has accepted
+the MO.4.2 visual design; install/launcher confirmation of the final
+label-only change remains pending. No independent new Gradle result
+is claimed for this final label.
+
+### Accepted scope and verification ledger
+
+- LG.1–LG.7 / SN.1–SN.4: previously approved Android shared glass
+  controls, transparent toolbar gaps and parchment internal pages;
+  accepted internal-page checkpoint `fd5ccc7`.
+- Shhimo: final visual acceptance at launcher code `3233524` and
+  acceptance docs `23f2ecb`: burgundy flat velvet, cross medallion,
+  seven fixed Syriac day labels (current civil day brighter), adaptive
+  portrait/landscape, and matching two-line gold launcher artwork.
+  Preserve the shared warm-paper search and back-arrow treatment.
+- MO.1: architecture agreed; one app, independently prepared immutable
+  packages, no flattening of IDs or transfer of authored relationships
+  to presentation.
+- MO.2.1: author-provided actual two-package host output at `5426677`:
+  OccN 378 (1 prayer, 2 items, 2 media), OccN 379 (1 prayer, 23 items,
+  43 media); actual item/media ID overlap 0/0, `LIBRARY A/B/A OK`,
+  BUILD SUCCESSFUL in 1m 19s (33 tasks: 7 executed, 26 up-to-date).
+  Synthetic collision tests are separate; the real inputs do not
+  establish a collision case. Preserve the local source directories.
+- MO.2.2: build correction checkpoint `f923599`; author reported
+  BUILD SUCCESSFUL in 58s (59 tasks: 16 executed, 4 from cache,
+  39 up-to-date) and successful on-phone navigation/reading across both
+  packages, including A/B/A and the requested functional checks.
+- MO.3.1: focused host checkpoint `a3552da`; author reported
+  BUILD SUCCESSFUL in 25s (33 tasks: 6 executed, 27 up-to-date).
+  MO.3.2 `2ffeec7`: cross-library search accepted from any place in
+  the app. MO.3.3 `56ab50c`: unified favorites and persistence accepted
+  by author device testing. MO.3.4 corrected `7ed0a09`: shared menu,
+  settings and save flow accepted by author device testing; prior
+  Material 3 module-boundary issue corrected in shared presentation.
+- MO.4.1 `88e83a1`: author supplied portrait/landscape screenshots
+  and accepted dark-green velvet, gold text, scrollable index of real
+  admitted entries and glass search/menu. MO.4.2 `97cee8c`: title
+  `ܡܥܰܕܥܕܳܢܳܐ`, localized Liturgical rites / الرتب الطقسية
+  heading, divider below heading, and gold two-line launcher artwork
+  (`ܡܥܕܥܕܢܐ` / `ܣܘܪܝܝܐ`) accepted by author report.
+  MO.4 visual design is accepted within that reported Android scope;
+  final device confirmation of MO.4.3 launcher label is a small
+  outstanding validation, not a redesign.
+
+Earlier reference regression reported at the opening of the visual
+design session: BUILD SUCCESSFUL, 112 tasks, 23 seconds. This is a
+historical baseline, not a post-MO.4 full regression result. No new
+individual test XML, exhaustive device/large-font matrix, profiling or
+iOS build was supplied for MO.4.2/MO.4.3.
+
+### Handoff and remaining work
+
+The opt-in preview still bundles independently prepared local packages
+378 and 379; it is not the final install/download system. The author
+also identified 370 and 380 as candidates (380 can be exported); they
+are not part of the above two-package verification. MO.3 search,
+favorites and service menu are accepted in the tested scope; durable
+installed revision/update/removal lifecycle remains MO.5. Canonical
+catalogue ordering (including authored OccSort), the actual catalog/add
+flow and safe staged local installation are pending MO.5; authenticated
+remote source/download, hosting/distribution and policy are pending
+MO.6. Do not mock download behavior or claim content publication.
+
+Preserve this branch and all accepted checkpoints. Run the dedicated
+ordinary single-Occasion and Shhimo Android regression separately
+before broader integration; ordinary builds may regenerate their
+configured build output and must not overwrite author sources or
+purge local assets. Phase 13 iOS Foundation remains deferred until
+the author is ready to use the Mac; reconcile this branch with the
+existing Phase 13 work explicitly before cross-platform validation.
+Phase 12B remains a separate production gate. Confirm priority of
+MO.5/MO.6 versus resuming Phase 13 with the author before new work.
+No merge, tag, release, version increment, exported-content deletion
+or application-data cleanup is authorized.
+
+### Label-only author verification
+
+From `D:\SyriacPlatform\platform` after fast-forwarding this branch:
+
+```powershell
+.\gradlew.bat :androidApp:assembleDebug "-PlibraryPreviewOccasionIds=378,379" --console=plain
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb install -r .\androidApp\build\outputs\apk\debug\androidApp-debug.apk
+```
+
+Verify the launcher now displays `ܡܥܕܥܕܢܐ` under the green icon and
+that both admitted occasions still open. No uninstall, clean, or
+preference/favorites reset is needed. Record the new build/device
+result when supplied.

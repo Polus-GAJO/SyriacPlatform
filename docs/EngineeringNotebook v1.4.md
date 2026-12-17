@@ -4264,3 +4264,35 @@ and heading require an Android build and author device verification;
 the previous screenshots confirm MO.4.1 visually, not a complete
 regression or iOS result. No Shhimo artwork, content, app identifiers,
 versions, release or merge changes; no package or local file deletion.
+
+## Engineering decision — Final visual identity and local-library milestone (2026-12-17)
+
+**Decision:** keep one shared KMP internal reading and search UI, two
+distinct book covers in commonMain, independent package ownership
+and one local library coordinator for installed Occasions. Keep
+platform-specific system bar and launcher resources as adapters.
+Use the actual common textile resource, exact Syriac authored text
+and shared typography rather than duplicated rendering or generated
+placeholder content. The Occasions launcher label is the unvocalized
+`ܡܥܕܥܕܢܐ`; the home title is the vocalized `ܡܥܰܕܥܕܳܢܳܐ`.
+
+**Reason:** the author approved the independent devotional identities
+and tested both book designs and local-library navigation; separating
+the package/reader lifecycle from appearance prevents visual changes
+or adding another occasion from rewriting stable content/user data.
+A label-only Android resource change should not change application
+identity or user persistence.
+
+**Impact and evidence:** Shhimo visual baseline `3233524`;
+approved shared internal-page baseline `fd5ccc7`; Occasions artwork
+`97cee8c6617236caab5287b2bef6e7be3b65bd25` accepted by the author and final launcher label
+`4d6fb7290530957d1e7d558acc900de24f80056e` pending install confirmation. MO.2 actual host validation
+and author-reported device A/B/A, MO.3 cross-library search, favorites
+and shared menu acceptance are recorded with exact checkpoint and
+build evidence in [OccasionsLibrary-MO.md](OccasionsLibrary-MO.md).
+No new automated full regression or iOS claim follows from visual
+acceptance. No package schema/ID/version, user data, signing,
+release, branch merge or local source deletion. Durable install,
+catalogue and remote distribution remain MO.5/MO.6; Phase 13 and
+12B remain the agreed separate milestones. CurrentState is the
+restart authority, PlatformVisualDesign the visual reference.

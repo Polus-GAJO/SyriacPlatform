@@ -109,3 +109,23 @@ remote source. MO.1 is documentation/static inventory, not implementation
 or runtime acceptance. No renumbering of Phase 13/12B, release, version
 change or branch merge. MO.6 distribution policy depends on subsequent
 production/security and hosting decisions; no publication authorized.
+
+## Visual and local Occasions library handoff — 2026-12-17
+
+`feature/occasions-library`: Shhimo and Occasions visual design
+accepted in author-reported Android scope. Occasions artwork
+`97cee8c`; label-only code checkpoint `4d6fb7290530957d1e7d558acc900de24f80056e` pending
+device confirmation of the visible label. MO.1 architecture agreed;
+MO.2 local independent 378/379 packages and MO.3 unified search,
+favorites, navigation and shared menu accepted within documented
+Android tests. MO.4 author visual acceptance recorded. MO.5 real
+catalogue/order and durable local package installation/revision/
+removal workflow, and MO.6 actual remote distribution, remain open.
+See OccasionsLibrary-MO.md, PlatformVisualDesign.md and CurrentState.md
+for tests, limits and restart guidance. Separate ordinary Android
+regression, accessibility coverage, profiling and iOS validation
+remain pending. Phase 13 iOS Foundation is deferred until the author's
+Mac is ready; explicitly reconcile isolated branches and confirm the
+next milestone with the author. The existing Phase 13 then Phase 12B
+forward order is not renumbered or superseded. No release, tag, merge,
+version change or cleanup.

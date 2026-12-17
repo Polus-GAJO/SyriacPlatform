@@ -1,6 +1,6 @@
 # SyriacPlatform --- Current State
 
-> **Latest checkpoint: 2026-12-16 (parallel visual-design acceptance).** See the final section for the accepted UI branch, code checkpoint and restart priorities. Phase 12A acceptance and the Phase 13/12B roadmap remain in force. Earlier header metadata is historical.
+> **Latest checkpoint: 2026-12-17 (both Android book-cover designs accepted; local Occasions library handoff).** Active isolated branch `feature/occasions-library`, final label-only code `4d6fb7290530957d1e7d558acc900de24f80056e` (device label verification pending). See the final section for verification evidence and restart priorities. Phase 12A acceptance and the Phase 13/12B roadmap remain in force. Earlier header metadata is historical.
 
 > **2026-11-19 supplemental checkpoint:** Interface localization (Arabic, English, French, German), Android RTL/LTR navigation, playback controls, dropdown anchoring, and regression guidance are documented in [InterfaceLocalizationAndDirection.md](InterfaceLocalizationAndDirection.md). This supplemental record does not retroactively change the historical baseline or branch metadata below.
 
@@ -4690,3 +4690,39 @@ and heading require an Android build and author device verification;
 the previous screenshots confirm MO.4.1 visually, not a complete
 regression or iOS result. No Shhimo artwork, content, app identifiers,
 versions, release or merge changes; no package or local file deletion.
+
+## 2026-12-17 — Both book identities accepted; local-library Android handoff
+
+Active isolated branch `feature/occasions-library`; accepted visual
+artwork checkpoint `97cee8c6617236caab5287b2bef6e7be3b65bd25`; label-only code checkpoint
+`4d6fb7290530957d1e7d558acc900de24f80056e`. The author confirmed the final green cover
+and launcher looked wonderful and requested only the visible label
+`ܡܥܕܥܕܢܐ`. The Android app_name resource now supplies that exact
+label; device confirmation of the new label is pending. Shhimo
+`ܫܚܝܡܐ` remains unchanged. Both app-specific book-cover visual
+designs are accepted within the author-reported Android scope, as
+are the shared LG/SN presentation and the local two-package functions
+tested in MO.2/MO.3.
+
+Current preview: real independent packages OccN 378/379, A/B/A verified
+without replacing packages (host BUILD SUCCESSFUL 1m 19s,
+33 tasks: 7 executed/26 up-to-date); opt-in Android build 58s,
+59 tasks; scoped search host build 25s, 33 tasks. Author additionally
+reported successful on-phone search across both packages, navigation,
+favorites persistence, settings/menu, green cover and launcher. See
+[OccasionsLibrary-MO.md](OccasionsLibrary-MO.md) for exact evidence,
+checkpoint references, limits, label verification commands and restart
+priorities. [PlatformVisualDesign.md](PlatformVisualDesign.md) records
+the accepted artistic specification, including Shhimo
+`3233524` and previously approved shared internal-page UI `fd5ccc7`.
+
+This is a meaningful Android visual and local-library milestone, not
+production or iOS acceptance. No independent new build output for
+MO.4.3, full ordinary single-Occasion/Shhimo regression, quantitative
+profiling, exhaustive accessibility or Apple test has been supplied.
+MO.5 durable installation/catalogue/order/revision/removal UX,
+MO.6 actual remote distribution, Phase 13 iOS and Phase 12B production
+readiness remain open. Resume only after discussing priority; the
+Phase 13 Mac prerequisite and explicit branch reconciliation remain.
+No application/version ID change, merge, release, tag, user-data reset
+or deletion of existing local sources or assets.

@@ -5,13 +5,15 @@ Branch: `feature/shared-navigation-ui`
 Accepted internal-page UI code checkpoint: `fd5ccc70f7cf744f944e62156e55f8782c427be4` (SN.4; author acceptance in the Android visual/device scope).  
 Historical accepted hymn UI code checkpoint: `3054567e4f900bb7c3abe2b47b3ccdca927e8d32` (branch `feature/hymn-liquid-glass`; LG.7 documentation checkpoint `1e77920`). Separate automated logs and quantitative profiling not supplied.
 
+> **Latest visual acceptance (2026-12-17):** both book covers and launcher artwork are author-approved in the Android visual scope; see section 7 for the final Occasions label-only checkpoint and verification limits. The internal-page baseline metadata above is historical.
+
 ## 1. Agreed visual identity
 
 Shhimo and Occasions should share the design of their internal liturgical pages wherever their functionality is common. The applications retain their separate content and navigation semantics.
 
 | Page type | Agreed direction | Implementation status |
 |---|---|---|
-| First / home page | App-specific background and content composition, including a meaningful icon representing the application's content. Do not force the shared parchment treatment on this page. | Design to be developed and approved separately. |
+| First / home page | App-specific background and content composition, including a meaningful icon representing the application's content. Do not force the shared parchment treatment on this page. | Implemented and author-approved separately in the Android visual scope; see section 7. |
 | Prayer list | Shared parchment; centered, directly clickable titles and descriptions, a subtle warm glyph shadow, no visible list-item surface; floating glass navigation and other controls. | Implemented and accepted in the Android visual scope. |
 | Hymn / liturgical item list | Same parchment and clickable text treatment; continuous prayer text remains directly on the page; glass controls for navigation and playback. | Implemented and accepted in the Android visual scope. |
 | Hymn details | Parchment reading surface, fully transparent toolbar gaps, floating glass controls, transparent system navigation background and compact glass audio player. | Implemented and accepted by the author in both Android applications. |
@@ -243,3 +245,38 @@ and heading require an Android build and author device verification;
 the previous screenshots confirm MO.4.1 visually, not a complete
 regression or iOS result. No Shhimo artwork, content, app identifiers,
 versions, release or merge changes; no package or local file deletion.
+
+## 7. Final visual milestone — both book covers accepted (2026-12-17)
+
+The author explicitly accepted the Shhimo book cover and launcher
+at `3233524` (acceptance docs `23f2ecb`), then affirmed the
+Occasions final green cover and launcher at `97cee8c6617236caab5287b2bef6e7be3b65bd25`. The only
+remaining requested alteration was the launcher label, completed
+as resource-only code checkpoint `4d6fb7290530957d1e7d558acc900de24f80056e` on
+`feature/occasions-library`; final on-device label confirmation
+remains pending.
+
+| Element | Shhimo | Occasions |
+|---|---|---|
+| Book surface | Flat burgundy velvet | Same cloth texture, forest-green color matrix |
+| Book title | `ܫܚܝܡܐ`, Syriac inscriptions | `ܡܥܰܕܥܕܳܢܳܐ` |
+| Navigation | Fixed seven Syriac radial day labels around cross medallion; brighter current civil weekday; adaptive landscape arrangement | Scrollable real admitted liturgical rites; localized contents heading with thin gold divider underneath |
+| Palette | Warm gold #C5A05D | Warm gold #C5A05D |
+| Launcher artwork | `ܫܚܝܡܐ` above `ܣܘܪܝܝܐ` | `ܡܥܕܥܕܢܐ` above `ܣܘܪܝܝܐ` |
+| Android launcher label | `ܫܚܝܡܐ` | `ܡܥܕܥܕܢܐ` (label-only change pending device check) |
+
+Both covers continue beneath native system bars and use light native
+icons on dark cloth. Shared floating glass navigation, parchment lists,
+hymn reading/playback and yellow-paper search/back arrow are preserved;
+no independent Android/iOS UI reimplementation. Home list/reading
+data and favorite identities remain independent of appearance.
+Android launcher artwork is static and the 512 px images are candidate
+store resources only. No iOS launcher or store submission is implied.
+
+This closes the author-approved visual design scope, not a complete
+automated/device regression or production release. The local Occasions
+prototype displays 378/379 only; catalog, actual download, canonical
+catalogue order and durable package lifecycle remain future scope.
+See [OccasionsLibrary-MO.md](OccasionsLibrary-MO.md) for the complete
+verification ledger and handoff. Preserve all accepted branches;
+no versions, IDs, merges, releases, or local data deletion.
