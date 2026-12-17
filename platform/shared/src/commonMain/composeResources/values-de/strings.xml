@@ -99,4 +99,12 @@
     <string name="search_canonical">Kanonischer Inhalt</string>
     <string name="search_liturgical">Liturgische Vorkommen</string>
     <string name="search_verse">Vers %1$d</string>
+    <string name="shhimo_day_sunday">Sonntag</string>
+    <string name="shhimo_day_monday">Montag</string>
+    <string name="shhimo_day_tuesday">Dienstag</string>
+    <string name="shhimo_day_wednesday">Mittwoch</string>
+    <string name="shhimo_day_thursday">Donnerstag</string>
+    <string name="shhimo_day_friday">Freitag</string>
+    <string name="shhimo_day_saturday">Samstag</string>
+    <string name="shhimo_no_days">Keine verfügbaren Tage.</string>
 </resources>

@@ -99,4 +99,12 @@
     <string name="search_canonical">المحتوى الأصلي</string>
     <string name="search_liturgical">التواجد الليتورجي</string>
     <string name="search_verse">البيت %1$d</string>
+    <string name="shhimo_day_sunday">الأحد</string>
+    <string name="shhimo_day_monday">الاثنين</string>
+    <string name="shhimo_day_tuesday">الثلاثاء</string>
+    <string name="shhimo_day_wednesday">الأربعاء</string>
+    <string name="shhimo_day_thursday">الخميس</string>
+    <string name="shhimo_day_friday">الجمعة</string>
+    <string name="shhimo_day_saturday">السبت</string>
+    <string name="shhimo_no_days">لا توجد أيام متاحة.</string>
 </resources>

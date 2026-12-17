@@ -99,4 +99,12 @@
     <string name="search_canonical">Contenu canonique</string>
     <string name="search_liturgical">Occurrences liturgiques</string>
     <string name="search_verse">Verset %1$d</string>
+    <string name="shhimo_day_sunday">Dimanche</string>
+    <string name="shhimo_day_monday">Lundi</string>
+    <string name="shhimo_day_tuesday">Mardi</string>
+    <string name="shhimo_day_wednesday">Mercredi</string>
+    <string name="shhimo_day_thursday">Jeudi</string>
+    <string name="shhimo_day_friday">Vendredi</string>
+    <string name="shhimo_day_saturday">Samedi</string>
+    <string name="shhimo_no_days">Aucun jour disponible.</string>
 </resources>

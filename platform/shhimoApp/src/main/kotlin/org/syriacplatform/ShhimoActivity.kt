@@ -246,6 +246,7 @@ class ShhimoActivity : ComponentActivity() {
             PlatformTypographyTheme {
             val hymnId = session.selectedHymnId
             val internalPage = hymnId != null || session.navigation.selectedDay != null
+            if (!internalPage) ShhimoHomeSystemBarAppearance()
             ParchmentHymnBackground(enabled = internalPage) {
             Column {
                 if (hymnId != null) {
@@ -360,7 +361,9 @@ class ShhimoActivity : ComponentActivity() {
                             )
                         },
                         modifier = androidx.compose.ui.Modifier.weight(1f)
-                            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
+                            .then(if (internalPage) androidx.compose.ui.Modifier.windowInsetsPadding(
+                                WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
+                            ) else androidx.compose.ui.Modifier)
                     )
                     if (queueActive || (queueState.status == PlaybackQueueStatus.Idle && playback.status != PlaybackStatus.Idle)) {
                         CompactAudioPlayer(

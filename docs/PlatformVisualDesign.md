@@ -75,3 +75,15 @@ The list migration is a follow-on to LG.7, not a numbered platform phase. The br
 **SN.4 accepted — 2026-12-16.** The author reported functional list testing of both applications earlier in SN, gave screenshot-based visual feedback on capsule size and color, requested their complete removal, and expressly accepted the resulting visual milestone. Final separate build/test logs, detailed final per-device coverage, quantitative rendering/memory measurements and iOS validation were not supplied. This is an author-approved visual baseline, not a claim of independent automated or production regression completion.
 
 The current code checkpoint is `fd5ccc70f7cf744f944e62156e55f8782c427be4`. Documentation of this acceptance is separate and changes no Kotlin code. Retain both visual branches and the Phase 12A accepted base; do not silently merge into main or the Phase 13 working branch. Resume the existing Phase 13 iOS Foundation and then Phase 12B as planned; reconcile the accepted shared UI branch with the active iOS work explicitly before integrating. Individually designed Home pages remain open. No package/content migration, release, version increment, tag or signing changes.
+
+## 5. Independent home-page design — Shhimo (first trial; pending acceptance)
+
+2026-12-17: the author approved the artistic direction (flat burgundy velvet,
+original circular cross medallion, seven static radially tilted Syriac day
+labels, moderate gold, exact Syriac title above and optional smaller
+inscription below) and authorized the first implementation. See
+[ShhimoHomeVisualTrial.md](ShhimoHomeVisualTrial.md) for the implementation
+scope, resource provenance, adaptive layout and pending verification.
+This is not an accepted Android device checkpoint yet. Keep the accepted
+SN.4/LG.7 internal pages and existing navigation/data contracts. The
+Occasions home remains open; Phase 13 is temporarily deferred by the author.

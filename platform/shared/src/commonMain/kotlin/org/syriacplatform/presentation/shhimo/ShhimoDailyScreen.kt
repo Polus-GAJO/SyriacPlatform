@@ -8,12 +8,9 @@ import org.syriacplatform.presentation.components.glass.LiturgicalNavigationItem
 import org.syriacplatform.presentation.components.glass.withNavigationItemShadow
 import org.syriacplatform.presentation.components.glass.GlassTextButton
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,14 +19,12 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.style.TextAlign
 import org.jetbrains.compose.resources.stringResource
 import org.syriacplatform.resources.Res
 import org.syriacplatform.resources.loading
-import org.syriacplatform.resources.back
 import org.syriacplatform.resources.play_all
 import org.syriacplatform.resources.stop_playback
 import androidx.compose.runtime.Composable
@@ -137,58 +132,42 @@ fun ShhimoDailyScreen(
         }
     }
 
+    val ready = state as? ShhimoScreenState.Ready
+    val day = ready?.days?.firstOrNull { it.id == navigationState.selectedDay }
+    val prayer = day?.prayers?.firstOrNull { it.sequenceId == navigationState.selectedSequence }
+
+    if (day == null) {
+        ShhimoHomeScreen(
+            days = ready?.days.orEmpty().map { entry ->
+                ShhimoHomeDay(entry.id, entry.dayName ?: dayLabel(entry.id))
+            },
+            loading = state == ShhimoScreenState.Loading,
+            errorMessage = (state as? ShhimoScreenState.Error)?.message,
+            onSelectDay = { navigationState.selectedDay = it },
+            modifier = modifier,
+            settings = settings,
+            qintoSelector = qintoSelector,
+            serviceControl = serviceControl,
+            onSearch = onSearch
+        )
+        return
+    }
+
     Column(
         modifier.fillMaxSize().safeDrawingPadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        val ready = state as? ShhimoScreenState.Ready
-        val day = ready?.days?.firstOrNull { it.id == navigationState.selectedDay }
-        val prayer = day?.prayers?.firstOrNull { it.sequenceId == navigationState.selectedSequence }
-
-        if (day == null) {
-            // Preserve the existing home page until its independent design is approved.
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val compact = maxWidth < 380.dp
-                val title = "ܫܚܺܝܡܳܐ"
-                val titleStyle = LiturgicalTextStyles.title(LiturgicalTitleLevel.Occasion)
-                Column {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                            Row(verticalAlignment = Alignment.CenterVertically) { qintoSelector() }
-                        }
-                        if (!compact) {
-                            Text(title, style = titleStyle, textAlign = TextAlign.Center,
-                                modifier = Modifier.weight(1f))
-                        }
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                serviceControl()
-                                onSearch?.let { org.syriacplatform.presentation.search.SearchEntryButton(it) }
-                            }
-                        }
-                    }
-                    if (compact) Text(title, style = titleStyle, textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth())
-                }
-            }
-            settings()
-            HorizontalDivider(
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
-        } else {
-            GlassNavigationHeader(
-                title = prayer?.name ?: day.dayName ?: dayLabel(day.id),
-                onBack = {
-                    if (prayer != null) {
-                        onStopPrayer()
-                        navigationState.selectedSequence = null
-                    } else navigationState.selectedDay = null
-                },
-                onSearch = onSearch,
-                auxiliaryControl = qintoSelector
-            )
-        }
+        GlassNavigationHeader(
+            title = prayer?.name ?: day.dayName ?: dayLabel(day.id),
+            onBack = {
+                if (prayer != null) {
+                    onStopPrayer()
+                    navigationState.selectedSequence = null
+                } else navigationState.selectedDay = null
+            },
+            onSearch = onSearch,
+            auxiliaryControl = qintoSelector
+        )
 
         when (val current = state) {
             ShhimoScreenState.Loading -> Text(stringResource(Res.string.loading))
@@ -224,7 +203,7 @@ fun ShhimoDailyScreen(
                         }
                     }
                 }
-                day != null -> {
+                else -> {
                     LazyColumn(
                         modifier = Modifier.weight(1f),
                         contentPadding = GlassListContentPadding,
@@ -244,20 +223,7 @@ fun ShhimoDailyScreen(
                         }
                     }
                 }
-                else -> {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(current.days) { entry ->
-                            Text(
-                                entry.dayName ?: dayLabel(entry.id),
-                                style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer),
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
-                                    .clickable { navigationState.selectedDay = entry.id }
-                                    .padding(12.dp)
-                            )
-                        }
-                    }
-                }
+
             }
         }
     }
