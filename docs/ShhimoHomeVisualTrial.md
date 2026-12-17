@@ -91,3 +91,19 @@ screenshot showed the original square composition extending below the viewport.
   this second trial requires a fresh Android build and device validation of
   both orientations, all controls, search navigation and playback. No iOS or
   device acceptance claimed.
+
+## HP.4 author verification and HP.5 spacing refinement (2026-12-17)
+
+The author reported that the Shhimo cover in both orientations and the day
+and prayer pages were thoroughly tested and looked excellent. Portrait and
+landscape screenshots confirmed the new compositions. Code checkpoint
+`9439a82`. The only further cover request was more separation between
+ܫܚܝܡܐ and the following inscription.
+
+HP.5 adds 14 dp of extra spacing below the book name in the shared heading
+and includes that space in the optional footer fit calculation. All other
+visual proportions, text, assets, navigation, and playback behavior remain
+unchanged. The author test report pertains to HP.4; verify the small HP.5
+adjustment on Android before final home-page acceptance. No independent
+Gradle log, Occasions device verification of HP.4, iOS test, merge, or
+version change is claimed.

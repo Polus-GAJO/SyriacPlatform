@@ -62,6 +62,7 @@ internal data class ShhimoHomeDay(val id: Long, val name: String)
 
 private val CoverGold = Color(0xFFC5A05D)
 private val CoverWine = Color(0xFF4D1121)
+private val CoverHeadingExtraGap = 14.dp
 private const val CoverBookName = "ܫܚܝܡܐ"
 private const val CoverTitle = "ܨ̈ܠܰܘܳܬܳܐ ܕܝܰܘ̈ܡܳܬܳܐ ܫܚܺܝ̈ܡܶܐ ܕܫܰܒܬܳܐ"
 private const val CoverSubtitle = "ܠܦܽܘܬ ܥܝܳܕܳܐ ܕܥܺܕܬܳܐ ܩܰܕܺܝܫܬܳܐ ܕܰܐܢܛܝܳܘܟܺܝܰܐ ܕܣܽܘܪ̈ܝܳܝܶܐ"
@@ -146,7 +147,7 @@ internal fun ShhimoHomeScreen(
             }
             val wheel = layout
             val showSubtitle = wheel != null && viewportHeight >= toolbarHeight +
-                measuredHeight(CoverBookName, bookStyle) + measuredHeight(CoverTitle, titleStyle) +
+                measuredHeight(CoverBookName, bookStyle) + CoverHeadingExtraGap + measuredHeight(CoverTitle, titleStyle) +
                 side + measuredHeight(CoverSubtitle, subtitleStyle) + 36.dp
 
             // The wheel is a full viewport item in landscape. Starting at item 1
@@ -235,7 +236,8 @@ internal fun ShhimoHomeScreen(
 
 @Composable
 private fun CoverHeading(bookStyle: TextStyle, titleStyle: TextStyle) {
-    Text(CoverBookName, style = bookStyle, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
+    Text(CoverBookName, style = bookStyle,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = CoverHeadingExtraGap))
     Text(CoverTitle, style = titleStyle, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
 }
 

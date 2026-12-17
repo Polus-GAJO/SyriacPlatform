@@ -87,3 +87,14 @@ scope, resource provenance, adaptive layout and pending verification.
 This is not an accepted Android device checkpoint yet. Keep the accepted
 SN.4/LG.7 internal pages and existing navigation/data contracts. The
 Occasions home remains open; Phase 13 is temporarily deferred by the author.
+
+### Shhimo HP.4 verification and HP.5 refinement (2026-12-17)
+
+The author reported successful practical testing of the Shhimo home in
+portrait and landscape, day and prayer pages at `9439a82`, with screenshots
+of both home orientations. The only remaining requested adjustment was
+additional spacing between the large Syriac book name and the following
+inscription. HP.5 adds 14 dp of spacing in that shared heading; final
+visual confirmation remains pending. See ShhimoHomeVisualTrial.md.
+The Occasions home is still a separate future design scope; no iOS
+verification or branch integration is implied.
