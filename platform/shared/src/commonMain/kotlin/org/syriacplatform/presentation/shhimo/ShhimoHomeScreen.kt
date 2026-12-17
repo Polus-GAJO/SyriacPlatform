@@ -32,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -40,6 +42,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -61,6 +64,8 @@ import org.syriacplatform.resources.*
 internal data class ShhimoHomeDay(val id: Long, val name: String)
 
 private val CoverGold = Color(0xFFC5A05D)
+private val CoverTodayGold = Color(0xFFF1D79E)
+private val CoverTodayGlow = Color(0x66E8BD72)
 private val CoverWine = Color(0xFF4D1121)
 private val CoverHeadingExtraGap = 14.dp
 private const val CoverBookName = "ܫܚܝܡܐ"
@@ -80,6 +85,7 @@ internal fun ShhimoHomeScreen(
     serviceControl: @Composable () -> Unit = {},
     onSearch: (() -> Unit)? = null
 ) {
+    val todayId = rememberCurrentCivilWeekdayId()
     Box(modifier.fillMaxSize().background(CoverWine)) {
         Image(
             painter = painterResource(Res.drawable.shhimo_home_velvet),
@@ -174,7 +180,7 @@ internal fun ShhimoHomeScreen(
                                 Modifier.fillMaxWidth().height(viewportHeight).padding(top = toolbarHeight),
                                 contentAlignment = Alignment.Center
                             ) {
-                                CoverWheel(wheel, labels, dayStyle, wheelWidth, wheelHeight, onSelectDay)
+                                CoverWheel(wheel, labels, dayStyle, wheelWidth, wheelHeight, todayId, onSelectDay)
                             }
                         } else {
                             Column(
@@ -183,7 +189,7 @@ internal fun ShhimoHomeScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 CoverCenterFallback(labels, dayStyle, loading, errorMessage,
-                                    minOf(side * 0.45f, 160.dp), onSelectDay)
+                                    minOf(side * 0.45f, 160.dp), todayId, onSelectDay)
                             }
                         }
                     }
@@ -203,10 +209,10 @@ internal fun ShhimoHomeScreen(
                 ) {
                     CoverHeading(bookStyle, titleStyle)
                     if (wheel != null) {
-                        CoverWheel(wheel, labels, dayStyle, side, side, onSelectDay)
+                        CoverWheel(wheel, labels, dayStyle, side, side, todayId, onSelectDay)
                     } else {
                         CoverCenterFallback(labels, dayStyle, loading, errorMessage,
-                            minOf(side * 0.45f, 160.dp), onSelectDay)
+                            minOf(side * 0.45f, 160.dp), todayId, onSelectDay)
                     }
                     if (showSubtitle) {
                         Text(CoverSubtitle, style = subtitleStyle,
@@ -248,6 +254,7 @@ private fun CoverWheel(
     dayStyle: TextStyle,
     width: Dp,
     height: Dp,
+    todayId: Long,
     onSelectDay: (Long) -> Unit
 ) {
     Box(Modifier.size(width, height).semantics { isTraversalGroup = true },
@@ -261,7 +268,8 @@ private fun CoverWheel(
                     .absoluteOffset(position.x.dp, position.y.dp)
                     .rotate(position.rotation)
                     .size(position.width.dp, position.height.dp),
-                singleLine = true
+                singleLine = true,
+                isToday = day.id == todayId
             )
         }
     }
@@ -274,6 +282,7 @@ private fun CoverCenterFallback(
     loading: Boolean,
     errorMessage: String?,
     iconSize: Dp,
+    todayId: Long,
     onSelectDay: (Long) -> Unit
 ) {
     HomeMedallion(Modifier.size(iconSize))
@@ -287,7 +296,8 @@ private fun CoverCenterFallback(
             labels.forEach { day ->
                 HomeDayButton(day, style, { onSelectDay(day.id) },
                     Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).padding(horizontal = 8.dp),
-                    singleLine = false)
+                    singleLine = false,
+                    isToday = day.id == todayId)
             }
         }
     }
@@ -309,7 +319,8 @@ private fun HomeDayButton(
     style: TextStyle,
     onClick: () -> Unit,
     modifier: Modifier,
-    singleLine: Boolean
+    singleLine: Boolean,
+    isToday: Boolean
 ) {
     val localizedName = stringResource(when (day.id) {
         1L -> Res.string.shhimo_day_sunday
@@ -320,16 +331,23 @@ private fun HomeDayButton(
         6L -> Res.string.shhimo_day_friday
         else -> Res.string.shhimo_day_saturday
     })
+    val todayDescription = if (isToday) stringResource(Res.string.shhimo_today) else null
+    val density = LocalDensity.current
+    val displayStyle = if (isToday) style.copy(
+        color = CoverTodayGold,
+        shadow = Shadow(CoverTodayGlow, Offset.Zero, with(density) { 3.dp.toPx() })
+    ) else style
     Box(
         modifier = modifier.semantics {
             contentDescription = localizedName
+            if (todayDescription != null) stateDescription = todayDescription
             traversalIndex = day.id.toFloat()
         }.clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = day.name,
-            style = style,
+            style = displayStyle,
             softWrap = !singleLine,
             maxLines = if (singleLine) 1 else Int.MAX_VALUE,
             modifier = Modifier.clearAndSetSemantics {}

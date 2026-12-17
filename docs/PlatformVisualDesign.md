@@ -98,3 +98,13 @@ inscription. HP.5 adds 14 dp of spacing in that shared heading; final
 visual confirmation remains pending. See ShhimoHomeVisualTrial.md.
 The Occasions home is still a separate future design scope; no iOS
 verification or branch integration is implied.
+
+### HP.5 acceptance and HP.6 weekday highlight (2026-12-17)
+
+The author confirmed the HP.5 Shhimo cover spacing at `d70e1be` and
+asked to highlight the current weekday before beginning the Occasions
+home. Keep the accepted composition fixed; use brighter gold and a
+subtle glyph glow for the device's local civil weekday only. This is not
+a calendar-service or qinto change. The shared presentation owns the
+visual rule; the Android date adapter is platform-specific. See
+ShhimoHomeVisualTrial.md. HP.6 build and device verification are pending.

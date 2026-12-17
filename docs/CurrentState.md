@@ -4307,3 +4307,16 @@ accepted shared UI branch; do not assume any local iOS changes are already
 included. Home-page visual design remains pending. No merge, tag, release,
 version increment, signing or package-format change. This acceptance
 commit is documentation only.
+
+## Shhimo home visual checkpoint — 2026-12-17
+
+Branch: `feature/shared-navigation-ui`; author-accepted HP.5 cover
+checkpoint `d70e1be` (HP.4 test checkpoint `9439a82`).
+The author confirmed the portrait/landscape cover, revised Shhimo day
+and prayer pages, and subsequent book-title spacing. The shared list
+viewport has floating controls; hymn detail remains unchanged. HP.6
+adds visual emphasis to the device-local civil weekday only, pending
+build/device verification. See PlatformVisualDesign.md and
+ShhimoHomeVisualTrial.md. Occasions home design is next, separately.
+No independent build log, HP.4 Occasions test, iOS verification,
+version change, or branch merge is claimed. Phase 13 remains deferred.

@@ -3884,3 +3884,15 @@ are author-reported; automated final logs, profiling and iOS
 verification are separate pending checks. Preserve the accepted
 Phase 12A base and the Phase 13 / Phase 12B sequence. Do not infer
 a production release, version increment, merge or home-page acceptance.
+
+## Shhimo home design and current-weekday hint — 2026-12-17
+
+The author accepted HP.5 (`d70e1be`) after checking the portrait and
+landscape home, day and prayer pages, then requested current-day
+emphasis. Preserve the approved static weekly design: flat burgundy
+velvet, original medallion, gold Syriac names and book inscriptions.
+The date hint is presentation-only and must not infer liturgical
+rollover, qinto or selected-session state. Share the style and refresh
+logic; obtain local civil weekday from a platform date adapter. HP.6
+verification is pending; do not treat this as an iOS or production
+acceptance. Occasions home remains a separate design.

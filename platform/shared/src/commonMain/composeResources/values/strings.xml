@@ -107,4 +107,5 @@
     <string name="shhimo_day_friday">Friday</string>
     <string name="shhimo_day_saturday">Saturday</string>
     <string name="shhimo_no_days">No available days.</string>
+    <string name="shhimo_today">Today</string>
 </resources>

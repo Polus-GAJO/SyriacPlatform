@@ -107,3 +107,27 @@ unchanged. The author test report pertains to HP.4; verify the small HP.5
 adjustment on Android before final home-page acceptance. No independent
 Gradle log, Occasions device verification of HP.4, iOS test, merge, or
 version change is claimed.
+
+## HP.5 author acceptance and HP.6 current-day distinction (2026-12-17)
+
+The author confirmed that the HP.5 spacing and cover looked excellent
+after checkpoint `d70e1be` and requested the previously discussed
+current-day visual emphasis before moving to Occasions.
+
+- The weekday matching the device's local civil date (Sunday = 1,
+  Saturday = 7, matching authored day IDs) receives brighter warm gold
+  (#F1D79E) and a restrained glyph glow (3 dp blur); all other names
+  remain #C5A05D. No changes to size, position, hit targets, artwork,
+  title, or navigation. This works in both orientations and the linear
+  fallback, and screen readers receive a localized "Today" description.
+- Shared presentation observes the weekday immediately on entry and when
+  the lifecycle is started, then refreshes every 30 seconds while started
+  and the cover is composed. Android supplies only the local date from
+  Calendar; a corresponding date binding will be needed for iOS. No new
+  dependency, animation, network request, or background service.
+- This is deliberately a civil-calendar visual hint, not liturgical
+  evening rollover, automatic prayer or qinto selection. A missing day
+  is not fabricated. Android host tests cover weekday ordering, weekly
+  wrap and timezone boundary. HP.6 needs a fresh build and device check;
+  HP.5 visual acceptance is author-reported, not an independent test log.
+- Occasions home design is the next visual scope after author confirmation.
