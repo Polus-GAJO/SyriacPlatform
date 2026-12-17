@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,6 +27,7 @@ import org.syriacplatform.resources.settings_font_size
 import org.syriacplatform.resources.settings_font_size_value
 import org.syriacplatform.resources.settings_interface_language
 import org.syriacplatform.resources.settings_save
+import org.syriacplatform.presentation.favorites.UserSettingsDialog
 import org.syriacplatform.user.models.UserPreferences
 
 /** Same user preference model, language options and font scale as the Occasion app. */
@@ -83,5 +85,19 @@ fun ShhimoReadingSettings(
                 }
             }
         }
+    }
+}
+
+/** Shared dialog and save-progress presentation; callers provide only state and actions. */
+@Composable
+fun UserReadingSettingsDialog(
+    preferences: UserPreferences,
+    saving: Boolean,
+    onSave: (UserPreferences) -> Unit,
+    onDismiss: () -> Unit
+) {
+    UserSettingsDialog(onDismiss = { if (!saving) onDismiss() }) {
+        if (saving) LinearProgressIndicator()
+        else ShhimoReadingSettings(preferences, onSave)
     }
 }

@@ -712,3 +712,15 @@ ordinary configured build output and therefore is not run as part of this
 read-only input preview. Keep the verified original source packages and
 local assets intact. Do not interpret successful menu testing as a full
 cross-platform regression.
+
+### MO.3.4 build follow-up — 2026-12-17
+
+The first author Android build compiled shared successfully but failed at
+`androidApp:compileDebugKotlin`: its library preview coordinator directly
+referenced the Material 3 LinearProgressIndicator, which is not exposed
+by the shared module's implementation dependency. Move the entire library
+settings-dialog presentation (including the saving indicator and dismissal
+guard) into the common UserReadingSettingsDialog composable. The coordinator
+now supplies only preference state and callbacks; no new dependency,
+preference migration, navigation change or Shhimo call-site change.
+Rebuild and device verification of the corrected checkpoint remain pending.

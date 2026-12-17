@@ -11,7 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -39,9 +38,8 @@ import org.syriacplatform.presentation.search.SearchNavigationFailure
 import org.syriacplatform.presentation.favorites.FavoritesDialog
 import org.syriacplatform.presentation.favorites.FavoritesErrorDialog
 import org.syriacplatform.presentation.favorites.UserServiceMenu
-import org.syriacplatform.presentation.favorites.UserSettingsDialog
 import org.syriacplatform.presentation.favorites.UserSettingsErrorDialog
-import org.syriacplatform.presentation.shhimo.ShhimoReadingSettings
+import org.syriacplatform.presentation.shhimo.UserReadingSettingsDialog
 import org.syriacplatform.search.navigation.SearchOccasionPath
 import org.syriacplatform.search.presentation.SearchReadingArrival
 import org.syriacplatform.search.presentation.SearchResultPresentation
@@ -506,12 +504,12 @@ internal fun OccasionLibraryPreviewContent(model: OccasionLibraryPreviewModel) {
                 )
             }
             if (userSettingsOpen) {
-                UserSettingsDialog(onDismiss = {
-                    if (!state.settingsSaving) userSettingsOpen = false
-                }) {
-                    if (state.settingsSaving) LinearProgressIndicator()
-                    else ShhimoReadingSettings(preferences, model::saveUserPreferences)
-                }
+                UserReadingSettingsDialog(
+                    preferences = preferences,
+                    saving = state.settingsSaving,
+                    onSave = model::saveUserPreferences,
+                    onDismiss = { userSettingsOpen = false }
+                )
             }
             if (state.settingsFailed) UserSettingsErrorDialog(model::dismissSettingsFailure)
             if (state.searchOpen && controller != null) {
