@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -30,6 +31,7 @@ import org.syriacplatform.common.types.OccasionId
 import org.syriacplatform.content.library.OccasionLibraryEntry
 import org.syriacplatform.presentation.locale.LocalAppLocale
 import org.syriacplatform.presentation.search.SearchEntryButton
+import org.syriacplatform.presentation.favorites.FavoritesEntryButton
 import org.syriacplatform.presentation.theme.LiturgicalTextStyles
 import org.syriacplatform.presentation.theme.LiturgicalTitleLevel
 import org.syriacplatform.presentation.theme.PlatformTypographyTheme
@@ -50,7 +52,8 @@ fun OccasionLibraryPreviewHome(
     preferences: UserPreferences,
     landscapeFontScale: Float = 1f,
     onOpen: (OccasionId) -> Unit,
-    onSearch: (() -> Unit)? = null
+    onSearch: (() -> Unit)? = null,
+    onFavorites: (() -> Unit)? = null
 ) {
     OccasionLibraryPresentationTheme(preferences, landscapeFontScale) {
         Column(
@@ -66,7 +69,12 @@ fun OccasionLibraryPreviewHome(
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center
             )
-            if (!loading && !opening) onSearch?.let { SearchEntryButton(it) }
+            if (!loading && !opening) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    onSearch?.let { SearchEntryButton(it) }
+                    onFavorites?.let { FavoritesEntryButton(it) }
+                }
+            }
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().weight(1f),

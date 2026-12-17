@@ -27,6 +27,14 @@ import org.syriacplatform.search.service.OccasionLibrarySearchSource
 import org.syriacplatform.search.service.OccasionSearchRoute
 import org.syriacplatform.search.service.OccasionSearchReadingTarget
 import org.syriacplatform.navigation.AppDestination
+import org.syriacplatform.user.models.FavoriteTarget
+import org.syriacplatform.user.models.FavoriteEntry
+import org.syriacplatform.user.models.FavoriteDisplaySnapshot
+import org.syriacplatform.user.navigation.OccasionLibraryFavoriteNavigator
+import org.syriacplatform.user.navigation.OccasionLibraryFavoritesPresentation
+import org.syriacplatform.user.navigation.OccasionFavoriteReadingTarget
+import org.syriacplatform.user.storage.FavoritesPersistence
+import org.syriacplatform.user.storage.JsonFavoritesStore
 
 class LocalOccasionLibraryTest {
     @Test
@@ -228,6 +236,85 @@ class LocalOccasionLibraryTest {
             current.close()
         }
         assertEquals(ErrorCode.INVALID_STATE, assertIs<Result.Failure>(current.search(query)).error.code)
+    }
+
+    @Test
+    fun libraryFavoritesPreserveScopedIdentitiesAndUnavailableEntries() = runTest {
+        val library = LocalOccasionLibrary()
+        assertIs<Result.Success<OccasionLibraryEntry>>(library.admit("b", OccasionId(379),
+            fixture("b", 379, "B")))
+        assertIs<Result.Success<OccasionLibraryEntry>>(library.admit("a", OccasionId(378),
+            fixture("a", 378, "A")))
+        val persistence = object : FavoritesPersistence {
+            var raw: String? = null
+            var writes = 0
+            override suspend fun read(): String? = raw
+            override suspend fun writeAtomically(content: String) {
+                raw = content
+                writes++
+            }
+        }
+        val store = JsonFavoritesStore(persistence)
+        fun entry(occasion: Long, prayer: Long = 401) = FavoriteEntry(
+            FavoriteTarget.OccasionPrayer(occasion, prayer, 501), occasion,
+            FavoriteDisplaySnapshot("saved $occasion", "old path")
+        )
+        val a = entry(378)
+        val b = entry(379)
+        val missing = entry(370)
+        val wrongPrayer = entry(378, prayer = 999)
+        store.add(a)
+        store.add(b)
+        store.add(missing)
+        store.add(wrongPrayer)
+        store.add(a) // same identity, no duplicate and no new write
+        assertEquals(4, persistence.writes)
+        val before = persistence.raw
+        val navigator = OccasionLibraryFavoriteNavigator(library)
+        val list = assertIs<Result.Success<OccasionLibraryFavoritesPresentation>>(
+            navigator.present(store.entries.value)).data
+        assertEquals(listOf(b.target, a.target, wrongPrayer.target, missing.target),
+            list.entries.map { it.target })
+        assertEquals(listOf("B", "A"), list.entries.take(2).map { it.displaySnapshot.title })
+        assertEquals(setOf(missing.target, wrongPrayer.target), list.unavailableTargets)
+        assertEquals(missing, list.entries.last())
+        assertEquals(before, persistence.raw) // refreshed display labels do not rewrite storage
+        assertEquals(4, persistence.writes)
+
+        val routeA = assertIs<Result.Success<OccasionFavoriteReadingTarget>>(
+            navigator.prepareReading(a.target)).data
+        val routeB = assertIs<Result.Success<OccasionFavoriteReadingTarget>>(
+            navigator.prepareReading(b.target)).data
+        assertEquals(OccasionId(378), routeA.session.occasionId)
+        assertEquals(OccasionId(379), routeB.session.occasionId)
+        assertEquals("a", routeA.entry.packageId)
+        assertEquals("b", routeB.entry.packageId)
+        assertEquals(routeA.session.liturgicalItemId, routeB.session.liturgicalItemId)
+        assertFalse(routeA.session.prayerSequenceId == routeB.session.prayerSequenceId)
+        assertEquals(AppDestination.PRAYER_DETAILS, routeA.session.destination)
+        assertEquals(0, routeA.session.itemPosition)
+        assertEquals(routeA.session, routeA.session.normalized())
+        assertNull(routeA.session.copy(destination = AppDestination.HOME).normalized().itemPosition)
+        assertNull(routeA.session.copy(itemPosition = -1).normalized().itemPosition)
+        assertIs<Result.Failure>(navigator.prepareReading(missing.target))
+        assertIs<Result.Failure>(navigator.prepareReading(wrongPrayer.target))
+
+        // Later admission makes an existing favorite available again, with no mutation.
+        assertIs<Result.Success<OccasionLibraryEntry>>(library.admit("c", OccasionId(370),
+            fixture("c", 370, "C")))
+        val refreshed = assertIs<Result.Success<OccasionLibraryFavoritesPresentation>>(
+            navigator.present(store.entries.value)).data
+        assertEquals(setOf(wrongPrayer.target), refreshed.unavailableTargets)
+        assertIs<Result.Success<OccasionFavoriteReadingTarget>>(navigator.prepareReading(missing.target))
+        assertEquals(before, persistence.raw)
+
+        val reopened = JsonFavoritesStore(persistence)
+        reopened.initialize()
+        assertEquals(store.entries.value, reopened.entries.value)
+        reopened.remove(a.target) // explicit deletion of one favorite only
+        assertEquals(setOf(b.target, missing.target, wrongPrayer.target),
+            reopened.entries.value.map { it.target }.toSet())
+        assertEquals(5, persistence.writes)
     }
 
     private class FakeSource(private val files: Map<String, ByteArray>) : PackageSource {

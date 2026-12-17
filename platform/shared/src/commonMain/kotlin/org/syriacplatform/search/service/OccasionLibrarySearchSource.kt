@@ -20,7 +20,7 @@ import org.syriacplatform.search.presentation.SearchPresentationPage
 import org.syriacplatform.search.presentation.SearchPresentationSource
 import org.syriacplatform.search.presentation.SearchResultPresentation
 import org.syriacplatform.search.presentation.SearchReadingArrival
-import org.syriacplatform.search.presentation.searchReadingDestination
+import org.syriacplatform.navigation.liturgicalReadingDestination
 import org.syriacplatform.navigation.AppSessionState
 
 /** Exact route within an admitted package revision, never a global bare item ID. */
@@ -197,10 +197,11 @@ class OccasionLibrarySearchSource private constructor(
         return Result.Success(OccasionSearchReadingTarget(
             route,
             AppSessionState(
-                destination = searchReadingDestination(item.target),
+                destination = liturgicalReadingDestination(item.target),
                 occasionId = route.scope.occasionId,
                 prayerSequenceId = route.context.sequenceId,
-                liturgicalItemId = route.context.itemId
+                liturgicalItemId = route.context.itemId,
+                itemPosition = route.context.itemPosition
             ).normalized(),
             arrival
         ))

@@ -20,7 +20,8 @@ data class AppSessionState(
     val qoloId: QoloId? = null,
     val melodyId: MelodyId? = null,
     val notationViewerOpen: Boolean = false,
-    val notationPage: Int = 0
+    val notationPage: Int = 0,
+    val itemPosition: Int? = null
 ) {
     /**
      * Never restore a destination without its required selection.
@@ -49,7 +50,10 @@ data class AppSessionState(
         return copy(
             destination = safeDestination,
             notationViewerOpen = canShowNotation && notationViewerOpen,
-            notationPage = if (canShowNotation) notationPage.coerceAtLeast(0) else 0
+            notationPage = if (canShowNotation) notationPage.coerceAtLeast(0) else 0,
+            itemPosition = if (liturgicalItemId != null &&
+                (safeDestination == AppDestination.PRAYER_DETAILS || safeDestination == AppDestination.HYMN_DETAILS))
+                itemPosition?.takeIf { it >= 0 } else null
         )
     }
 }

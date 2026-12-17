@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import org.syriacplatform.presentation.locale.LocalAppLocale
 import org.syriacplatform.user.models.FavoriteEntry
+import org.syriacplatform.user.models.FavoriteTarget
 import org.syriacplatform.presentation.theme.LiturgicalFontFamilies
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -80,24 +81,39 @@ fun FavoritesEntryButton(onClick: () -> Unit) {
 @Composable
 fun FavoritesDialog(entries: List<FavoriteEntry>, onOpen: (FavoriteEntry) -> Unit,
                     onRemove: (FavoriteEntry) -> Unit, onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss) {
+    FavoritesDialog(entries, onOpen, onRemove, onDismiss, emptySet(), false)
+}
+
+/** Library list adds unavailable-target feedback without changing the original dialog contract. */
+@Composable
+fun FavoritesDialog(entries: List<FavoriteEntry>, onOpen: (FavoriteEntry) -> Unit,
+                    onRemove: (FavoriteEntry) -> Unit, onDismiss: () -> Unit,
+                    unavailableTargets: Set<FavoriteTarget>, busy: Boolean) {
+    Dialog(onDismissRequest = { if (!busy) onDismiss() }) {
         Surface(shape = MaterialTheme.shapes.large,
             color = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.surface else Color(0xFFF6F0E2),
             contentColor = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.onSurface else Color(0xFF30291E)) {
             Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).padding(16.dp)) {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text(words("المفضلة", "Favorites", "Favoris", "Favoriten"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    UserActionIcon("close", words("إغلاق", "Close", "Fermer", "Schließen"), onDismiss)
+                    UserActionIcon("close", words("إغلاق", "Close", "Fermer", "Schließen"), !busy, onDismiss)
                 }
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (entries.isEmpty()) Text(words("لا توجد مفضلات", "No favorites", "Aucun favori", "Keine Favoriten"))
                 LazyColumn(Modifier.weight(1f, fill = false)) {
                     items(entries, key = { it.target.toString() }) { entry ->
+                        val unavailable = entry.target in unavailableTargets
                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f).clickable { onOpen(entry) }.padding(vertical = 12.dp)) {
+                            Column(Modifier.weight(1f).clickable(enabled = !busy && !unavailable) { onOpen(entry) }
+                                .padding(vertical = 12.dp)) {
                                 FavoriteLabel(entry.displaySnapshot.title)
                                 FavoriteLabel(entry.displaySnapshot.path, secondary = true)
+                                if (unavailable) Text(words(
+                                    "غير متاح حالياً", "Currently unavailable", "Indisponible actuellement",
+                                    "Derzeit nicht verfügbar"), color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.labelMedium)
                             }
-                            UserActionIcon("trash", words("حذف", "Remove", "Retirer", "Entfernen")) { onRemove(entry) }
+                            UserActionIcon("trash", words("حذف", "Remove", "Retirer", "Entfernen"), !busy) { onRemove(entry) }
                         }
                         HorizontalDivider()
                     }
@@ -120,8 +136,13 @@ fun FavoritesErrorDialog(onDismiss: () -> Unit) {
 
 @Composable
 private fun UserActionIcon(kind: String, description: String, onClick: () -> Unit) {
-    val color = MaterialTheme.colorScheme.onSurface
-    IconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = description }) {
+    UserActionIcon(kind, description, true, onClick)
+}
+
+@Composable
+private fun UserActionIcon(kind: String, description: String, enabled: Boolean, onClick: () -> Unit) {
+    val color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.semantics { contentDescription = description }) {
         Canvas(Modifier.size(24.dp)) {
             val u = size.width / 24f
             fun line(x1: Float, y1: Float, x2: Float, y2: Float) =

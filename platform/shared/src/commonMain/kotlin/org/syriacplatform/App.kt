@@ -186,7 +186,8 @@ import org.syriacplatform.presentation.theme.LiturgicalLanguage
 import org.syriacplatform.presentation.theme.LiturgicalNoteText
 import kotlinx.coroutines.launch
 import org.syriacplatform.search.presentation.SearchReadingArrival
-import org.syriacplatform.search.presentation.searchReadingDestination
+import org.syriacplatform.navigation.liturgicalReadingDestination
+import org.syriacplatform.search.models.SearchLiturgicalContext
 
 
 @Composable
@@ -203,7 +204,8 @@ fun App(
     onReturnToLibrary: (() -> Unit)? = null,
     onOpenLibrarySearch: (() -> Unit)? = null,
     initialSearchArrival: SearchReadingArrival? = null,
-    onSearchArrivalChanged: ((SearchReadingArrival?) -> Unit)? = null
+    onSearchArrivalChanged: ((SearchReadingArrival?) -> Unit)? = null,
+    onOpenLibraryFavorites: (() -> Unit)? = null
 ) {
     val navigationState by
     platform.navigation.state.collectAsState()
@@ -219,8 +221,18 @@ fun App(
     var searchReadingQuery by remember { mutableStateOf(initialSearchArrival?.query) }
     var searchTranslationTag by remember { mutableStateOf(initialSearchArrival?.translationTag) }
     var searchReadingField by remember { mutableStateOf(initialSearchArrival?.field) }
-    var searchArrival by remember { mutableStateOf(if (initialSearchArrival != null) 1 else 0) }
-    var searchAnchorContext by remember { mutableStateOf(initialSearchArrival?.context) }
+    val initialReadingAnchor = remember {
+        initialSearchArrival?.context ?: if (onReturnToLibrary != null &&
+            initialSession.destination == AppDestination.PRAYER_DETAILS) {
+            val sequence = initialSession.prayerSequenceId
+            val item = initialSession.liturgicalItemId
+            val position = initialSession.itemPosition
+            if (sequence != null && item != null && position != null)
+                SearchLiturgicalContext(sequence, item, position) else null
+        } else null
+    }
+    var searchArrival by remember { mutableStateOf(if (initialReadingAnchor != null) 1 else 0) }
+    var searchAnchorContext by remember { mutableStateOf(initialReadingAnchor) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(searchController, retainedSearchController) {
         onDispose { if (retainedSearchController == null) searchController?.close() }
@@ -245,7 +257,7 @@ fun App(
         mutableStateOf<PrayerSequenceId?>(initialSession.prayerSequenceId)
     }
 
-    var selectedItemPosition by rememberSaveable { mutableStateOf(initialSearchArrival?.context?.itemPosition) }
+    var selectedItemPosition by rememberSaveable { mutableStateOf(initialReadingAnchor?.itemPosition ?: initialSession.itemPosition) }
     var selectedLiturgicalItemId by remember {
         mutableStateOf<LiturgicalItemId?>(initialSession.liturgicalItemId)
     }
@@ -335,7 +347,8 @@ fun App(
                 qoloId = selectedQoloId,
                 melodyId = melodySession,
                 notationViewerOpen = notationOpenSession,
-                notationPage = notationPageSession
+                notationPage = notationPageSession,
+                itemPosition = selectedItemPosition
             ).normalized()
         )
     }
@@ -464,7 +477,8 @@ fun App(
                                     qoloId = selectedQoloId,
                                     melodyId = melodySession,
                                     notationViewerOpen = open,
-                                    notationPage = page
+                                    notationPage = page,
+                                    itemPosition = selectedItemPosition
                                 ).normalized()
                             )
                         },
@@ -667,7 +681,8 @@ fun App(
             appName = "SyriacPlatform — Occasions",
             onFavorites = {
                 userMenuOpen = false
-                if (favoritesReady) favoritesOpen = true else favoriteFailed = true
+                if (onOpenLibraryFavorites != null) onOpenLibraryFavorites()
+                else if (favoritesReady) favoritesOpen = true else favoriteFailed = true
             },
             onSettings = { userMenuOpen = false; userSettingsOpen = true },
             onDismiss = { userMenuOpen = false }
@@ -725,7 +740,7 @@ fun App(
                     searchAnchorContext = context
                     selectedResult = null
                     searchOpen = false
-                    val destination = searchReadingDestination(loaded.data.target)
+                    val destination = liturgicalReadingDestination(loaded.data.target)
                     publishSession(destination)
                     platform.navigation.navigateTo(destination)
                 }

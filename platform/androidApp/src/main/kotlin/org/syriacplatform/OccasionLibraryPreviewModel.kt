@@ -32,6 +32,8 @@ import org.syriacplatform.presentation.library.OccasionLibraryPreviewHome
 import org.syriacplatform.presentation.library.OccasionLibraryPresentationTheme
 import org.syriacplatform.presentation.library.OccasionLibrarySearchOverlay
 import org.syriacplatform.presentation.search.SearchNavigationFailure
+import org.syriacplatform.presentation.favorites.FavoritesDialog
+import org.syriacplatform.presentation.favorites.FavoritesErrorDialog
 import org.syriacplatform.search.navigation.SearchOccasionPath
 import org.syriacplatform.search.presentation.SearchReadingArrival
 import org.syriacplatform.search.presentation.SearchResultPresentation
@@ -39,6 +41,13 @@ import org.syriacplatform.search.service.OccasionLibrarySearchSource
 import org.syriacplatform.search.session.SearchSessionController
 import org.syriacplatform.presentation.theme.LandscapeFontScale
 import org.syriacplatform.user.storage.AndroidUserPreferencesStore
+import org.syriacplatform.user.storage.AndroidFavoritesPersistence
+import org.syriacplatform.user.storage.JsonFavoritesStore
+import org.syriacplatform.user.contracts.FavoritesService
+import org.syriacplatform.user.services.DefaultFavoritesService
+import org.syriacplatform.user.models.FavoriteEntry
+import org.syriacplatform.user.navigation.OccasionLibraryFavoriteNavigator
+import org.syriacplatform.user.navigation.OccasionLibraryFavoritesPresentation
 
 internal class LibraryPreviewReader(
     val session: OccasionPackageSession,
@@ -56,7 +65,10 @@ internal data class LibraryPreviewState(
     val errors: List<String> = emptyList(),
     val reader: LibraryPreviewReader? = null,
     val searchOpen: Boolean = false,
-    val searchFailed: Boolean = false
+    val searchFailed: Boolean = false,
+    val favoritesOpen: Boolean = false,
+    val favoritesPresentation: OccasionLibraryFavoritesPresentation? = null,
+    val favoritesFailed: Boolean = false
 )
 
 /**
@@ -66,6 +78,9 @@ internal data class LibraryPreviewState(
  */
 internal class OccasionLibraryPreviewModel : ViewModel() {
     private val library = LocalOccasionLibrary()
+    private val favoriteNavigator = OccasionLibraryFavoriteNavigator(library)
+    lateinit var favorites: FavoritesService
+        private set
     private val mutableState = MutableStateFlow(LibraryPreviewState())
     val state = mutableState.asStateFlow()
     private val sources = mutableMapOf<OccasionId, AndroidLibraryPreviewPackageSource>()
@@ -82,6 +97,8 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
         started = true
         context = appContext.applicationContext
         preferencesStore = AndroidUserPreferencesStore(context)
+        // Same existing Occasions file. One owner for the entire retained library.
+        favorites = DefaultFavoritesService(JsonFavoritesStore(AndroidFavoritesPersistence(context)))
         viewModelScope.launch {
             val errors = mutableListOf<String>()
             try {
@@ -132,7 +149,7 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
 
     fun open(id: OccasionId) {
         val before = mutableState.value
-        if (before.loading || before.opening || before.searchOpen || before.reader != null) return
+        if (before.loading || before.opening || before.searchOpen || before.favoritesOpen || before.reader != null) return
         mutableState.value = before.copy(opening = true)
         viewModelScope.launch {
             try {
@@ -179,7 +196,7 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
 
     fun showSearch() {
         val current = mutableState.value
-        if (!current.loading && !current.opening && searchController != null) {
+        if (!current.loading && !current.opening && !current.favoritesOpen && searchController != null) {
             mutableState.value = current.copy(searchOpen = true, searchFailed = false)
         }
     }
@@ -246,6 +263,103 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
         }
     }
 
+    private suspend fun readFavoritesPresentation(): OccasionLibraryFavoritesPresentation {
+        favorites.initialize()
+        return when (val result = favoriteNavigator.present(favorites.entries.value)) {
+            is Result.Success -> result.data
+            is Result.Failure -> error(result.error.message ?: "Favorites unavailable.")
+        }
+    }
+
+    fun showFavorites() {
+        val current = mutableState.value
+        if (current.loading || current.opening || current.searchOpen || current.favoritesOpen) return
+        mutableState.value = current.copy(opening = true, favoritesFailed = false)
+        viewModelScope.launch {
+            try {
+                val presentation = readFavoritesPresentation()
+                mutableState.value = mutableState.value.copy(
+                    opening = false, favoritesOpen = true, favoritesPresentation = presentation
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                reportFavoritesFailure(error)
+            }
+        }
+    }
+
+    fun dismissFavorites() {
+        val current = mutableState.value
+        if (!current.opening) mutableState.value = current.copy(
+            favoritesOpen = false, favoritesPresentation = null, favoritesFailed = false
+        )
+    }
+
+    fun dismissFavoritesFailure() {
+        mutableState.value = mutableState.value.copy(favoritesFailed = false)
+    }
+
+    private fun reportFavoritesFailure(error: Exception) {
+        android.util.Log.w("OccasionLibraryPreview", "Unable to complete favorites operation", error)
+        mutableState.value = mutableState.value.copy(opening = false, favoritesFailed = true)
+    }
+
+    fun removeFavorite(entry: FavoriteEntry) {
+        val current = mutableState.value
+        if (!current.favoritesOpen || current.opening) return
+        mutableState.value = current.copy(opening = true, favoritesFailed = false)
+        viewModelScope.launch {
+            try {
+                // Only an explicit user action removes a target; no automatic cleanup.
+                favorites.remove(entry.target)
+                val presentation = readFavoritesPresentation()
+                mutableState.value = mutableState.value.copy(
+                    opening = false, favoritesPresentation = presentation
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // Reopen from the actual stored state in case removal succeeded but presentation failed.
+                mutableState.value = mutableState.value.copy(favoritesOpen = false, favoritesPresentation = null)
+                reportFavoritesFailure(error)
+            }
+        }
+    }
+
+    fun openFavorite(entry: FavoriteEntry) {
+        val current = mutableState.value
+        if (!current.favoritesOpen || current.opening ||
+            current.favoritesPresentation?.unavailableTargets?.contains(entry.target) == true) return
+        mutableState.value = current.copy(opening = true, favoritesFailed = false)
+        viewModelScope.launch {
+            try {
+                require(favorites.entries.value.any { it.target == entry.target })
+                val target = when (val prepared = favoriteNavigator.prepareReading(entry.target)) {
+                    is Result.Success -> prepared.data
+                    is Result.Failure -> error(prepared.error.message ?: "Favorite unavailable.")
+                }
+                val session = when (val opened = library.open(target.entry.occasion.id)) {
+                    is Result.Success -> opened.data
+                    is Result.Failure -> error(opened.error.message ?: "Occasion unavailable.")
+                }
+                require(session.entry == target.entry)
+                // Never create a second audio owner while the previous reader is active.
+                mutableState.value.reader?.let { old ->
+                    if (!withdrawReader(old)) return@launch
+                }
+                val reader = createReader(session, target.session)
+                mutableState.value = mutableState.value.copy(
+                    reader = reader, opening = false, favoritesOpen = false, favoritesPresentation = null
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                reportFavoritesFailure(error)
+            }
+        }
+    }
+
     fun updateSearchArrival(reader: LibraryPreviewReader, arrival: SearchReadingArrival?) {
         if (mutableState.value.reader === reader) reader.searchArrival = arrival
     }
@@ -270,7 +384,8 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
             true
         } catch (error: Exception) {
             // Don't allow a second audio owner if shutdown couldn't be confirmed.
-            mutableState.value = mutableState.value.copy(searchOpen = false, errors = current.errors +
+            mutableState.value = mutableState.value.copy(searchOpen = false, favoritesOpen = false,
+                favoritesPresentation = null, errors = current.errors +
                 "Reader shutdown failed; restart the app. ${error.message.orEmpty()}")
             false
         }
@@ -308,7 +423,7 @@ internal fun OccasionLibraryPreviewContent(model: OccasionLibraryPreviewModel) {
     val openSearch: (() -> Unit)? = if (controller != null) model::showSearch else null
     if (reader == null) {
         OccasionLibraryPreviewHome(state.entries, state.loading, state.opening, state.errors,
-            preferences, landscapeScale, model::open, openSearch)
+            preferences, landscapeScale, model::open, openSearch, model::showFavorites)
     } else key(reader) {
         val navigation by reader.platform.navigation.state.collectAsState()
         // New composition after rotation resumes the retained reader's latest snapshot.
@@ -325,6 +440,10 @@ internal fun OccasionLibraryPreviewContent(model: OccasionLibraryPreviewModel) {
                 initialSession = initial,
                 onSessionChanged = { snapshot -> model.updateSnapshot(reader, snapshot) },
                 landscapeFontScale = landscapeScale,
+                favorites = model.favorites,
+                favoriteContent = reader.session.repository,
+                favoriteClock = { System.currentTimeMillis() },
+                onOpenLibraryFavorites = model::showFavorites,
                 loadPackageNotationBytes = reader.notationBytes,
                 onReturnToLibrary = exit,
                 onOpenLibrarySearch = openSearch,
@@ -333,7 +452,7 @@ internal fun OccasionLibraryPreviewContent(model: OccasionLibraryPreviewModel) {
             )
         }
     }
-    if ((state.searchOpen && controller != null) || state.searchFailed) {
+    if ((state.searchOpen && controller != null) || state.searchFailed || state.favoritesOpen || state.favoritesFailed) {
         OccasionLibraryPresentationTheme(preferences, landscapeScale) {
             if (state.searchOpen && controller != null) {
                 OccasionLibrarySearchOverlay(
@@ -341,6 +460,13 @@ internal fun OccasionLibraryPreviewContent(model: OccasionLibraryPreviewModel) {
                 )
             }
             if (state.searchFailed) SearchNavigationFailure(model::dismissSearchFailure)
+            if (state.favoritesOpen) state.favoritesPresentation?.let { presentation ->
+                FavoritesDialog(
+                    presentation.entries, model::openFavorite, model::removeFavorite, model::dismissFavorites,
+                    presentation.unavailableTargets, state.opening
+                )
+            }
+            if (state.favoritesFailed) FavoritesErrorDialog(model::dismissFavoritesFailure)
         }
     }
 }

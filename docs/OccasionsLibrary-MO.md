@@ -589,3 +589,75 @@ have more than one page, load more across an Occasion boundary. Check
 source-conditioned search and existing shared typography. Favorites are
 still not wired in the library prototype; ordinary single preview and
 Shhimo continue to require separate regression checking.
+
+## MO.3.2 device search acceptance — 2026-12-17
+
+Code checkpoint `2ffeec7`. The author confirmed that library search
+works well on the resources of both occasions from any location in the
+app. Accept the scoped library search in this author-reported functional
+scope. No new individual host-test/build output, exhaustive scroll and
+rotation matrix, profiling or iOS verification was supplied for this
+checkpoint. Keep search behavior, source isolation and shared design.
+
+## MO.3.3 — Unified library favorites — 2026-12-17
+
+Reuse a single retained DefaultFavoritesService and JsonFavoritesStore
+with the existing Android Occasions favorites-v1.json persistence. Do
+not migrate, replace, clear or automatically delete existing entries.
+The Shhimo app uses its own app-private store as before. The same service
+is passed into each scoped shared reader; the existing star control
+adds/removes authored OccasionPrayer identities. The neutral library
+index opens the shared favorites dialog for the whole library. No new
+star placement inside text/prayer lists or change to the Shhimo UI.
+
+Common OccasionLibraryFavoriteNavigator resolves the saved (OccN,
+Prayer ID, ExistsIn.ID) through the current admitted session instead of
+an unrestricted bare ID or a saved package revision. It uses the existing
+FavoriteNavigationResolver for exact authored membership and display
+refresh. Available entries follow admission order, then existing prayer
+and item ordering; unavailable or foreign targets remain at the end with
+their stored display snapshots, labeled unavailable and not openable.
+Only an explicit user remove action writes a removal. Read/display refresh
+does not rewrite storage. A later admission can make an existing saved
+favorite available without any stored-identity mutation. A changed
+library during a resolution is rejected; a fresh request resolves the
+current registry. Search remains revision-bound, unlike durable favorites.
+
+Opening a saved favorite revalidates its current exact package and
+sequence/item before replacing the reader; no second audio owner is
+created while the old reader is active. The shared reading destination
+rule serves both search and favorites. Retained AppSessionState optionally
+carries a contextual item position for precise reader entry/rotation,
+not a new stored favorite key. Existing App callers retain default
+behavior; no version/schema change. The shared favorites dialog keeps
+its original call contract and adds an opt-in unavailable/busy state
+for library use. No automatic data cleanup, archive/import/download,
+revision replacement/removal installer or actual remote catalog.
+
+Extend the focused LocalOccasionLibraryTest with same item IDs in two
+occasions, display refresh without storage mutation, exact routing,
+missing/wrong prayer handling, later admission recovering an unavailable
+favorite, duplicate/idempotent add, memory-persistence reopen and explicit
+single-target deletion. These are synthetic tests of existing JSON storage
+and the navigator; real Android persistence and UI tests remain needed.
+Code consistency review only at this checkpoint; new Windows build,
+focused test and device verification pending. Separate full regression
+of the original single preview/Shhimo and later platform validation are
+not claimed. No branch merge, version change or source-package deletion.
+
+### MO.3.3 author verification
+
+Fast-forward the existing feature branch. Run the unchanged focused
+host verification command (MO.3.1), then the unchanged opt-in debug
+build and adb install -r (MO.3.2). On the phone, open a hymn in each
+occasion, add a new favorite using the existing star, navigate to the
+library index and open Favorites. Verify both entries show the correct
+Occasion/context and open the correct hymn, including when IDs overlap.
+Close/reopen the app and check the entries are still present. Remove
+only a test favorite that the author intends to remove; confirm the
+other persists and its star state matches. If older unavailable
+favorites are present, confirm they are retained and labeled, not
+silently deleted. Test rotation and search-to-favorite navigation.
+The green cover and final menu arrangement remain MO.4. After functional
+acceptance, run the separate original single-preview and Shhimo regression
+before final visual integration.
