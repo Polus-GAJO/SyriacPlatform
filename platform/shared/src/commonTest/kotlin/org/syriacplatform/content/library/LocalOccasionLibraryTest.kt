@@ -25,6 +25,8 @@ import org.syriacplatform.search.models.SearchResultMode
 import org.syriacplatform.search.presentation.SearchPresentationPage
 import org.syriacplatform.search.service.OccasionLibrarySearchSource
 import org.syriacplatform.search.service.OccasionSearchRoute
+import org.syriacplatform.search.service.OccasionSearchReadingTarget
+import org.syriacplatform.navigation.AppDestination
 
 class LocalOccasionLibraryTest {
     @Test
@@ -154,6 +156,17 @@ class LocalOccasionLibraryTest {
             assertEquals(OccasionId(378), secondRoute.path.occasionId)
             assertEquals(a.hit.context, firstRoute.context)
             assertEquals(b.hit.context, secondRoute.context)
+            val reading = assertIs<Result.Success<OccasionSearchReadingTarget>>(
+                source.prepareReading(b, query, secondRoute.path)).data
+            assertEquals(secondRoute, reading.route)
+            assertEquals(AppDestination.PRAYER_DETAILS, reading.session.destination)
+            assertEquals(OccasionId(378), reading.session.occasionId)
+            assertEquals(secondRoute.context.sequenceId, reading.session.prayerSequenceId)
+            assertEquals(secondRoute.context.itemId, reading.session.liturgicalItemId)
+            assertEquals(secondRoute.context, reading.arrival.context)
+            assertEquals(query, reading.arrival.query)
+            assertEquals(SearchField.TEXT, reading.arrival.field)
+            assertIs<Result.Failure>(source.prepareReading(a, query, secondRoute.path))
             assertIs<Result.Failure>(source.resolve(a.copy(occasionScope = b.occasionScope)))
             assertIs<Result.Failure>(source.resolve(a, secondRoute.path))
             val both = assertIs<Result.Success<SearchPresentationPage>>(

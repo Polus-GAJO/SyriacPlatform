@@ -29,6 +29,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.syriacplatform.common.types.OccasionId
 import org.syriacplatform.content.library.OccasionLibraryEntry
 import org.syriacplatform.presentation.locale.LocalAppLocale
+import org.syriacplatform.presentation.search.SearchEntryButton
 import org.syriacplatform.presentation.theme.LiturgicalTextStyles
 import org.syriacplatform.presentation.theme.LiturgicalTitleLevel
 import org.syriacplatform.presentation.theme.PlatformTypographyTheme
@@ -48,7 +49,64 @@ fun OccasionLibraryPreviewHome(
     errors: List<String>,
     preferences: UserPreferences,
     landscapeFontScale: Float = 1f,
-    onOpen: (OccasionId) -> Unit
+    onOpen: (OccasionId) -> Unit,
+    onSearch: (() -> Unit)? = null
+) {
+    OccasionLibraryPresentationTheme(preferences, landscapeFontScale) {
+        Column(
+            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
+                .safeDrawingPadding().padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            val title = stringResource(Res.string.occasions_title)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium,
+                fontFamily = localizedControlFont(title),
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center
+            )
+            if (!loading && !opening) onSearch?.let { SearchEntryButton(it) }
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (loading || opening) item {
+                    Text(stringResource(Res.string.loading), Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                }
+                if (!loading && entries.isEmpty() && errors.isEmpty()) item {
+                    Text(stringResource(Res.string.occasions_empty), Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                }
+                items(entries, key = { it.occasion.id.value }) { entry ->
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .clickable(enabled = !loading && !opening) { onOpen(entry.occasion.id) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(entry.occasion.name, style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer),
+                            textAlign = TextAlign.Center)
+                        entry.occasion.description?.let {
+                            Text(it, style = LiturgicalTextStyles.secondary(MaterialTheme.typography.bodyMedium),
+                                textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+                        }
+                    }
+                }
+                items(errors) { error ->
+                    Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp))
+                }
+            }
+        }
+    }
+}
+
+/** Same locale, direction and typography for the neutral index and its search overlay. */
+@Composable
+fun OccasionLibraryPresentationTheme(
+    preferences: UserPreferences,
+    landscapeFontScale: Float,
+    content: @Composable () -> Unit
 ) {
     val density = LocalDensity.current
     val scaledDensity = remember(density, preferences.fontScale, landscapeFontScale) {
@@ -66,50 +124,7 @@ fun OccasionLibraryPreviewHome(
         LocalLayoutDirection provides direction
     ) {
         PlatformTypographyTheme {
-            Column(
-                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
-                    .safeDrawingPadding().padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                val title = stringResource(Res.string.occasions_title)
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontFamily = localizedControlFont(title),
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center
-                )
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (loading || opening) item {
-                        Text(stringResource(Res.string.loading), Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-                    }
-                    if (!loading && entries.isEmpty() && errors.isEmpty()) item {
-                        Text(stringResource(Res.string.occasions_empty), Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-                    }
-                    items(entries, key = { it.occasion.id.value }) { entry ->
-                        Column(
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                .clickable(enabled = !loading && !opening) { onOpen(entry.occasion.id) }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(entry.occasion.name, style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer),
-                                textAlign = TextAlign.Center)
-                            entry.occasion.description?.let {
-                                Text(it, style = LiturgicalTextStyles.secondary(MaterialTheme.typography.bodyMedium),
-                                    textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
-                            }
-                        }
-                    }
-                    items(errors) { error ->
-                        Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp))
-                    }
-                }
-            }
+            content()
         }
     }
 }

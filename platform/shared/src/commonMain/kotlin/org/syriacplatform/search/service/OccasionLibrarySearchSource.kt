@@ -19,12 +19,22 @@ import org.syriacplatform.search.presentation.OccasionSearchScope
 import org.syriacplatform.search.presentation.SearchPresentationPage
 import org.syriacplatform.search.presentation.SearchPresentationSource
 import org.syriacplatform.search.presentation.SearchResultPresentation
+import org.syriacplatform.search.presentation.SearchReadingArrival
+import org.syriacplatform.search.presentation.searchReadingDestination
+import org.syriacplatform.navigation.AppSessionState
 
 /** Exact route within an admitted package revision, never a global bare item ID. */
 data class OccasionSearchRoute(
     val scope: OccasionSearchScope,
     val context: SearchLiturgicalContext,
     val path: SearchOccasionPath
+)
+
+/** Shared, validated entry into a reader, with the search highlight/anchor preserved. */
+data class OccasionSearchReadingTarget(
+    val route: OccasionSearchRoute,
+    val session: AppSessionState,
+    val arrival: SearchReadingArrival
 )
 
 /**
@@ -161,6 +171,39 @@ class OccasionLibrarySearchSource private constructor(
         if (!isCurrent()) return stale()
         currentCoroutineContext().ensureActive()
         return Result.Success(OccasionSearchRoute(scope, target.context, path))
+    }
+
+    /** Prepare reading navigation without creating an audio backend or changing the active reader. */
+    suspend fun prepareReading(
+        result: SearchResultPresentation,
+        query: SearchQuery,
+        selectedPath: SearchOccasionPath? = null
+    ): Result<OccasionSearchReadingTarget> {
+        val route = when (val resolved = resolve(result, selectedPath)) {
+            is Result.Success -> resolved.data
+            is Result.Failure -> return resolved
+        }
+        val pkg = packages.single { it.scope == route.scope }
+        val item = when (val loaded = pkg.session.repository.loadLiturgicalItem(route.context.itemId)) {
+            is Result.Success -> loaded.data
+            is Result.Failure -> return loaded
+        }
+        val arrival = SearchReadingArrival(
+            route.context, query, result.hit.match.field,
+            result.matchedTexts.firstOrNull { it.language != "syr" }?.language
+        )
+        if (!isCurrent()) return stale()
+        currentCoroutineContext().ensureActive()
+        return Result.Success(OccasionSearchReadingTarget(
+            route,
+            AppSessionState(
+                destination = searchReadingDestination(item.target),
+                occasionId = route.scope.occasionId,
+                prayerSequenceId = route.context.sequenceId,
+                liturgicalItemId = route.context.itemId
+            ).normalized(),
+            arrival
+        ))
     }
 
     /** Cancel current repository searches and release prepared search caches. */

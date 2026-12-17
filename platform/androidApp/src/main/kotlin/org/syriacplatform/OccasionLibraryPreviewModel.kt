@@ -29,13 +29,22 @@ import org.syriacplatform.context.PlatformContext
 import org.syriacplatform.navigation.AppDestination
 import org.syriacplatform.navigation.AppSessionState
 import org.syriacplatform.presentation.library.OccasionLibraryPreviewHome
+import org.syriacplatform.presentation.library.OccasionLibraryPresentationTheme
+import org.syriacplatform.presentation.library.OccasionLibrarySearchOverlay
+import org.syriacplatform.presentation.search.SearchNavigationFailure
+import org.syriacplatform.search.navigation.SearchOccasionPath
+import org.syriacplatform.search.presentation.SearchReadingArrival
+import org.syriacplatform.search.presentation.SearchResultPresentation
+import org.syriacplatform.search.service.OccasionLibrarySearchSource
+import org.syriacplatform.search.session.SearchSessionController
 import org.syriacplatform.presentation.theme.LandscapeFontScale
 import org.syriacplatform.user.storage.AndroidUserPreferencesStore
 
 internal class LibraryPreviewReader(
     val session: OccasionPackageSession,
     val platform: PlatformContext,
-    var snapshot: AppSessionState
+    var snapshot: AppSessionState,
+    var searchArrival: SearchReadingArrival? = null
 ) {
     val notationBytes: suspend (String) -> ByteArray? = { path -> session.readDeclaredMediaPath(path) }
 }
@@ -45,7 +54,9 @@ internal data class LibraryPreviewState(
     val opening: Boolean = false,
     val entries: List<OccasionLibraryEntry> = emptyList(),
     val errors: List<String> = emptyList(),
-    val reader: LibraryPreviewReader? = null
+    val reader: LibraryPreviewReader? = null,
+    val searchOpen: Boolean = false,
+    val searchFailed: Boolean = false
 )
 
 /**
@@ -62,6 +73,9 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
     private lateinit var preferencesStore: AndroidUserPreferencesStore
     val preferences get() = preferencesStore.preferences
     private var started = false
+    private var searchSource: OccasionLibrarySearchSource? = null
+    var searchController: SearchSessionController? = null
+        private set
 
     fun start(appContext: Context) {
         if (started) return
@@ -97,13 +111,28 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
             } catch (error: Exception) {
                 errors += "Library: ${error.message ?: "Unable to load preview."}"
             }
-            mutableState.value = LibraryPreviewState(loading = false, entries = library.entries(), errors = errors)
+            val entries = library.entries()
+            // One search owner for the entire immutable, admitted library, not each reader.
+            if (entries.isNotEmpty()) {
+                try {
+                    val source = OccasionLibrarySearchSource.create(library)
+                    searchSource = source
+                    searchController = SearchSessionController(source, viewModelScope)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    searchSource?.close()
+                    searchSource = null
+                    errors += "Search: ${error.message ?: "Unable to initialize."}"
+                }
+            }
+            mutableState.value = LibraryPreviewState(loading = false, entries = entries, errors = errors)
         }
     }
 
     fun open(id: OccasionId) {
         val before = mutableState.value
-        if (before.loading || before.opening || before.reader != null) return
+        if (before.loading || before.opening || before.searchOpen || before.reader != null) return
         mutableState.value = before.copy(opening = true)
         viewModelScope.launch {
             try {
@@ -111,20 +140,9 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
                     is Result.Success -> opened.data
                     is Result.Failure -> error(opened.error.message ?: "Occasion unavailable.")
                 }
-                val source = requireNotNull(sources[id])
-                // A new backend belongs to this session only. Platform shutdown owns release.
-                val backend = AndroidAudioPlayerBackend(context)
-                val platform = PlatformBootstrap.create(PlatformDependencies(
-                    contentRepository = session.repository,
-                    audioPlayerBackend = backend,
-                    userPreferencesStore = preferencesStore,
-                    mediaResourceResolver = source.mediaResolver(session),
-                    searchEnabled = false
-                ))
                 val snapshot = AppSessionState(destination = AppDestination.OCCASION_DETAILS, occasionId = id)
-                platform.navigation.navigateTo(snapshot.destination)
-                mutableState.value = mutableState.value.copy(opening = false,
-                    reader = LibraryPreviewReader(session, platform, snapshot))
+                val reader = createReader(session, snapshot)
+                mutableState.value = mutableState.value.copy(opening = false, reader = reader)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -135,27 +153,133 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
         }
     }
 
+    private fun createReader(
+        session: OccasionPackageSession,
+        snapshot: AppSessionState,
+        arrival: SearchReadingArrival? = null
+    ): LibraryPreviewReader {
+        val source = requireNotNull(sources[session.entry.occasion.id])
+        // A new backend belongs to this session only. Platform shutdown owns release.
+        val backend = AndroidAudioPlayerBackend(context)
+        val platform = PlatformBootstrap.create(PlatformDependencies(
+            contentRepository = session.repository,
+            audioPlayerBackend = backend,
+            userPreferencesStore = preferencesStore,
+            mediaResourceResolver = source.mediaResolver(session),
+            searchEnabled = false
+        ))
+        try {
+            platform.navigation.navigateTo(snapshot.destination)
+            return LibraryPreviewReader(session, platform, snapshot, arrival)
+        } catch (error: Exception) {
+            platform.shutdown()
+            throw error
+        }
+    }
+
+    fun showSearch() {
+        val current = mutableState.value
+        if (!current.loading && !current.opening && searchController != null) {
+            mutableState.value = current.copy(searchOpen = true, searchFailed = false)
+        }
+    }
+
+    fun dismissSearch() {
+        val current = mutableState.value
+        if (!current.opening) mutableState.value = current.copy(searchOpen = false, searchFailed = false)
+    }
+
+    fun reportSearchFailure() {
+        if (!mutableState.value.opening) mutableState.value = mutableState.value.copy(searchFailed = true)
+    }
+
+    fun dismissSearchFailure() {
+        mutableState.value = mutableState.value.copy(searchFailed = false)
+    }
+
+    fun openSearchResult(result: SearchResultPresentation, path: SearchOccasionPath) {
+        val current = mutableState.value
+        val controller = searchController ?: return
+        val source = searchSource ?: return
+        if (!current.searchOpen || current.loading || current.opening) return
+        val searchState = controller.state.value
+        val query = searchState.submitted
+        if (query == null || searchState.results.none { it == result || result in it.canonicalUses }) {
+            reportSearchFailure()
+            return
+        }
+        mutableState.value = current.copy(opening = true, searchFailed = false)
+        viewModelScope.launch {
+            try {
+                val target = when (val prepared = source.prepareReading(result, query, path)) {
+                    is Result.Success -> prepared.data
+                    is Result.Failure -> error(prepared.error.message ?: "Search result unavailable.")
+                }
+                val session = when (val opened = library.open(target.route.scope.occasionId)) {
+                    is Result.Success -> opened.data
+                    is Result.Failure -> error(opened.error.message ?: "Occasion unavailable.")
+                }
+                require(session.entry.packageId == target.route.scope.packageId &&
+                    session.entry.contentVersion == target.route.scope.contentVersion)
+                // Do not navigate to a result from a query replaced during route preparation.
+                val latest = controller.state.value
+                if (latest.submitted != query ||
+                    latest.results.none { it == result || result in it.canonicalUses }) {
+                    mutableState.value = mutableState.value.copy(opening = false)
+                    return@launch
+                }
+
+                // Resolve before retiring the old reader. Stop and close it before creating any backend.
+                mutableState.value.reader?.let { old ->
+                    if (!withdrawReader(old)) return@launch
+                }
+                val reader = createReader(session, target.session, target.arrival)
+                mutableState.value = mutableState.value.copy(
+                    reader = reader, opening = false, searchOpen = false
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                android.util.Log.w("OccasionLibraryPreview", "Unable to open scoped search result", error)
+                mutableState.value = mutableState.value.copy(opening = false, searchFailed = true)
+            }
+        }
+    }
+
+    fun updateSearchArrival(reader: LibraryPreviewReader, arrival: SearchReadingArrival?) {
+        if (mutableState.value.reader === reader) reader.searchArrival = arrival
+    }
+
     fun updateSnapshot(reader: LibraryPreviewReader, snapshot: AppSessionState) {
         if (mutableState.value.reader === reader) reader.snapshot = snapshot
     }
 
     fun leave(reader: LibraryPreviewReader) {
+        if (withdrawReader(reader)) {
+            mutableState.value = mutableState.value.copy(opening = false)
+        }
+    }
+
+    private fun withdrawReader(reader: LibraryPreviewReader): Boolean {
         val current = mutableState.value
-        if (current.reader !== reader) return
+        if (current.reader !== reader) return false
         // Withdraw the old context before allowing another entry to open.
         mutableState.value = current.copy(reader = null, opening = true)
-        try {
+        return try {
             try { reader.platform.audio?.stop() } finally { reader.platform.shutdown() }
-            mutableState.value = mutableState.value.copy(opening = false)
+            true
         } catch (error: Exception) {
             // Don't allow a second audio owner if shutdown couldn't be confirmed.
-            mutableState.value = mutableState.value.copy(errors = current.errors +
+            mutableState.value = mutableState.value.copy(searchOpen = false, errors = current.errors +
                 "Reader shutdown failed; restart the app. ${error.message.orEmpty()}")
+            false
         }
     }
 
     override fun onCleared() {
         try {
+            searchController?.close()
+            searchSource?.close()
             mutableState.value.reader?.let { reader ->
                 try { reader.platform.audio?.stop() } finally { reader.platform.shutdown() }
             }
@@ -180,13 +304,16 @@ internal fun OccasionLibraryPreviewContent(model: OccasionLibraryPreviewModel) {
     val landscapeScale = if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE)
         LandscapeFontScale else 1f
     val reader = state.reader
+    val controller = model.searchController
+    val openSearch: (() -> Unit)? = if (controller != null) model::showSearch else null
     if (reader == null) {
         OccasionLibraryPreviewHome(state.entries, state.loading, state.opening, state.errors,
-            preferences, landscapeScale, model::open)
+            preferences, landscapeScale, model::open, openSearch)
     } else key(reader) {
         val navigation by reader.platform.navigation.state.collectAsState()
         // New composition after rotation resumes the retained reader's latest snapshot.
         val initial = remember(reader) { reader.snapshot }
+        val arrival = remember(reader) { reader.searchArrival }
         val exit = remember(reader) { { model.leave(reader) } }
         BackHandler(enabled = navigation.currentDestination == AppDestination.OCCASION_DETAILS, onBack = exit)
         ParchmentHymnBackground(enabled = when (navigation.currentDestination) {
@@ -199,8 +326,21 @@ internal fun OccasionLibraryPreviewContent(model: OccasionLibraryPreviewModel) {
                 onSessionChanged = { snapshot -> model.updateSnapshot(reader, snapshot) },
                 landscapeFontScale = landscapeScale,
                 loadPackageNotationBytes = reader.notationBytes,
-                onReturnToLibrary = exit
+                onReturnToLibrary = exit,
+                onOpenLibrarySearch = openSearch,
+                initialSearchArrival = arrival,
+                onSearchArrivalChanged = { model.updateSearchArrival(reader, it) }
             )
+        }
+    }
+    if ((state.searchOpen && controller != null) || state.searchFailed) {
+        OccasionLibraryPresentationTheme(preferences, landscapeScale) {
+            if (state.searchOpen && controller != null) {
+                OccasionLibrarySearchOverlay(
+                    controller, model::dismissSearch, model::openSearchResult, model::reportSearchFailure
+                )
+            }
+            if (state.searchFailed) SearchNavigationFailure(model::dismissSearchFailure)
         }
     }
 }

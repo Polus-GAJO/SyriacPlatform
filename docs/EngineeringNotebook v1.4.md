@@ -4054,3 +4054,45 @@ and reuse the existing screen and exact reading navigation. Favorites,
 revision/removal lifecycle, and full performance/profiling remain
 separate. No green cover changes yet. No external package changes,
 release, version increment, branch merge, or iOS verification.
+
+## MO.3.1 host confirmation and MO.3.2 reading integration — 2026-12-17
+
+For checkpoint `a3552da`, the author reported the focused Windows host
+build/test command succeeded: BUILD SUCCESSFUL in 25s; 33 actionable
+tasks (6 executed, 27 up-to-date), configuration cache entry stored.
+No individual new test report or stdout was supplied, so record the
+reported successful command, not independently inspected assertions.
+
+MO.3.2 adds one retained SearchSessionController backed by the shared
+OccasionLibrarySearchSource for the admitted Android preview library.
+The neutral library index and shared internal reader toolbars open the
+same existing SearchScreen/Overlay and canonical context-choice dialog.
+The common presentation preserves the current typography, direction,
+font scale and paper design; each result displays its owning Occasion.
+Search draft/submitted query, results, global pagination and scroll
+position remain with the controller while navigating between packages
+or rotating. The temporary choice dialog may be dismissed by recreation;
+process death deliberately returns to a fresh library index/search.
+
+Common prepareReading revalidates a scoped contextual result and exact
+path, resolves its item through the owning repository, and creates the
+existing AppSessionState plus SearchReadingArrival (item position,
+query, matching field and translation tag). Text/unresolved qolo enters
+Prayer Details and melodic/nonmelodic reading enters Hymn Details using
+the same destination rule as single-package App search. The shared App
+accepts an optional externally supplied search handler and initial anchor;
+other apps and single-package preview use existing defaults. The reader
+publishes an active anchor to its retained owner for orientation changes.
+Reader replacement retires and shuts down the previous audio/context
+before creating a new one, including a search selection in the same
+package; the new reader has its own resource/notation binding. Resolve
+before replacement and reject a result if its submitted query was changed
+during preparation. Only the preview search owner prepares search
+services; per-reader search remains disabled. Source closure occurs with
+ViewModel teardown. Favorites and package install/update/remove remain
+unimplemented in the library preview. Green cover remains MO.4.
+
+Add assertions to the existing focused host test for prepared reading
+route, correct session/context/query and rejection of a foreign path.
+No new build or device result claimed before author verification.
+No version change, branch merge, changes to authored assets or iOS claim.

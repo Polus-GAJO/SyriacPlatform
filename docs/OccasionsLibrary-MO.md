@@ -524,3 +524,68 @@ This invokes the expanded LocalOccasionLibraryTest and the actual
 package integration test without regenerating package directories.
 The app is unchanged in behavior at this step; the library search UI
 will be testable after the separate coordinator integration checkpoint.
+
+## MO.3.1 host confirmation and MO.3.2 reading integration — 2026-12-17
+
+For checkpoint `a3552da`, the author reported the focused Windows host
+build/test command succeeded: BUILD SUCCESSFUL in 25s; 33 actionable
+tasks (6 executed, 27 up-to-date), configuration cache entry stored.
+No individual new test report or stdout was supplied, so record the
+reported successful command, not independently inspected assertions.
+
+MO.3.2 adds one retained SearchSessionController backed by the shared
+OccasionLibrarySearchSource for the admitted Android preview library.
+The neutral library index and shared internal reader toolbars open the
+same existing SearchScreen/Overlay and canonical context-choice dialog.
+The common presentation preserves the current typography, direction,
+font scale and paper design; each result displays its owning Occasion.
+Search draft/submitted query, results, global pagination and scroll
+position remain with the controller while navigating between packages
+or rotating. The temporary choice dialog may be dismissed by recreation;
+process death deliberately returns to a fresh library index/search.
+
+Common prepareReading revalidates a scoped contextual result and exact
+path, resolves its item through the owning repository, and creates the
+existing AppSessionState plus SearchReadingArrival (item position,
+query, matching field and translation tag). Text/unresolved qolo enters
+Prayer Details and melodic/nonmelodic reading enters Hymn Details using
+the same destination rule as single-package App search. The shared App
+accepts an optional externally supplied search handler and initial anchor;
+other apps and single-package preview use existing defaults. The reader
+publishes an active anchor to its retained owner for orientation changes.
+Reader replacement retires and shuts down the previous audio/context
+before creating a new one, including a search selection in the same
+package; the new reader has its own resource/notation binding. Resolve
+before replacement and reject a result if its submitted query was changed
+during preparation. Only the preview search owner prepares search
+services; per-reader search remains disabled. Source closure occurs with
+ViewModel teardown. Favorites and package install/update/remove remain
+unimplemented in the library preview. Green cover remains MO.4.
+
+Add assertions to the existing focused host test for prepared reading
+route, correct session/context/query and rejection of a foreign path.
+No new build or device result claimed before author verification.
+No version change, branch merge, changes to authored assets or iOS claim.
+
+### MO.3.2 author test commands and device gate
+
+After fast-forwarding the existing feature branch, run the focused host
+command from section MO.3.1 (unchanged, does not regenerate inputs).
+Then build and install the opt-in Android preview as before:
+```powershell
+.\\gradlew.bat :androidApp:assembleDebug "-PlibraryPreviewOccasionIds=378,379" --console=plain
+$adb = "$env:LOCALAPPDATA\\Android\\Sdk\\platform-tools\\adb.exe"
+& $adb install -r .\\androidApp\\build\\outputs\\apk\\debug\\androidApp-debug.apk
+```
+
+On the device, search from the index for a term found in both packages;
+verify results show their correct Occasion labels, click a result from
+378 then reopen search and choose a result from 379. Verify exact prayer
+or hymn, notation/recording ownership and no old audio. Open search from
+inside a reader, including in landscape; verify results/query/scroll
+retention on reopening and rotation, canonical context selection and
+ordinary back arrows. Test no matches and repeated search; where results
+have more than one page, load more across an Occasion boundary. Check
+source-conditioned search and existing shared typography. Favorites are
+still not wired in the library prototype; ordinary single preview and
+Shhimo continue to require separate regression checking.

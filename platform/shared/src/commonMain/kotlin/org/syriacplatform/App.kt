@@ -185,6 +185,8 @@ import org.syriacplatform.presentation.theme.LiturgicalTitleLevel
 import org.syriacplatform.presentation.theme.LiturgicalLanguage
 import org.syriacplatform.presentation.theme.LiturgicalNoteText
 import kotlinx.coroutines.launch
+import org.syriacplatform.search.presentation.SearchReadingArrival
+import org.syriacplatform.search.presentation.searchReadingDestination
 
 
 @Composable
@@ -198,7 +200,10 @@ fun App(
     favoriteContent: RuntimeContentSource? = null,
     favoriteClock: () -> Long = { 0L },
     loadPackageNotationBytes: (suspend (String) -> ByteArray?)? = null,
-    onReturnToLibrary: (() -> Unit)? = null
+    onReturnToLibrary: (() -> Unit)? = null,
+    onOpenLibrarySearch: (() -> Unit)? = null,
+    initialSearchArrival: SearchReadingArrival? = null,
+    onSearchArrivalChanged: ((SearchReadingArrival?) -> Unit)? = null
 ) {
     val navigationState by
     platform.navigation.state.collectAsState()
@@ -211,16 +216,16 @@ fun App(
     val searchController = remember(platform, preferencesScope, retainedSearchController) {
         retainedSearchController ?: platform.search?.let { SearchSessionController(it, preferencesScope) }
     }
-    var searchReadingQuery by remember { mutableStateOf<org.syriacplatform.search.models.SearchQuery?>(null) }
-    var searchTranslationTag by remember { mutableStateOf<String?>(null) }
-    var searchReadingField by remember { mutableStateOf<org.syriacplatform.search.models.SearchField?>(null) }
-    var searchArrival by remember { mutableStateOf(0) }
-    var searchAnchorContext by remember { mutableStateOf<org.syriacplatform.search.models.SearchLiturgicalContext?>(null) }
+    var searchReadingQuery by remember { mutableStateOf(initialSearchArrival?.query) }
+    var searchTranslationTag by remember { mutableStateOf(initialSearchArrival?.translationTag) }
+    var searchReadingField by remember { mutableStateOf(initialSearchArrival?.field) }
+    var searchArrival by remember { mutableStateOf(if (initialSearchArrival != null) 1 else 0) }
+    var searchAnchorContext by remember { mutableStateOf(initialSearchArrival?.context) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(searchController, retainedSearchController) {
         onDispose { if (retainedSearchController == null) searchController?.close() }
     }
-    val openSearch: (() -> Unit)? = searchController?.let { { searchOpen = true } }
+    val openSearch: (() -> Unit)? = onOpenLibrarySearch ?: searchController?.let { { searchOpen = true } }
     var fontSizeDialogOpen by remember { mutableStateOf(false) }
     var languageDialogOpen by remember { mutableStateOf(false) }
     val uiLanguage = userPreferences.interfaceLanguage
@@ -240,7 +245,7 @@ fun App(
         mutableStateOf<PrayerSequenceId?>(initialSession.prayerSequenceId)
     }
 
-    var selectedItemPosition by rememberSaveable { mutableStateOf<Int?>(null) }
+    var selectedItemPosition by rememberSaveable { mutableStateOf(initialSearchArrival?.context?.itemPosition) }
     var selectedLiturgicalItemId by remember {
         mutableStateOf<LiturgicalItemId?>(initialSession.liturgicalItemId)
     }
@@ -337,6 +342,20 @@ fun App(
 
     SideEffect {
         publishSession(navigationState.currentDestination)
+        onSearchArrivalChanged?.let { report ->
+            val anchor = searchAnchorContext
+            val query = searchReadingQuery
+            val field = searchReadingField
+            val destination = navigationState.currentDestination
+            val active = destination == AppDestination.PRAYER_DETAILS ||
+                destination == AppDestination.HYMN_DETAILS
+            report(if (active && anchor != null && query != null && field != null &&
+                anchor.sequenceId == selectedPrayerSequenceId &&
+                anchor.itemId == selectedLiturgicalItemId &&
+                anchor.itemPosition == selectedItemPosition) {
+                SearchReadingArrival(anchor, query, field, searchTranslationTag)
+            } else null)
+        }
     }
 
     CompositionLocalProvider(
@@ -576,6 +595,7 @@ fun App(
                             )
                         },
                         onBack = {
+                            if (onOpenLibrarySearch != null) searchAnchorContext = null
                             selectedPrayerSequenceId = null
                             selectedLiturgicalItemId = null
                             melodySession = null
@@ -705,11 +725,7 @@ fun App(
                     searchAnchorContext = context
                     selectedResult = null
                     searchOpen = false
-                    val destination = when (loaded.data.target) {
-                        is ResolvedLiturgicalItemTarget.Text,
-                        is ResolvedLiturgicalItemTarget.UnresolvedQolo -> AppDestination.PRAYER_DETAILS
-                        else -> AppDestination.HYMN_DETAILS
-                    }
+                    val destination = searchReadingDestination(loaded.data.target)
                     publishSession(destination)
                     platform.navigation.navigateTo(destination)
                 }
