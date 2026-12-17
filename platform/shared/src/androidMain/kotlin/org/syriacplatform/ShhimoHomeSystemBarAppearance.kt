@@ -12,10 +12,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 
-/** The burgundy cover needs light native icons; leave the parchment policy unchanged. */
+/** Keep the approved Shhimo call site unchanged. */
+@Composable
+fun ShhimoHomeSystemBarAppearance() = DarkBookCoverSystemBarAppearance()
+
+/** Dark book covers need light native icons; leave the parchment policy unchanged. */
 @Composable
 @Suppress("DEPRECATION")
-fun ShhimoHomeSystemBarAppearance() {
+fun DarkBookCoverSystemBarAppearance() {
     val context = LocalContext.current
     val window = remember(context) { context.homeActivity()?.window } ?: return
     val configuration = LocalConfiguration.current

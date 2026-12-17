@@ -462,8 +462,10 @@ internal fun OccasionLibraryPreviewContent(model: OccasionLibraryPreviewModel) {
     val controller = model.searchController
     val openSearch: (() -> Unit)? = if (controller != null) model::showSearch else null
     if (reader == null) {
+        DarkBookCoverSystemBarAppearance()
+        // The index is not a reading page: retain user font scale without the extra landscape reading magnification.
         OccasionLibraryPreviewHome(state.entries, state.loading, state.opening, state.errors,
-            preferences, landscapeScale, model::open, openSearch, { userMenuOpen = true })
+            preferences, 1f, model::open, openSearch, { userMenuOpen = true })
     } else key(reader) {
         val navigation by reader.platform.navigation.state.collectAsState()
         // New composition after rotation resumes the retained reader's latest snapshot.

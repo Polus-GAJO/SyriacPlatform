@@ -108,4 +108,5 @@
     <string name="shhimo_day_saturday">السبت</string>
     <string name="shhimo_no_days">لا توجد أيام متاحة.</string>
     <string name="shhimo_today">اليوم</string>
+    <string name="occasions_library_contents">الفهرست</string>
 </resources>

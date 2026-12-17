@@ -4611,3 +4611,48 @@ after closing/reopening, confirm settings apply in search/index/reader,
 contact/About navigation, and both orientations. Separate ordinary
 single-Occasion/Shhimo full regression and future iOS validation remain
 pending. No release, merge, version change or author-source deletion.
+
+## MO.3.4 device acceptance and MO.4.1 green library cover trial — 2026-12-17
+
+At corrected checkpoint `7ed0a09`, the author reported that everything
+was verified and worked, and requested the green home page. Accept
+MO.3.4 in that reported Android functional scope; no separate new build
+log, full ordinary single-preview/Shhimo regression or iOS verification
+was supplied. The Material 3 progress UI fix is documented in
+OccasionsLibrary-MO.md.
+
+MO.4.1 makes the admitted library index an independent dark-green
+book-cover presentation in commonMain. Reuse the actual approved
+Shhimo flat velvet image with a static color-matrix mapping of its
+red-channel luminance into forest green (R=0.26R+1, G=0.79R+3,
+B=0.54R+2 in 8-bit channels); no additional bitmap or alteration of the
+Shhimo asset. The background continues beneath native system bars.
+Use the same cover gold #C5A05D, the bundled Syriac font, a provisional
+Syriac title ܛܟܣ̈ܐ (pending the author's exact wording), and a thin gold
+divider plus localized Contents / الفهرست / Sommaire / Inhaltsverzeichnis.
+Only the actual admitted entries are shown, in their existing registry
+order, with original names and optional descriptions. OccSort is not
+currently carried in the runtime Occasion model; canonical catalogue
+ordering is a separate future task, not inferred from IDs.
+
+Use a single adaptive scrolling LazyColumn with a compact landscape
+heading and bounded reading width, minimum 48 dp tappable rows, wrapping
+names and no cards, numbering or simulated download actions. Reuse the
+accepted floating search/menu glass capsule over the content, measure
+its clearance and allow content to scroll through the transparent gaps.
+Honor saved user font scale and system accessibility scale without the
+extra landscape reading magnification on the cover; search/reader
+presentation retains that magnification. Generalize the existing Android
+light-system-bar adapter for dark covers while preserving the Shhimo
+call site and parchment policy. No new domain, preference, audio, search,
+favorites, catalogue/install or navigation logic. The downloadable
+catalogue/add action awaits a real implementation; do not imply that
+this opt-in packaged preview already supports downloading.
+
+The first green variant and exact book title await author visual approval
+in both orientations. Verify long/short names, scrolling, menu/search,
+font/language settings, opening both existing packages and returning,
+status/navigation icon contrast on dark cover and on internal parchment.
+Static code/resource review only; Windows build, device verification,
+full regression and future iOS verification pending. No version change,
+merge, release, local file deletion or modification of authored packages.
