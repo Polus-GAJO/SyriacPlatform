@@ -423,3 +423,16 @@ only; the assistant cannot run Gradle/Android against the author's local
 packages/workspace. Build, installation, A/B/A navigation and media device
 observations remain pending. No version change, merge, release, source
 package deletion or claimed iOS verification.
+
+### MO.2.2 build wiring correction — 2026-12-17
+
+The author's first opt-in Android build on checkpoint `1745d2a` failed
+at configuration (2 seconds), before staging or Kotlin compilation. AGP
+9.0.1 rejects passing a Provider to the legacy Android SourceSet API.
+Replace the legacy source-set registration and manual merge-task hook
+with a typed Gradle staging task (declared input IDs/directories, generated
+DirectoryProperty output) and the debug variant's
+`sources.assets.addGeneratedSourceDirectory` API. Keep each prepared package
+read-only as an input; only the task-owned generated output is synchronized.
+No opt-out property, schema/asset changes, app version or branch merge.
+The build command is unchanged. New Windows compile/device results pending.

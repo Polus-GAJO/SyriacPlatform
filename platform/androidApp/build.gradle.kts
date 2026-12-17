@@ -1,3 +1,16 @@
+import javax.inject.Inject
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.FileSystemOperations
+import org.gradle.api.provider.ListProperty
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
+import org.gradle.work.DisableCachingByDefault
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -55,6 +68,42 @@ android {
     }
 }
 
+// A typed output property lets AGP wire generated assets and their producing task together.
+@DisableCachingByDefault(because = "Local preview stages existing author packages")
+abstract class PrepareOccasionLibraryPreviewAssets : DefaultTask() {
+    @get:Input
+    abstract val occasionIds: ListProperty<Long>
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.ABSOLUTE)
+    abstract val packageDirectories: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @get:Inject
+    abstract val fileSystemOperations: FileSystemOperations
+
+    @TaskAction
+    fun stagePackages() {
+        val ids = occasionIds.get()
+        val packageRoots = packageDirectories.files.associateBy { it.name }
+        val destination = outputDirectory.get().asFile
+        // Sync replaces only this task-owned generated output; inputs remain untouched.
+        fileSystemOperations.sync {
+            into(destination)
+            ids.forEach { id ->
+                from(packageRoots.getValue("occasion-$id-preview")) {
+                    into("occasion-library/occasion-$id")
+                }
+            }
+        }
+        val catalog = destination.resolve("occasion-library/catalog.txt")
+        catalog.parentFile.mkdirs()
+        catalog.writeText(ids.joinToString("\n", postfix = "\n"), Charsets.UTF_8)
+    }
+}
+
 // Opt-in two-package device smoke test. Ordinary and release builds retain their existing content path.
 val libraryPreviewSetting = providers.gradleProperty("libraryPreviewOccasionIds").orNull
 if (libraryPreviewSetting != null) {
@@ -83,23 +132,18 @@ if (libraryPreviewSetting != null) {
     }
 
     val output = layout.buildDirectory.dir("generated/occasionLibraryPreviewAssets")
-    val catalogFile = output.map { it.file("occasion-library/catalog.txt") }
-    val stage = tasks.register<Sync>("prepareOccasionLibraryPreviewAssets") {
+    val stage = tasks.register<PrepareOccasionLibraryPreviewAssets>("prepareOccasionLibraryPreviewAssets") {
         group = "syriacplatform"
         description = "Stages independent existing packages into debug-only library asset roots."
-        inputs.property("libraryPreviewOccasionIds", ids)
-        packages.forEach { (id, directory) ->
-            from(directory) { into("occasion-library/occasion-$id") }
-        }
-        into(output)
-        doLast {
-            val catalog = catalogFile.get().asFile
-            catalog.parentFile.mkdirs()
-            catalog.writeText(ids.joinToString("\n", postfix = "\n"), Charsets.UTF_8)
-        }
+        occasionIds.set(ids)
+        packageDirectories.from(packages.map { it.second })
+        outputDirectory.set(output)
     }
-    android.sourceSets.getByName("debug").assets.srcDir(output)
-    tasks.matching { it.name == "mergeDebugAssets" }.configureEach {
-        dependsOn(stage)
+    androidComponents {
+        onVariants(selector().withBuildType("debug")) { variant ->
+            requireNotNull(variant.sources.assets).addGeneratedSourceDirectory(
+                stage, PrepareOccasionLibraryPreviewAssets::outputDirectory
+            )
+        }
     }
 }
