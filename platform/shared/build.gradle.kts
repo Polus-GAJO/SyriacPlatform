@@ -102,12 +102,13 @@ val androidAppRequested =
                     )
         }
 
+val libraryPreviewEnabled = providers.gradleProperty("libraryPreviewOccasionIds").isPresent
+
 val developmentContentEnabled =
-    androidAppRequested ||
-            commandLineOccasionId != null
+    !libraryPreviewEnabled && (androidAppRequested || commandLineOccasionId != null)
 
 if (
-    androidAppRequested &&
+    androidAppRequested && !libraryPreviewEnabled &&
     configuredOccasionId == null
 ) {
     throw GradleException(

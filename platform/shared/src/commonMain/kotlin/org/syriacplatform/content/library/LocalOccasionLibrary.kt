@@ -11,6 +11,7 @@ import org.syriacplatform.common.types.MediaAssetId
 import org.syriacplatform.common.types.OccasionId
 import org.syriacplatform.common.types.PlatformError
 import org.syriacplatform.content.models.Occasion
+import org.syriacplatform.content.models.MediaAsset
 import org.syriacplatform.content.repository.ApplicationPackageContentRepository
 import org.syriacplatform.content.runtime.RuntimeContentStore
 import org.syriacplatform.packageformat.loading.ApplicationPackageLoader
@@ -36,6 +37,18 @@ class OccasionPackageSession internal constructor(
     private val store: RuntimeContentStore,
     private val source: PackageSource
 ) {
+    /** Exact metadata ownership check before native URI resolution. */
+    fun ownsMedia(asset: MediaAsset): Boolean = store.index.mediaAssetsById[asset.id] == asset
+
+    /** Path adapter for the existing notation viewer; never searches other packages. */
+    suspend fun readDeclaredMediaPath(path: String): ByteArray? {
+        val asset = store.content.mediaAssets.firstOrNull { it.path == path } ?: return null
+        return when (val result = readMediaBytes(asset.id)) {
+            is Result.Success -> result.data
+            is Result.Failure -> null
+        }
+    }
+
     /**
      * Read declared media in this package only (for notation or small reads).
      * Streaming/native audio URI resolution belongs to the platform adapter.

@@ -4385,3 +4385,24 @@ See OccasionsLibrary-MO.md section 10 for Windows test commands.
 Tests/build/device verification pending; accepted Shhimo visuals,
 single-occasion preview, package schema, versions and visual branch
 remain unchanged. No release or merge.
+
+## MO.2.1 confirmation and MO.2.2 Android preview — 2026-12-17
+
+The author supplied successful focused Windows host test output for
+checkpoint `5426677`: 378 (1 prayer, 2 items, 2 media), 379 (1 prayer,
+23 items, 43 media), item/media overlaps 0/0; LIBRARY A/B/A OK,
+BUILD SUCCESSFUL in 1m 19s (33 tasks: 7 executed, 26 up-to-date).
+This confirms host isolation, not device playback or universal collision
+coverage; the common fixture deliberately overlaps IDs/paths.
+
+MO.2.2 adds a debug-only opt-in packaged local library with an independent
+asset root and validated session per Occasion, neutral common index,
+shared reading App, scoped native audio URI and notation bytes adapters,
+and one active reader/audio owner. No changes to author package inputs;
+no search/favorites in library trial, no persistent installation or download.
+Rotation retains the preview reader; process death returns to the index.
+The original single preview and Shhimo remain on their existing paths.
+See OccasionsLibrary-MO.md sections 11–12 for evidence, command and device
+acceptance gate. New compilation, install and A/B/A device reading/media
+checks are pending author verification. Green cover design awaits MO.4;
+no merge, version, production release, source file deletion or iOS claim.

@@ -333,3 +333,93 @@ author/media data; no local compile, test run, APK or device verification
 claimed. Pending author logs and then MO.2.2 Android local-source and
 navigation integration, with one shared reading UI. No Shhimo UI,
 version, release, merges or local file deletion.
+
+## 11. MO.2.1 host test confirmation — 2026-12-17
+
+The author ran the focused Windows integration command against the two
+prepared directories on checkpoint `5426677` and confirmed successful
+completion. Supplied output:
+
+```text
+LIBRARY VERIFIED: OccN=378; prayers=1; items=2; media=2
+LIBRARY VERIFIED: OccN=379; prayers=1; items=23; media=43
+LIBRARY OVERLAP: item IDs=0; media IDs=0
+LIBRARY A/B/A OK: two independent validated sources; no package replacement.
+BUILD SUCCESSFUL in 1m 19s
+33 actionable tasks: 7 executed, 26 up-to-date
+Configuration cache entry stored.
+```
+
+This establishes host-level independent validation, declared media
+availability and A/B/A identity for the two real snapshots. No real ID
+overlap was observed, so deliberate collision coverage remains in the
+synthetic common test. No device decode/playback, installation, download,
+full regression or iOS success follows from this output.
+
+## 12. MO.2.2 — Android two-package reading preview (2026-12-17)
+
+An explicit opt-in debug build stages existing generated packages into
+separate Android asset roots, writes a small ID catalog and bypasses the
+reference app's single-Occasion Compose content staging for this build
+only. No regeneration or modification of source packages, author data,
+development-content.properties, existing favorites, or Shhimo assets.
+The build's own derived staging directory and debug APK can be replaced
+by the build task. Without the property, existing single preview and
+Shhimo routes are unchanged. The property is restricted to an exact
+:androidApp:assembleDebug request, not a release or combined build.
+
+The Android adapter validates each catalog entry through LocalOccasionLibrary;
+only admitted entries may be selected. The neutral scrolling common UI
+lists all admitted occasions. Each selection opens the same shared App
+at Occasion Details with the selected package's repository and a new
+scope for media and notation. Direct audio URIs use the selected Android
+asset root; notation bytes use explicitly declared package-relative paths;
+no Compose media fallback when a library resolver is supplied. On return
+to the library the active reader is withdrawn, audio stopped and platform
+shutdown attempted before allowing another reader. No second playback
+owner is deliberately kept alive. Navigation/notation caches remain scoped
+to the active composition, and the Android ViewModel retains the selected
+reader/snapshot through rotation. Process death deliberately returns to
+the library list. Common tests add scoped path and media ownership assertions.
+A failed package admission is shown as an error while valid entries remain.
+
+This is a local APK-bundled smoke test only; not the intended distribution
+experience. The listing is not yet the approved green cover; cross-library
+search and favorites are intentionally not wired in the preview, and no
+existing favorite records are modified. No global catalog, download,
+installer, removal, revision switching or purchase service. Those remain
+MO.3–MO.6. The prior single-occasion preview retains its existing search
+and favorites. iOS is not implemented or verified here; the library and
+reader presentation are common, native source/media adaptors platform-specific.
+
+### Author Windows verification
+
+From `D:\\SyriacPlatform\\platform` on feature/occasions-library after
+fast-forwarding to the new checkpoint, using the already verified folders:
+
+```powershell
+.\\gradlew.bat :androidApp:assembleDebug "-PlibraryPreviewOccasionIds=378,379" --console=plain
+```
+
+After successful build, optionally install the debug APK over the existing
+reference Android app (not Shhimo); compatible signing is needed to retain
+existing app data. Do not uninstall if installation is refused.
+
+```powershell
+adb install -r .\\androidApp\\build\\outputs\\apk\\debug\\androidApp-debug.apk
+```
+
+Verify the index has both names; open 378 and its prayer/items, return
+using the shared visible navigation arrow, open 379 and test its reading,
+recording and notation when available; return to 378 and check the same
+content, no stale audio or notation. Test rotation while in the index and
+in a reader, back arrows, and restart. Report build and install output plus
+observations; then rerun the focused MO.2.1 host test (section 10), single
+preview and shared/Shhimo regression separately. Existing device-local
+preferences are reused for the trial; no new favorite data written.
+
+Verification at implementation checkpoint: source consistency review
+only; the assistant cannot run Gradle/Android against the author's local
+packages/workspace. Build, installation, A/B/A navigation and media device
+observations remain pending. No version change, merge, release, source
+package deletion or claimed iOS verification.

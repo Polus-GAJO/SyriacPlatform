@@ -6,6 +6,8 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import org.syriacplatform.common.result.Result
@@ -42,6 +44,13 @@ class LocalOccasionLibraryTest {
             first.readMediaBytes(MediaAssetId(701))).data)
         assertContentEquals(byteArrayOf(66), assertIs<Result.Success<ByteArray>>(
             second.readMediaBytes(MediaAssetId(701))).data)
+        assertContentEquals(byteArrayOf(65), first.readDeclaredMediaPath("media/notation/same.png"))
+        assertContentEquals(byteArrayOf(66), second.readDeclaredMediaPath("media/notation/same.png"))
+        assertNull(first.readDeclaredMediaPath("media/notation/undeclared.png"))
+        val media = assertIs<Result.Success<org.syriacplatform.content.models.MediaAsset>>(
+            first.repository.loadMediaAsset(MediaAssetId(701))).data
+        assertTrue(first.ownsMedia(media))
+        assertFalse(first.ownsMedia(media.copy(path = "media/notation/other.png")))
         assertEquals(ErrorCode.ENTITY_NOT_FOUND, assertIs<Result.Failure>(
             second.readMediaBytes(MediaAssetId(702))).error.code)
         assertIs<Result.Failure>(second.repository.loadOccasion(OccasionId(378)))
@@ -85,6 +94,7 @@ class LocalOccasionLibraryTest {
         val session = assertIs<Result.Success<OccasionPackageSession>>(library.open(OccasionId(379))).data
         assertEquals(ErrorCode.RESOURCE_NOT_FOUND, assertIs<Result.Failure>(
             session.readMediaBytes(MediaAssetId(701))).error.code)
+        assertNull(session.readDeclaredMediaPath("media/notation/same.png"))
         val failedSource = object : PackageSource {
             override suspend fun readBytesOrNull(path: String): ByteArray? = error("read failed")
         }

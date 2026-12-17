@@ -34,7 +34,7 @@ object DefaultPlatformServices {
             dependencies.audioPlayerBackend?.let { backend ->
                 DefaultAudioService(
                     resourceResolver =
-                        ComposeResourceMediaResourceResolver(),
+                        dependencies.mediaResourceResolver ?: ComposeResourceMediaResourceResolver(),
                     playerBackend =
                         backend
                 )
@@ -57,8 +57,9 @@ object DefaultPlatformServices {
             preferences = preferencesService,
             audio = audioService,
             performanceTextPlayback = performanceTextPlayback,
-            search = (dependencies.contentRepository as? RuntimeContentSource)
-                ?.let { RepositorySearchService(it) }
+            search = if (dependencies.searchEnabled) {
+                (dependencies.contentRepository as? RuntimeContentSource)?.let { RepositorySearchService(it) }
+            } else null
         )
     }
 }

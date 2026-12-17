@@ -1,6 +1,7 @@
 package org.syriacplatform.bootstrap
 
 import org.syriacplatform.audio.contracts.AudioPlayerBackend
+import org.syriacplatform.audio.contracts.MediaResourceResolver
 import org.syriacplatform.content.repository.ContentRepository
 import org.syriacplatform.user.storage.UserPreferencesStore
 import org.syriacplatform.user.storage.InMemoryUserPreferencesStore
@@ -14,5 +15,7 @@ import org.syriacplatform.user.storage.InMemoryUserPreferencesStore
 data class PlatformDependencies(
     val contentRepository: ContentRepository,
     val audioPlayerBackend: AudioPlayerBackend? = null,
-    val userPreferencesStore: UserPreferencesStore = InMemoryUserPreferencesStore()
+    val userPreferencesStore: UserPreferencesStore = InMemoryUserPreferencesStore(),
+    val mediaResourceResolver: MediaResourceResolver? = null,
+    val searchEnabled: Boolean = true
 )

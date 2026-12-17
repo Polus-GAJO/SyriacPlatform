@@ -196,7 +196,9 @@ fun App(
     retainedSearchController: SearchSessionController? = null,
     favorites: FavoritesService? = null,
     favoriteContent: RuntimeContentSource? = null,
-    favoriteClock: () -> Long = { 0L }
+    favoriteClock: () -> Long = { 0L },
+    loadPackageNotationBytes: (suspend (String) -> ByteArray?)? = null,
+    onReturnToLibrary: (() -> Unit)? = null
 ) {
     val navigationState by
     platform.navigation.state.collectAsState()
@@ -346,7 +348,11 @@ fun App(
         when (navigationState.currentDestination) {
 
             AppDestination.HOME -> {
-                HomeScreen(
+                // A library session's HOME belongs to the library coordinator, not a
+                // second one-occasion index. The single-preview path is unchanged.
+                if (onReturnToLibrary != null) {
+                    LaunchedEffect(onReturnToLibrary) { onReturnToLibrary() }
+                } else HomeScreen(
                     platform = platform,
                     onSearch = openSearch,
                     onOpenUserMenu = { userMenuOpen = true },
@@ -398,6 +404,7 @@ fun App(
                             override val content = platform.content
                             override val preferences = platform.preferences
                             override val performanceTextPlayback = platform.performanceTextPlayback
+                            override val loadNotationBytes = loadPackageNotationBytes
                         },
                         audioService = platform.audio,
                         favoriteControl = {

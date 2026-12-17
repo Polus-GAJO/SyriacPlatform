@@ -74,6 +74,14 @@ class MainActivity : ComponentActivity() {
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
 
+        // This marker is staged only by the explicit debug library-preview build.
+        if (OccasionLibraryPreviewModel.hasPreviewCatalog(applicationContext)) {
+            val libraryModel = ViewModelProvider(this)[OccasionLibraryPreviewModel::class.java]
+            libraryModel.start(applicationContext)
+            setContent { OccasionLibraryPreviewContent(libraryModel) }
+            return
+        }
+
         val model = ViewModelProvider(this)[RetainedPlatformModel::class.java]
         val platform = model.getOrCreate(this)
 
