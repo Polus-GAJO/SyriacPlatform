@@ -1,0 +1,272 @@
+# Occasions Library — MO.1 architecture and verification plan
+
+Date: 2026-12-17. Source inspection checkpoint: `23f2ecb7475f7a4eda2e42700842f1254b2dcc58`,
+branch `feature/shared-navigation-ui`. Status: MO.1 design and static
+inventory; implementation and runtime verification are pending.
+
+## 1. Author decisions and scope
+
+The author approved a dark-green velvet book cover with gold Syriac
+typography, a title and an expandable table of contents. Before drawing
+the home, the author identified that changing the configured Occasion
+ID replaces the single preview. The agreed target is one Occasions app
+in which users select, download and add individual occasions to their
+own offline library. The existing single-occasion standalone preview
+(and potential single-occasion application) must remain possible.
+Start with two local packages, without a server or store integration.
+Do not infer approval of purchase, licensing, hosting, catalog order,
+exact Syriac title or commercial release decisions.
+
+Preserve the accepted Shhimo visual baseline (code `3233524`,
+acceptance docs `23f2ecb`), LG/SN internal presentation, Phase 12A
+baseline, application IDs and versions. Phase 13 is deferred for the
+Mac; MO is an additional bounded scope, not a renumbering of Phase 13
+or 12B. No branch merge, file deletion, publication, package format
+version bump, or Author Database migration is authorized by MO.1.
+
+## 2. Evidence from the inspected source
+
+| Area | Current boundary | Consequence |
+| --- | --- | --- |
+| Author export | `author-database/tools/modSchemaExporter.bas`: ExportOccasionForPlatform/ExportOccasionData selects OccN and exports one directory | Keep independently exported complete source slices. |
+| Source and package generation | `AuthorSourceDataLoader.load` requires exactly one Occasion row; `OccasionPackageBuilder`, `OccasionPackageBuildConfig.developmentPreview`, `SchemaV1NavigationMapper` and `SchemaV1PreviewPackageAssembler` build one occasion | Reuse existing per-occasion pipeline. Do not turn it into a bulk JSON concatenator. |
+| Gradle staging | `buildtools/build.gradle.kts` buildOccasionPreview selects one occasion ID and writes generated/occasion-<id>-preview; `platform/shared/build.gradle.kts` stages that package into Compose resources files/ | Changing occasionId substitutes a package at build time. This is not a device library or install manager. Preserve the single-preview task and software-only builds. |
+| Manifest and package | `PackageManifest` contains packageId, packageVersion, contentVersion, profile and compatibility; `PackageProfile.OCCASION`; existing preview packageId is org.syriacplatform.preview.occasion<id> | Independent logical package identity and content revision are already expressible. A Library app is not required to use a monolithic FULL_LIBRARY profile. |
+| Package loader | `PackageSource.readBytesOrNull`, `ApplicationPackageLoader` and existing compatibility/validation chain | Reuse an isolated source per package; ResourcePackageSource currently reads Res files/ paths. |
+| Runtime | `ApplicationPackageContentRepository` caches a single RuntimeContentStore under a mutex; RuntimeContentIndex maps bare typed IDs; RuntimeContentSource exposes a single snapshot | No unrestricted global lookup across stores. Keep package ownership and revision explicit at the library/session boundary. |
+| Validation | CanonicalIdUniquenessRule, TextOccurrenceIdUniquenessRule, DefaultEntryPointUniquenessRule require uniqueness within one package; navigation mapper gives each preview a default entry point | Two individually valid packages can fail if naively concatenated (duplicate IDs, defaults, paths). |
+| Navigation | ContentService/ContentRepository accept bare item, melody, note and performance IDs; AppSessionState carries occasion, sequence, item, melody, notation position, not package ID; MainActivity saves these fields | Route through the exact open package; qualify navigation/session restoration before adding a second live package. |
+| Audio and timing | DefaultPlatformServices creates ComposeResourceMediaResourceResolver; MediaResourceResolver receives MediaAsset, uses Res.getUri; Android backend consumes URI; PerformanceTextOccurrencePlaybackController accesses the bound ContentService | Inject a source-bound media resolver and preserve one player/backend owner. No fallback to a same-named file in another package. |
+| Notation | App.kt MelodyNotationSection has a loadNotationBytes injection, otherwise Res.readBytes("files/..."); NotationSessionCache keys images by path and notation lists by MelodyId; cache documented as per session | Pass source-bound reader; recreate/revision-scope cache on switch. Same path or melody ID cannot serve stale bytes from A to B. |
+| Search | RepositorySearchService holds one prepared delegate and one store; SearchNavigationResolver uses that store's index, SearchLiturgicalContext has contextual IDs/positions | Build library search above existing per-package services; pin result scope/revision and invalidate stale results on library changes. |
+| Favorites | FavoriteTarget.OccasionPrayer = occasionId/prayerId/ExistsIn.ID; FavoriteNavigationResolver uses one index; JsonFavoritesStore is versioned and atomic | Reuse existing persistence for the single author namespace; route through registry and retain missing targets. No favorite deletion, overwrite or schema bump for MO.1. |
+| Audit | PackageTraceability fingerprints content/media; StandalonePackageAuditTest and existing source/media/package audits exercise one package | Audit each package separately before admission; add cross-package and lifecycle checks. Traceability hash is not publisher authentication. |
+
+Existing specification alignment: ApplicationPackageSpecification
+sections 16.1 and 33 describe stable logical package identity and the
+Occasion profile (selected occasions); principles 3–6 require stable
+identity, explicit structure, self-contained immutable snapshots.
+CoreEngineArchitecture v1.0 sections 5.6–5.10, 5.14–5.15 and 6.46
+already abstract bundled/local/downloaded sources, media resolver and
+package switching. Section 6.46 and runtime-session separation explicitly
+do not allow cross-package entity visibility without a future
+architecture. MO adds a library orchestration layer outside the
+isolated sessions, not a relaxation of per-package validation.
+The approved Phase 11 identity policy records the author's confirmation
+that ExistsIn.ID is stable during edits and deleted IDs are not reused;
+actual two-package fixtures and multi-day Occasion navigation remain
+unverified.
+
+## 3. Architecture decision — independent package sessions
+
+One app, many immutable packages. Initially one independently exported
+Occasion per installed package, one active reading context, one local
+library catalog. Do not merge packages, flatten all RuntimeContentIndex
+maps, force a FULL_LIBRARY profile, or switch the global Gradle property
+to add content. Keep the existing single-occasion build and current
+Schema-v1 JSON shape.
+
+```text
+SyriacAuthorDB
+  |-- Export Occasion A --> existing Build Tools --> Package A
+  |-- Export Occasion B --> existing Build Tools --> Package B
+                                                    |
+      Catalog (available) ---- Package Manager ---- local registry
+                                                    |
+                                          Library Coordinator
+                                          /                 \\
+                               Package A session       Package B session
+                               source/store/index      source/store/index
+                               search/media access     search/media access
+                                          \\                 /
+                            shared reading UI, search orchestrator,
+                       one preferences/favorites owner, one audio owner
+```
+
+These are proposed responsibilities, not existing implemented class APIs:
+
+- Catalog: stable logical package ID, authored Occasion ID, author-chosen
+  name/order, available revision and compatibility, declared package size
+  and later trusted download metadata. Distinguish available from
+  installed; only installed items are readable/searchable offline.
+- Installed registry: durable mapping of admitted package identities and
+  revisions to app-managed content roots. The registry, not directory
+  names or resume state, determines which packages are installed.
+- Package Manager: imports a local package through an adapter first;
+  remote fetch/installation is later. Validate before publishing an
+  installed record; never reconfigure an existing package by mutating
+  its files in place.
+- Library Coordinator: supplies the catalog/home list and opens a
+  specific validated package snapshot. Package sessions own source,
+  repository/store/index and scoped reading/search/media services.
+  They do not create competing audio engines, favorites stores or
+  preferences for each occasion.
+- One reading UI using the approved shared components (commonMain).
+  Bind the current package at composition/navigation boundaries; do not
+  duplicate page logic for Android and iOS or for each occasion.
+  App-private filesystem/atomic operations/native audio URI/transport
+  are platform adapters. The embedded ResourcePackageSource remains
+  usable for Shhimo and single-occasion previews.
+
+The local prototype can use two separate PackageSource adapters
+(in-memory fixtures for common tests, separate app-private prepared
+package roots for device tests). No real download transport, archive
+format, server or payment dependency is needed in MO.2. Preserve
+ordinary software-only tests and the existing development task.
+Keep generated media and exported data out of Git.
+
+## 4. Identity, ownership and revision rules
+
+| Identity | Rule for this milestone |
+| --- | --- |
+| Logical package | Manifest packageId: unique and stable through content revisions. Use the existing preview scope only for local tests; decide production ID mapping explicitly before distributing. |
+| Snapshot | (packageId, contentVersion). PackageTraceability's SHA-256 is an equality/fingerprint value, not an ordinal; do not compare hashes to determine newer/older. A future authenticated catalog needs a release ordering/revision policy. |
+| Authored occasion | One author-data namespace in this app initially; unique OccN. The registry may not admit two active packages for the same Occasion ID in this scope. Explicit replacements only. A later additional namespace or authored context variant requires an identity migration decision, not guessing. |
+| Contextual prayer | Existing ProjectionIdFactory combines Occasion and Prayer IDs into deterministic sequence ID; generated sequence IDs and positions are runtime navigation, not stored favorite identity. |
+| Liturgical item/verse | Preserve ExistsIn.ID and ExistsInText.ID, exact authored membership and ordering. Same bare IDs can occur in different valid package snapshots; never assume the payloads are identical or silently remap. |
+| Runtime references | Owning package/snapshot plus typed ID, then resolve relations within that store. Contextual navigation must check occasion/sequence/item/verse membership; reject missing or ambiguous context. |
+| User data | One favorites store for Occasions; retain existing authored (OccN, Prayer ID, ExistsIn.ID) targets under single namespace. Resolve registry by unique OccN, then exact context. Content version, package path, text/title, melody and order are not favorite keys. Missing/uninstalled/changed targets remain saved and explicitly unavailable. Shhimo targets unchanged. |
+| Resources | Logical MediaAsset ID is not binary fingerprint. Resolve asset path only relative to owning validated source. Cache keys are package/revision scoped (or isolated cache per session); no cross-package path or ID fallback. |
+
+An update must be treated as replacement of an immutable snapshot for
+the *same* logical package. Persisted favorites resolve against current
+content, not old sequence numbers. Open search results and playback
+queues are snapshot-bound; on switch/update/remove stop playback and
+cancel/release affected operations, then re-resolve explicitly or
+return to an available parent/home. Never combine a new index with an
+old media resolver. For MO.2 explicit switch/load is sufficient;
+MO.3 defines exact restored-session fallback and cache invalidation.
+
+Do not remove duplicated bytes based on equal authored IDs or file names.
+Separate packages may legitimately contain overlapping canonical texts
+or revised binary recordings. Physical deduplication, if measurements
+justify it, is a later verified content-addressed blob store with
+per-package references and safe lifetime accounting; hash equality for
+byte reuse does not merge authored identities or change media ownership.
+Until then duplication across isolated local packages is intentional.
+No global deduplication claim. Reuse within each current package remains.
+
+## 5. Search, presentation and lifecycle
+
+- MO.2: list two local valid occasions, select A/B/A using the same
+  reading screens, retain distinct content and media bindings. Make
+  empty registry and invalid/incompatible package behavior explicit.
+  Scope any search/favorites available during this trial to the active
+  package, or disable library-wide features clearly until MO.3; do not
+  present partial results as a complete library search.
+- MO.3: search all installed packages with the existing normal/precise,
+  multilingual matching logic. Search result ownership includes
+  package/snapshot; contextual hits remain distinct even when text or
+  IDs match. Decide canonical grouping with exact identity and declared
+  namespace, retain all context paths, never merge by bare display text
+  across packages. Define consistent global result ordering,
+  pagination and cancellation before presenting a merged page. Do not
+  concatenate individually paginated results and call them one global
+  page. A library snapshot change invalidates stale results/prepared
+  caches; explicit package-level failure is not an empty success.
+- MO.3: integrate favorites through registry; opening a saved result
+  selects its package, revalidates authored membership and opens the
+  correct reading location. Removing or updating content does not
+  remove favorites. Keep search and favorites independent of catalog
+  network availability.
+- Measure retained store/search caches and playback/notation memory;
+  bound or lazily load inactive sessions; no eager decoding of all
+  media. Release old sessions and stop one owned audio queue on invalid
+  context. Device rotation/recreation must not change source package.
+- MO.4: apply author-approved flat dark-green velvet background, gold
+  Syriac title and scrollable real table of contents (no decorative
+  capsules), search/menu shared glass. Final title, ordering, add
+  screen and visual details await author input. The source Occasion
+  row has OccSort/day/month fields but current runtime Occasion does
+  not expose them; do not infer calendar or ordering from IDs. Define
+  explicit catalog ordering from approved author metadata. Preserve
+  portraits/landscape, accessibility and accepted shared internals.
+
+## 6. Future install/update boundary (MO.5–MO.6)
+
+Design local states for available, acquiring, validating, installed,
+update available and failed; removed items retain user data. Catalog
+may be cached, but offline reading never requires an online catalog.
+Only one active revision per package in the local registry, with a
+previous-good snapshot retained until a validated replacement and
+registry commit. A failed/canceled import cannot corrupt the old
+installation or expose a partial package. Use app-owned storage,
+write/extract to separate staging, verify manifest identity, expected
+byte sizes/integrity, package compatibility and references, media
+availability, then atomically publish/install. Recover from interrupted
+operations and out-of-space safely; no automatic deletion of external
+or author files. Validate canonical path containment; reject traversal,
+absolute paths, symlinks/unsafe archive entries, duplicate paths,
+oversized or excessive entries. Authentication for remote catalog
+and package metadata/download hashes, transport/security threat model,
+entitlements and policy are separate design/implementation tasks
+before remote distribution. Existing content hash is not a signature.
+Do not claim online security or purchase readiness at MO.1.
+
+## 7. Staged implementation and acceptance gates
+
+| Step | Deliverable | Gate |
+| --- | --- | --- |
+| MO.1 | Architecture, inventory, scope and test plan (this document) | Static inspection; author agreement and choose two real Occasion exports. No code/runtime tests claimed. |
+| MO.2 | Local independent packages, source/session boundary, registry/list, shared reading entry | Two isolated fixture stores; collision and invalid-package tests; build/audit both actual packages; A/B/A device reading, correct audio and notation resource when available. Single preview/Shhimo regression. |
+| MO.3 | Cross-library navigation/search/favorites, revision lifecycle | Exact contextual identity, installed-only search, deterministic pagination, stale/cancel behavior, shared favorite persistence, missing/reappearing item, update/remove safety; memory and device checks. |
+| MO.4 | Book cover and real index | Author approval, Android portrait/landscape/accessibility, no internal visual regressions. |
+| MO.5 | Catalog/selection and package lifecycle UX + safe staged local installation/update | Atomic publication, failure/cancel/no-space/restart, unchanged user data, no destructive external effects; explicitly separate real remote source. |
+| MO.6 | Actual distribution source | Choose hosting/authentication/rights/entitlements/catalog policy; verified remote download and offline use; security, sizing and production regression; align dependencies with Phase 13/12B. |
+
+Common tests should deliberately fabricate packages A/B where a
+canonical ID, media path and even an occurrence ID overlap but payload
+or bytes differ, and two distinct Occasion IDs produce unique sequence
+IDs. Assert correct package scope, separate validators/defaults, exact
+route, no stale cache or cross-source fallback, and safe refusal of a
+duplicate Occasion mapping. Real author packages should complement the
+synthetic adversarial fixtures: two nonempty distinct occasions,
+preferably one containing audio/notation and both with shared text or
+melody membership. Include invalid manifest, broken reference, missing
+media, unsupported compatibility and interrupted import negative tests.
+Test available/empty library, no audio, no notation, missing/future
+content, each relevant existing reading mode, landscape, process
+recreation, preferences and Shhimo unsupported-library behavior.
+Do not infer real package validity from source inspection.
+
+## 8. Preparation on the author's Windows workspace
+
+The known prior preview is Occasion 379 (Phase 12A audit); current
+files are local and not available in the Git source inspection.
+First list existing exported occasion directories and select a distinct
+second ID. Read-only PowerShell:
+
+```powershell
+Get-ChildItem 'D:\SyriacPlatform\author-database\exports' -Directory -Filter 'occasion-*' |
+    ForEach-Object {
+        $csv = Join-Path $_.FullName 'Occasion.csv'
+        if (Test-Path -LiteralPath $csv) {
+            Import-Csv -LiteralPath $csv | Select-Object OccN, Occasion, OccSort
+        }
+    } | Format-Table -AutoSize
+```
+
+If necessary, use the established Access single-occasion export workflow
+to prepare a second export, without replacing the first. Later generate
+both preview outputs in their existing separate build directories and
+audit them individually with the established Phase 12A commands. Do
+not copy packages over the currently installed Shhimo or reference
+assets or modify development-content.properties at this checkpoint.
+Do not run a destructive cleanup. Final two fixture IDs,
+local media completeness and device/build outputs still need the author.
+
+## 9. MO.1 verification limits and handoff
+
+Inspected GitHub source at the immutable checkpoint above, including
+package source/loader, validators, content runtime, media/audio,
+notation cache, search, favorite store, session and current roadmap.
+This confirms current code boundaries, not successful multi-package
+behavior. No build/test/device execution, no local export inspection,
+no package format/version change, no runtime code change, no iOS test.
+PlatformBlueprint v1.0 could not be decoded as UTF-8 via the connector;
+the architecture/specification, content model, domain/roadmap and
+actual source were used. Preserve reference documentation versions.
+Next: choose two real exports and create a dedicated implementation
+branch from this accepted visual baseline (when agreed), then MO.2
+small tested changes. Keep author-visible verification separate from
+automated results.

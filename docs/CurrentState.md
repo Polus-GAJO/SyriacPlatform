@@ -4354,3 +4354,18 @@ Android testing was author-reported. No new independent build logs,
 launcher-mask/device matrix, iOS validation or production release
 are claimed. Begin Occasions home visual discussion before implementation;
 preserve the approved shared internal UI and Phase 13 deferral.
+
+## MO.1 — Occasions Library architecture (2026-12-17)
+
+The author approved dark-green velvet and a table-of-contents home, then
+confirmed the long-term target: users select/download individual
+occasions into their own offline library. The current preview selects
+one package at build time. Begin with independent local packages and
+a library/session boundary rather than a monolithic package merge;
+preserve existing single-occasion generation and accepted Shhimo.
+See `OccasionsLibrary-MO.md` for static source inventory, identity and
+media boundaries, user-data retention and the MO.1–MO.6 gates.
+No runtime changes, test executions, version/merge/release or actual
+download implementation. Next: select two real exports and MO.2 local
+prototype, then MO.3 search/favorites before MO.4 visual home.
+Phase 13 remains temporarily deferred; Phase 12B unchanged.

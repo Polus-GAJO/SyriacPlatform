@@ -96,3 +96,16 @@ Final automated logs, quantitative profiling and iOS validation
 remain separate from the author-approved visual result. Resume
 Phase 13, review integration with active iOS work, then Phase 12B.
 No merge, release, version change or alteration of the numbered roadmap.
+
+## Shhimo visual acceptance and Occasions Library scope — 2026-12-17
+
+Shhimo visual design accepted by the author at launcher code `3233524`
+(acceptance docs `23f2ecb`). The author approved green velvet for
+Occasions and requested a user-selected downloadable offline library
+before completing its home. Add bounded MO.1–MO.6 work as specified in
+`OccasionsLibrary-MO.md`: architecture; two independent local packages;
+library search/favorites/lifecycle; visual home; catalog/install UX;
+remote source. MO.1 is documentation/static inventory, not implementation
+or runtime acceptance. No renumbering of Phase 13/12B, release, version
+change or branch merge. MO.6 distribution policy depends on subsequent
+production/security and hosting decisions; no publication authorized.

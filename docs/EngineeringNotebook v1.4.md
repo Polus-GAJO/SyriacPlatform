@@ -3929,3 +3929,17 @@ remain the available evidence, not an independent final regression
 or iOS test report. Preserve the accepted UI and separate visual
 identity of each application; discuss Occasions home before code
 changes. No merge, tag, version increment, release, or Phase 13 change.
+
+## MO.1 — Independent Occasion packages and library ownership (2026-12-17)
+
+The author chose a downloadable offline library, not a fixed bundled
+book. Preserve each Occasion's independently generated Schema-v1
+package, validation, default entry point and runtime index. Add
+orchestration above isolated package sessions; scoped source/media/
+navigation/search prevent collisions and stale references. Preserve
+authored favorite identities in the existing single author namespace,
+enforce one active mapping per Occasion and retain unavailable favorites.
+Do not deduplicate by ID/path or claim current fingerprint authenticates
+a download. See `OccasionsLibrary-MO.md` for the complete source audit,
+decision rationale and staged tests. This is static design, no
+implementation, independent runtime test, version change or merge.

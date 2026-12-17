@@ -141,3 +141,14 @@ the transition to Occasions. This closes the Shhimo visual design scope
 author-approved baseline. Preserve that baseline; a separate Android
 regression log and iOS verification are not implied. Occasions home
 requires an independently agreed visual identity before implementation.
+
+## 6. Occasions home — agreed concept; deferred to MO.4 (2026-12-17)
+
+The author approved flat dark-green velvet and a book title with a
+table of contents plus the shared internal visual style. The author
+then selected a downloadable library of independently installed
+occasions. Do not mock a fixed or false list as actual content. Develop
+the local multi-package library foundation first, then implement the
+visual home against installed occasions and an addition/catalog entry.
+Exact Syriac title, ordered list and final artwork remain pending.
+See `OccasionsLibrary-MO.md`. Shhimo remains accepted and unchanged.
