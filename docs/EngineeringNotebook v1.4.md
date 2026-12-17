@@ -3896,3 +3896,12 @@ rollover, qinto or selected-session state. Share the style and refresh
 logic; obtain local civil weekday from a platform date adapter. HP.6
 verification is pending; do not treat this as an iOS or production
 acceptance. Occasions home remains a separate design.
+
+## Search visual finish — 2026-12-17
+
+After author acceptance of the Shhimo weekday highlight (`67c85c2`),
+reuse the existing directional BackNavigationButton on SearchScreen,
+and scope a pale yellow-ivory surface and readable ink to that shared
+screen. Do not modify search behavior or session restoration; preserve
+accent colors and match highlighting. Both apps share this presentation.
+The user-requested cosmetic trial remains pending device confirmation.

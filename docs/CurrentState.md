@@ -4320,3 +4320,14 @@ build/device verification. See PlatformVisualDesign.md and
 ShhimoHomeVisualTrial.md. Occasions home design is next, separately.
 No independent build log, HP.4 Occasions test, iOS verification,
 version change, or branch merge is claimed. Phase 13 remains deferred.
+
+## Shhimo HP.6 author acceptance and search finish — 2026-12-17
+
+The author confirmed the current-day highlight at `67c85c2`, following
+HP.5 home acceptance. The accepted Shhimo cover remains unchanged.
+The final search visual trial uses the shared direction-aware back
+arrow and warm yellow-ivory paper background, without changing search
+logic, saved scroll state, playback or navigation. Because SearchScreen
+is shared, both applications receive the refinement. Search device
+verification is pending; Occasions home remains the next design scope.
+No release, version, merge, independent test log or iOS claim.

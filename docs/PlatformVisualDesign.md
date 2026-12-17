@@ -108,3 +108,14 @@ subtle glyph glow for the device's local civil weekday only. This is not
 a calendar-service or qinto change. The shared presentation owns the
 visual rule; the Android date adapter is platform-specific. See
 ShhimoHomeVisualTrial.md. HP.6 build and device verification are pending.
+
+### HP.6 author acceptance and shared search refinement (2026-12-17)
+
+The author confirmed the current-day highlight at `67c85c2` and
+requested a final shared search refinement: direction-aware back arrow
+instead of the visible Back label, warm pale yellow paper background
+(#F8F0D9) and readable warm dark ink (#30271B). Preserve search session,
+scroll, results and accent/highlight colors; scope the palette to the
+search screen. This refinement applies to both apps through commonMain,
+without changing the approved home or hymn artwork. Device verification
+of the search styling remains pending.

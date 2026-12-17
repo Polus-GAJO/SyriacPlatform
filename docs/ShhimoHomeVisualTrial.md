@@ -131,3 +131,17 @@ current-day visual emphasis before moving to Occasions.
   wrap and timezone boundary. HP.6 needs a fresh build and device check;
   HP.5 visual acceptance is author-reported, not an independent test log.
 - Occasions home design is the next visual scope after author confirmation.
+
+## HP.6 acceptance and search visual finishing (2026-12-17)
+
+The author explicitly confirmed that the current-day highlight at
+`67c85c2` looked excellent on the Shhimo cover. The final request before
+moving to Occasions is to replace the search screen's textual Back
+button with the existing direction-aware BackNavigationButton and use
+a warm yellow-ivory paper background (#F8F0D9, ink #30271B). Apply
+the palette only inside shared SearchScreen, preserving accent and
+match-highlight colors, saved scroll state, search controller and
+navigation callbacks. This shared screen is used by both applications.
+No new texture or image is required. The search visual change needs
+Android visual/functional confirmation; no independent Gradle log or
+iOS validation is claimed.
