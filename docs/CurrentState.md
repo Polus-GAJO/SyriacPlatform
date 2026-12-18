@@ -4842,3 +4842,18 @@ focused host test, same-signature APK update without uninstall or
 data clear, then verify the three-package restart and content. See
 OccasionsLibrary-MO.md. No code change or integrity bypass; no merge,
 version change, deletion or iOS claim. MO.5.3 pending.
+
+## 2026-12-18 — MO.5.2B three-occasion Android recovery accepted
+
+The author's manifest table confirmed 378 carried legacy
+contentVersion `occasion-378-preview`, unlike the valid SHA-256
+revisions for 370 and 379. After following the preservation and
+rebuild procedure, the author reported the app opens all three
+occasions and all operations work well. Accept MO.5.2B for the
+author-tested durable Android preview; restart evidence for 370/379
+was already recorded. No post-rebuild 378 fingerprint, token/restart
+log or final build/test stdout supplied. No installer code change
+or validation bypass. Next agree fresh-install/catalog UX, then
+MO.5.3 user-controlled library management; no reset of existing
+data. MO.5.4, MO.6 and Phase 13 remain open. See OccasionsLibrary-MO.md.
+No release, version/ID change, merge or local deletion.

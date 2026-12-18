@@ -1302,3 +1302,28 @@ tokens for 370 and 379. Restart again to confirm the new 378 token
 remains constant. Check prayers/media, search and favorites for 378.
 No code workaround, branch merge, version/ID change, uninstall,
 data clear or deletion of local author/export/generated originals.
+
+## MO.5.2B — Three-occasion Android preview recovery accepted (2026-12-18)
+
+The author inspected the pre-rebuild local manifests and supplied
+the exact table: 370 and 379 have the SHA-256 revisions recorded
+above; 378 has the legacy literal `occasion-378-preview`. This
+confirms the reason for the integrity guard's refusal; it was not a
+shared reader, navigation or visual failure. Following the provided
+preservation/rebuild/in-place update procedure, the author reported
+the app now opens all three occasions and all operations work well.
+Accept MO.5.2B within this author-tested Android preview scope,
+including the previously supplied restart logs for 370 and 379.
+No post-rebuild 378 fingerprint, full host/build stdout, new
+snapshot token/restart log or performance measurement was supplied;
+do not infer those precise results. No installer guard was relaxed,
+no new implementation change needed for the recovery.
+
+Next MO.5.3: agree fresh-install library population and catalog
+selection UX before implementation. Preserve already installed
+records and accepted green cover; distinguish available content from
+installed, keep local APK-backed test installs separate from actual
+remote downloads. Verify user-controlled addition without resetting
+existing application data. MO.5.4 replacement/removal/cleanup,
+MO.6 remote distribution and Phase 13 iOS remain pending. No version,
+app ID, schema change, merge, release or deletion.
