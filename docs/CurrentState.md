@@ -4759,3 +4759,15 @@ otherwise leaving default debug signing unchanged. Verify candidate
 certificate against the installed APK, never uninstall to fix this
 mismatch. Build and same-signature install remain unverified.
 See OccasionsLibrary-MO.md. No release, version, ID or data change.
+
+## Surface Pro same-signature update accepted — 2026-12-18
+
+Code `da0f73b`: author supplied matching SHA-256 certificate
+fingerprints from Gradle signingReport and the actual installed
+Occasions APK. The existing local Shhimo beta debug keystore is also
+the correct Occasions signing identity. Author subsequently confirmed
+the rebuilt APK fingerprint and successful in-place installation.
+No uninstall, key transfer, release, version or app ID change was
+needed. See OccasionsLibrary-MO.md for the exact evidence and local
+Gradle property setup. Persistent property setup, explicit user-data
+retention recheck, full regression and iOS remain unverified.

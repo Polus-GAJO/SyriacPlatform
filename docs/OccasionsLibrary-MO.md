@@ -982,3 +982,41 @@ builds. Use `:androidApp:signingReport` and Android apksigner SHA-256
 for certificate comparison; then repeat the opt-in library build
 with the same explicit key and `adb install -r`. Build/install and
 preference/favorite retention verification remain pending.
+
+## Surface Pro 11 same-signature update verified — 2026-12-18
+
+At code checkpoint `da0f73b`, the author supplied the actual
+`:androidApp:signingReport` output using
+`-PoccasionsDebugKeystore=D:/SyriacPlatformSigning/shhimo-beta.keystore`:
+BUILD SUCCESSFUL in 13s (1 actionable task executed). The candidate
+debug certificate SHA-256 (normalized) was
+`2b983f9ae746954c8d2aa3fda2556f3466025206f990eeee7403f8aaee4ffdba`.
+The author pulled the existing installed Occasions APK (294937695
+bytes) and supplied Android apksigner output with the identical
+SHA-256, SHA-1 and MD5 fingerprints. Thus the already available
+Shhimo beta debug key is also the original Occasions debug signing
+identity; no second key transfer or change of the default key was
+needed. Release signing was unconfigured in the report, as expected.
+
+The author then confirmed the newly built three-Occasion APK
+certificate was correct and `adb install -r` succeeded. No new
+assemble task count/duration, detailed install stdout, explicit
+post-update favorites/settings check, ordinary two-app regression or
+iOS test was supplied; do not infer those results. The reported
+same-signature update did not require uninstall; no data reset was
+requested. This confirms the workstation-specific signing barrier is
+resolved within the reported development scope.
+
+Recommended local persistence on Surface (append the exact one
+property to the existing user-level Gradle properties, preserving
+the Shhimo property and other contents; not a project-file change):
+
+```properties
+occasionsDebugKeystore=D:/SyriacPlatformSigning/shhimo-beta.keystore
+```
+
+Verify `:androidApp:signingReport` without the CLI override after
+saving, then use the explicit `-PlibraryPreviewOccasionIds=370,378,379`
+for the library debug build as usual. Persistent property setup
+remains pending author confirmation. Keep the private debug key
+outside Git; no release, ID/version change, merge, or deletion.
