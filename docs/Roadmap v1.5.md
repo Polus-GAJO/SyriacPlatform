@@ -139,3 +139,12 @@ visual acceptance now have a three-occasion extension observation.
 MO.5/MO.6, ordinary regression, iOS and Phase 12B remain open.
 Surface Pro 11 synchronization is a workstation handoff, not a new
 implementation phase or branch integration.
+
+## MO.5.1 start — 2026-12-18
+
+Author confirmed Surface signing setup and approved MO.5. Start common
+catalogue/installed-registry contract and tests; then implement safe
+staged local source installation, shared management UI and explicit
+replace/remove lifetime/recovery. See OccasionsLibrary-MO.md for bounded
+steps and pending verification. No actual download, version change,
+release, merge, or alteration to Phase 13/12B ordering.

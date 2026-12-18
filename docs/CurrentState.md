@@ -1,6 +1,6 @@
 # SyriacPlatform --- Current State
 
-> **Latest checkpoint: 2026-12-18 (three-occasion Android extension accepted; Surface Pro handoff).** Active isolated branch `feature/occasions-library`, unchanged label-only code `4d6fb7290530957d1e7d558acc900de24f80056e`. See final section for author-reported verification and workstation synchronization. Phase 12A acceptance and the Phase 13/12B roadmap remain in force. Earlier header metadata is historical.
+> **Latest checkpoint: 2026-12-18 (MO.5.1 common management foundation; author verification pending).** Active isolated branch `feature/occasions-library`. Previous three-occasion Android and Surface signing acceptance are preserved. See final sections for evidence and restart priorities. Phase 12A acceptance and Phase 13/12B roadmap remain in force. Earlier metadata is historical.
 
 > **2026-11-19 supplemental checkpoint:** Interface localization (Arabic, English, French, German), Android RTL/LTR navigation, playback controls, dropdown anchoring, and regression guidance are documented in [InterfaceLocalizationAndDirection.md](InterfaceLocalizationAndDirection.md). This supplemental record does not retroactively change the historical baseline or branch metadata below.
 
@@ -4771,3 +4771,20 @@ No uninstall, key transfer, release, version or app ID change was
 needed. See OccasionsLibrary-MO.md for the exact evidence and local
 Gradle property setup. Persistent property setup, explicit user-data
 retention recheck, full regression and iOS remain unverified.
+
+## 2026-12-18 — MO.5.1 common library management foundation
+
+The author confirmed final Surface signing/property and synchronization
+commands succeeded, then approved MO.5. Introduce shared available
+catalog metadata and a versioned, atomic-storage-backed installed
+registry contract, separate from content/runtime sessions and user
+favorites. Validate exact identity/revision/root token, reject duplicate
+or stale operations, retain previous committed records on persistence
+failure, distinguish installed-only/offline and conflicting catalog
+entries, and avoid inferring revision ordering or liturgical order.
+Add focused common tests and include them in the existing library test
+filter. See OccasionsLibrary-MO.md for MO.5.1–MO.5.4 sequence, test
+command and limitations. Current green cover, three-package APK preview
+and user data remain unchanged. No actual platform installer, physical
+file removal, new selection UI, remote download, full regression or
+iOS claim; new tests await the author's Surface build.

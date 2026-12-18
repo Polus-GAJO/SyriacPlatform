@@ -1020,3 +1020,107 @@ saving, then use the explicit `-PlibraryPreviewOccasionIds=370,378,379`
 for the library debug build as usual. Persistent property setup
 remains pending author confirmation. Keep the private debug key
 outside Git; no release, ID/version change, merge, or deletion.
+
+## MO.5.1 — Common catalogue and installed-registry foundation (2026-12-18)
+
+The author confirmed all final Surface synchronization/signing commands
+succeeded, including the user-level Gradle property setup, and approved
+moving to MO.5. Preserve the accepted three-package preview and both
+book covers, shared search/favorites, and prior stable IDs. This is
+local library management, not remote download, release or Phase 13.
+
+### Bounded sequence
+
+1. MO.5.1: independent catalog metadata and versioned installed-registry
+   contract, with common tests. No runtime UI or filesystem changes.
+2. MO.5.2: platform-owned immutable local snapshot roots, streaming
+   staged copy, validation of content/media and safe registry commit;
+   restore registry on process start, surface errors without silently
+   resetting it. File/path containment and interruption/failure tests.
+3. MO.5.3: shared catalog selection/management presentation on the
+   approved green cover; actual local add, selected-only reading/search
+   and favorites navigation, including offline and empty library.
+   Agree the first-run/bootstrap policy and catalog source before
+   connecting the existing bundled preview to durable installations.
+   Do not describe a bundled package as remotely downloaded.
+4. MO.5.4: explicit replace/remove, previous-good snapshot/lifecycle
+   and reader/audio/cache leases, restart recovery, capacity/failure
+   tests and author device acceptance. Do not silently delete user
+   favorites or preferences. No physical deletion until an explicit
+   app-owned snapshot lifecycle is specified and validated.
+5. MO.6 remains authenticated remote catalog/download, distribution,
+   rights, security/hosting policy and production verification.
+
+### MO.5.1 implementation and invariants
+
+- `OccasionPackageRevision` identifies a logical package plus authored
+  Occasion ID and exact content revision; contentVersion remains an
+  equality fingerprint, not an inferred older/newer version. The
+  `OccasionCatalogEntry` deliberately represents available metadata,
+  not a validated installed package. It carries an optional authored
+  sort value and byte size supplied by the source; projection preserves
+  the explicit catalog order, with no inference from IDs or hashes.
+  The runtime package schema is unchanged; future catalog generation
+  can carry the authoritative OccSort independently.
+- `InstalledOccasionRecord` carries exact package identity, an opaque
+  32-character lowercase-hex snapshot root token and cached title.
+  The future platform manager generates a new unique token per
+  immutable app-owned root and must independently verify manifest,
+  data and files before publication. The token is not a filesystem
+  path or URL. The registry alone is not proof of installed content.
+- `InstalledOccasionRegistryPersistence` specifies an atomic full
+  document write and a distinction between missing and unreadable.
+  The shared `InstalledOccasionRegistry` owns a separate internal
+  registry document schema (initial schema 1, not a package/app version
+  change). It serializes mutations under one mutex, validates document
+  schema/positive IDs/identity/root uniqueness, rejects malformed
+  persisted state without resetting it, and publishes in-memory state
+  only after atomic persistence succeeds. One owner per document;
+  no cross-process contract. A platform adapter must guarantee old
+  document remains authoritative on failed write and resolve ambiguous
+  commit outcomes. Cancel before commit prevents publication; once a
+  commit begins, finish disk/memory consistency and re-read to discover
+  its outcome if the calling coroutine cancels.
+- Install only adds a new identity; replacement requires exact old
+  record, same logical identity, different content revision and
+  distinct root, preserving position. Remove only withdraws exact
+  committed metadata. No file operations or favorite/preferences
+  mutations are implemented here. The later manager must retain
+  previous roots until no reader/cache lease uses them.
+- `occasionCatalogRows` distinguishes Available, Installed,
+  DifferentRevision (not assumed to be an update), IdentityConflict,
+  and InstalledNotListed. Offline installed rows are still present
+  when no catalog is available; mismatched package/Occasion identity
+  is not silently matched or replaced. Do not use a remote catalog
+  as a prerequisite for local reading.
+- The current `LocalOccasionLibrary` and APK opt-in 370/378/379
+  path are intentionally untouched. The new registry is not wired
+  to production or preview state yet; Android/iOS filesystem adapter,
+  package manager, and management UI are pending.
+
+### Verification
+
+Added seven common tests in InstalledOccasionRegistryTest: ordered
+round trip and exact mutation, duplicate/stale/cross-identity refusal,
+failed write retains previously committed state, invalid document
+and unsafe token refusal without overwrites, concurrent additions,
+cancellation during atomic commit, and catalog/installed/offline
+projection. Include this test in the existing focused library host
+filter together with LocalOccasionLibraryTest and the real two-package
+integration test. Tests use an in-memory persistence adapter only;
+not an Android AtomicFile or physical package-install test.
+
+Static code review only; the assistant environment has no configured
+Kotlin/Android Gradle build. Run the established read-only package
+integration test against prepared 370 and 379 roots on Surface:
+
+```powershell
+cd D:\SyriacPlatform\platform
+.\gradlew.bat :shared:testAndroidHostTest "-PlibraryPackageA=D:\SyriacPlatform\buildtools\build\generated\occasion-370-preview" "-PlibraryPackageB=D:\SyriacPlatform\buildtools\build\generated\occasion-379-preview" -PlibraryOccasionA=370 -PlibraryOccasionB=379 --console=plain
+```
+
+This does not regenerate the prepared input packages. Confirm full
+successful test run and logs before implementing the filesystem
+adapter/installer. Do not claim user-driven installation or remote
+download from this checkpoint. No version change, branch merge,
+release, local-file deletion or iOS verification.

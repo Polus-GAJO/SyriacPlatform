@@ -4336,3 +4336,20 @@ No uninstall, key transfer, release, version or app ID change was
 needed. See OccasionsLibrary-MO.md for the exact evidence and local
 Gradle property setup. Persistent property setup, explicit user-data
 retention recheck, full regression and iOS remain unverified.
+
+## 2026-12-18 — MO.5.1 common library management foundation
+
+The author confirmed final Surface signing/property and synchronization
+commands succeeded, then approved MO.5. Introduce shared available
+catalog metadata and a versioned, atomic-storage-backed installed
+registry contract, separate from content/runtime sessions and user
+favorites. Validate exact identity/revision/root token, reject duplicate
+or stale operations, retain previous committed records on persistence
+failure, distinguish installed-only/offline and conflicting catalog
+entries, and avoid inferring revision ordering or liturgical order.
+Add focused common tests and include them in the existing library test
+filter. See OccasionsLibrary-MO.md for MO.5.1–MO.5.4 sequence, test
+command and limitations. Current green cover, three-package APK preview
+and user data remain unchanged. No actual platform installer, physical
+file removal, new selection UI, remote download, full regression or
+iOS claim; new tests await the author's Surface build.
