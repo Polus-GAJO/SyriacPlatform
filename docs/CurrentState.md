@@ -4747,3 +4747,15 @@ The working branch for continuing the library is
 ignored local author exports, media library, generated packages or
 parchment artwork; check them independently. No merge, release,
 version change, reset, cleanup or new implementation.
+
+## Surface Pro debug signing continuity — 2026-12-18
+
+The author reported successful construction of the three-occasion
+debug APK but an update rejection on the phone because the new and
+installed certificates differ. Introduce optional Occasions-only
+`occasionsDebugKeystore` (same technique as Shhimo's
+`shhimoBetaKeystore`), keeping the original key outside Git,
+otherwise leaving default debug signing unchanged. Verify candidate
+certificate against the installed APK, never uninstall to fix this
+mismatch. Build and same-signature install remain unverified.
+See OccasionsLibrary-MO.md. No release, version, ID or data change.

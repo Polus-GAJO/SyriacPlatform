@@ -952,3 +952,33 @@ are transferred by Git. The new workstation must independently
 verify its local content roots, prepared manifests/media and
 parchment asset before reproducing this build. No change to application
 code, versions, IDs, package schemas, release status or iOS status.
+
+## Surface Pro signing compatibility follow-up — 2026-12-18
+
+The author reported that the three-Occasion opt-in debug APK was
+built on Surface Pro 11, but `adb install -r` refused the update:
+`INSTALL_FAILED_UPDATE_INCOMPATIBLE` (existing package
+`org.syriacplatform` certificate mismatch). Git synchronization and
+package generation do not transfer the workstation's private debug
+key. The correct fix is signing continuity, not uninstall or data
+reset. The exact installed certificate and candidate private-key
+certificate must be compared before installation.
+
+Mirror the already established Shhimo debug signing pattern:
+`androidApp` accepts optional Gradle property
+`occasionsDebugKeystore`, an absolute path to the original debug
+keystore outside Git. With the property absent, the normal local
+debug key remains unchanged. Only the Occasions debug signing config
+is affected, with the standard Android debug alias/password; this
+is not production signing or a new key. No app ID, version,
+source package, Shhimo signing policy or user-data modification.
+Do not replace the Surface default debug keystore or upload private
+keys. The existing Shhimo beta-debug keystore may be a candidate
+only if its certificate matches the installed Occasions APK.
+If not, securely transfer the original Occasions debug keystore from
+the primary computer, without overwriting existing keys. Add the
+verified path to user-level Gradle properties if desired for IDE
+builds. Use `:androidApp:signingReport` and Android apksigner SHA-256
+for certificate comparison; then repeat the opt-in library build
+with the same explicit key and `adb install -r`. Build/install and
+preference/favorite retention verification remain pending.

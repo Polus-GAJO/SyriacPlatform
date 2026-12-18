@@ -52,6 +52,20 @@ android {
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    // Optional existing Occasions development debug key, matching the Shhimo
+    // per-app approach. Keep keys outside Git; leave normal debug signing
+    // unchanged when no property is provided.
+    providers.gradleProperty("occasionsDebugKeystore").orNull?.let { path ->
+        require(path.isNotBlank()) { "occasionsDebugKeystore must not be blank" }
+        val debugKey = file(path)
+        require(debugKey.isFile) { "Occasions debug keystore does not exist: $debugKey" }
+        signingConfigs.getByName("debug").apply {
+            storeFile = debugKey
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"

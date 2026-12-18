@@ -4310,3 +4310,17 @@ No code, package contract, version or identity change. The test is
 author-reported, not a new host suite or proof of durable installation
 or automatic ordering. See OccasionsLibrary-MO.md for commands,
 limits and Surface Pro development handoff.
+
+## Engineering decision — Occasions debug signing continuity (2026-12-18)
+
+Use optional per-app `occasionsDebugKeystore` Gradle property for
+the verified existing Android debug key, following the established
+Shhimo pattern. This separates workstation-default keys from
+application update continuity and prevents a forced uninstall
+when development moves between computers. The author reported
+the Surface APK was rejected for incompatible signatures; no
+new install success is claimed. Verify the installed/candidate
+certificate fingerprints, keep keys outside Git, retain regular
+debug behavior without the property, and keep production signing
+separate. No private-key material, version, app ID or user data
+change.
