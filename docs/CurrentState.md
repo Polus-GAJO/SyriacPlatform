@@ -4879,3 +4879,12 @@ recordings, remove access to melody-linked recordings including
 fallback. Schedule separately after library management acceptance;
 retain melody metadata, notation and original audio files; review and
 test both apps. No audio changes in this increment.
+
+## 2026-12-19 — MO.5.3A existing-library UI check
+
+Author confirmed code 84137b8 shows all three prior occasions and the
+menu's management dialog lists them all as Installed. User-controlled
+addition remains to be demonstrated with a fourth prepared package,
+e.g. 380; no reset of the existing library. Host test stdout and
+fresh-install device verification remain unreported. See
+OccasionsLibrary-MO.md. No code or version/ID change or merge.

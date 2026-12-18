@@ -1403,3 +1403,19 @@ not deletion of the original recordings, melody entities, notation,
 liturgical content or user-data, nor schema migration. Do not
 silently fall back from missing occurrence audio to melody audio.
 No audio implementation change in MO.5.3A.
+
+## MO.5.3A — Existing-library Android UI check (2026-12-19)
+
+At code `84137b8` the author reported that the three existing
+occasions 370, 378 and 379 display correctly, the management item
+appears in the menu, and all three management rows say Installed.
+This establishes the existing-library UI/read-back check, not yet
+the user-selected install or blank first-run device check. New
+host stdout, restart tokens, and search/favorites regression details
+were not supplied in this report. Next prepare a fourth independent
+Occasion (380 if available), without replacing any existing generated
+package, and add its ID to the explicit management preview catalog.
+Before Add it must be catalog-only, absent from the green cover;
+after Add it must be admitted, searchable, readable and retained after
+restart, with the prior three records intact. No application code change,
+no reset/uninstall, merge, version change, deletion or remote download.
