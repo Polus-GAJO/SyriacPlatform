@@ -129,3 +129,13 @@ Mac is ready; explicitly reconcile isolated branches and confirm the
 next milestone with the author. The existing Phase 13 then Phase 12B
 forward order is not renumbered or superseded. No release, tag, merge,
 version change or cleanup.
+
+## Local library expansion checkpoint — 2026-12-18
+
+Three prepared occasions 370, 378, 379 displayed in the author's
+requested order and all requested device tests reported good without
+application code change. MO.2/MO.3 local Android scope and MO.4
+visual acceptance now have a three-occasion extension observation.
+MO.5/MO.6, ordinary regression, iOS and Phase 12B remain open.
+Surface Pro 11 synchronization is a workstation handoff, not a new
+implementation phase or branch integration.

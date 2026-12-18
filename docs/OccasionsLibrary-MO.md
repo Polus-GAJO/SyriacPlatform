@@ -1,6 +1,6 @@
 # Occasions Library — MO.1 architecture and verification plan
 
-> **Latest status (2026-12-17):** MO.1 agreed, local MO.2 and MO.3.1–MO.3.4 tested/accepted in the documented Android scope, MO.4 visual design accepted; final launcher label confirmation pending. MO.5/MO.6 remain open. See the final verification ledger; the MO.1 inventory and gate definitions below are historical/planned context.
+> **Latest status (2026-12-18):** MO.1 agreed, local MO.2 and MO.3 tested/accepted in the documented Android scope, now extended to OccN 370/378/379 by author report; MO.4 visual design accepted. MO.5/MO.6 remain open. See the final verification ledger and three-occasion handoff. The MO.1 inventory and gate definitions below are historical/planned context.
 
 Date: 2026-12-17. Source inspection checkpoint: `23f2ecb7475f7a4eda2e42700842f1254b2dcc58`,
 branch `feature/shared-navigation-ui`. Status: MO.1 design and static
@@ -911,3 +911,44 @@ Verify the launcher now displays `ܡܥܕܥܕܢܐ` under the green icon and
 that both admitted occasions still open. No uninstall, clean, or
 preference/favorites reset is needed. Record the new build/device
 result when supplied.
+
+## Three-occasion Android extension accepted — 2026-12-18
+
+On unchanged code checkpoint `4d6fb72` (previous documentation
+`5826bad`), the author attempted adding the previously identified
+OccN 370 (ܛܶܟܣܳܐ ܕܬܶܗܪܳܐ). The initial screenshot showed the
+legacy single-occasion home without the green library artwork. Source
+inspection confirmed MainActivity selects the library only if
+`assets/occasion-library/catalog.txt` is packaged; the specific cause
+of the initial missing library mode was not established. No code
+change was made. The author was guided to build the opt-in library
+explicitly in the desired order, check the catalog inside the APK
+before installation, and install that APK over the existing app
+rather than trigger an ordinary single-occasion build:
+
+```powershell
+cd D:\SyriacPlatform\platform
+.\gradlew.bat :androidApp:assembleDebug "-PlibraryPreviewOccasionIds=370,378,379" --no-configuration-cache --console=plain
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb install -r .\androidApp\build\outputs\apk\debug\androidApp-debug.apk
+```
+
+The author confirmed all three entries appeared in the correct
+requested order (370, 378, 379) and all requested phone tests succeeded,
+including testing the new occasion and continued operation of the
+previous two. This is an author-reported three-package Android
+functional acceptance, not an independently inspected catalog,
+Gradle log, per-test report or formal three-package host test. No
+new exact launcher-label result was supplied separately. Order is
+the explicit build catalog order, not automatic OccSort; MO.5 real
+catalog/install/revision/removal and MO.6 remote download remain open.
+
+The author now moves development to the Surface Pro 11 and requests
+synchronizing all GitHub branches. Fetch and fast-forward eligible
+local branches only after checking local status and divergence; do
+not merge distinct feature branches, force-reset, clean, delete
+local files or assume ignored/generated assets and content exports
+are transferred by Git. The new workstation must independently
+verify its local content roots, prepared manifests/media and
+parchment asset before reproducing this build. No change to application
+code, versions, IDs, package schemas, release status or iOS status.

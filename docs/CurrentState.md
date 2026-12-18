@@ -1,6 +1,6 @@
 # SyriacPlatform --- Current State
 
-> **Latest checkpoint: 2026-12-17 (both Android book-cover designs accepted; local Occasions library handoff).** Active isolated branch `feature/occasions-library`, final label-only code `4d6fb7290530957d1e7d558acc900de24f80056e` (device label verification pending). See the final section for verification evidence and restart priorities. Phase 12A acceptance and the Phase 13/12B roadmap remain in force. Earlier header metadata is historical.
+> **Latest checkpoint: 2026-12-18 (three-occasion Android extension accepted; Surface Pro handoff).** Active isolated branch `feature/occasions-library`, unchanged label-only code `4d6fb7290530957d1e7d558acc900de24f80056e`. See final section for author-reported verification and workstation synchronization. Phase 12A acceptance and the Phase 13/12B roadmap remain in force. Earlier header metadata is historical.
 
 > **2026-11-19 supplemental checkpoint:** Interface localization (Arabic, English, French, German), Android RTL/LTR navigation, playback controls, dropdown anchoring, and regression guidance are documented in [InterfaceLocalizationAndDirection.md](InterfaceLocalizationAndDirection.md). This supplemental record does not retroactively change the historical baseline or branch metadata below.
 
@@ -4726,3 +4726,24 @@ readiness remain open. Resume only after discussing priority; the
 Phase 13 Mac prerequisite and explicit branch reconciliation remain.
 No application/version ID change, merge, release, tag, user-data reset
 or deletion of existing local sources or assets.
+
+## 2026-12-18 — Three-occasion extension and Surface Pro handoff
+
+The author confirmed the unchanged Android library code
+(`4d6fb72`, previous docs `5826bad`) now displays OccN 370, 378, 379
+in that explicitly selected order on the green cover, and all
+requested phone tests were good. The successful extension required
+no application code changes. An initial ordinary single-occasion
+screen was corrected by explicit opt-in rebuild and installation;
+the exact underlying cause was not conclusively established.
+See OccasionsLibrary-MO.md for the build command and evidence limits.
+MO.5/MO.6, full ordinary Android regression and iOS remain pending.
+
+The author is continuing on Surface Pro 11. First synchronize all
+remote branches by fetch/fast-forward, preserving local commits,
+untracked/ignored files and existing feature branch separation.
+The working branch for continuing the library is
+`feature/occasions-library`. Git synchronization does not transfer
+ignored local author exports, media library, generated packages or
+parchment artwork; check them independently. No merge, release,
+version change, reset, cleanup or new implementation.

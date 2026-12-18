@@ -4296,3 +4296,17 @@ release, branch merge or local source deletion. Durable install,
 catalogue and remote distribution remain MO.5/MO.6; Phase 13 and
 12B remain the agreed separate milestones. CurrentState is the
 restart authority, PlatformVisualDesign the visual reference.
+
+## Engineering evidence — growing the local library without code changes (2026-12-18)
+
+The author confirmed the same Android library implementation supports
+three actual occasions in explicit catalog order 370, 378, 379
+and reported all requested phone tests successful. This supports the
+independence of prepared package selection from presentation.
+The initial single-occasion screen demonstrates the need to distinguish
+the opt-in library build from the ordinary preview and verify the
+packaged catalog before installation; exact cause was not proven.
+No code, package contract, version or identity change. The test is
+author-reported, not a new host suite or proof of durable installation
+or automatic ordering. See OccasionsLibrary-MO.md for commands,
+limits and Surface Pro development handoff.
