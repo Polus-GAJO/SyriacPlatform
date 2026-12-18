@@ -1265,3 +1265,40 @@ and RESTORED for each, with unchanged root tokens. No claim of phone
 acceptance until author confirms. After confirming, agree first-run
 policy/catalog UI before MO.5.3. No versions/IDs, merge, release, local
 author-file deletion or user-data reset.
+
+## MO.5.2B — Partial Android device acceptance and legacy package rejection (2026-12-18)
+
+At code `92b023d`, author supplied a phone screenshot and logcat.
+The durable preview installed and restored 370 and 379; two later
+process launches reported SEED SKIPPED and RESTORED for both, with
+unchanged snapshot tokens (370: ac94fb0a677f4f8dbb4e83e2c3b1fe43;
+379: 23f9a5a9084547b48875ee25632a658f). The author confirmed all
+requested phone checks passed for the two working occasions.
+The green cover showed two entries and the explicit error
+`Occasion 378: Local install requires a SHA-256 content revision.`
+This is evidence that a rejected package does not prevent valid
+independent snapshots from being opened; three-package acceptance
+is pending. No new host-test stdout or measured performance provided.
+
+The error is raised before staging by the common installer when
+manifest contentVersion is not precisely sha256: followed by 64
+lowercase hexadecimal characters. The likely cause is an old locally
+generated 378 package from before Build Tools traceability
+finalization; inspect its manifest to confirm. Do not relax the
+integrity guard or invent a hash. Current buildOccasionPreview invokes
+OccasionPackageBuildMain and PackageTraceability.finalizePackage.
+Rebuild only 378 from the existing current export and media after
+preserving its old generated directory by moving it to a uniquely named
+backup outside the repository. Stop if the current manifest already
+has a valid revision or source export is absent; investigate the APK
+instead of blindly replacing files. Build from platform:
+`.\gradlew.bat :buildtools:buildOccasionPreview -PoccasionId=378 --console=plain`.
+Validate its manifest and use the existing host integration test for
+378/379; then rebuild the explicit 370,378,379 durable preview and
+install in place with the existing debug signing key.
+Expected next launch: SEED SKIPPED for 370 and 379, SEED INSTALLED for
+378, RESTORED for all three in explicit catalog order, same previous
+tokens for 370 and 379. Restart again to confirm the new 378 token
+remains constant. Check prayers/media, search and favorites for 378.
+No code workaround, branch merge, version/ID change, uninstall,
+data clear or deletion of local author/export/generated originals.

@@ -4825,3 +4825,20 @@ Shhimo and release unchanged. Extend host test, await host and phone
 results. Debug auto-seeding is not final product bootstrap; agree
 first-run selection before MO.5.3. No remote download, removal or
 cleanup, app version/ID change, merge, release, data reset or iOS claim.
+
+## 2026-12-18 — MO.5.2B partial phone acceptance
+
+At code 92b023d, author confirmed successful phone checks for 370
+and 379 and supplied first install and two process-restart logs:
+SEED SKIPPED and RESTORED on restart with identical private snapshot
+tokens. 378 is absent from the green cover because it was explicitly
+rejected before staging: "Local install requires a SHA-256 content
+revision." This is evidence of independent failure isolation, not
+three-package acceptance. Inspect the local 378 manifest; likely a
+legacy generated revision. Preserve old generated directory by moving
+to a unique backup and regenerate only 378 from current existing
+source export/media with buildOccasionPreview, verify fingerprint and
+focused host test, same-signature APK update without uninstall or
+data clear, then verify the three-package restart and content. See
+OccasionsLibrary-MO.md. No code change or integrity bypass; no merge,
+version change, deletion or iOS claim. MO.5.3 pending.
