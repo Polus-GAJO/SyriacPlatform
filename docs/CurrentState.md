@@ -4888,3 +4888,44 @@ addition remains to be demonstrated with a fourth prepared package,
 e.g. 380; no reset of the existing library. Host test stdout and
 fresh-install device verification remain unreported. See
 OccasionsLibrary-MO.md. No code or version/ID change or merge.
+
+## 2026-12-19 — MO.5.3A selected-install Android acceptance
+
+The author reported all fourth-occasion preparation, explicit selection and
+verification steps succeeded on the phone. Accept MO.5.3A within the
+author-tested Android management preview, including addition of 380 to the
+existing library of 370/378/379. Detailed new host stdout/install tokens
+were not provided; fresh-install device behavior and remote delivery remain
+separate. Preserve the installed library and existing package roots.
+
+## 2026-12-19 — Shared liturgical audio and notation policy
+
+Author decision for Shhimo (ܫܚܝܡܐ) and Occasions (ܡܥܕܥܕܢܐ): melody-linked recordings
+and selection of individual melody names belong in a future Beth Gazo app,
+not in the liturgical reader. Present the Qolo title and relevant qinto only.
+Retain whole-hymn and verse playback from the contextual PerformanceMedia,
+including optional choice of contextual performers, and existing sequential
+prayer playback; no fallback to a melody-linked recording.
+
+The shared HymnDetailsScreen no longer selects a melody or a melody recording.
+One common notation list collects the effective melody and all resolved eligible
+candidates in the liturgical context (weekly qinto filtering and authored group
+constraints remain in the resolver). Preserve candidate order and each melody's
+page order, omit empty notation lists, deduplicate identical MediaAsset IDs,
+and propagate lookup failures. The shared numbered notation menu/viewer use the
+same list, with previous/next, zoom, rotation and restored page independent of
+a selected melody. Do not expose alternative qine outside the resolved context.
+No change to the accepted glass, book covers, library registry, user data,
+recording entities, source exports, media files or package schema. The lower-level
+melody recording API remains for future Beth Gazo use; nothing is removed from
+existing packages in this task. Both Android adapters call the common UI; iOS
+build/device verification remains deferred.
+
+Added common tests for four eligible melodies in one qinto, another qinto,
+ordered/duplicate notation pages, no notation and invalid references, notation
+session without selected melody and prayer queue refusal of melody recording
+fallback. Include these in the existing opt-in library host integration run.
+Surface Gradle compilation and real Android checks of both apps are pending;
+verify multiple and single melody hymns, no contextual audio, contextual audio
+and verse timing, sequential playback, notation navigation and rotation, and
+search/favorites/library regression. No version/ID change, merge or release.

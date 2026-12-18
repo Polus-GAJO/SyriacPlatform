@@ -165,6 +165,10 @@ tasks.withType<Test>().configureEach {
             filter.includeTestsMatching("org.syriacplatform.content.library.InstalledOccasionRegistryTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.LocalOccasionInstallerIntegrationTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.LocalOccasionPackageIntegrationTest")
+            filter.includeTestsMatching("org.syriacplatform.content.runtime.LiturgicalNotationPagesTest")
+            filter.includeTestsMatching("org.syriacplatform.content.runtime.RuntimeMediaLookupTest")
+            filter.includeTestsMatching("org.syriacplatform.navigation.AppSessionStateTest")
+            filter.includeTestsMatching("org.syriacplatform.audio.queue.PrayerPlaybackQueueBuilderTest")
             outputs.upToDateWhen { false }
             testLogging.showStandardStreams = true
         } else if (compareOld != null && compareNew != null) {

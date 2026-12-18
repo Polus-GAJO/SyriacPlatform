@@ -163,7 +163,6 @@ class ShhimoActivity : ComponentActivity() {
                 session.navigation.selectedSequence = resolved.sequenceId.value
                 session.prayerItemIds = sequence.liturgicalItemIds.map { it.value }
                 session.selectedItemPosition = resolved.itemPosition
-                session.selectedMelodyId = null
                 session.notationOpen = false
                 session.notationPage = 0
                 session.selectedHymnId = resolved.itemId.value
@@ -185,7 +184,6 @@ class ShhimoActivity : ComponentActivity() {
                         session.navigation.selectedSequence = context.sequenceId.value
                         session.prayerItemIds = sequence.liturgicalItemIds.map { it.value }
                         session.selectedItemPosition = context.itemPosition
-                        session.selectedMelodyId = null
                         session.notationOpen = false
                         session.notationPage = 0
                         session.searchContext = context
@@ -274,22 +272,15 @@ class ShhimoActivity : ComponentActivity() {
                         searchTranslationTag = session.searchTranslationTag,
                         searchArrival = session.searchArrival,
                         weeklyQintoId = session.weeklyQintoId,
-                        selectedMelodyId = session.selectedMelodyId,
                         notationOpen = session.notationOpen,
                         notationPage = session.notationPage,
-                        recordingIds = session.recordingIds,
-                        onMelodyChanged = { session.selectedMelodyId = it },
                         onNotationChanged = { open, page ->
                             session.notationOpen = open
                             session.notationPage = page
                         },
-                        onRecordingSelected = { melody, recording ->
-                            session.recordingIds[melody] = recording
-                        },
                         onPreviousItem = session.prayerItemIds.getOrNull(position - 1)?.let { previousId ->
                             {
                                 audio.stop()
-                                session.selectedMelodyId = null
                                 session.notationOpen = false
                                 session.notationPage = 0
                                 session.clearSearchAnchor()
@@ -300,7 +291,6 @@ class ShhimoActivity : ComponentActivity() {
                         onNextItem = session.prayerItemIds.getOrNull(position + 1)?.let { nextId ->
                             {
                                 audio.stop()
-                                session.selectedMelodyId = null
                                 session.notationOpen = false
                                 session.notationPage = 0
                                 session.clearSearchAnchor()
@@ -334,7 +324,6 @@ class ShhimoActivity : ComponentActivity() {
                             session.prayerItemIds = prayerItems
                             session.stopPrayer()
                             audio.stop()
-                            session.selectedMelodyId = null
                             session.notationOpen = false
                             session.notationPage = 0
                             session.selectedHymnId = id

@@ -21,7 +21,6 @@ import org.syriacplatform.packageformat.loading.PackageSource
 import org.syriacplatform.packagevalidation.compatibility.CoreCompatibilityDefaults
 import androidx.lifecycle.ViewModel
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.syriacplatform.audio.android.AndroidAudioPlayerBackend
@@ -110,17 +109,13 @@ class ShhimoSessionViewModel : ViewModel() {
         require(id in 1L..8L)
         if (weeklyQintoId == id) return
         weeklyQintoId = id
-        selectedMelodyId = null
         notationOpen = false
         notationPage = 0
-        recordingIds.clear()
     }
     var selectedHymnId by mutableStateOf<Long?>(null)
     var prayerItemIds by mutableStateOf<List<Long>>(emptyList())
-    var selectedMelodyId by mutableStateOf<Long?>(null)
     var notationOpen by mutableStateOf(false)
     var notationPage by mutableStateOf(0)
-    val recordingIds = mutableStateMapOf<Long, Long>()
 
     private var retainedAudio: DefaultAudioService? = null
 

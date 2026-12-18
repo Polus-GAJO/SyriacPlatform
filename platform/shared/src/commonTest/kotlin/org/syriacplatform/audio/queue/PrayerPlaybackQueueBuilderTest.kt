@@ -62,7 +62,7 @@ class PrayerPlaybackQueueBuilderTest {
     fun missingContextualRecordingsProduceEmptyQueue() = runTest {
         val content = FakeContentService(performances = emptyMap())
         val result = PrayerPlaybackQueueBuilder(content).build(
-            sequence(qoloItem(1L, 100L, null))
+            sequence(qoloItem(1L, 100L, melody(10L, 100L)))
         )
         assertEquals(emptyList(), assertIs<Result.Success<List<PlaybackQueueEntry>>>(result).data)
     }
@@ -154,7 +154,8 @@ class PrayerPlaybackQueueBuilderTest {
             qoloId = QoloId(qoloId),
             name = "Melody $id",
             searchName = "melody$id",
-            hasRecording = true
+            hasRecording = true,
+            recordingIds = listOf(MediaAssetId(900L))
         )
 
     private fun recording(
@@ -226,7 +227,7 @@ private class FakeContentService(
     override suspend fun loadMelodyRecordings(
         melodyId: MelodyId
     ): Result<List<MediaAsset>> =
-        Result.Success(emptyList())
+        error("Prayer playback must never request melody-linked recordings")
 
     override suspend fun loadPerformanceMedia(
         liturgicalItemId: LiturgicalItemId

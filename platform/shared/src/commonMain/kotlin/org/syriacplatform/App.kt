@@ -130,7 +130,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -159,8 +158,6 @@ import org.syriacplatform.audio.queue.PlaybackQueueState
 import org.syriacplatform.audio.queue.PlaybackQueueStatus
 import org.syriacplatform.audio.queue.PrayerPlaybackQueueBuilder
 import org.syriacplatform.common.result.Result
-import org.syriacplatform.common.types.MediaAssetId
-import org.syriacplatform.common.types.MelodyId
 import org.syriacplatform.common.types.OccasionId
 import org.syriacplatform.common.types.PerformanceMediaId
 import org.syriacplatform.common.types.QoloId
@@ -266,17 +263,8 @@ fun App(
         mutableStateOf<QoloId?>(initialSession.qoloId)
     }
 
-    var melodySession by remember { mutableStateOf(initialSession.melodyId) }
     var notationOpenSession by remember { mutableStateOf(initialSession.notationViewerOpen) }
     var notationPageSession by remember { mutableStateOf(initialSession.notationPage) }
-
-    val preferredRecordingIds =
-        remember {
-            mutableStateMapOf<
-                MelodyId,
-                MediaAssetId
-            >()
-        }
 
     var userMenuOpen by rememberSaveable { mutableStateOf(false) }
     var userSettingsOpen by rememberSaveable { mutableStateOf(false) }
@@ -345,7 +333,6 @@ fun App(
                 prayerSequenceId = selectedPrayerSequenceId,
                 liturgicalItemId = selectedLiturgicalItemId,
                 qoloId = selectedQoloId,
-                melodyId = melodySession,
                 notationViewerOpen = notationOpenSession,
                 notationPage = notationPageSession,
                 itemPosition = selectedItemPosition
@@ -452,19 +439,8 @@ fun App(
                         searchArrival = searchArrival,
                         liturgicalItemId =
                             liturgicalItemId,
-                        preferredRecordingIds =
-                            preferredRecordingIds,
-                        initialMelodyId = melodySession,
                         notationOpen = notationOpenSession,
                         notationPage = notationPageSession,
-                        onMelodyChanged = { melodyId ->
-                            if (melodySession != melodyId) {
-                                melodySession = melodyId
-                                notationOpenSession = false
-                                notationPageSession = 0
-                            }
-                            publishSession(AppDestination.HYMN_DETAILS)
-                        },
                         onNotationChanged = { open, page ->
                             notationOpenSession = open
                             notationPageSession = page
@@ -475,20 +451,11 @@ fun App(
                                     prayerSequenceId = selectedPrayerSequenceId,
                                     liturgicalItemId = selectedLiturgicalItemId,
                                     qoloId = selectedQoloId,
-                                    melodyId = melodySession,
                                     notationViewerOpen = open,
                                     notationPage = page,
                                     itemPosition = selectedItemPosition
                                 ).normalized()
                             )
-                        },
-                        onRecordingSelected = {
-                                melodyId,
-                                recordingId ->
-                            preferredRecordingIds[
-                                melodyId
-                            ] =
-                                recordingId
                         },
                         onPreviousItem = adjacentLiturgicalItemIds?.first?.let { previousId ->
                             {
@@ -496,7 +463,6 @@ fun App(
                                 searchAnchorContext = null
                                 selectedItemPosition = previousId.index
                                 selectedLiturgicalItemId = previousId.value
-                                melodySession = null
                                 notationOpenSession = false
                                 notationPageSession = 0
                                 publishSession(AppDestination.HYMN_DETAILS)
@@ -508,7 +474,6 @@ fun App(
                                 searchAnchorContext = null
                                 selectedItemPosition = nextId.index
                                 selectedLiturgicalItemId = nextId.value
-                                melodySession = null
                                 notationOpenSession = false
                                 notationPageSession = 0
                                 publishSession(AppDestination.HYMN_DETAILS)
@@ -517,7 +482,6 @@ fun App(
                         onBack = {
                             searchAnchorContext = null
                                 selectedLiturgicalItemId = null
-                            melodySession = null
                             notationOpenSession = false
                             notationPageSession = 0
                             publishSession(AppDestination.PRAYER_DETAILS)
@@ -561,7 +525,6 @@ fun App(
                             selectedOccasionId = null
                             selectedPrayerSequenceId = null
                             selectedLiturgicalItemId = null
-                            melodySession = null
                             notationOpenSession = false
                             notationPageSession = 0
                             publishSession(AppDestination.HOME)
@@ -595,8 +558,6 @@ fun App(
                         searchContext = searchAnchorContext?.takeIf { it.sequenceId == prayerSequenceId },
                         searchArrival = searchArrival,
                         onSearch = openSearch,
-                        preferredRecordingIds =
-                            preferredRecordingIds,
                         onOpenHymn = { liturgicalItemId, position ->
                             selectedItemPosition = position
                             searchAnchorContext = null
@@ -612,7 +573,6 @@ fun App(
                             if (onOpenLibrarySearch != null) searchAnchorContext = null
                             selectedPrayerSequenceId = null
                             selectedLiturgicalItemId = null
-                            melodySession = null
                             notationOpenSession = false
                             notationPageSession = 0
                             publishSession(AppDestination.OCCASION_DETAILS)
@@ -704,7 +664,6 @@ fun App(
                 selectedLiturgicalItemId = resolved.itemId
                 selectedItemPosition = resolved.itemPosition
                 selectedQoloId = null
-                melodySession = null
                 notationOpenSession = false
                 notationPageSession = 0
                 searchAnchorContext = null
@@ -730,7 +689,6 @@ fun App(
                     selectedLiturgicalItemId = context.itemId
                     selectedItemPosition = context.itemPosition
                     selectedQoloId = null
-                    melodySession = null
                     notationOpenSession = false
                     notationPageSession = 0
                     searchReadingQuery = searchController.state.value.submitted
@@ -1063,8 +1021,6 @@ private fun PrayerDetailsScreen(
     onSearch: (() -> Unit)?,
     occasionId: OccasionId?,
     prayerSequenceId: PrayerSequenceId,
-    preferredRecordingIds:
-        Map<MelodyId, MediaAssetId>,
     onOpenHymn: (LiturgicalItemId, Int) -> Unit,
     onBack: () -> Unit,
     searchContext: org.syriacplatform.search.models.SearchLiturgicalContext? = null,
@@ -1781,10 +1737,9 @@ private sealed interface NotationImageState {
  * packaged Compose resources, just like ResourcePackageSource.
  */
 @Composable
-internal fun MelodyNotationSection(
-    content: org.syriacplatform.content.contracts.ContentService,
+internal fun LiturgicalNotationSection(
+    notationResult: Result<List<MediaAsset>>?,
     loadNotationBytes: (suspend (String) -> ByteArray?)? = null,
-    melodyId: MelodyId?,
     initialOpen: Boolean,
     initialPage: Int,
     onNotationChanged: (Boolean, Int) -> Unit,
@@ -1793,33 +1748,31 @@ internal fun MelodyNotationSection(
     showInlineButton: Boolean = true
 ) {
     val cache = LocalNotationCache.current
-    val notationResult by produceState<Result<List<MediaAsset>>?>(
-        initialValue = melodyId?.let { cache?.notations(it) }?.let { Result.Success(it) },
-        key1 = content,
-        key2 = melodyId
-    ) {
-        value = melodyId?.let { id ->
-            cache?.notations(id)?.let { Result.Success(it) } ?: content.loadMelodyNotations(id).also { result ->
-                if (result is Result.Success) cache?.putNotations(id, result.data)
-            }
-        }
-    }
-    var showNotation by remember(melodyId) { mutableStateOf(initialOpen) }
-    var page by remember(melodyId) { mutableStateOf(initialPage) }
+    var showNotation by remember { mutableStateOf(initialOpen) }
+    var page by remember { mutableStateOf(initialPage) }
     LaunchedEffect(openRequest) {
         if (openRequest > 0) {
             page = requestedPage
             showNotation = true
         }
     }
-    SideEffect { onNotationChanged(showNotation, page) }
 
     when (val result = notationResult) {
-        null -> if (melodyId != null) Text(stringResource(Res.string.notation_loading))
-        is Result.Failure -> Text(result.error.message ?: stringResource(Res.string.notation_failed))
+        null -> Unit
+        is Result.Failure -> {
+            SideEffect { onNotationChanged(false, 0) }
+            Text(result.error.message ?: stringResource(Res.string.notation_failed))
+        }
         is Result.Success -> {
             val assets = result.data
-            if (assets.isNotEmpty()) {
+            if (assets.isEmpty()) {
+                SideEffect { onNotationChanged(false, 0) }
+            } else {
+                val safePage = page.coerceIn(0, assets.lastIndex)
+                SideEffect {
+                    if (page != safePage) page = safePage
+                    onNotationChanged(showNotation, safePage)
+                }
                 if (showInlineButton) {
                     Button(onClick = {
                         page = 0
@@ -1829,7 +1782,7 @@ internal fun MelodyNotationSection(
                     }
                 }
                 if (showNotation) {
-                    val asset = assets[page.coerceIn(0, assets.lastIndex)]
+                    val asset = assets[safePage]
                     val imageState by produceState<NotationImageState>(
                         initialValue = cache?.image(asset.path)?.let { NotationImageState.Loaded(it) } ?: NotationImageState.Loading,
                         key1 = asset.path,
@@ -1911,7 +1864,7 @@ internal fun MelodyNotationSection(
                                             Text(stringResource(Res.string.notation_image_failed))
                                         is NotationImageState.Loaded -> Image(
                                             bitmap = state.bitmap,
-                                            contentDescription = stringResource(Res.string.notation_page, page + 1),
+                                            contentDescription = stringResource(Res.string.notation_page, safePage + 1),
                                             contentScale = ContentScale.Fit,
                                             modifier = Modifier.fillMaxSize()
                                                 .onSizeChanged {
@@ -1936,7 +1889,7 @@ internal fun MelodyNotationSection(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        stringResource(Res.string.notation_progress, page + 1, assets.size),
+                                        stringResource(Res.string.notation_progress, safePage + 1, assets.size),
                                         style = MaterialTheme.typography.titleMedium
                                     )
                                     TextButton(onClick = { showNotation = false }) {
@@ -1950,8 +1903,8 @@ internal fun MelodyNotationSection(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     TextButton(
-                                        enabled = page > 0,
-                                        onClick = { page-- }
+                                        enabled = safePage > 0,
+                                        onClick = { page = safePage - 1 }
                                     ) { LocalizedControlText(stringResource(Res.string.previous)) }
                                     TextButton(onClick = {
                                         zoom = 1f
@@ -1960,8 +1913,8 @@ internal fun MelodyNotationSection(
                                         LocalizedControlText(stringResource(Res.string.reset_zoom))
                                     }
                                     TextButton(
-                                        enabled = page < assets.lastIndex,
-                                        onClick = { page++ }
+                                        enabled = safePage < assets.lastIndex,
+                                        onClick = { page = safePage + 1 }
                                     ) { LocalizedControlText(stringResource(Res.string.next)) }
                                 }
 
@@ -1978,7 +1931,7 @@ internal fun MelodyNotationSection(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        stringResource(Res.string.notation_progress, page + 1, assets.size),
+                                        stringResource(Res.string.notation_progress, safePage + 1, assets.size),
                                         style = MaterialTheme.typography.titleMedium
                                     )
                                     TextButton(onClick = { showNotation = false }) {
@@ -1996,7 +1949,7 @@ internal fun MelodyNotationSection(
                                             Text(stringResource(Res.string.notation_image_failed))
                                         is NotationImageState.Loaded -> Image(
                                             bitmap = state.bitmap,
-                                            contentDescription = stringResource(Res.string.notation_page, page + 1),
+                                            contentDescription = stringResource(Res.string.notation_page, safePage + 1),
                                             contentScale = ContentScale.Fit,
                                             modifier = Modifier.fillMaxSize()
                                                 .onSizeChanged {
@@ -2020,8 +1973,8 @@ internal fun MelodyNotationSection(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     TextButton(
-                                        enabled = page > 0,
-                                        onClick = { page-- }
+                                        enabled = safePage > 0,
+                                        onClick = { page = safePage - 1 }
                                     ) { LocalizedControlText(stringResource(Res.string.previous)) }
                                     TextButton(onClick = {
                                         zoom = 1f
@@ -2030,8 +1983,8 @@ internal fun MelodyNotationSection(
                                         LocalizedControlText(stringResource(Res.string.reset_zoom))
                                     }
                                     TextButton(
-                                        enabled = page < assets.lastIndex,
-                                        onClick = { page++ }
+                                        enabled = safePage < assets.lastIndex,
+                                        onClick = { page = safePage + 1 }
                                     ) { LocalizedControlText(stringResource(Res.string.next)) }
                                 }
                             }

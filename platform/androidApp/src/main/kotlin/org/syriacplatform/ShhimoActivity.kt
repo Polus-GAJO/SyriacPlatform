@@ -35,22 +35,15 @@ class ShhimoActivity : ComponentActivity() {
                         source = source,
                         audioService = audio,
                         itemId = hymnId,
-                        selectedMelodyId = session.selectedMelodyId,
                         notationOpen = session.notationOpen,
                         notationPage = session.notationPage,
-                        recordingIds = session.recordingIds,
-                        onMelodyChanged = { session.selectedMelodyId = it },
                         onNotationChanged = { open, page ->
                             session.notationOpen = open
                             session.notationPage = page
                         },
-                        onRecordingSelected = { melody, recording ->
-                            session.recordingIds[melody] = recording
-                        },
                         onNextItem = session.prayerItemIds.getOrNull(session.prayerItemIds.indexOf(hymnId) + 1)?.let { nextId ->
                             {
                                 audio.stop()
-                                session.selectedMelodyId = null
                                 session.notationOpen = false
                                 session.notationPage = 0
                                 session.selectedHymnId = nextId
@@ -69,7 +62,6 @@ class ShhimoActivity : ComponentActivity() {
                         onOpenLiturgicalItem = { id, prayerItems ->
                             session.prayerItemIds = prayerItems
                             audio.stop()
-                            session.selectedMelodyId = null
                             session.notationOpen = false
                             session.notationPage = 0
                             session.selectedHymnId = id

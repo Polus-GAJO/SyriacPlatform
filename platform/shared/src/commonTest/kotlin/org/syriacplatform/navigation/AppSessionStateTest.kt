@@ -30,6 +30,19 @@ class AppSessionStateTest {
     }
 
     @Test
+    fun notationRestoresWithoutSelectedMelody() {
+        val state = AppSessionState(
+            destination = AppDestination.HYMN_DETAILS,
+            occasionId = OccasionId(379),
+            prayerSequenceId = PrayerSequenceId(12),
+            liturgicalItemId = LiturgicalItemId(4132),
+            notationViewerOpen = true,
+            notationPage = 4
+        )
+        assertEquals(state, state.normalized())
+    }
+
+    @Test
     fun missingHymnSelectionFallsBackToPrayer() {
         val restored = AppSessionState(
             destination = AppDestination.HYMN_DETAILS,

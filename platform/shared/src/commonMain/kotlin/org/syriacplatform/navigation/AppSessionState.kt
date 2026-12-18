@@ -46,7 +46,7 @@ data class AppSessionState(
                 else if (occasionId != null) AppDestination.OCCASION_DETAILS else AppDestination.HOME
         }
         val canShowNotation =
-            safeDestination == AppDestination.HYMN_DETAILS && melodyId != null
+            safeDestination == AppDestination.HYMN_DETAILS
         return copy(
             destination = safeDestination,
             notationViewerOpen = canShowNotation && notationViewerOpen,

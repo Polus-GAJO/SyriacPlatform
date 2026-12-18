@@ -63,15 +63,10 @@ import org.syriacplatform.resources.segment_generic
 import org.syriacplatform.resources.available_recordings
 import org.syriacplatform.resources.text_recording
 import org.syriacplatform.resources.text_recordings_failed
-import org.syriacplatform.resources.melodies_available
-import org.syriacplatform.resources.melody_recordings_failed
-import org.syriacplatform.resources.melody_recording
 import org.syriacplatform.resources.hymn_recordings_available
 import org.syriacplatform.resources.hymn_recording
 import org.syriacplatform.resources.hymn_recordings_failed
 import org.syriacplatform.resources.hymn_text_unavailable
-import org.syriacplatform.resources.listen_melody
-import org.syriacplatform.resources.pause_melody
 import org.syriacplatform.resources.notation_loading
 import org.syriacplatform.resources.notation_failed
 import org.syriacplatform.resources.view_notation
@@ -156,7 +151,6 @@ import org.syriacplatform.audio.queue.PlaybackQueueStatus
 import org.syriacplatform.audio.queue.PrayerPlaybackQueueBuilder
 import org.syriacplatform.common.result.Result
 import org.syriacplatform.common.types.MediaAssetId
-import org.syriacplatform.common.types.MelodyId
 import org.syriacplatform.common.types.OccasionId
 import org.syriacplatform.common.types.PerformanceMediaId
 import org.syriacplatform.common.types.QoloId
@@ -165,6 +159,8 @@ import org.syriacplatform.content.models.Occasion
 import org.syriacplatform.content.models.Qolo
 import org.syriacplatform.content.runtime.ResolvedLiturgicalItem
 import org.syriacplatform.content.runtime.ResolvedLiturgicalItemTarget
+import org.syriacplatform.content.runtime.contextualNotationMelodyIds
+import org.syriacplatform.content.runtime.loadLiturgicalNotationPages
 import org.syriacplatform.content.runtime.ResolvedPerformanceMedia
 import org.syriacplatform.content.runtime.RuntimeOccasion
 import org.syriacplatform.context.PlatformContext
@@ -199,15 +195,9 @@ internal fun HymnDetailsScreen(
     services: HymnDetailsServices,
     audioService: AudioService?,
     liturgicalItemId: LiturgicalItemId,
-    initialMelodyId: MelodyId?,
     notationOpen: Boolean,
     notationPage: Int,
-    onMelodyChanged: (MelodyId?) -> Unit,
     onNotationChanged: (Boolean, Int) -> Unit,
-    preferredRecordingIds:
-        Map<MelodyId, MediaAssetId>,
-    onRecordingSelected:
-        (MelodyId, MediaAssetId) -> Unit,
     onBack: () -> Unit,
     onNextItem: (() -> Unit)? = null,
     onPreviousItem: (() -> Unit)? = null,
@@ -220,12 +210,10 @@ internal fun HymnDetailsScreen(
     searchArrival: Int = 0
 ) {
     val parchmentBackground = LocalParchmentHymnBackground.current
-    val itemResult by produceState<Result<ResolvedLiturgicalItem>?>(
-        initialValue = null,
-        key1 = services.content,
-        key2 = liturgicalItemId
-    ) {
-        value = services.content.loadLiturgicalItem(liturgicalItemId)
+    val itemResult by androidx.compose.runtime.key(services.content, liturgicalItemId) {
+        produceState<Result<ResolvedLiturgicalItem>?>(initialValue = null) {
+            value = services.content.loadLiturgicalItem(liturgicalItemId)
+        }
     }
 
     val occurrenceNoteId =
@@ -258,28 +246,12 @@ internal fun HymnDetailsScreen(
         mutableStateOf<MediaAssetId?>(null)
     }
 
-    var isSeeking by remember(liturgicalItemId) {
-        mutableStateOf(false)
-    }
-
-    var seekPositionMs by remember(liturgicalItemId) {
-        mutableStateOf(0L)
-    }
-
     var selectedTranslationLanguage by rememberSaveable(liturgicalItemId.value) {
         mutableStateOf<String?>(null)
     }
 
     var shownTranslation by rememberSaveable(liturgicalItemId.value) {
         mutableStateOf<String?>(null)
-    }
-
-    var selectedMelodyId by remember(liturgicalItemId) {
-        mutableStateOf<MelodyId?>(initialMelodyId)
-    }
-
-    var selectedRecordingId by remember(liturgicalItemId) {
-        mutableStateOf<MediaAssetId?>(null)
     }
 
     var selectedPerformanceId by remember(liturgicalItemId) {
@@ -290,25 +262,9 @@ internal fun HymnDetailsScreen(
         mutableStateOf<String?>(null)
     }
 
-    val performanceMediaResult by
-        produceState<Result<List<ResolvedPerformanceMedia>>?>(
-            initialValue = null,
-            key1 = services.content,
-            key2 = liturgicalItemId
-        ) {
-            value =
-                services.content.loadPerformanceMedia(
-                    liturgicalItemId
-                )
-        }
-    LaunchedEffect(
-        playbackState.positionMs,
-        playbackState.mediaAssetId,
-        isSeeking
-    ) {
-        if (!isSeeking) {
-            seekPositionMs =
-                playbackState.positionMs
+    val performanceMediaResult by androidx.compose.runtime.key(services.content, liturgicalItemId) {
+        produceState<Result<List<ResolvedPerformanceMedia>>?>(initialValue = null) {
+            value = services.content.loadPerformanceMedia(liturgicalItemId)
         }
     }
     LaunchedEffect(
@@ -331,11 +287,9 @@ internal fun HymnDetailsScreen(
     }
 
     var translationMenuOpen by remember { mutableStateOf(false) }
-    var notationOpenRequest by remember(liturgicalItemId) { mutableStateOf(0) }
-    var notationRequestedPage by remember(liturgicalItemId) { mutableStateOf(0) }
-    var notationChoiceOpen by remember(liturgicalItemId) { mutableStateOf(false) }
-    var melodyRecordingsExpanded by remember(liturgicalItemId) { mutableStateOf(false) }
-    var melodyCandidatesExpanded by remember(liturgicalItemId) { mutableStateOf(false) }
+    var notationOpenRequest by remember(services.content, liturgicalItemId) { mutableStateOf(0) }
+    var notationRequestedPage by remember(services.content, liturgicalItemId) { mutableStateOf(0) }
+    var notationChoiceOpen by remember(services.content, liturgicalItemId) { mutableStateOf(false) }
     var performanceRecordingsExpanded by remember(liturgicalItemId) { mutableStateOf(false) }
     val toolbarTarget = (itemResult as? Result.Success)?.data?.target
     val toolbarVerses = when (toolbarTarget) {
@@ -344,18 +298,17 @@ internal fun HymnDetailsScreen(
         is ResolvedLiturgicalItemTarget.UnresolvedQolo -> toolbarTarget.verses
         else -> emptyList()
     }
-    val toolbarMelodyId = (toolbarTarget as? ResolvedLiturgicalItemTarget.Qolo)
-        ?.let { target ->
-            target.effectiveMelody?.id
-                ?: target.melodyCandidates.firstOrNull { it.id == selectedMelodyId }?.id
-                ?: target.melodyCandidates.singleOrNull()?.id
+    val notationMelodyIds = contextualNotationMelodyIds(toolbarTarget)
+    val notationCache = LocalNotationCache.current
+    val toolbarNotations by androidx.compose.runtime.key(services.content, liturgicalItemId, notationMelodyIds) {
+        produceState<Result<List<MediaAsset>>?>(initialValue = null) {
+            value = loadLiturgicalNotationPages(notationMelodyIds) { id ->
+                notationCache?.notations(id)?.let { Result.Success(it) }
+                    ?: services.content.loadMelodyNotations(id).also { result ->
+                        if (result is Result.Success) notationCache?.putNotations(id, result.data)
+                    }
+            }
         }
-    val toolbarNotations by produceState<Result<List<MediaAsset>>?>(
-        initialValue = null,
-        key1 = services.content,
-        key2 = toolbarMelodyId
-    ) {
-        value = toolbarMelodyId?.let { services.content.loadMelodyNotations(it) }
     }
     val notationCount = (toolbarNotations as? Result.Success)?.data?.size ?: 0
     val toolbarLanguages = toolbarVerses.flatMap { verse ->
@@ -427,7 +380,9 @@ internal fun HymnDetailsScreen(
     }
 
     val audioPlayerVisible = audioService != null &&
-        playbackState.mediaAssetId != null &&
+        (performanceMediaResult as? Result.Success)?.data?.any {
+            it.mediaAsset.id == playbackState.mediaAssetId
+        } == true &&
         playbackState.status != PlaybackStatus.Idle &&
         playbackState.status != PlaybackStatus.Error
     var audioPlayerHeightPx by remember { mutableStateOf(0) }
@@ -641,26 +596,6 @@ internal fun HymnDetailsScreen(
                         }
                     }
                 } else if (target is ResolvedLiturgicalItemTarget.Qolo) {
-                    val effectiveMelody = target.effectiveMelody
-
-                    val selectedMelody =
-                        effectiveMelody
-                            ?: if (target.melodyCandidates.size == 1) {
-                                target.melodyCandidates.first()
-                            } else {
-                                target.melodyCandidates
-                                    .firstOrNull { melody ->
-                                        melody.id == selectedMelodyId
-                                    }
-                            }
-
-                    LaunchedEffect(selectedMelody?.id) {
-                        if (selectedMelody != null && selectedMelodyId != selectedMelody.id) {
-                            selectedMelodyId = selectedMelody.id
-                            onMelodyChanged(selectedMelody.id)
-                        }
-                    }
-
                     val fullHymnRecording =
                         (performanceMediaResult as? Result.Success)
                             ?.data
@@ -727,289 +662,30 @@ internal fun HymnDetailsScreen(
                     }
                     }
 
-                    if (
-                        effectiveMelody == null &&
-                        target.melodyCandidates.size > 1
-                    ) {
-                        androidx.compose.material3.TextButton(
-                            onClick = { melodyCandidatesExpanded = !melodyCandidatesExpanded }
-                        ) {
+                    (itemResult as? Result.Success)?.data?.item?.qintoTitle
+                        ?.takeIf { it.isNotBlank() }?.let { qintoTitle ->
                             Text(
-                            text = stringResource(Res.string.melodies_available),
-                            modifier =
-                                Modifier.padding(
-                                    top = 8.dp,
-                                    bottom = 8.dp
+                                text = "ܩܺܝܢܬܳܐ $qintoTitle",
+                                modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 12.dp),
+                                style = LiturgicalTextStyles.secondary(
+                                    MaterialTheme.typography.titleMedium,
+                                    LiturgicalLanguage.Syriac
                                 ),
-                            style = LiturgicalTextStyles.section(
-                                MaterialTheme.typography.titleSmall,
-                                LiturgicalLanguage.Arabic
+                                textAlign = TextAlign.Center
                             )
+                        }
+
+                    androidx.compose.runtime.key(services.content, liturgicalItemId, notationMelodyIds) {
+                        LiturgicalNotationSection(
+                            notationResult = toolbarNotations,
+                            loadNotationBytes = services.loadNotationBytes,
+                            initialOpen = notationOpen,
+                            initialPage = notationPage,
+                            onNotationChanged = onNotationChanged,
+                            openRequest = notationOpenRequest,
+                            requestedPage = notationRequestedPage,
+                            showInlineButton = false
                         )
-
-                        }
-
-                        if (melodyCandidatesExpanded) target.melodyCandidates.forEach { melody ->
-                            Button(
-                                onClick = {
-                                    if (selectedMelodyId != melody.id) {
-                                        pendingAutoPlayId = null
-                                        audioService?.stop()
-                                        selectedRecordingId = null
-                                        selectedMelodyId = melody.id
-                                        onMelodyChanged(melody.id)
-                                        onNotationChanged(false, 0)
-                                        seekPositionMs = 0L
-                                        isSeeking = false
-                                    }
-                                },
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 6.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.40f),
-                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                            ) {
-                                Text(
-                                    text =
-                                        if (selectedMelodyId == melody.id) {
-                                            "✓ ${melody.name}"
-                                        } else {
-                                            melody.name
-                                        },
-                                    style = SyriacTextStyles.body()
-                                )
-                            }
-                        }
-                    }
-
-                    selectedMelody?.name?.takeIf { it.isNotBlank() }?.let { melodyName ->
-                        Text(
-                            text = (itemResult as? Result.Success)?.data?.item?.qintoTitle
-                                ?.takeIf { it.isNotBlank() }
-                                ?.let { "ܩܺܝܢܬܳܐ $it : $melodyName" }
-                                ?: melodyName,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 6.dp, bottom = 12.dp),
-                            style = LiturgicalTextStyles.secondary(
-                                MaterialTheme.typography.titleMedium,
-                                LiturgicalLanguage.Syriac
-                            ),
-                            textAlign = TextAlign.Center
-                        )
-                    }
-
-                    MelodyNotationSection(
-                        content = services.content,
-                        loadNotationBytes = services.loadNotationBytes,
-                        melodyId = selectedMelody?.id,
-                        initialOpen = notationOpen,
-                        initialPage = notationPage,
-                        onNotationChanged = onNotationChanged,
-                        openRequest = notationOpenRequest,
-                        requestedPage = notationRequestedPage,
-                        showInlineButton = false
-                    )
-
-                    val recordingsResult by produceState<Result<List<MediaAsset>>?>(
-                        initialValue = null,
-                        key1 = services.content,
-                        key2 = selectedMelody?.id
-                    ) {
-                        value =
-                            if (selectedMelody != null) {
-                                services.content.loadMelodyRecordings(
-                                    selectedMelody.id
-                                )
-                            } else {
-                                null
-                            }
-                    }
-
-                    when (val recordings = recordingsResult) {
-                        null -> Unit
-
-                        is Result.Failure -> {
-                            Text(stringResource(Res.string.melody_recordings_failed))
-                        }
-
-                        is Result.Success -> {
-                            val availableRecordings =
-                                recordings.data
-
-                            val preferredRecordingId =
-                                selectedMelody
-                                    ?.id
-                                    ?.let {
-                                        melodyId ->
-                                        preferredRecordingIds[
-                                            melodyId
-                                        ]
-                                    }
-
-                            val selectedRecording =
-                                availableRecordings
-                                    .firstOrNull {
-                                            recording ->
-                                        recording.id ==
-                                            selectedRecordingId
-                                    }
-                                    ?: availableRecordings
-                                        .firstOrNull {
-                                                recording ->
-                                            recording.id ==
-                                                preferredRecordingId
-                                        }
-                                    ?: availableRecordings
-                                        .firstOrNull()
-
-                            LaunchedEffect(
-                                availableRecordings,
-                                selectedRecordingId
-                            ) {
-                                if (
-                                    selectedRecordingId == null &&
-                                    selectedRecording != null
-                                ) {
-                                    selectedRecordingId =
-                                        selectedRecording.id
-
-                                    selectedMelody?.let {
-                                            melody ->
-                                        onRecordingSelected(
-                                            melody.id,
-                                            selectedRecording.id
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (availableRecordings.isNotEmpty()) {
-                                androidx.compose.runtime.CompositionLocalProvider(
-                                    androidx.compose.ui.platform.LocalLayoutDirection provides
-                                        androidx.compose.ui.unit.LayoutDirection.Ltr
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                                    if (selectedRecording != null && availableRecordings.isNotEmpty()) {
-                                                        androidx.compose.material3.TextButton(
-                                                            enabled = audioService != null,
-                                                            onClick = {
-                                                                if (activeTextInterval?.mediaAssetId == playbackState.mediaAssetId) {
-                                                                    services.performanceTextPlayback?.clearActiveInterval()
-                                                                    pendingAutoPlayId = selectedRecording.id
-                                                                    if (audioService?.load(selectedRecording) is Result.Failure) {
-                                                                        pendingAutoPlayId = null
-                                                                    }
-                                                                } else if (playbackState.mediaAssetId == selectedRecording.id &&
-                                                                    playbackState.status == PlaybackStatus.Playing
-                                                                ) {
-                                                                    audioService?.pause()
-                                                                } else if (playbackState.mediaAssetId == selectedRecording.id &&
-                                                                    playbackState.status != PlaybackStatus.Idle &&
-                                                                    playbackState.status != PlaybackStatus.Error
-                                                                ) {
-                                                                    if (playbackState.status == PlaybackStatus.Ended) {
-                                                                        audioService?.seekTo(0L)
-                                                                    }
-                                                                    audioService?.play()
-                                                                } else {
-                                                                    services.performanceTextPlayback?.clearActiveInterval()
-                                                                    pendingAutoPlayId = selectedRecording.id
-                                                                    if (audioService?.load(selectedRecording) is Result.Failure) {
-                                                                        pendingAutoPlayId = null
-                                                                    }
-                                                                }
-                                                            },
-                                                            modifier = Modifier.padding(bottom = 8.dp)
-                                                        ) {
-                                                            LocalizedControlText(
-                                                                if (playbackState.mediaAssetId == selectedRecording.id &&
-                                                                    playbackState.status == PlaybackStatus.Playing
-                                                                ) stringResource(Res.string.pause_melody) else stringResource(Res.string.listen_melody)
-                                                            )
-                                                        }
-                                                    }
-                                        androidx.compose.material3.TextButton(
-                                            onClick = { melodyRecordingsExpanded = !melodyRecordingsExpanded }
-                                        ) { Text(
-                                text = stringResource(Res.string.available_recordings),
-                                fontFamily = org.syriacplatform.presentation.theme.localizedControlFont(stringResource(Res.string.available_recordings)),
-                                color = LiturgicalColors.Black
-                            ) }
-                                    }
-                                }
-                                if (melodyRecordingsExpanded) availableRecordings.forEach {
-                                        recording ->
-
-                                    val performerName =
-                                        recording.performer
-                                            ?.takeIf { it.isNotBlank() }
-                                            ?: stringResource(Res.string.melody_recording)
-
-                                    Button(
-                                        enabled =
-                                            audioService != null,
-                                        onClick = {
-                                            if (
-                                                selectedRecordingId !=
-                                                recording.id
-                                            ) {
-                                                pendingAutoPlayId =
-                                                    null
-
-                                                audioService?.stop()
-                                                services.performanceTextPlayback?.clearActiveInterval()
-
-                                                selectedRecordingId =
-                                                    recording.id
-
-                                                selectedMelody?.let {
-                                                    melody ->
-                                                    onRecordingSelected(
-                                                        melody.id,
-                                                        recording.id
-                                                    )
-                                                }
-
-                                                seekPositionMs = 0L
-                                                isSeeking = false
-                                            }
-                                        },
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(
-                                                    bottom = 6.dp
-                                                ),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.40f),
-                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    ) {
-                                        Text(
-                                            text =
-                                                if (
-                                                    selectedRecording?.id ==
-                                                    recording.id
-                                                ) {
-                                                    "✓ $performerName"
-                                                } else {
-                                                    performerName
-                                                }
-                                        )
-                                    }
-                                }
-                            }
-
-
-                        }
                     }
 
                     val selectedPerformance =

@@ -5,8 +5,6 @@ import androidx.compose.runtime.remember
 import org.syriacplatform.audio.contracts.AudioService
 import org.syriacplatform.audio.PerformanceTextOccurrencePlaybackController
 import org.syriacplatform.common.types.LiturgicalItemId
-import org.syriacplatform.common.types.MediaAssetId
-import org.syriacplatform.common.types.MelodyId
 import org.syriacplatform.common.types.QintoId
 import org.syriacplatform.content.repository.ContentRepository
 import org.syriacplatform.content.repository.ApplicationPackageContentRepository
@@ -26,13 +24,9 @@ fun ShhimoHymnDetails(
     source: PackageSource,
     audioService: AudioService,
     itemId: Long,
-    selectedMelodyId: Long?,
     notationOpen: Boolean,
     notationPage: Int,
-    recordingIds: Map<Long, Long>,
-    onMelodyChanged: (Long?) -> Unit,
     onNotationChanged: (Boolean, Int) -> Unit,
-    onRecordingSelected: (Long, Long) -> Unit,
     onBack: () -> Unit,
     onNextItem: (() -> Unit)? = null,
     weeklyQintoId: Long = 1L,
@@ -72,13 +66,9 @@ fun ShhimoHymnDetails(
         services = services,
         audioService = audioService,
         liturgicalItemId = LiturgicalItemId(itemId),
-        initialMelodyId = selectedMelodyId?.let(::MelodyId),
         notationOpen = notationOpen,
         notationPage = notationPage,
-        onMelodyChanged = { onMelodyChanged(it?.value) },
         onNotationChanged = onNotationChanged,
-        preferredRecordingIds = recordingIds.mapKeys { MelodyId(it.key) }.mapValues { MediaAssetId(it.value) },
-        onRecordingSelected = { melody, recording -> onRecordingSelected(melody.value, recording.value) },
         onBack = onBack,
         onNextItem = onNextItem,
         onPreviousItem = onPreviousItem,
