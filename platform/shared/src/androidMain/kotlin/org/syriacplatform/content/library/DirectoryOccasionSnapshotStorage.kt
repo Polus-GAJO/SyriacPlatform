@@ -1,6 +1,7 @@
 package org.syriacplatform.content.library
 
 import java.io.IOException
+import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.Files
@@ -17,6 +18,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+
+/** Exact file inventory for a trusted local streaming source (e.g. debug APK assets). */
+data class OccasionSnapshotFile(val path: String, val size: Long)
 
 /**
  * MO.5.2 directory adapter (Android API 26+ and JVM host tests).
@@ -41,28 +45,49 @@ class DirectoryOccasionSnapshotStorage(
         require(!source.startsWith(prospectiveRoot) && !prospectiveRoot.startsWith(source)) {
             "Source overlaps private storage."
         }
+        val entries = packageEntries(source).filterNot { it.directory }
+        stageFiles(entries.map { OccasionSnapshotFile(it.relative, it.size) }) { relative ->
+            Files.newInputStream(resolveWithin(source, relative), NOFOLLOW_LINKS)
+        }
+    }
+
+    /** Copy directly from an immutable inventory; no extra extracted package or audio byte array. */
+    suspend fun stageFiles(
+        files: List<OccasionSnapshotFile>,
+        openStream: (String) -> InputStream
+    ): StagedOccasionSnapshot = withContext(Dispatchers.IO) {
+        require(files.size <= maxEntries && files.distinctBy { it.path }.size == files.size) {
+            "Invalid or duplicate package inventory."
+        }
+        require(files.any { it.path == "manifest.json" }) { "Missing manifest." }
+        var total = 0L
+        for (file in files) {
+            currentCoroutineContext().ensureActive()
+            require(isSafeOccasionPackagePath(file.path) &&
+                (file.path == "manifest.json" || file.path.startsWith("content/") || file.path.startsWith("media/"))) {
+                "Unexpected package file: ${file.path}"
+            }
+            require(file.size in 0..(maxTotalBytes - total)) { "Package byte limit exceeded." }
+            total += file.size
+        }
+
         val root = ownedDirectory(storageRoot)
-        require(!source.startsWith(root) && !root.startsWith(source)) { "Source overlaps private storage." }
         val staging = ownedDirectory(root.resolve("staging"))
         val snapshots = ownedDirectory(root.resolve("snapshots"))
         val token = newToken()
         val candidate = staging.resolve(token)
         Files.createDirectory(candidate)
-        val entries = packageEntries(source)
-        for (entry in entries) {
+        for (entry in files) {
             currentCoroutineContext().ensureActive()
-            val target = resolveWithin(candidate, entry.relative)
-            if (entry.directory) {
-                Files.createDirectory(target)
-            } else {
-                Files.newInputStream(entry.file, NOFOLLOW_LINKS).use { inputStream ->
-                    FileChannel.open(target, CREATE_NEW, WRITE).use { channel ->
-                        transferExactly(entry.size, inputStream) { buffer, count ->
-                            val bytes = ByteBuffer.wrap(buffer, 0, count)
-                            while (bytes.hasRemaining()) channel.write(bytes)
-                        }
-                        channel.force(true)
+            val target = resolveWithin(candidate, entry.path)
+            Files.createDirectories(target.parent)
+            openStream(entry.path).use { inputStream ->
+                FileChannel.open(target, CREATE_NEW, WRITE).use { channel ->
+                    transferExactly(entry.size, inputStream) { buffer, count ->
+                        val bytes = ByteBuffer.wrap(buffer, 0, count)
+                        while (bytes.hasRemaining()) channel.write(bytes)
                     }
+                    channel.force(true)
                 }
             }
         }
@@ -82,6 +107,16 @@ class DirectoryOccasionSnapshotStorage(
     }
 
     suspend fun open(token: String): LocalOccasionSnapshot = withContext(Dispatchers.IO) {
+        DirectorySnapshot(token, installedRoot(token))
+    }
+
+    /** Only the native resolver of an already admitted, owned session may use this. */
+    fun resolveInstalledMedia(token: String, relative: String): Path? {
+        require(relative.startsWith("media/")) { "Only media paths may be resolved." }
+        return checkedFile(installedRoot(token), relative)?.takeIf { Files.size(it) > 0 }
+    }
+
+    private fun installedRoot(token: String): Path {
         require(isOccasionSnapshotToken(token)) { "Invalid snapshot token." }
         val root = storageRoot.toRealPath()
         require(Files.isDirectory(storageRoot, NOFOLLOW_LINKS)) { "Invalid storage root." }
@@ -89,7 +124,7 @@ class DirectoryOccasionSnapshotStorage(
         require(Files.isDirectory(parent, NOFOLLOW_LINKS)) { "Missing snapshots directory." }
         val path = parent.resolve(token)
         require(Files.isDirectory(path, NOFOLLOW_LINKS)) { "Missing installed snapshot." }
-        DirectorySnapshot(token, path)
+        return path
     }
 
     private inner class DirectorySnapshot(

@@ -1186,3 +1186,82 @@ catalog/download, package replacement/removal policy, full ordinary
 regression or iOS build. Existing three-occasion APK and accepted
 book covers are untouched. No application/version ID change, merge,
 release, production distribution or removal of local author files.
+
+## MO.5.2A — Surface host verification (2026-12-18)
+
+At checkpoint `f96590b`, author supplied actual test stdout:
+LOCAL INSTALL REJECTION OK; LOCAL INSTALL VERIFIED for 370
+(`sha256:c41765d9becb086e3fad061f76fe823592450003763a762a9af0a3a756094a80`)
+and 379
+(`sha256:9e0b21752f0f78ec1463dd2f713c3d8d11b26823e8a4f7a744af8938e8a862d9`);
+LOCAL REOPEN VERIFIED for both; LOCAL INSTALL RESTART/ISOLATION OK.
+The pasted log ends at the subsequent LIBRARY ADMITTED line; final
+overall BUILD SUCCESSFUL, task count and timing were not provided.
+The new two installer integration tests are evidenced by their
+success markers; do not infer the complete suite or device verification.
+
+## MO.5.2B — Opt-in durable Android preview bootstrap (2026-12-18)
+
+Preserve ordinary and already accepted bundled-preview paths. With the
+**explicit debug-only** property `-PlibraryDurablePreview=true` in
+addition to `libraryPreviewOccasionIds`, stage a trusted local APK
+inventory (relative paths and exact file sizes). Seed missing selected
+identities one time from APK assets into app-private
+`noBackupFilesDir/occasion-library-preview-v1`, streaming directly into
+the existing staging/validation/atomic publication mechanism; no
+intermediate extracted package or network download. A process mutex
+serializes preview bootstraps. Use the same staged copier for directory
+inputs and trusted inventories, rejecting invalid sizes/paths/duplicate
+paths and incomplete streams. Empty directories are immaterial to the
+content/media fingerprint. No Android-specific content parser or
+second runtime library implementation.
+
+On restart, registry is authoritative: skip seeding existing identity,
+report different revisions without replacement, restore each registered
+snapshot through common LocalOccasionInstaller and LocalOccasionLibrary
+admission. Catalog order first, registry-only records after it. No
+fallback to APK bytes for a corrupt registered record; other valid
+records can open. An unreadable registry is an error, not an empty
+registry. Preserve one session's media ownership and resolve audio via
+contained, nonempty private snapshot file URI, notation via the same
+session's declared byte interface. Search, navigation, favorites and
+preferences are the previous existing library-wide paths. No change to
+green cover, Shhimo or ordinary/release startup.
+
+Device preview seeds each missing APK-selected identity when started;
+this is deliberately **not** the final first-run selection or download
+policy. No explicit add/remove/update interface yet. It retains private
+snapshots across in-place updates and process death (not uninstall/data
+clear), potentially increasing storage by the size of the copied
+packages while the APK also contains them. No automatic deletion or
+cleanup; interrupted candidates may remain unregistered. No remote
+source, publisher signature, archive extraction, final capacity or
+power-loss claim. iOS adapter and device testing still pending.
+
+Extend the focused real-package host test to admit the restored
+sessions into the live shared library, verify ordered membership and
+contained native media paths, reject path traversal and short streams,
+and show corrupt records do not enter a new library. Run the previous
+host command again. Expected added marker LOCAL LIVE LIBRARY RESTORE OK.
+
+Then build on Surface with the known same-signature debug key:
+
+```powershell
+cd D:\SyriacPlatform\platform
+.\gradlew.bat :androidApp:assembleDebug "-PlibraryPreviewOccasionIds=370,378,379" "-PlibraryDurablePreview=true" --console=plain
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb install -r .\androidApp\build\outputs\apk\debug\androidApp-debug.apk
+```
+
+Keep the established user Gradle property occasionsDebugKeystore;
+if not present, add the verified explicit CLI property used earlier.
+No uninstall or app data clear. On first start allow time for copy
+and validation. Open and test all three routines, audio, notation,
+search across installed content, favorites, settings, both orientations
+and offline use. Inspect `adb logcat -d -s OccasionDurablePreview:I '*:S'`:
+first launch SEED INSTALLED and RESTORED for each new identity, existing
+ones SEED SKIPPED; force-stop and start again, then only SEED SKIPPED
+and RESTORED for each, with unchanged root tokens. No claim of phone
+acceptance until author confirms. After confirming, agree first-run
+policy/catalog UI before MO.5.3. No versions/IDs, merge, release, local
+author-file deletion or user-data reset.

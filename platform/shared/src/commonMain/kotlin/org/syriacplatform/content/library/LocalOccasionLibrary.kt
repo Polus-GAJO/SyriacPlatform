@@ -146,6 +146,22 @@ class LocalOccasionLibrary(
 
         val entry = OccasionLibraryEntry(manifest.packageId, manifest.contentVersion, occasion)
         val session = OccasionPackageSession(entry, repository, snapshot.store, source)
+        return publish(session)
+    }
+
+    /** Reopen and validate one exact registered snapshot before admitting it to live search/reading. */
+    suspend fun admitInstalled(
+        installer: LocalOccasionInstaller,
+        record: InstalledOccasionRecord,
+        open: suspend (String) -> LocalOccasionSnapshot
+    ): Result<OccasionLibraryEntry> = when (val result = installer.openInstalled(record, open)) {
+        is Result.Success -> publish(result.data)
+        is Result.Failure -> result
+    }
+
+    private suspend fun publish(session: OccasionPackageSession): Result<OccasionLibraryEntry> {
+        val entry = session.entry
+        val occasion = entry.occasion
         return mutex.withLock {
             currentCoroutineContext().ensureActive()
             if (sessions.containsKey(occasion.id) || sessions.values.any { it.entry.packageId == entry.packageId }) {

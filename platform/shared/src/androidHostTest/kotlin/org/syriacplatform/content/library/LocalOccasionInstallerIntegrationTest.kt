@@ -70,18 +70,31 @@ class LocalOccasionInstallerIntegrationTest {
             val reopenedStorage = DirectoryOccasionSnapshotStorage(privateRoot)
             val reopenedInstaller = LocalOccasionInstaller(reopenedRegistry)
             assertEquals(records, reopenedRegistry.snapshot())
+            val restoredLibrary = LocalOccasionLibrary()
             for ((index, record) in records.withIndex()) {
-                val result = reopenedInstaller.openInstalled(record, reopenedStorage::open)
-                val session = assertIs<Result.Success<OccasionPackageSession>>(result, "$result").data
+                val result = restoredLibrary.admitInstalled(reopenedInstaller, record, reopenedStorage::open)
+                assertIs<Result.Success<OccasionLibraryEntry>>(result, "$result")
                 val expectedId = OccasionId(ids[index])
+                val session = assertIs<Result.Success<OccasionPackageSession>>(restoredLibrary.open(expectedId)).data
                 assertEquals(expectedId, session.entry.occasion.id)
                 assertEquals(record.revision.contentVersion, session.entry.contentVersion)
                 val runtime = assertIs<Result.Success<RuntimeContentStore>>(session.repository.loadRuntimeStore()).data
                 assertTrue(runtime.content.mediaAssets.isNotEmpty(), "Expected actual packaged media.")
+                val firstMedia = runtime.content.mediaAssets.first()
+                assertTrue(session.ownsMedia(firstMedia))
+                val mediaFile = requireNotNull(reopenedStorage.resolveInstalledMedia(record.rootToken, firstMedia.path))
+                assertTrue(mediaFile.startsWith(privateRoot.toRealPath().resolve("snapshots").resolve(record.rootToken)))
+                assertTrue(Files.size(mediaFile) > 0)
+                assertFailsWith<IllegalArgumentException> {
+                    reopenedStorage.resolveInstalledMedia(record.rootToken, "media/../manifest.json")
+                }
                 assertIs<Result.Success<*>>(session.repository.loadOccasion(expectedId))
                 assertIs<Result.Failure>(session.repository.loadOccasion(OccasionId(ids[1 - index])))
                 println("LOCAL REOPEN VERIFIED: OccN=${record.revision.occasionId}")
             }
+
+            assertEquals(ids, restoredLibrary.entries().map { it.occasion.id.value })
+            println("LOCAL LIVE LIBRARY RESTORE OK: ordered sessions and contained native media paths.")
 
             // Corrupt ONLY a private test copy. A changed byte/length must fail
             // even if the manifest still claims the original content revision.
@@ -92,8 +105,10 @@ class LocalOccasionInstallerIntegrationTest {
                 }
             }
             Files.write(media, byteArrayOf(42), java.nio.file.StandardOpenOption.APPEND)
-            assertIs<Result.Failure>(reopenedInstaller.openInstalled(records[0], reopenedStorage::open))
-            assertIs<Result.Success<OccasionPackageSession>>(reopenedInstaller.openInstalled(records[1], reopenedStorage::open))
+            val afterCorruption = LocalOccasionLibrary()
+            assertIs<Result.Failure>(afterCorruption.admitInstalled(reopenedInstaller, records[0], reopenedStorage::open))
+            assertIs<Result.Success<OccasionLibraryEntry>>(afterCorruption.admitInstalled(reopenedInstaller, records[1], reopenedStorage::open))
+            assertEquals(listOf(ids[1]), afterCorruption.entries().map { it.occasion.id.value })
             assertEquals(records, reopenedRegistry.snapshot())
             for ((index, root) in roots.withIndex()) {
                 assertTrue(manifests[index].contentEquals(Files.readAllBytes(root.resolve("manifest.json"))))
@@ -123,7 +138,15 @@ class LocalOccasionInstallerIntegrationTest {
             assertTrue(registry.snapshot().isEmpty())
             Files.list(root.resolve("snapshots")).use { assertEquals(0L, it.count()) }
             assertEquals("{}", String(Files.readAllBytes(source.resolve("manifest.json")), Charsets.UTF_8))
-            println("LOCAL INSTALL REJECTION OK: invalid package not published.")
+            val shortCopy = installer.install(revision) {
+                storage.stageFiles(listOf(OccasionSnapshotFile("manifest.json", 5))) {
+                    java.io.ByteArrayInputStream("{}".toByteArray())
+                }
+            }
+            assertIs<Result.Failure>(shortCopy)
+            assertTrue(registry.snapshot().isEmpty())
+            Files.list(root.resolve("snapshots")).use { assertEquals(0L, it.count()) }
+            println("LOCAL INSTALL REJECTION OK: invalid package and short stream not published.")
         } finally {
             deleteTestTree(temp)
         }

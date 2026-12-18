@@ -4372,3 +4372,21 @@ app-private start/recovery and runtime integration, then MO.5.3
 management selection after agreement on first-run policy. No
 application/package schema or version change, merge, release,
 user-data reset or deletion of local author files.
+
+## 2026-12-18 — MO.5.2A evidence and MO.5.2B durable device preview
+
+Author provided both installer test success logs for real 370/379,
+including exact SHA-256 revisions, duplicate/corrupt-copy rejection,
+independent reopen and registry retention. The paste ends at a later
+LIBRARY ADMITTED line, without overall build result/time. See
+OccasionsLibrary-MO.md for exact evidence. Add an explicit debug-only
+libraryDurablePreview flag: stream bundled inventory into unique
+app-private snapshots, publish only after verified copy, skip existing
+identities, restore only committed validated snapshots into the same
+shared live library; no fallback or implicit replacement. Existing
+reader/search/favorites/preferences and green cover preserved, native
+media resolved only within the registered root. Ordinary preview,
+Shhimo and release unchanged. Extend host test, await host and phone
+results. Debug auto-seeding is not final product bootstrap; agree
+first-run selection before MO.5.3. No remote download, removal or
+cleanup, app version/ID change, merge, release, data reset or iOS claim.

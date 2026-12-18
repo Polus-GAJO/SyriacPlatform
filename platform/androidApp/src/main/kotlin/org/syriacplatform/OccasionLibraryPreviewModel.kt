@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.syriacplatform.audio.android.AndroidAudioPlayerBackend
+import org.syriacplatform.audio.contracts.MediaResourceResolver
 import org.syriacplatform.bootstrap.PlatformBootstrap
 import org.syriacplatform.bootstrap.PlatformDependencies
 import org.syriacplatform.common.result.Result
@@ -92,7 +93,7 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
         private set
     private val mutableState = MutableStateFlow(LibraryPreviewState())
     val state = mutableState.asStateFlow()
-    private val sources = mutableMapOf<OccasionId, AndroidLibraryPreviewPackageSource>()
+    private val mediaResolvers = mutableMapOf<OccasionId, (OccasionPackageSession) -> MediaResourceResolver>()
     private lateinit var context: Context
     private lateinit var preferencesStore: AndroidUserPreferencesStore
     val preferences get() = preferencesStore.preferences
@@ -122,13 +123,17 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
                         } }
                     }
                 }
-                for (id in ids) {
+                if (AndroidDurableOccasionPreview.enabled(context)) {
+                    withContext(Dispatchers.Default) {
+                        AndroidDurableOccasionPreview(context).restore(ids, library, mediaResolvers, errors)
+                    }
+                } else for (id in ids) {
                     val source = AndroidLibraryPreviewPackageSource(context, id)
                     val result = withContext(Dispatchers.Default) {
                         library.admit("org.syriacplatform.preview.occasion${id.value}", id, source)
                     }
                     when (result) {
-                        is Result.Success -> sources[id] = source
+                        is Result.Success -> mediaResolvers[id] = source::mediaResolver
                         is Result.Failure -> errors += "Occasion ${id.value}: ${result.error.message ?: result.error.code}"
                     }
                 }
@@ -184,14 +189,14 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
         snapshot: AppSessionState,
         arrival: SearchReadingArrival? = null
     ): LibraryPreviewReader {
-        val source = requireNotNull(sources[session.entry.occasion.id])
+        val mediaResolver = requireNotNull(mediaResolvers[session.entry.occasion.id])(session)
         // A new backend belongs to this session only. Platform shutdown owns release.
         val backend = AndroidAudioPlayerBackend(context)
         val platform = PlatformBootstrap.create(PlatformDependencies(
             contentRepository = session.repository,
             audioPlayerBackend = backend,
             userPreferencesStore = preferencesStore,
-            mediaResourceResolver = source.mediaResolver(session),
+            mediaResourceResolver = mediaResolver,
             searchEnabled = false
         ))
         try {

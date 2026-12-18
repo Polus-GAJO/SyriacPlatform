@@ -4,6 +4,7 @@ import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileSystemOperations
 import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.OutputDirectory
@@ -88,6 +89,9 @@ abstract class PrepareOccasionLibraryPreviewAssets : DefaultTask() {
     @get:Input
     abstract val occasionIds: ListProperty<Long>
 
+    @get:Input
+    abstract val durablePreview: Property<Boolean>
+
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.ABSOLUTE)
     abstract val packageDirectories: ConfigurableFileCollection
@@ -115,11 +119,30 @@ abstract class PrepareOccasionLibraryPreviewAssets : DefaultTask() {
         val catalog = destination.resolve("occasion-library/catalog.txt")
         catalog.parentFile.mkdirs()
         catalog.writeText(ids.joinToString("\n", postfix = "\n"), Charsets.UTF_8)
+        if (durablePreview.get()) {
+            ids.forEach { id ->
+                val root = destination.resolve("occasion-library/occasion-$id")
+                val entries = root.walkTopDown().filter { it.isFile }.map { file ->
+                    val relative = file.relativeTo(root).invariantSeparatorsPath
+                    require(relative.none { it.code in 0..31 || it.code in 127..159 }) {
+                        "Unsupported path in durable preview: $relative"
+                    }
+                    "$relative\t${file.length()}"
+                }.sorted().toList()
+                catalog.parentFile.resolve("inventory-$id.txt")
+                    .writeText(entries.joinToString("\n", postfix = "\n"), Charsets.UTF_8)
+            }
+            catalog.parentFile.resolve("durable.txt").writeText("1\n", Charsets.UTF_8)
+        }
     }
 }
 
 // Opt-in two-package device smoke test. Ordinary and release builds retain their existing content path.
 val libraryPreviewSetting = providers.gradleProperty("libraryPreviewOccasionIds").orNull
+val durableSetting = providers.gradleProperty("libraryDurablePreview").orNull
+require(durableSetting == null || (durableSetting == "true" && libraryPreviewSetting != null)) {
+    "Use -PlibraryDurablePreview=true only with the explicit debug library preview."
+}
 if (libraryPreviewSetting != null) {
     require(gradle.startParameter.taskNames.map { it.trimStart(':') } ==
         listOf("androidApp:assembleDebug")) {
@@ -150,6 +173,7 @@ if (libraryPreviewSetting != null) {
         group = "syriacplatform"
         description = "Stages independent existing packages into debug-only library asset roots."
         occasionIds.set(ids)
+        durablePreview.set(durableSetting == "true")
         packageDirectories.from(packages.map { it.second })
         outputDirectory.set(output)
     }
