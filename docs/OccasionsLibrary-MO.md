@@ -1124,3 +1124,65 @@ successful test run and logs before implementing the filesystem
 adapter/installer. Do not claim user-driven installation or remote
 download from this checkpoint. No version change, branch merge,
 release, local-file deletion or iOS verification.
+
+## MO.5.2A — Local staged installation and durable registry adapter (2026-12-18)
+
+The author confirmed the focused MO.5.1 test passed on Surface;
+no new task count, timing or detailed stdout was provided. MO.5.1
+accepted within that reported scope. Divide MO.5.2 into an independently
+testable directory installer (A) and subsequent app-private bootstrap,
+restart and runtime integration (B), before MO.5.3 management UI.
+
+- Shared `LocalOccasionInstaller` uses the existing validated
+  LocalOccasionLibrary/repository, not a second decoder. It refuses
+  duplicate logical identity before preparing, requires the exact
+  SHA-256 content revision, validates the copied package profile,
+  manifest identity, authored Occasion ID, runtime references and all
+  declared nonempty media, promotes a unique immutable directory, then
+  publishes the registry record. Failed or cancelled installation
+  before publication cannot make an unregistered candidate available.
+  Reopen requires an exact committed record and revalidates the source,
+  rejecting corrupt copies without resetting the registry or silently
+  substituting another package.
+- Android/host directory adapter in androidMain (minimum API 26):
+  trusted single-process private root, distinct staging/snapshots
+  directories, random opaque token, streaming file copy and SHA-256
+  framing identical to Build Tools PackageTraceability (relative UTF-8
+  names, lengths, bytes in sorted path order, content/media only).
+  Reject source/storage overlap, nonregular entries, unsafe paths,
+  missing manifest and unsupported top-level entries. Initial defensive
+  limits are configurable (100,000 entries, 16 GiB total, 64 MiB
+  individual byte reads); these are implementation ceilings, not
+  measured production capacity. Sources must be stable during copy.
+  Integrity fingerprint is not publisher authentication or a signature.
+- Registry adapter stores one document next to the private snapshot
+  folders, writes a unique adjacent temporary file, forces file bytes
+  and requires atomic rename (no non-atomic fallback). Reconcile an
+  I/O exception against the target content where readable; discard
+  stale in-memory registry cache if persistence fails. This is a
+  single-owner local filesystem contract, not proof of full power-loss
+  durability or hostile/concurrent filesystem safety. Interrupted or
+  rejected candidates may leave unregistered roots or pending files;
+  no automatic physical removal or cleanup policy is introduced.
+- Host test copies the real prepared 370 and 379 package directories
+  into a new test-owned temporary root, verifies exact revisions,
+  order, duplicate refusal, independent reopen through fresh
+  registry/storage instances, and isolation after deliberately
+  corrupting one copied media file. Separate invalid-package test
+  rejects overlap before creating any directory and refuses an
+  incorrect fingerprint without publishing a snapshot. Tests clean
+  up only the temporary trees they create; source exports, original
+  generated inputs and app user data are not removed or overwritten.
+  Existing focused Gradle command above now includes
+  LocalOccasionInstallerIntegrationTest. Expect two
+  LOCAL INSTALL VERIFIED, two LOCAL REOPEN VERIFIED lines and
+  LOCAL INSTALL RESTART/ISOLATION OK plus LOCAL INSTALL REJECTION OK
+  and BUILD SUCCESSFUL.
+
+Static review in assistant environment only; run focused host suite
+on Surface before proceeding. No app bootstrap/actual device install
+or UI integration yet, and no native streaming URI adapter, remote
+catalog/download, package replacement/removal policy, full ordinary
+regression or iOS build. Existing three-occasion APK and accepted
+book covers are untouched. No application/version ID change, merge,
+release, production distribution or removal of local author files.

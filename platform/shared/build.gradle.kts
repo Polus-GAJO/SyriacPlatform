@@ -163,6 +163,7 @@ tasks.withType<Test>().configureEach {
             systemProperty("syriacplatform.library.occasionB", requireNotNull(libraryOccasionB))
             filter.includeTestsMatching("org.syriacplatform.content.library.LocalOccasionLibraryTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.InstalledOccasionRegistryTest")
+            filter.includeTestsMatching("org.syriacplatform.content.library.LocalOccasionInstallerIntegrationTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.LocalOccasionPackageIntegrationTest")
             outputs.upToDateWhen { false }
             testLogging.showStandardStreams = true

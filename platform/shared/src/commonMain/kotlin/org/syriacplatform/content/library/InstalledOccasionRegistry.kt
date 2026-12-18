@@ -107,8 +107,16 @@ class InstalledOccasionRegistry(
             // persisted and in-memory state in sync even if the caller cancels.
             currentCoroutineContext().ensureActive()
             withContext(NonCancellable) {
-                persistence.writeAtomically(encoded)
-                committed = next.toList()
+                try {
+                    persistence.writeAtomically(encoded)
+                    committed = next.toList()
+                } catch (error: Throwable) {
+                    // Re-read on the next access. A platform I/O failure must
+                    // never leave a stale cache authoritative after an
+                    // ambiguous atomic-rename outcome.
+                    committed = null
+                    throw error
+                }
             }
         }
     }

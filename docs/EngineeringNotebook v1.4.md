@@ -4353,3 +4353,22 @@ command and limitations. Current green cover, three-package APK preview
 and user data remain unchanged. No actual platform installer, physical
 file removal, new selection UI, remote download, full regression or
 iOS claim; new tests await the author's Surface build.
+
+## 2026-12-18 — MO.5.2A local directory installation foundation
+
+The author confirmed the MO.5.1 focused host test passed. Introduce
+a common staged install/reopen coordinator, Android/host private
+directory snapshots with streaming Build Tools-compatible SHA-256
+verification, and durable atomic registry-file adapter. Exact
+identity/profile/revision, runtime references and declared media are
+checked before publication; duplicate and corrupt packages are
+refused without substituting a different package. Unregistered
+roots/pending files are retained pending an explicit lifecycle
+policy. See OccasionsLibrary-MO.md for limits, scope, and the two
+real-package installation/reopen/negative tests. Await Surface host
+suite; no phone bootstrap, visual change or iOS verification yet.
+The accepted bundled three-Occasion path is unchanged. Next MO.5.2B
+app-private start/recovery and runtime integration, then MO.5.3
+management selection after agreement on first-run policy. No
+application/package schema or version change, merge, release,
+user-data reset or deletion of local author files.

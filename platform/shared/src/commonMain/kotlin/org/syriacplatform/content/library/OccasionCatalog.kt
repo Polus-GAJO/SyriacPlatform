@@ -65,7 +65,7 @@ data class InstalledOccasionRecord(
         revision.validate()
         // A platform-generated 128-bit token (lower-case hex without hyphens).
         // Reject path separators, traversal, absolute paths and arbitrary names.
-        require(rootToken.length == 32 && rootToken.all { it in '0'..'9' || it in 'a'..'f' }) {
+        require(isOccasionSnapshotToken(rootToken)) {
             "Invalid installed snapshot token."
         }
         require(displayTitle.isNotBlank()) { "Installed display title is required." }
@@ -133,3 +133,6 @@ internal fun validateInstalledOccasions(records: List<InstalledOccasionRecord>) 
         "Duplicate installed snapshot token."
     }
 }
+
+internal fun isOccasionSnapshotToken(value: String): Boolean =
+    value.length == 32 && value.all { it in '0'..'9' || it in 'a'..'f' }
