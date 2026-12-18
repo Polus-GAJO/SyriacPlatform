@@ -21,6 +21,8 @@ import org.syriacplatform.content.library.InstalledOccasionRecord
 import org.syriacplatform.content.library.InstalledOccasionRegistry
 import org.syriacplatform.content.library.LocalOccasionInstaller
 import org.syriacplatform.content.library.LocalOccasionLibrary
+import org.syriacplatform.content.library.OccasionCatalogEntry
+import org.syriacplatform.content.library.OccasionLibraryManager
 import org.syriacplatform.content.library.OccasionPackageRevision
 import org.syriacplatform.content.library.OccasionPackageSession
 import org.syriacplatform.content.library.OccasionSnapshotFile
@@ -32,7 +34,7 @@ import org.syriacplatform.content.models.MediaAsset
  * assets for a bad installed record; never replace, remove or reset records.
  * This policy is not the first-run behavior of the future product.
  */
-internal class AndroidDurableOccasionPreview(context: Context) {
+internal class AndroidDurableOccasionPreview private constructor(context: Context) {
     private val app = context.applicationContext
     private val root = app.noBackupFilesDir.resolve("occasion-library-preview-v1").toPath()
     private val storage = DirectoryOccasionSnapshotStorage(root)
@@ -96,6 +98,43 @@ internal class AndroidDurableOccasionPreview(context: Context) {
         }
     }
 
+    /** Read only authored catalog metadata; no install until the user selects a row. */
+    suspend fun manager(
+        ids: List<OccasionId>,
+        library: LocalOccasionLibrary,
+        errors: MutableList<String>
+    ): OccasionLibraryManager {
+        val catalog = mutableListOf<OccasionCatalogEntry>()
+        for (id in ids) {
+            try {
+                val revision = revision(id)
+                val title = withContext(Dispatchers.IO) {
+                    val collection = app.assets.open("occasion-library/occasion-${id.value}/content/occasions.json")
+                        .bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()).getJSONArray("items") }
+                    require(collection.length() == 1) { "Expected exactly one catalog Occasion." }
+                    val item = collection.getJSONObject(0)
+                    require(item.getLong("id") == id.value) { "Catalog Occasion ID mismatch." }
+                    item.getString("name")
+                }
+                val bytes = inventory(id).sumOf { it.size }
+                catalog += OccasionCatalogEntry(revision, title, byteSize = bytes)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                errors += "Occasion ${id.value}: ${error.message ?: "Catalog unavailable."}"
+            }
+        }
+        return OccasionLibraryManager(registry, installer, library, catalog, storage::open) { entry ->
+            val id = OccasionId(entry.revision.occasionId)
+            storage.stageFiles(inventory(id)) { relative ->
+                app.assets.open("occasion-library/occasion-${id.value}/$relative")
+            }
+        }
+    }
+
+    fun resolverFor(record: InstalledOccasionRecord): (OccasionPackageSession) -> MediaResourceResolver =
+        { session -> installedResolver(record, session) }
+
     private suspend fun revision(id: OccasionId): OccasionPackageRevision = withContext(Dispatchers.IO) {
         val manifest = app.assets.open("occasion-library/occasion-${id.value}/manifest.json")
             .bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
@@ -140,6 +179,13 @@ internal class AndroidDurableOccasionPreview(context: Context) {
     companion object {
         // Separate Activity instances must not seed the same document concurrently.
         private val bootstrapMutex = Mutex()
+        @Volatile private var instance: AndroidDurableOccasionPreview? = null
+        fun get(context: Context): AndroidDurableOccasionPreview =
+            instance ?: synchronized(this) {
+                instance ?: AndroidDurableOccasionPreview(context.applicationContext).also { instance = it }
+            }
+        fun managementEnabled(context: Context): Boolean =
+            context.assets.list("occasion-library")?.contains("management.txt") == true
         private const val TAG = "OccasionDurablePreview"
         fun enabled(context: Context): Boolean =
             context.assets.list("occasion-library")?.contains("durable.txt") == true

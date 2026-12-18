@@ -1327,3 +1327,79 @@ remote downloads. Verify user-controlled addition without resetting
 existing application data. MO.5.4 replacement/removal/cleanup,
 MO.6 remote distribution and Phase 13 iOS remain pending. No version,
 app ID, schema change, merge, release or deletion.
+
+## MO.5.3A — User-selected local library management preview (2026-12-18)
+
+The author approved an initially empty library for a fresh install:
+the user chooses which occasions to add, without automatic seeding.
+Existing installed records must remain intact. Preserve the green
+book cover as the installed-only index, adding an empty-library
+management action and a management entry in the existing shared menu.
+No separate menu or cover for iOS. Shared Compose management dialog
+uses the existing locale/theme and Syriac title typography; statuses
+distinguish available, installed, installed but unavailable, different
+revision and identity conflict. Only available exact revisions have an
+Add action; no replacement/removal/download action in this increment.
+
+Add `OccasionLibraryManager` in commonMain. The manager restores only
+committed records, validates a selected exact catalog entry before
+calling the existing LocalOccasionInstaller, and admits the validated
+committed session into LocalOccasionLibrary. Explicit catalog order is
+applied irrespective of installation order; unavailable/unlisted
+records are retained without fallback. After membership changes the
+previous search snapshot/controller is closed and rebuilt from the
+live library, while favorites and preferences stay in their original
+stores. Management is accessible only at the home index without an
+active reader or open search/favorites; one user addition at a time,
+with progress and errors. No automatic retry or removal of a committed
+but unreadable record. Add an actual host integration test for empty
+start, B then A selection, refusal of duplicate/uncatalogued revision,
+correct displayed order and stable registry/root identities on reopen.
+
+Android debug-only `-PlibraryManagementPreview=true` requires both
+the previously explicit library and durable preview flags. The build
+adds management.txt to the same asset catalog; adapter reads just
+Occasion metadata and file inventory from that APK, then stages on
+explicit Add only. No new network transport. The prior durable test
+mode remains available without the management flag (auto-seeds only
+that earlier test mode). Existing private preview registry and
+snapshots are reused; no reset. All three currently installed should
+appear as Installed and none are reinstalled. A new fourth prepared
+package (e.g. 380, after export/build if available) allows verification
+of a genuinely available row and user installation on the existing
+phone without losing its three current records. Use a fresh test-owned
+temporary root in host test for empty-registry behavior; do not clear
+phone data. Shared UI and management policy are future iOS-ready
+commonMain, but iOS adapter/compiler/device validation not done.
+
+Run the existing focused host integration command with 370/379;
+new marker LOCAL USER SELECTION OK. Then build in place:
+```powershell
+cd D:\SyriacPlatform\platform
+.\gradlew.bat :androidApp:assembleDebug "-PlibraryPreviewOccasionIds=370,378,379" "-PlibraryDurablePreview=true" "-PlibraryManagementPreview=true" --console=plain
+```
+Install via the same existing debug key and adb install -r. Verify
+three existing records, menu, dialogue, rotation, favorites and
+search, restart without new USER INSTALLED log. Once 380 is prepared
+and verified, include it in catalog IDs, but ensure it is not shown in
+the home until explicit Add, then verify new USER INSTALLED log,
+restored fixed tokens and search spanning all installed content.
+No APK download behavior, remote hosting, delete or replace in
+MO.5.3A; production selection/download UI follows MO.6. Static code
+review only, Surface build/device tests pending.
+
+### Near-term shared audio policy — author request
+
+The author specifically requests removal of **access to recordings
+linked to the melody itself** in both Shhimo and Occasions, retaining
+only recordings linked to the particular liturgical occurrence
+(tواجد ليتورجي). Keep the correction as a separate bounded shared
+task following MO.5.3 acceptance, before further release work;
+review existing occurrence/media resolution, playback controls and
+fallback precedence, and test both apps, unavailable occurrence
+recording, multiple melodies/qine, and sequential playback.
+This request concerns exposed playback access/source selection,
+not deletion of the original recordings, melody entities, notation,
+liturgical content or user-data, nor schema migration. Do not
+silently fall back from missing occurrence audio to melody audio.
+No audio implementation change in MO.5.3A.

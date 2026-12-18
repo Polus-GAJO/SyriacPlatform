@@ -102,6 +102,19 @@ class LocalOccasionLibrary(
     internal suspend fun snapshot(): OccasionLibrarySnapshot =
         mutex.withLock { OccasionLibrarySnapshot(revision, sessions.values.toList()) }
 
+    /** Explicit catalog order, with unlisted sessions retained in their existing order. */
+    internal suspend fun preferOrder(ids: List<OccasionId>) = mutex.withLock {
+        require(ids.distinct().size == ids.size) { "Duplicate order identity." }
+        val ordered = ids.filter { it in sessions } + sessions.keys.filter { it !in ids }
+        if (ordered != sessions.keys.toList()) {
+            val previous = sessions.toMap()
+            sessions.clear()
+            ordered.forEach { id -> sessions[id] = previous.getValue(id) }
+            revision++
+        }
+        Unit
+    }
+
     suspend fun open(occasionId: OccasionId): Result<OccasionPackageSession> =
         mutex.withLock {
             sessions[occasionId]?.let { Result.Success(it) } ?: failure(

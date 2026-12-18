@@ -4857,3 +4857,25 @@ or validation bypass. Next agree fresh-install/catalog UX, then
 MO.5.3 user-controlled library management; no reset of existing
 data. MO.5.4, MO.6 and Phase 13 remain open. See OccasionsLibrary-MO.md.
 No release, version/ID change, merge or local deletion.
+
+## 2026-12-18 — MO.5.3A user-selected library foundation
+
+Author agreed fresh libraries start empty, with already installed
+records retained. Add shared common manager/Compose management
+dialog, explicit catalog-order admission and refreshed live search
+owner; an opt-in Android asset-backed management preview uses the
+existing private registry but does not auto-seed. Existing three
+Occasion records stay installed; a new uninstalled prepared entry
+(e.g. 380 if exported) enables safe user-add device testing. Host
+empty-start/B-then-A/duplicate/restore test added. See
+OccasionsLibrary-MO.md for exact behavior, flag and verification.
+Static review only; Surface host and device/build acceptance pending.
+No physical deletion, remote download, replacement, merge,
+application/version/schema change, release or iOS verification.
+
+Author also requested near-term shared audio access restriction in
+both Shhimo and Occasions: keep only liturgical occurrence-linked
+recordings, remove access to melody-linked recordings including
+fallback. Schedule separately after library management acceptance;
+retain melody metadata, notation and original audio files; review and
+test both apps. No audio changes in this increment.

@@ -168,7 +168,8 @@ fun UserServiceMenuButton(onClick: () -> Unit) {
 
 @Composable
 fun UserServiceMenu(onFavorites: () -> Unit, onSettings: () -> Unit, onDismiss: () -> Unit,
-                    appName: String = "SyriacPlatform", appVersion: String? = null) {
+                    appName: String = "SyriacPlatform", appVersion: String? = null,
+                    onManageLibrary: (() -> Unit)? = null) {
     var page by remember { mutableStateOf("menu") }
     val uri = LocalUriHandler.current
     var linkFailed by remember { mutableStateOf(false) }
@@ -191,6 +192,8 @@ fun UserServiceMenu(onFavorites: () -> Unit, onSettings: () -> Unit, onDismiss: 
                 }
                 HorizontalDivider()
                 if (page == "menu") {
+                    onManageLibrary?.let { ServiceMenuRow("library", words("إدارة المكتبة", "Manage library",
+                        "Gérer la bibliothèque", "Bibliothek verwalten"), it) }
                     ServiceMenuRow("star", words("المفضلة", "Favorites", "Favoris", "Favoriten"), onFavorites)
                     ServiceMenuRow("settings", words("الإعدادات", "Settings", "Paramètres", "Einstellungen"), onSettings)
                     ServiceMenuRow("mail", words("اتصل بنا", "Contact us", "Contact", "Kontakt")) { page = "contact" }
@@ -251,6 +254,11 @@ private fun ServiceMenuRow(kind: String, label: String, onClick: () -> Unit) {
                         val y = kotlin.math.sin(a).toFloat()
                         line(12+7*x,12+7*y,12+10*x,12+10*y)
                     }
+                }
+                "library" -> {
+                    line(3f,4f,9f,4f); line(3f,4f,3f,20f); line(3f,20f,9f,20f); line(9f,4f,9f,20f)
+                    line(12f,4f,17f,4f); line(12f,4f,12f,20f); line(17f,4f,17f,20f)
+                    line(12f,20f,17f,20f); line(19f,5f,22f,20f)
                 }
                 "mail" -> {
                     drawRect(color,Offset(3f*u,5f*u),Size(18f*u,14f*u),style=Stroke(1.8f*u))

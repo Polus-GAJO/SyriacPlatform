@@ -29,10 +29,14 @@ import org.syriacplatform.common.types.OccasionId
 import org.syriacplatform.content.library.LocalOccasionLibrary
 import org.syriacplatform.content.library.OccasionLibraryEntry
 import org.syriacplatform.content.library.OccasionPackageSession
+import org.syriacplatform.content.library.OccasionCatalogRow
+import org.syriacplatform.content.library.OccasionLibraryManager
+import org.syriacplatform.content.library.OccasionPackageRevision
 import org.syriacplatform.context.PlatformContext
 import org.syriacplatform.navigation.AppDestination
 import org.syriacplatform.navigation.AppSessionState
 import org.syriacplatform.presentation.library.OccasionLibraryPreviewHome
+import org.syriacplatform.presentation.library.OccasionLibraryManagementDialog
 import org.syriacplatform.presentation.library.OccasionLibraryPresentationTheme
 import org.syriacplatform.presentation.library.OccasionLibrarySearchOverlay
 import org.syriacplatform.presentation.search.SearchNavigationFailure
@@ -78,7 +82,12 @@ internal data class LibraryPreviewState(
     val favoritesPresentation: OccasionLibraryFavoritesPresentation? = null,
     val favoritesFailed: Boolean = false,
     val settingsSaving: Boolean = false,
-    val settingsFailed: Boolean = false
+    val settingsFailed: Boolean = false,
+    val managementEnabled: Boolean = false,
+    val managementOpen: Boolean = false,
+    val catalogRows: List<OccasionCatalogRow> = emptyList(),
+    val installing: OccasionPackageRevision? = null,
+    val managementError: String? = null
 )
 
 /**
@@ -99,6 +108,8 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
     val preferences get() = preferencesStore.preferences
     private var started = false
     private var searchSource: OccasionLibrarySearchSource? = null
+    private var management: OccasionLibraryManager? = null
+    private var durable: AndroidDurableOccasionPreview? = null
     var searchController: SearchSessionController? = null
         private set
 
@@ -111,6 +122,9 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
         favorites = DefaultFavoritesService(JsonFavoritesStore(AndroidFavoritesPersistence(context)))
         viewModelScope.launch {
             val errors = mutableListOf<String>()
+            val managementEnabled = AndroidDurableOccasionPreview.managementEnabled(context)
+            var rows: List<OccasionCatalogRow> = emptyList()
+            var managementError: String? = null
             try {
                 val ids = withContext(Dispatchers.IO) {
                     context.assets.open(CATALOG).bufferedReader(Charsets.UTF_8).use { reader ->
@@ -124,8 +138,25 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
                     }
                 }
                 if (AndroidDurableOccasionPreview.enabled(context)) {
-                    withContext(Dispatchers.Default) {
-                        AndroidDurableOccasionPreview(context).restore(ids, library, mediaResolvers, errors)
+                    val adapter = AndroidDurableOccasionPreview.get(context)
+                    durable = adapter
+                    if (managementEnabled) {
+                        val manager = withContext(Dispatchers.Default) { adapter.manager(ids, library, errors) }
+                        management = manager
+                        val restored = withContext(Dispatchers.Default) { manager.restore() }
+                        for ((record, result) in restored) {
+                            when (result) {
+                                is Result.Success -> {
+                                    mediaResolvers[OccasionId(record.revision.occasionId)] = adapter.resolverFor(record)
+                                    android.util.Log.i("OccasionDurablePreview",
+                                        "MANAGEMENT RESTORED: OccN=${record.revision.occasionId}; token=${record.rootToken}")
+                                }
+                                is Result.Failure -> errors += "Occasion ${record.revision.occasionId}: ${result.error.message ?: result.error.code}"
+                            }
+                        }
+                        rows = manager.rows()
+                    } else withContext(Dispatchers.Default) {
+                        adapter.restore(ids, library, mediaResolvers, errors)
                     }
                 } else for (id in ids) {
                     val source = AndroidLibraryPreviewPackageSource(context, id)
@@ -141,29 +172,97 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
                 throw cancelled
             } catch (error: Exception) {
                 errors += "Library: ${error.message ?: "Unable to load preview."}"
+                if (managementEnabled) managementError = error.message ?: "Library unavailable."
             }
             val entries = library.entries()
-            // One search owner for the entire immutable, admitted library, not each reader.
-            if (entries.isNotEmpty()) {
-                try {
-                    val source = OccasionLibrarySearchSource.create(library)
-                    searchSource = source
-                    searchController = SearchSessionController(source, viewModelScope)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    searchSource?.close()
-                    searchSource = null
-                    errors += "Search: ${error.message ?: "Unable to initialize."}"
+            refreshSearch(errors)
+            mutableState.value = LibraryPreviewState(loading = false, entries = entries, errors = errors,
+                managementEnabled = managementEnabled, catalogRows = rows, managementError = managementError)
+        }
+    }
+
+    /** Membership is immutable for each search owner; retire it before installing a new session. */
+    private fun closeSearch() {
+        searchController?.close()
+        searchController = null
+        searchSource?.close()
+        searchSource = null
+    }
+
+    private suspend fun refreshSearch(errors: MutableList<String>) {
+        closeSearch()
+        if (library.entries().isEmpty()) return
+        try {
+            val source = OccasionLibrarySearchSource.create(library)
+            searchSource = source
+            searchController = SearchSessionController(source, viewModelScope)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            closeSearch()
+            errors += "Search: ${error.message ?: "Unable to initialize."}"
+        }
+    }
+
+    fun showManagement() {
+        val current = mutableState.value
+        if (!current.managementEnabled || current.loading || current.opening ||
+            current.reader != null || current.searchOpen || current.favoritesOpen) return
+        mutableState.value = current.copy(managementOpen = true)
+    }
+
+    fun dismissManagement() {
+        val current = mutableState.value
+        if (current.installing == null) mutableState.value = current.copy(managementOpen = false)
+    }
+
+    fun addOccasion(revision: OccasionPackageRevision) {
+        val current = mutableState.value
+        val manager = management ?: return
+        val adapter = durable ?: return
+        if (!current.managementOpen || current.loading || current.opening || current.reader != null ||
+            current.searchOpen || current.favoritesOpen || current.installing != null) return
+        mutableState.value = current.copy(installing = revision, opening = true, managementError = null)
+        closeSearch()
+        viewModelScope.launch {
+            val errors = current.errors.toMutableList()
+            var failure: String? = null
+            var rows = current.catalogRows
+            try {
+                val result = withContext(Dispatchers.Default) { manager.add(revision) }
+                when (result) {
+                    is Result.Success -> {
+                        mediaResolvers[OccasionId(revision.occasionId)] = adapter.resolverFor(result.data)
+                        android.util.Log.i("OccasionDurablePreview",
+                            "USER INSTALLED: OccN=${revision.occasionId}; token=${result.data.rootToken}")
+                    }
+                    is Result.Failure -> failure = result.error.message ?: result.error.code.toString()
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                failure = error.message ?: "Installation failed."
             }
-            mutableState.value = LibraryPreviewState(loading = false, entries = entries, errors = errors)
+            try {
+                rows = manager.rows()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // Never leave a stale available action after an ambiguous storage failure.
+                rows = emptyList()
+                failure = error.message ?: "Registry unavailable."
+            }
+            refreshSearch(errors)
+            mutableState.value = mutableState.value.copy(
+                opening = false, installing = null, catalogRows = rows,
+                entries = library.entries(), errors = errors, managementError = failure
+            )
         }
     }
 
     fun open(id: OccasionId) {
         val before = mutableState.value
-        if (before.loading || before.opening || before.searchOpen || before.favoritesOpen || before.reader != null) return
+        if (before.loading || before.opening || before.managementOpen || before.searchOpen || before.favoritesOpen || before.reader != null) return
         mutableState.value = before.copy(opening = true)
         viewModelScope.launch {
             try {
@@ -210,7 +309,7 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
 
     fun showSearch() {
         val current = mutableState.value
-        if (!current.loading && !current.opening && !current.favoritesOpen && searchController != null) {
+        if (!current.loading && !current.opening && !current.managementOpen && !current.favoritesOpen && searchController != null) {
             mutableState.value = current.copy(searchOpen = true, searchFailed = false)
         }
     }
@@ -287,7 +386,7 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
 
     fun showFavorites() {
         val current = mutableState.value
-        if (current.loading || current.opening || current.searchOpen || current.favoritesOpen) return
+        if (current.loading || current.opening || current.managementOpen || current.searchOpen || current.favoritesOpen) return
         mutableState.value = current.copy(opening = true, favoritesFailed = false)
         viewModelScope.launch {
             try {
@@ -470,7 +569,8 @@ internal fun OccasionLibraryPreviewContent(model: OccasionLibraryPreviewModel) {
         DarkBookCoverSystemBarAppearance()
         // The index is not a reading page: retain user font scale without the extra landscape reading magnification.
         OccasionLibraryPreviewHome(state.entries, state.loading, state.opening, state.errors,
-            preferences, 1f, model::open, openSearch, { userMenuOpen = true })
+            preferences, 1f, model::open, openSearch, { userMenuOpen = true },
+            if (state.managementEnabled) model::showManagement else null)
     } else key(reader) {
         val navigation by reader.platform.navigation.state.collectAsState()
         // New composition after rotation resumes the retained reader's latest snapshot.
@@ -500,15 +600,25 @@ internal fun OccasionLibraryPreviewContent(model: OccasionLibraryPreviewModel) {
         }
     }
     if ((state.searchOpen && controller != null) || state.searchFailed || state.favoritesOpen || state.favoritesFailed ||
-        userMenuOpen || userSettingsOpen || state.settingsFailed) {
+        userMenuOpen || userSettingsOpen || state.settingsFailed || state.managementOpen) {
         OccasionLibraryPresentationTheme(preferences, landscapeScale) {
             if (userMenuOpen) {
                 UserServiceMenu(
                     appName = "SyriacPlatform — Occasions",
                     onFavorites = { userMenuOpen = false; model.showFavorites() },
                     onSettings = { userMenuOpen = false; userSettingsOpen = true },
-                    onDismiss = { userMenuOpen = false }
+                    onDismiss = { userMenuOpen = false },
+                    onManageLibrary = if (state.managementEnabled && reader == null) {
+                        { userMenuOpen = false; model.showManagement() }
+                    } else null
                 )
+            }
+            if (state.managementOpen) {
+                val admitted = state.entries.map {
+                    OccasionPackageRevision(it.packageId, it.occasion.id.value, it.contentVersion)
+                }.toSet()
+                OccasionLibraryManagementDialog(state.catalogRows, admitted, state.installing,
+                    state.managementError, model::addOccasion, model::dismissManagement)
             }
             if (userSettingsOpen) {
                 UserReadingSettingsDialog(

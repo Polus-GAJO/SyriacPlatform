@@ -92,6 +92,9 @@ abstract class PrepareOccasionLibraryPreviewAssets : DefaultTask() {
     @get:Input
     abstract val durablePreview: Property<Boolean>
 
+    @get:Input
+    abstract val managementPreview: Property<Boolean>
+
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.ABSOLUTE)
     abstract val packageDirectories: ConfigurableFileCollection
@@ -133,6 +136,9 @@ abstract class PrepareOccasionLibraryPreviewAssets : DefaultTask() {
                     .writeText(entries.joinToString("\n", postfix = "\n"), Charsets.UTF_8)
             }
             catalog.parentFile.resolve("durable.txt").writeText("1\n", Charsets.UTF_8)
+            if (managementPreview.get()) {
+                catalog.parentFile.resolve("management.txt").writeText("1\n", Charsets.UTF_8)
+            }
         }
     }
 }
@@ -142,6 +148,10 @@ val libraryPreviewSetting = providers.gradleProperty("libraryPreviewOccasionIds"
 val durableSetting = providers.gradleProperty("libraryDurablePreview").orNull
 require(durableSetting == null || (durableSetting == "true" && libraryPreviewSetting != null)) {
     "Use -PlibraryDurablePreview=true only with the explicit debug library preview."
+}
+val managementSetting = providers.gradleProperty("libraryManagementPreview").orNull
+require(managementSetting == null || (managementSetting == "true" && durableSetting == "true")) {
+    "Use -PlibraryManagementPreview=true only with the durable debug library preview."
 }
 if (libraryPreviewSetting != null) {
     require(gradle.startParameter.taskNames.map { it.trimStart(':') } ==
@@ -174,6 +184,7 @@ if (libraryPreviewSetting != null) {
         description = "Stages independent existing packages into debug-only library asset roots."
         occasionIds.set(ids)
         durablePreview.set(durableSetting == "true")
+        managementPreview.set(managementSetting == "true")
         packageDirectories.from(packages.map { it.second })
         outputDirectory.set(output)
     }

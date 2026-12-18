@@ -151,6 +151,73 @@ class LocalOccasionInstallerIntegrationTest {
             deleteTestTree(temp)
         }
     }
+    @Test
+    fun managementStartsEmptyAndAddsOnlySelectedPackagesInCatalogOrder() = runTest(timeout = 5.minutes) {
+        val configured = System.getProperty("syriacplatform.library.packageA") ?: return@runTest
+        val roots = listOf(
+            Path.of(configured).toRealPath(),
+            Path.of(requireNotNull(System.getProperty("syriacplatform.library.packageB"))).toRealPath()
+        )
+        val ids = listOf(
+            requireNotNull(System.getProperty("syriacplatform.library.occasionA")).toLong(),
+            requireNotNull(System.getProperty("syriacplatform.library.occasionB")).toLong()
+        )
+        val catalog = roots.zip(ids).map { (root, id) ->
+            val manifest = Json.parseToJsonElement(String(Files.readAllBytes(root.resolve("manifest.json")), Charsets.UTF_8)).jsonObject
+            val revision = OccasionPackageRevision(
+                manifest.getValue("packageId").jsonPrimitive.content, id,
+                manifest.getValue("contentVersion").jsonPrimitive.content
+            )
+            OccasionCatalogEntry(revision, "Occasion $id")
+        }
+        val temp = Files.createTempDirectory("syriac-occasion-selection-")
+        try {
+            val root = temp.resolve("private")
+            val storage = DirectoryOccasionSnapshotStorage(root)
+            val registry = InstalledOccasionRegistry(DirectoryInstalledOccasionRegistryPersistence(root))
+            val library = LocalOccasionLibrary()
+            val prepared = mutableListOf<Long>()
+            val manager = OccasionLibraryManager(registry, LocalOccasionInstaller(registry), library, catalog, storage::open) { entry ->
+                prepared += entry.revision.occasionId
+                storage.stage(roots[ids.indexOf(entry.revision.occasionId)])
+            }
+            assertTrue(manager.restore().isEmpty())
+            assertTrue(registry.snapshot().isEmpty())
+            assertTrue(prepared.isEmpty())
+            assertEquals(listOf(OccasionCatalogStatus.Available, OccasionCatalogStatus.Available), manager.rows().map { it.status })
+            assertIs<Result.Failure>(manager.add(catalog[0].revision.copy(contentVersion = "sha256:" + "0".repeat(64))))
+            assertTrue(prepared.isEmpty())
+
+            // Install B first; A remains available and must not enter search/reading.
+            val b = assertIs<Result.Success<InstalledOccasionRecord>>(manager.add(catalog[1].revision)).data
+            assertEquals(listOf(ids[1]), prepared)
+            assertEquals(listOf(ids[1]), library.entries().map { it.occasion.id.value })
+            assertIs<Result.Failure>(library.open(OccasionId(ids[0])))
+            assertEquals(listOf(OccasionCatalogStatus.Available, OccasionCatalogStatus.Installed), manager.rows().map { it.status })
+            assertIs<Result.Failure>(manager.add(catalog[1].revision))
+            assertEquals(listOf(ids[1]), prepared)
+
+            val a = assertIs<Result.Success<InstalledOccasionRecord>>(manager.add(catalog[0].revision)).data
+            assertEquals(listOf(ids[1], ids[0]), prepared)
+            assertEquals(ids, library.entries().map { it.occasion.id.value })
+            assertEquals(listOf(b, a), registry.snapshot())
+            assertTrue(manager.rows().all { it.status == OccasionCatalogStatus.Installed })
+
+            val reopenedRegistry = InstalledOccasionRegistry(DirectoryInstalledOccasionRegistryPersistence(root))
+            val reopenedLibrary = LocalOccasionLibrary()
+            val reopenedManager = OccasionLibraryManager(reopenedRegistry, LocalOccasionInstaller(reopenedRegistry),
+                reopenedLibrary, catalog, storage::open) { error("Restore must never prepare a package.") }
+            val restored = reopenedManager.restore()
+            assertEquals(listOf(a, b), restored.map { it.first })
+            assertTrue(restored.all { it.second is Result.Success<*> })
+            assertEquals(ids, reopenedLibrary.entries().map { it.occasion.id.value })
+            assertEquals(listOf(b, a), reopenedRegistry.snapshot())
+            println("LOCAL USER SELECTION OK: empty start; only selected packages; catalog order; unchanged restart records.")
+        } finally {
+            deleteTestTree(temp)
+        }
+    }
+
     private fun deleteTestTree(temp: Path) {
         val paths = Files.walk(temp).use { stream ->
             stream.sorted(Comparator.reverseOrder<Path>()).iterator().asSequence().toList()

@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -96,7 +97,8 @@ fun OccasionLibraryPreviewHome(
     landscapeFontScale: Float = 1f,
     onOpen: (OccasionId) -> Unit,
     onSearch: (() -> Unit)? = null,
-    onOpenMenu: (() -> Unit)? = null
+    onOpenMenu: (() -> Unit)? = null,
+    onManageLibrary: (() -> Unit)? = null
 ) {
     OccasionLibraryPresentationTheme(preferences, landscapeFontScale) {
         Box(Modifier.fillMaxSize().background(CoverGreen)) {
@@ -172,6 +174,14 @@ fun OccasionLibraryPreviewHome(
                     }
                     if (!loading && entries.isEmpty() && errors.isEmpty()) item(key = "empty") {
                         CoverStatus(stringResource(Res.string.occasions_empty))
+                    }
+                    if (!loading && !opening && entries.isEmpty() && onManageLibrary != null) {
+                        item(key = "manage-empty") {
+                            TextButton(onClick = onManageLibrary) {
+                                Text(libraryManagementTitle(), color = CoverSecondaryGold,
+                                    fontFamily = localizedControlFont(libraryManagementTitle()))
+                            }
+                        }
                     }
                     items(entries, key = { it.occasion.id.value }) { entry ->
                         Column(
