@@ -4999,3 +4999,29 @@ production publication. See [ContentDistribution-MO6.md](ContentDistribution-MO6
 for strict ZIP profile, defensive ceilings, limitations and test markers.
 No code agent build/device run; Surface test pending before MO.6.2C.
 No version, ID, merge, DNS, UI, author data or original package changes.
+
+ 
+## 2026-12-19 — MO.6.2B host acceptance and MO.6.2C guarded installer integration
+
+Author's Surface Pro opt-in host run at bfccc39 reports all five new archive
+markers plus signed and common catalog markers, BUILD SUCCESSFUL in 45s
+(33 actionable tasks: 7 executed, 26 up-to-date), configuration cache stored.
+Accept MO.6.2B in synthetic Android host scope only.
+
+MO.6.2C reuses the existing local installer and immutable directory adapter
+through a common sandbox-only coordinator for FREE fixtures. Recheck exact
+authenticated catalog target before staging and at the registry commit;
+serialize acceptance and publication under one catalog mutex. New install
+reopens and validates the final promoted root, replacement retains existing
+CAS and exact deferred cleanup. Paid content refused before staging; no
+production/server authorization, actual store purchase, transport or
+persistent catalog trust. Six synthetic Android host integration tests
+exercise real local registry and package validation with streamed signed ZIPs:
+two independent installations/reopen, invalid content/paid/stale selections,
+new-install final validation/withdrawal, successful exact replacement,
+withdrawal/final-open failure preservation, registry failure preservation.
+No runtime UI/live manager/resolver wiring; old live sessions and roots must
+remain available until the later manager integration and cold-start cleanup.
+See [ContentDistribution-MO6.md](ContentDistribution-MO6.md) for detailed
+scope and markers. Surface opt-in host test pending, no agent Gradle/device
+run. No version, branch merge, original data, R2, DNS or publication changes.

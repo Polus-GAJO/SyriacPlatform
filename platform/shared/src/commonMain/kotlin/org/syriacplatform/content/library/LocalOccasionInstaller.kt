@@ -54,6 +54,21 @@ class LocalOccasionInstaller(
     suspend fun install(
         expected: OccasionPackageRevision,
         prepare: suspend () -> StagedOccasionSnapshot
+    ): Result<InstalledOccasionRecord> = installCandidate(expected, prepare, null) { publish -> publish() }
+
+    /** Remote sandbox path: validate again after promotion and guard the registry commit. */
+    internal suspend fun installGuarded(
+        expected: OccasionPackageRevision,
+        prepare: suspend () -> StagedOccasionSnapshot,
+        open: suspend (String) -> LocalOccasionSnapshot,
+        commitGuard: suspend (suspend () -> Unit) -> Unit
+    ): Result<InstalledOccasionRecord> = installCandidate(expected, prepare, open, commitGuard)
+
+    private suspend fun installCandidate(
+        expected: OccasionPackageRevision,
+        prepare: suspend () -> StagedOccasionSnapshot,
+        openFinal: (suspend (String) -> LocalOccasionSnapshot)?,
+        commitGuard: suspend (suspend () -> Unit) -> Unit
     ): Result<InstalledOccasionRecord> = mutex.withLock {
         try {
             if (registry.snapshot().any { it.revision.overlapsIdentity(expected) }) {
@@ -79,10 +94,20 @@ class LocalOccasionInstaller(
             val record = InstalledOccasionRecord(expected, staged.rootToken, session.entry.occasion.name)
             currentCoroutineContext().ensureActive()
             staged.promote()
+            if (openFinal != null) {
+                val source = openFinal(staged.rootToken)
+                if (source.rootToken != staged.rootToken) {
+                    return@withLock installFailure(ErrorCode.INVALID_PACKAGE_DATA, "Promoted snapshot token mismatch.")
+                }
+                when (val verifiedFinal = validate(expected, source)) {
+                    is Result.Failure -> return@withLock verifiedFinal
+                    is Result.Success -> Unit
+                }
+            }
             // Only a successfully validated and promoted root can be recorded.
             // Registry commit checks identity uniqueness again. If cancelled or
             // failed before publication, leave any orphan root untouched.
-            registry.install(record)
+            commitGuard { registry.install(record) }
             Result.Success(record)
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -103,6 +128,14 @@ class LocalOccasionInstaller(
         expected: OccasionPackageRevision,
         prepare: suspend () -> StagedOccasionSnapshot,
         open: suspend (String) -> LocalOccasionSnapshot
+    ): Result<ReplacedOccasion> = replaceGuarded(previous, expected, prepare, open) { publish -> publish() }
+
+    internal suspend fun replaceGuarded(
+        previous: InstalledOccasionRecord,
+        expected: OccasionPackageRevision,
+        prepare: suspend () -> StagedOccasionSnapshot,
+        open: suspend (String) -> LocalOccasionSnapshot,
+        commitGuard: suspend (suspend () -> Unit) -> Unit
     ): Result<ReplacedOccasion> = mutex.withLock {
         try {
             val committed = registry.snapshot()
@@ -142,7 +175,7 @@ class LocalOccasionInstaller(
             }
             val record = InstalledOccasionRecord(expected, staged.rootToken, session.entry.occasion.name)
             currentCoroutineContext().ensureActive()
-            registry.replace(previous, record)
+            commitGuard { registry.replace(previous, record) }
             Result.Success(ReplacedOccasion(record, session))
         } catch (cancelled: CancellationException) {
             throw cancelled

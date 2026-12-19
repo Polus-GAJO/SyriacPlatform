@@ -370,3 +370,84 @@ live R2, real commerce, DNS, publication or branch merge.
 
 Reference: https://www.loc.gov/preservation/digital/formats/fdd/fdd000354.shtml
 and https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/zip/ZipFile.html
+
+ 
+## 2026-12-19 — MO.6.2B host acceptance and MO.6.2C guarded installer integration
+
+Author's Surface Pro opt-in host run at bfccc39 reports all five new archive
+markers plus signed and common catalog markers, BUILD SUCCESSFUL in 45s
+(33 actionable tasks: 7 executed, 26 up-to-date), configuration cache stored.
+Accept MO.6.2B in synthetic Android host scope only.
+
+MO.6.2C reuses the existing local installer and immutable directory adapter
+through a common sandbox-only coordinator for FREE fixtures. Recheck exact
+authenticated catalog target before staging and at the registry commit;
+serialize acceptance and publication under one catalog mutex. New install
+reopens and validates the final promoted root, replacement retains existing
+CAS and exact deferred cleanup. Paid content refused before staging; no
+production/server authorization, actual store purchase, transport or
+persistent catalog trust. Six synthetic Android host integration tests
+exercise real local registry and package validation with streamed signed ZIPs:
+two independent installations/reopen, invalid content/paid/stale selections,
+new-install final validation/withdrawal, successful exact replacement,
+withdrawal/final-open failure preservation, registry failure preservation.
+No runtime UI/live manager/resolver wiring; old live sessions and roots must
+remain available until the later manager integration and cold-start cleanup.
+See [ContentDistribution-MO6.md](ContentDistribution-MO6.md) for detailed
+scope and markers. Surface opt-in host test pending, no agent Gradle/device
+run. No version, branch merge, original data, R2, DNS or publication changes.
+
+### MO.6.2C transaction boundary and test gate
+
+- Keep the existing public LocalOccasionInstaller.install and internal
+  replace signatures and local behavior. Extract shared implementations,
+  including the existing content fingerprint, manifest, loader/compatibility,
+  Occasion identity, runtime and declared-media checks. Guarded new install
+  also reopens the promoted token and validates from that final root.
+- RemoteOccasionSandboxInstaller owns a SANDBOX authenticated session only.
+  Before any stage, resolve an exact current available target and reject
+  paid content even if its catalog signature is valid. The test adapter
+  supplies RemoteOccasionArchiveStager.stage and the matching private
+  DirectoryOccasionSnapshotStorage.open. No arbitrary archive extraction
+  or second runtime package parser. This trusted internal callback boundary
+  is not an API for untrusted callers or a production rights check.
+- Recheck on entry to staging to avoid stale queued operations; refresh can
+  still occur during copy/validation. A final guard compares exact target
+  (including sequence) and artifact under the same mutex used for catalog
+  acceptance and holds it through the atomic local registry write. A changed
+  sequence requires explicit fresh selection even if bytes are unchanged.
+  Locks coordinate only this sandbox session and the single-owner local
+  installer/registry within one process. No persistent freshness proof,
+  server authorization or cross-process transaction is claimed.
+- Failure before registry publication never replaces, removes or queues
+  an old installed root. Newly promoted invalid/stale candidates can remain
+  unregistered for conservative audit; no sweeping added. Successful update
+  queues only the exact retired record's token using existing cold-start
+  policy. Cancellation near a registry commit retains the existing
+  re-read-to-reconcile contract. No automatic installs or updates.
+- This increment exercises disk registry and reopening into a fresh
+  LocalOccasionLibrary, NOT the existing live UI manager or production media
+  resolver. Future runtime coordination must also refresh live membership
+  and resolver as one user operation, keep old sessions valid, obtain scope-
+  bound server grants, verify device rights before commit (including paid),
+  persist trusted history, and prevent unauthorized offline use. The
+  sandbox gate is deliberately not an interim paid-content mechanism.
+
+Run on Surface with the same opt-in mode:
+
+    .\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true --console=plain
+
+Expected 22 test methods in the combined mode (16 previous + 6 new).
+New success markers:
+- REMOTE INSTALL / INDEPENDENT REOPEN OK
+- REMOTE INSTALL CONTENT / PAID / STALE REJECTED
+- REMOTE NEW INSTALL FINAL OPEN / WITHDRAWAL REJECTED
+- REMOTE UPDATE / EXACT RETIRED ROOT OK
+- REMOTE UPDATE WITHDRAWAL / FINAL OPEN PRESERVATION OK
+- REMOTE UPDATE REGISTRY FAILURE / OLD ROOT RETAINED OK
+
+Fixtures use only minimal synthetic manifests/contents and generated signing
+keys; no author's packages are used. Re-run accepted MO.5 actual package
+regression and audit controlled ZIP publisher against real package inventories
+before the on-device/private R2 gate. The coding agent reviewed code but has
+not compiled or executed these tests.
