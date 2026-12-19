@@ -451,3 +451,77 @@ keys; no author's packages are used. Re-run accepted MO.5 actual package
 regression and audit controlled ZIP publisher against real package inventories
 before the on-device/private R2 gate. The coding agent reviewed code but has
 not compiled or executed these tests.
+
+
+## 2026-12-19 — MO.6.2C host acceptance and MO.6.3A local real-package gate
+
+Author's Surface Pro opt-in host run at 3815aeb reports all six new remote
+installer markers and all prior catalog/signature/archive markers:
+BUILD SUCCESSFUL in 45s, 33 actionable tasks (6 executed, 27 up-to-date),
+configuration cache stored. Accept MO.6.2C in synthetic Android host scope.
+This does not authorize real paid use, device runtime/production deployment.
+
+Proceed with MO.6.3A before any R2 setup: re-run the accepted MO.5 library
+regression with explicit existing generated preview inputs (initially 370
+and 379) plus opt-in `-PremoteRealPackageTest=true`. Added Android host
+RemoteRealOccasionArchiveTest for a real-package round trip. Read existing
+traceable preview directories only. Build temporary controlled UTF-8 ZIP32
+archives with bounded streaming and generated test key; sign sandbox catalog,
+verify and install using the exact MO.6.2 path, then reopen independently from
+disk, validate manifest and declared media, report archive/expanded byte
+counts and hash. Dispose of only the new test-owned copies; no production
+publisher/release artifact, export, data migration, live UI, R2/HTTP, actual
+purchases or DNS change. Do not rebuild missing/legacy previews blindly.
+No agent Gradle or device run; actual package inventory/profile/size and
+regression results pending author test. Preserve originals and existing
+versions/branches. See [ContentDistribution-MO6.md](ContentDistribution-MO6.md).
+
+### MO.6.3A scope and test command
+
+Use the already generated preview directories for 370 and 379 (verified
+MO.5 traceable identities); check that both exist and have manifest.json.
+The opt-in mode is additive to the previously accepted local library
+regression class filters and must have both package paths and IDs. No
+dependency on regeneration, no alteration to source package manifests or
+contents, no export of Access/author resources. Stop and investigate if a
+source is absent or has a legacy literal contentVersion. The reader's
+strict ZIP parser remains the authoritative format and portable path gate.
+
+The host-only temporary archive writer traverses regular files in approved
+package roots, rejects links, unknown entries and inventory/size overflows,
+writes only bounded file-only UTF-8 DEFLATE entries (fixed DOS-representable
+timestamp, no extra directory entries), counts actual expanded bytes and
+hashes the archive. Before installing both, check estimated usable temporary
+space including the additional compressed transfer and a reserve. This is
+a capacity preflight, not a disk-space guarantee. Actual installer must
+accept exact catalog/manifest fingerprint and all runtime/declared media
+checks. Ephemeral keys/products/entitlements are sandbox fixtures only;
+preview package IDs may not enter a production catalog. New test-generated
+archives and copies are cleaned at the end, not retained as publishable
+artifacts. Their printed hashes identify that particular tested byte stream,
+not a stable release identity or server object. No production publisher yet.
+
+PowerShell from D:\SyriacPlatform\platform (same MO.5 inputs):
+
+    $a = "D:\SyriacPlatform\buildtools\build\generated\occasion-370-preview"
+    $b = "D:\SyriacPlatform\buildtools\build\generated\occasion-379-preview"
+    if (!(Test-Path "$a\manifest.json") -or !(Test-Path "$b\manifest.json")) { throw "Missing preview package." }
+    .\gradlew.bat :shared:testAndroidHostTest "-PlibraryPackageA=$a" "-PlibraryPackageB=$b" -PlibraryOccasionA=370 -PlibraryOccasionB=379 -PremoteRealPackageTest=true --console=plain
+
+Expect accepted local regression markers, plus two each:
+- REMOTE REAL ARCHIVE VERIFIED: OccN=...; files=...; mediaFiles=...;
+  expandedBytes=...; archiveBytes=...; contentVersion=...; archiveSha256=...
+- REMOTE REAL REOPEN OK: OccN=...; declaredMedia=...
+- REMOTE REAL TWO PACKAGES / SIGNED ARCHIVE / ISOLATION OK
+- BUILD SUCCESSFUL.
+
+The reported measurements will inform the publisher's controlled profile
+and storage planning. Run other selected preview pairs (378/380) later if
+needed. Before actual R2 content upload: agree on private sandbox setup,
+exact approved candidate(s), and author-controlled publish procedure; no
+automatic publication or production payment. The future melody-only
+recording exclusion (retain required notation and liturgically positioned
+recordings, keep source database intact) remains a production packaging
+gate, not part of this read-only baseline measurement. Test actual publisher
+output and production identity/grant/trusted history/live runtime integration
+separately. New host test statically reviewed, not compiled by coding agent.

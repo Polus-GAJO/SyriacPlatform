@@ -152,6 +152,12 @@ tasks.withType<Test>().configureEach {
         }
         require(auditPackageDir == null || compareOld == null) { "Choose audit or comparison, not both." }
         val remoteCatalogRequested = providers.gradleProperty("remoteCatalogContractTest").orNull == "true"
+        val remoteRealPackageRequested = providers.gradleProperty("remoteRealPackageTest").orNull == "true"
+        require(!remoteRealPackageRequested || (libraryRequested && !remoteCatalogRequested &&
+            !developmentContentEnabled && !libraryPreviewEnabled &&
+            !providers.gradleProperty("searchBenchmarkPackage").isPresent)) {
+            "Choose real remote package round-trip with explicit library package paths and IDs only."
+        }
         require(!remoteCatalogRequested || (!libraryRequested && auditPackageDir == null && compareOld == null &&
             !providers.gradleProperty("searchBenchmarkPackage").isPresent && !developmentContentEnabled)) {
             "Choose remote catalog contract tests without package/preview/audit/benchmark inputs."
@@ -177,6 +183,10 @@ tasks.withType<Test>().configureEach {
             filter.includeTestsMatching("org.syriacplatform.content.library.InstalledOccasionRegistryTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.LocalOccasionInstallerIntegrationTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.LocalOccasionPackageIntegrationTest")
+            if (remoteRealPackageRequested) {
+                systemProperty("syriacplatform.library.remoteRealPackageTest", "true")
+                filter.includeTestsMatching("org.syriacplatform.content.library.RemoteRealOccasionArchiveTest")
+            }
             filter.includeTestsMatching("org.syriacplatform.content.runtime.LiturgicalNotationPagesTest")
             filter.includeTestsMatching("org.syriacplatform.content.runtime.RuntimeMediaLookupTest")
             filter.includeTestsMatching("org.syriacplatform.navigation.AppSessionStateTest")

@@ -1917,3 +1917,27 @@ remain available until the later manager integration and cold-start cleanup.
 See [ContentDistribution-MO6.md](ContentDistribution-MO6.md) for detailed
 scope and markers. Surface opt-in host test pending, no agent Gradle/device
 run. No version, branch merge, original data, R2, DNS or publication changes.
+
+
+## 2026-12-19 — MO.6.2C host acceptance and MO.6.3A local real-package gate
+
+Author's Surface Pro opt-in host run at 3815aeb reports all six new remote
+installer markers and all prior catalog/signature/archive markers:
+BUILD SUCCESSFUL in 45s, 33 actionable tasks (6 executed, 27 up-to-date),
+configuration cache stored. Accept MO.6.2C in synthetic Android host scope.
+This does not authorize real paid use, device runtime/production deployment.
+
+Proceed with MO.6.3A before any R2 setup: re-run the accepted MO.5 library
+regression with explicit existing generated preview inputs (initially 370
+and 379) plus opt-in `-PremoteRealPackageTest=true`. Added Android host
+RemoteRealOccasionArchiveTest for a real-package round trip. Read existing
+traceable preview directories only. Build temporary controlled UTF-8 ZIP32
+archives with bounded streaming and generated test key; sign sandbox catalog,
+verify and install using the exact MO.6.2 path, then reopen independently from
+disk, validate manifest and declared media, report archive/expanded byte
+counts and hash. Dispose of only the new test-owned copies; no production
+publisher/release artifact, export, data migration, live UI, R2/HTTP, actual
+purchases or DNS change. Do not rebuild missing/legacy previews blindly.
+No agent Gradle or device run; actual package inventory/profile/size and
+regression results pending author test. Preserve originals and existing
+versions/branches. See [ContentDistribution-MO6.md](ContentDistribution-MO6.md).
