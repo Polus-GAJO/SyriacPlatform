@@ -1982,3 +1982,20 @@ integrity gate. Production grant service/device rights, persistent trust,
 live UI integration, purchase and content publication remain later work.
 No actual account/bucket/token/DNS changes or published content performed
 in this checkpoint; no version or merge. See ContentDistribution-MO6.md.
+
+
+## 2026-12-20 — MO.6.3B private R2 sandbox created by author
+
+Author created their Cloudflare account, completed R2 subscription checkout
+(the confirmation displayed $0 due today), and created the empty bucket
+`syriacplatform-sandbox`. Dashboard screenshot confirms Standard storage,
+Public Access Disabled, Bucket Size 0 B and Class A/B operations 0 at that
+view. Creation screen had Automatic location with Eastern Europe selected
+by Cloudflare; no jurisdiction override. The author performed these steps,
+not the coding agent. No credentials, billing details, account ID, or
+signed URL stored here. No DNS/custom domain or content upload performed.
+Approval of the next harmless synthetic probe upload is requested
+separately. Actual HTTP transport/authorization/real package upload and
+phone testing remain unverified. Keep private access disabled for public
+users; use scoped test-only credentials and short-lived signed GET later.
+No code, versions, merge or original content changes.
