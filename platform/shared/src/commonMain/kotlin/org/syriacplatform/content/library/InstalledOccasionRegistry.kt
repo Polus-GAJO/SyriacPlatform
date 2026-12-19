@@ -68,6 +68,7 @@ class InstalledOccasionRegistry(
     /**
      * Compare-and-replace the particular committed record, preserving order.
      * The new revision must refer to a distinct validated immutable root.
+     * Atomically queue the exact previously committed root for deferred cleanup.
      * No interpretation of which revision is newer is performed here.
      */
     suspend fun replace(expected: InstalledOccasionRecord, replacement: InstalledOccasionRecord) {
@@ -76,9 +77,12 @@ class InstalledOccasionRegistry(
         }
         require(expected.revision != replacement.revision) { "Replacement must change content revision." }
         require(expected.rootToken != replacement.rootToken) { "Replacement must use a new snapshot token." }
-        mutate { old ->
-            check(expected in old) { "Installed record changed or no longer exists." }
-            old.map { if (it == expected) replacement else it }
+        mutateDocument { old ->
+            check(expected in old.records) { "Installed record changed or no longer exists." }
+            old.copy(
+                records = old.records.map { if (it == expected) replacement else it },
+                pendingRemovals = old.pendingRemovals + expected.rootToken
+            )
         }
     }
 

@@ -43,7 +43,7 @@ internal data class ReplacedOccasion(
 /**
  * Local install, reopen and explicit replacement coordinator. Does not
  * modify the live library, favorites or preferences. One owner per registry.
- * Removal queues an exact root for a cold-start-only cleanup, never a live sweep.
+ * Replacement and removal queue exact retired roots for cold-start-only cleanup, never a live sweep.
  */
 class LocalOccasionInstaller(
     private val registry: InstalledOccasionRegistry,
@@ -66,8 +66,10 @@ class LocalOccasionInstaller(
             }
             currentCoroutineContext().ensureActive()
             val staged = prepare()
-            if (!isOccasionSnapshotToken(staged.rootToken)) {
-                return@withLock installFailure(ErrorCode.INVALID_PACKAGE_DATA, "Invalid snapshot token.")
+            if (!isOccasionSnapshotToken(staged.rootToken) ||
+                registry.snapshot().any { it.rootToken == staged.rootToken } ||
+                staged.rootToken in registry.pendingRemovals()) {
+                return@withLock installFailure(ErrorCode.INVALID_PACKAGE_DATA, "Invalid or already reserved snapshot token.")
             }
             val verified = validate(expected, staged)
             val session = when (verified) {
@@ -91,9 +93,10 @@ class LocalOccasionInstaller(
 
     /**
      * Validate and promote a distinct candidate, validate its final immutable
-     * root, then compare-and-replace the exact registry record. Old roots
-     * remain untouched (including on failure). The manager holds the UI
-     * operation open through live publication and resolver refresh.
+     * root, then atomically compare-and-replace the exact registry record and
+     * queue its retired token. The old root stays intact for the live process;
+     * failed replacement never queues it. The manager holds the UI operation
+     * open through live publication and resolver refresh.
      */
     internal suspend fun replace(
         previous: InstalledOccasionRecord,
@@ -115,7 +118,8 @@ class LocalOccasionInstaller(
             currentCoroutineContext().ensureActive()
             val staged = prepare()
             if (!isOccasionSnapshotToken(staged.rootToken) ||
-                committed.any { it.rootToken == staged.rootToken }) {
+                committed.any { it.rootToken == staged.rootToken } ||
+                staged.rootToken in registry.pendingRemovals()) {
                 return@withLock installFailure(ErrorCode.INVALID_PACKAGE_DATA,
                     "Replacement must use a distinct snapshot token.")
             }

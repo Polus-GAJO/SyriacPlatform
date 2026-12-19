@@ -258,7 +258,7 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
                         android.util.Log.i("OccasionDurablePreview",
                             if (remove) "USER REMOVED: OccN=${revision.occasionId}; token=${result.data.rootToken}; cleanup pending"
                             else if (previous == null) "USER INSTALLED: OccN=${revision.occasionId}; token=${result.data.rootToken}"
-                            else "USER UPDATED: OccN=${revision.occasionId}; old=${previous.rootToken}; new=${result.data.rootToken}")
+                            else "USER UPDATED: OccN=${revision.occasionId}; old=${previous.rootToken}; new=${result.data.rootToken}; cleanup pending")
                     }
                     is Result.Failure -> failure = result.error.message ?: result.error.code.toString()
                 }

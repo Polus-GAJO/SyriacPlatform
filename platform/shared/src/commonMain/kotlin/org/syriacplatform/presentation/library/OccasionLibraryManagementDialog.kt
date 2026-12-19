@@ -136,10 +136,10 @@ fun OccasionLibraryManagementDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(replacement.title, style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer))
                     Text(words(
-                        "ستحل النسخة المتاحة محل النسخة المستخدمة حالياً بعد التحقق منها. تبقى باقي الرتب والمفضلة والإعدادات محفوظة.",
-                        "The available revision will replace the current one after validation. Other rites, favorites and settings are retained.",
-                        "La version disponible remplacera la version actuelle après validation. Les autres rites, favoris et réglages sont conservés.",
-                        "Die verfügbare Revision ersetzt die aktuelle nach der Prüfung. Andere Riten, Favoriten und Einstellungen bleiben erhalten."
+                        "ستحل النسخة المتاحة محل النسخة المستخدمة حالياً بعد التحقق منها. تُحذف ملفات النسخة السابقة عند تشغيل التطبيق من جديد بالكامل. تبقى باقي الرتب والمفضلة والإعدادات محفوظة.",
+                        "The available revision will replace the current one after validation. Previous installed files are deleted at the next full app restart. Other rites, favorites and settings are retained.",
+                        "La version disponible remplacera la version actuelle après validation. Les anciens fichiers installés seront supprimés au prochain redémarrage complet de l’application. Les autres rites, favoris et réglages sont conservés.",
+                        "Die verfügbare Revision ersetzt die aktuelle nach der Prüfung. Die bisherigen installierten Dateien werden beim nächsten vollständigen App-Neustart gelöscht. Andere Riten, Favoriten und Einstellungen bleiben erhalten."
                     ))
                 }
             },

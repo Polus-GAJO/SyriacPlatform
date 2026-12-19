@@ -280,9 +280,11 @@ class LocalOccasionInstallerIntegrationTest {
             val library = LocalOccasionLibrary()
             var badCandidate = true
             var failFinalOpen = false
+            var failedPromotedToken: String? = null
             var prepared = 0
             val manager = OccasionLibraryManager(registry, installer, library, catalog, { token ->
                 if (failFinalOpen && token != a.rootToken && token != b.rootToken) {
+                    failedPromotedToken = token
                     error("Test injected failure opening the promoted candidate")
                 }
                 storage.open(token)
@@ -301,11 +303,13 @@ class LocalOccasionInstallerIntegrationTest {
             assertIs<Result.Failure>(manager.replace(b, revisedA))
             assertIs<Result.Failure>(manager.replace(a, originalA))
             assertEquals(0, prepared)
+            assertTrue(registry.pendingRemovals().isEmpty())
 
             // Wrong package bytes refuse; both installed records and live sessions remain unchanged.
             assertIs<Result.Failure>(manager.replace(a, revisedA))
             assertEquals(1, prepared)
             assertEquals(listOf(a, b), registry.snapshot())
+            assertTrue(registry.pendingRemovals().isEmpty())
             assertEquals(oldLibraryRevision, library.snapshot().revision)
             assertTrue(previousSession === assertIs<Result.Success<OccasionPackageSession>>(library.open(OccasionId(idA))).data)
 
@@ -315,6 +319,7 @@ class LocalOccasionInstallerIntegrationTest {
             assertIs<Result.Failure>(manager.replace(a, revisedA))
             assertEquals(2, prepared)
             assertEquals(listOf(a, b), registry.snapshot())
+            assertTrue(registry.pendingRemovals().isEmpty())
             assertEquals(oldLibraryRevision, library.snapshot().revision)
             assertTrue(previousSession === assertIs<Result.Success<OccasionPackageSession>>(library.open(OccasionId(idA))).data)
             failFinalOpen = false
@@ -325,6 +330,7 @@ class LocalOccasionInstallerIntegrationTest {
             assertEquals(revisedTitle, replacement.displayTitle)
             assertNotEquals(a.rootToken, replacement.rootToken)
             assertEquals(listOf(replacement, b), registry.snapshot())
+            assertEquals(listOf(a.rootToken), registry.pendingRemovals())
             assertTrue(library.snapshot().revision > oldLibraryRevision)
             assertEquals(listOf(idA, idB), library.entries().map { it.occasion.id.value })
             val updatedSession = assertIs<Result.Success<OccasionPackageSession>>(library.open(OccasionId(idA))).data
@@ -341,17 +347,46 @@ class LocalOccasionInstallerIntegrationTest {
             assertIs<Result.Failure>(manager.replace(a, revisedA))
             assertEquals(3, prepared)
 
-            // Restart opens the new root, not the old root or the APK copy.
+            // Simulate a full process restart: only a committed retired root
+            // may be deleted before a new reader opens. A failed promoted
+            // candidate remains unqueued and is deliberately not swept.
+            val snapshots = root.resolve("snapshots")
+            val previousPath = snapshots.resolve(a.rootToken)
+            val replacementPath = snapshots.resolve(replacement.rootToken)
+            val otherPath = snapshots.resolve(b.rootToken)
+            val failedCandidatePath = snapshots.resolve(requireNotNull(failedPromotedToken))
+            assertTrue(Files.isDirectory(previousPath) && Files.isDirectory(failedCandidatePath))
+            val previousBytes = Files.walk(previousPath).use { paths ->
+                paths.filter { Files.isRegularFile(it) }.mapToLong { Files.size(it) }.sum()
+            }
             val reopenedRegistry = InstalledOccasionRegistry(DirectoryInstalledOccasionRegistryPersistence(root))
+            val reopenedInstaller = LocalOccasionInstaller(reopenedRegistry)
+            assertEquals(listOf(a.rootToken), reopenedRegistry.pendingRemovals())
+            val refused = reopenedInstaller.cleanupRemovedSnapshots { error("Injected cleanup failure") }
+            assertIs<Result.Failure>(refused.single().second)
+            assertEquals(listOf(a.rootToken), reopenedRegistry.pendingRemovals())
+            assertTrue(Files.isDirectory(previousPath))
+            val cleaned = reopenedInstaller.cleanupRemovedSnapshots(storage::deleteRemovedSnapshot).single()
+            assertEquals(a.rootToken, cleaned.first)
+            val bytes = assertIs<Result.Success<Long>>(cleaned.second).data
+            assertTrue(bytes > 0)
+            assertEquals(previousBytes, bytes)
+            assertTrue(Files.notExists(previousPath))
+            assertTrue(Files.isDirectory(replacementPath) && Files.isDirectory(otherPath))
+            assertTrue(Files.isDirectory(failedCandidatePath))
+            assertTrue(reopenedRegistry.pendingRemovals().isEmpty())
+            assertTrue(reopenedInstaller.cleanupRemovedSnapshots(storage::deleteRemovedSnapshot).isEmpty())
+
             val reopened = LocalOccasionLibrary()
-            val reopenedManager = OccasionLibraryManager(reopenedRegistry, LocalOccasionInstaller(reopenedRegistry),
+            val reopenedManager = OccasionLibraryManager(reopenedRegistry, reopenedInstaller,
                 reopened, catalog, storage::open) { error("Restart must not copy any package.") }
             assertTrue(reopenedManager.restore().all { it.second is Result.Success<*> })
             assertEquals(listOf(replacement, b), reopenedRegistry.snapshot())
             assertEquals(revisedTitle, reopened.entries().first().occasion.name)
             assertTrue(originalManifest.contentEquals(Files.readAllBytes(sourceA.resolve("manifest.json"))))
             assertTrue(originalOccasions.contentEquals(Files.readAllBytes(sourceA.resolve("content/occasions.json"))))
-            println("LOCAL REPLACEMENT OK: invalid candidate and promoted-root failure refused; only OccN=$idA replaced; new revision=${revisedA.contentVersion}; other record and previous root retained; restart restored.")
+            println("LOCAL REPLACEMENT OK: invalid candidate and promoted-root failure refused; only OccN=$idA replaced; new revision=${revisedA.contentVersion}; other record retained; previous root retained until restart; restart restored.")
+            println("LOCAL REPLACEMENT CLEANUP OK: exact retired token=${a.rootToken}; bytes=$bytes; failed candidate, replacement and other root retained; retry succeeded.")
         } finally {
             deleteTestTree(temp)
         }

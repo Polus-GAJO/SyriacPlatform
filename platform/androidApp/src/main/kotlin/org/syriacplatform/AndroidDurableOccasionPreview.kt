@@ -144,7 +144,7 @@ internal class AndroidDurableOccasionPreview private constructor(context: Contex
                 is Result.Success -> Log.i(TAG, "REMOVED SNAPSHOT CLEANED: token=$token; bytes=${result.data}")
                 is Result.Failure -> {
                     Log.w(TAG, "REMOVED SNAPSHOT CLEANUP FAILED: token=$token; ${result.error.code}")
-                    errors += "Removed Occasion storage cleanup pending; will retry after restart."
+                    errors += "Retired Occasion storage cleanup pending; will retry after restart."
                 }
             }
         }

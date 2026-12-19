@@ -57,6 +57,7 @@ class InstalledOccasionRegistryTest {
         assertEquals(listOf(a2, b, c), registry.snapshot())
         registry.remove(b)
         assertEquals(listOf(a2, c), InstalledOccasionRegistry(persistence).snapshot())
+        assertEquals(listOf(a.rootToken), InstalledOccasionRegistry(persistence).pendingRemovals())
         assertEquals(5, persistence.writes)
     }
 
@@ -93,6 +94,48 @@ class InstalledOccasionRegistryTest {
         assertEquals(listOf(b, newA), finalRegistry.snapshot())
         assertTrue(finalRegistry.pendingRemovals().isEmpty())
         assertTrue("pendingRemovals" !in requireNotNull(persistence.content))
+    }
+
+    @Test
+    fun successiveReplacementsAtomicallyQueueOnlyPreviouslyCommittedRoots() = runTest {
+        val p = MemoryPersistence()
+        val registry = InstalledOccasionRegistry(p)
+        val a = record(370)
+        val b = record(379)
+        val a2 = record(370, "revision-b", 1000)
+        val a3 = record(370, "revision-c", 1001)
+        registry.install(a)
+        registry.install(b)
+        val initialDocument = p.content
+
+        p.fail = true
+        assertFailsWith<IllegalStateException> { registry.replace(a, a2) }
+        assertEquals(initialDocument, p.content)
+        assertEquals(listOf(a, b), registry.snapshot())
+        assertTrue(registry.pendingRemovals().isEmpty())
+        p.fail = false
+        registry.replace(a, a2)
+        assertEquals(listOf(a.rootToken), registry.pendingRemovals())
+
+        // The old token remains reserved until cleanup. A failed replacement
+        // neither changes the active record nor adds another retired token.
+        assertFailsWith<IllegalArgumentException> {
+            registry.replace(a2, a3.copy(rootToken = a.rootToken))
+        }
+        assertFailsWith<IllegalStateException> { registry.replace(a, a3) }
+        assertEquals(listOf(a2, b), registry.snapshot())
+        assertEquals(listOf(a.rootToken), registry.pendingRemovals())
+        registry.replace(a2, a3)
+
+        val restarted = InstalledOccasionRegistry(p)
+        assertEquals(listOf(a3, b), restarted.snapshot())
+        assertEquals(listOf(a.rootToken, a2.rootToken), restarted.pendingRemovals())
+        assertFailsWith<IllegalStateException> { restarted.acknowledgeRemoval(a3.rootToken) }
+        restarted.acknowledgeRemoval(a.rootToken)
+        assertEquals(listOf(a2.rootToken), restarted.pendingRemovals())
+        restarted.acknowledgeRemoval(a2.rootToken)
+        assertTrue(restarted.pendingRemovals().isEmpty())
+        assertEquals(listOf(a3, b), InstalledOccasionRegistry(p).snapshot())
     }
 
     @Test

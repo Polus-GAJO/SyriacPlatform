@@ -5215,3 +5215,53 @@ Accepted on the author's Android phone (code checkpoint `aa35dc36f55124f66f9dad8
 - Total logical file bytes reported cleaned across the three retired snapshots: 80,169,295 bytes (about 76.46 MiB). This is not an OS free-space measurement and does not shrink embedded APK resources.
 
 MO.5.4B device acceptance complete. Explicit addition, replacement and removal are now accepted for the local durable management preview. Author reported all checks successful; raw host-test summary was not included in this acceptance message. Future work remains separate: safe retirement of superseded replacement roots and abandoned staging, remote catalog/download transport and distribution, and iOS Foundation/runtime verification. Never infer permission to delete original exports or author resources. No versions, branch merges or release changes in this documentation checkpoint.
+
+
+## 2026-12-19 — MO.5.4C deferred cleanup after successful replacement
+
+After the accepted MO.5.4B removal milestone, extend the same exact-token
+cold-start cleanup to verified replacements. A successful compare-and-replace
+of the exact currently committed record now writes the new record and the old
+root token to pendingRemovals in ONE atomic registry-document commit. Only
+after full candidate validation, promotion, final-root reopening/validation and
+successful commit may the old root be queued. Failed validation, promotion,
+stale selection or failed registry write must not retire the current root.
+The old bytes remain readable in the current process; even successive updates
+before restart accumulate only their actually committed retired tokens.
+The new token cannot be any registered or queued token; the registry also
+validates this on commit. No revision ordering or separate deletion mechanism.
+
+At next full process start reuse the already accepted MO.5.4B startup cleanup
+and private-directory adapter; check the same exact-token log, retry failed
+cleanup on another cold start, preserve all registered roots. The update
+confirmation now explains that the previous installed files are cleaned after
+full restart; log USER UPDATED includes old/new tokens and cleanup pending.
+Common logic and localized presentation remain shared; no additional Android
+or iOS-specific deletion implementation.
+
+Scope deliberately prospective: prior updates (before MO.5.4C) left
+unregistered roots without persistent retirement evidence. Do not automatically
+scan/delete those roots, failed candidates, staging directories, author data,
+generated packages/backups or embedded APK assets. A separate read-only audit
+and evidence-based migration can be considered later. This does not recover
+all historical storage immediately. No package schema, app version, signing,
+release or branch merge change. Do not downgrade while pendingRemovals is present.
+
+Enhanced registry tests for atomic failure, stale selection, reserved token,
+successive replacements, restart and acknowledgement safety; enhanced the
+existing real-package replacement integration test to prove that refused
+candidates never queue the live root, successful replacement queues it and
+retains its files while running, failed cleanup is retryable, cold-start
+cleanup reports exact retired bytes, preserves the failed promoted candidate
+and other/new installed roots, and restores the updated content. All physical
+test deletion is restricted to new test-owned temporary directories.
+Expect LOCAL REPLACEMENT OK and LOCAL REPLACEMENT CLEANUP OK in the existing
+370/379 Android host test run, plus existing LOCAL REMOVAL OK. Device test:
+make/export an intended correction in a presently installed rite, refresh
+only that package with occasions-preview.ps1 -BuildOnly, separately assemble
+durable management preview with existing signing key, install -r, confirm
+old text before Update and new text afterwards. Force-stop/reopen, then
+confirm USER UPDATED old/new; REMOVED SNAPSHOT CLEANED for the old token only;
+MANAGEMENT RESTORED for the exact new token and unchanged other tokens.
+No uninstall or app-data clear. Host compilation/device tests pending; code
+reviewed statically and not built by the coding agent.
