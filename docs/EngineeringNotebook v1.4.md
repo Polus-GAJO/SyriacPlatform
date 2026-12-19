@@ -5107,3 +5107,53 @@ separately. Actual HTTP transport/authorization/real package upload and
 phone testing remain unverified. Keep private access disabled for public
 users; use scoped test-only credentials and short-lived signed GET later.
 No code, versions, merge or original content changes.
+
+
+## 2026-12-20 — MO.6.3B private R2 synthetic probe acceptance
+
+After explicit author approval, the author manually uploaded only the harmless
+30-byte ASCII fixture `r2-probe.txt` to the private Standard sandbox bucket.
+Its local SHA-256 was
+`8c82011264c6bb4dcc5fc46416893e3600edc9fc7b89ce089b473781055269b0`.
+An unsigned request to the S3 API returned HTTP 400, XML InvalidArgument /
+Authorization. This is an explicit refusal, not a successful download.
+The author created a user API token after being instructed to choose object
+read-only, sandbox-only scope and a short TTL; the exact saved token
+settings were not independently inspected. No credentials, account ID or
+signed URL are recorded in GitHub.
+
+The repo-only, read-only `tools/Test-R2SandboxProbe.ps1` at checkpoint
+`1ba6e5d` uses local masked credential prompts, an AWS published SigV4
+test vector, a fixed sandbox object path, region auto, a 60-second signed
+GET, bounded length/SHA-256 verification and no redirects. No dependencies
+on AWS CLI or Python; no writes or object deletion. The agent independently
+checked the example signature and fixture hash, not the Windows script
+execution. The author's Surface Pro run reported:
+
+- R2 TAMPERED GRANT REJECTED: HTTP 403
+- R2 EXPIRED GRANT REJECTED: HTTP 403 (reused the same URL after 65 seconds)
+- R2 PRIVATE PROBE OK; author confirmed 30 bytes and identical content.
+
+The final OK marker in this script is reachable only after the local
+signature-vector test, unsigned rejection, authorized HTTP 200 exact
+length/hash check, tampered-signature rejection and expired grant rejection
+all succeeded. The full earlier output lines were not separately supplied.
+Accept MO.6.3B within the private synthetic-object host test scope.
+The fixture is not liturgical content. A presigned URL is a temporary
+bearer grant for the object, not proof of an end user's purchase or a
+device-bound credential. Production authorization, online ownership
+revalidation, offline rights, store integration, real-package HTTP
+installation and Android/iOS device tests remain separate gates. The
+test-only signer is not production app code. Keep public access disabled;
+retire the temporary read credential when no longer required.
+
+Next: propose OccN=370 for a controlled local candidate (previously measured
+~56.6 MB archive; actual new candidate size/hash must be measured again).
+Generate and validate it without changing source data, record exact
+contentVersion, archive digest/bytes and object key, then obtain explicit
+author approval of that exact private upload. Test authenticated download
+and exact hash/length through the existing signed catalog/archive installer
+and independently reopen on the host, then test the app on Android before
+advancing. No actual content upload, DNS modification, production release,
+purchase, branch merge, version increment or original data change in this
+checkpoint. See ContentDistribution-MO6.md.
