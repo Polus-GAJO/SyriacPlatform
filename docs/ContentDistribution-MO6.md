@@ -279,3 +279,94 @@ merge, version change, author-data deletion or app UI changes.
 References:
 - https://developer.android.com/reference/java/security/KeyFactory
 - https://www.rfc-editor.org/rfc/rfc8259
+
+
+## 2026-12-19 — MO.6.2A host acceptance and MO.6.2B streaming archive staging
+
+Author ran the opt-in combined host suite on Surface Pro at checkpoint
+fcc1160: all five signed catalog markers and all five earlier catalog/
+access markers reported, BUILD SUCCESSFUL in 1m, 33 actionable tasks
+(7 executed, 26 up-to-date), configuration cache stored. Accept MO.6.2A
+in this host fixture scope. No runtime, persistent history, iOS, actual
+download or production security test is implied.
+
+MO.6.2B adds an isolated acquisition/staging boundary:
+- In commonMain, RemoteOccasionArchiveSelection can be produced only from a
+  session's currently accepted authenticated catalog and exact target
+  (channel, sequence, package revision, entitlement, release and archive hash).
+  The pinned selection is metadata, not permission to download. The caller
+  will separately obtain a fresh server grant and recheck target/ownership
+  before local commit in subsequent increments.
+- RemoteOccasionArchiveStager (Android/JVM) consumes an injectable blocking
+  InputStream on Dispatchers.IO, for now synthetic local streams only.
+  Stream to one unique app-private transfer file with bounded chunks;
+  enforce declared compressed length (short and long rejected), check
+  SHA-256 against the signed catalog before any ZIP parsing, and cooperatively
+  check coroutine cancellation between reads. Future HTTP must supply
+  cancellable requests/read timeouts and enforce HTTPS, scoped grant,
+  no secret logging, and disk-space preflight. A blocking InputStream itself
+  cannot guarantee immediate cancellation until its read returns.
+- Initial controlled ZIP32 publisher profile: file-only UTF-8 names,
+  STORED or DEFLATED, signature-prefixed ZIP data descriptor when DEFLATE uses descriptor,
+  no explicit directory entries, external links/special file types, metadata
+  extras, comments, encryption, split/multi-disk ZIP, ZIP64 or arbitrary prefix/
+  suffix/padding. EOCD and central/local header ranges must agree exactly;
+  preflight rejects malformed lengths, offsets, file type, names, conflicting
+  views, duplicate paths, case/NFC aliases, file/directory collisions,
+  nonportable/reserved names and unsupported top-level files. Names are
+  limited to 1024 UTF-8 bytes, 32 segments and 255 bytes per segment,
+  with at most 100,000 distinct file/directory path components. Reject
+  non-NFC names rather than silently rewriting package references.
+  Required regular nonempty manifest.json and content/ file; media/ optional.
+  Explicit directory entries are unnecessary (directories are derived from
+  regular file paths). These deliberately strict requirements must be met
+  by our future archive publisher; not intended as a general ZIP extractor.
+- Initial defensive ceilings: compressed archive 2 GiB; total expanded
+  regular-file bytes 16 GiB (sum includes manifest); 20,000 file entries,
+  central directory 32 MiB; ordinary ZIP32 per-entry limits. Configurable
+  downward for tests; not measured capacity or a promise that all current
+  author packages fit. Audit actual package sizes, inventory and filename
+  portability during publisher preparation; if necessary agree a separately
+  tested format/limit extension rather than bypass validation.
+- Match ZipFile inventory to checked headers, then stream each file through
+  explicit length/CRC32 checking to the existing DirectoryOccasionSnapshotStorage
+  stageFiles adapter. No ZIP entry is used as an arbitrary extraction destination;
+  adapter creates new regular files under a unique staging root. No registry
+  write, promotion, replacement or deletion of existing installations. The
+  outer archive's SHA-256 and internal CRC are different checks; full manifest,
+  contentVersion/PackageTraceability, compatibility, runtime/media and
+  exact installed record validation remain the existing installer responsibility
+  and will be exercised end-to-end in MO.6.2C.
+- Always attempt deletion of just the request's temporary compressed archive
+  in finally (including failures/cancellation); if file I/O prevents cleanup,
+  surface failure, no sweep. Existing storage can leave an unregistered new
+  staging candidate on failed extraction; preserve it for conservative future
+  audit/owned-attempt cleanup, never install it or sweep historical roots.
+  No physical deletion outside new transfer/test-owned files.
+- Archive logic currently only runs in isolated host fixtures; do not expose
+  it to production runtime without persistent authenticated catalog state,
+  fresh server download grants and final atomic installer coordination.
+
+Five new Android host RemoteOccasionArchiveStagerTest methods exercise
+synthetic signed catalog selections, narrow ZIP writer (Java ZipOutputStream),
+successful exact-file staging without registry publication, wrong compressed
+length/hash and limits, traversal/case/Unicode/duplicate/file-directory
+collision, malformed ZIP metadata/links, signed wrong expanded size and
+CRC corruption, cooperative cancellation and exact temporary cleanup.
+No author media or real networking. They extend the same opt-in test mode:
+
+    .\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true --console=plain
+
+Expect 16 total test methods including previous 11, and new printed markers:
+REMOTE ARCHIVE VERIFIED / STAGED ONLY OK;
+REMOTE ARCHIVE SHORT / LONG / SHA256 / LIMITS REJECTED;
+REMOTE ARCHIVE PATH / DUPLICATE / COLLISION REJECTED;
+REMOTE ARCHIVE STRUCTURE / LINKS / EXPANDED SIZE / CRC REJECTED;
+REMOTE ARCHIVE CANCEL / EXACT TEMP CLEANUP OK; BUILD SUCCESSFUL.
+New code statically reviewed but not compiled or executed by coding agent.
+Verify Surface host results before MO.6.2C, including real publisher package
+fixtures when ready. No app changes, versions, author database/exports,
+live R2, real commerce, DNS, publication or branch merge.
+
+Reference: https://www.loc.gov/preservation/digital/formats/fdd/fdd000354.shtml
+and https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/zip/ZipFile.html

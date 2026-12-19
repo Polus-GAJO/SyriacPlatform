@@ -5410,3 +5410,27 @@ approved UI, app version, real purchases, R2, DNS or author data changes.
 See [ContentDistribution-MO6.md](ContentDistribution-MO6.md) for detailed
 signing contract and limitations. Same opt-in host command now runs both
 MO.6.1 and MO.6.2A tests; new compilation/tests pending on Surface.
+
+
+## 2026-12-19 — MO.6.2A host acceptance and MO.6.2B archive staging
+
+Author reports combined opt-in test at fcc1160 passed all five signed
+catalog and five earlier output markers, BUILD SUCCESSFUL in 1m,
+33 actionable tasks (7 executed, 26 up-to-date), configuration cache stored.
+Accept MO.6.2A within reported host scope. No device/remote verification.
+
+Proceed with isolated MO.6.2B. Exact authenticated catalog selection,
+bounded streaming to unique private temporary archive, compressed length
+and full SHA-256 before inspecting ZIP, strict file-only UTF-8 ZIP32 profile
+and local/central inventory, portable path/duplicate/link rejection,
+expanded bounds and per-entry length/CRC checks, then existing
+stageFiles adapter without promotion/registry mutation. Five host tests
+exercise only synthetic signed metadata and byte streams. Same opt-in
+`-PremoteCatalogContractTest=true` mode now includes these tests.
+Transfer cleanup touches only the newly created compressed file; existing
+failed staged roots remain unregistered. No real HTTP/R2, persistent trusted
+catalog, server rights/grants, device/iOS security, installer integration or
+production publication. See [ContentDistribution-MO6.md](ContentDistribution-MO6.md)
+for strict ZIP profile, defensive ceilings, limitations and test markers.
+No code agent build/device run; Surface test pending before MO.6.2C.
+No version, ID, merge, DNS, UI, author data or original package changes.
