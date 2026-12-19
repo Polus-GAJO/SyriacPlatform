@@ -280,3 +280,23 @@ catalogue order and durable package lifecycle remain future scope.
 See [OccasionsLibrary-MO.md](OccasionsLibrary-MO.md) for the complete
 verification ledger and handoff. Preserve all accepted branches;
 no versions, IDs, merges, releases, or local data deletion.
+
+## 2026-12-19 — Shared hymn UI icon refinement (discussion / pending)
+
+Author proposes replacing the visually heavy black play triangle in the
+hymn reader with the supplied ear-and-sound-wave reference; also asks for a
+more elegant previous/next hymn control, suggesting monochrome pointing hands
+(up/down) rather than the current stiff arrows. Suggested direction for
+review: simplified monochrome line-art ear with discreet sound waves in
+keeping with manuscript/approved glass palette, distinct pause/playing and
+disabled states; compare small elegant hand/manicule outlines against soft
+rounded chevrons for previous/next. Keep accessibility labels, hit areas,
+direction semantics, RTL and contrast, and the shared existing behaviors
+including verse and full-hymn playback. Confirm icon artwork and where it
+applies before implementation. Both apps share the hymn reader; no separate
+platform-dependent icon logic. Not an approval of a new icon design, and no
+changes to approved cover, release or shared navigation in this checkpoint.
+
+The accepted Shhimo visual baseline was included in the author's beta.3 export
+and general fresh-install verification (see CurrentState.md); this does not
+assert a new comprehensive visual regression or approve the proposed icons.

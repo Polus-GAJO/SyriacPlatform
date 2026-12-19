@@ -4494,3 +4494,94 @@ Surface Gradle compilation and real Android checks of both apps are pending;
 verify multiple and single melody hymns, no contextual audio, contextual audio
 and verse timing, sequential playback, notation navigation and rotation, and
 search/favorites/library regression. No version/ID change, merge or release.
+
+## 2026-12-19 — Shhimo Android beta.3 export and author verification
+
+The author reported the shared liturgical audio/notation revision works well,
+and exported Shhimo through the established local `shhimo-export.ps1`
+workflow on Surface Pro 11. The initial combined Gradle invocation was
+rejected by the existing library-preview guard: use separate individual
+`:androidApp:assembleDebug` (explicit library flags) and
+`:shhimoApp:assembleDebug` invocations instead. No guard change required.
+The author removed the existing Shhimo app voluntarily and installed the
+archived APK directly on the phone, reporting that it works well. This is
+positive confirmation of a fresh installation; an in-place update from beta.2
+and preservation of that installation's user data were not tested in this run.
+Detailed automated-test output and exhaustive device checklist results were
+not supplied; no iOS or public store acceptance is implied.
+
+Recorded from the author-provided release-info.txt:
+
+- Version name `0.1.0-beta.3`, versionCode `4`; previous beta.2/code 3.
+- Application ID `org.syriacplatform.shhimo`; Debug build; external review beta.
+- Exported 2026-12-19 01:11:12 +01:00; APK size 1157.76 MB as reported by script.
+- APK `Shhimo-0.1.0-beta.3.apk`; SHA-256
+  `859608CD3C0BAA54D9BCDDD43ABF61FE907CFBBB46F79CB7CF02C09973CC5FB6`.
+- Signing certificate SHA-256
+  `2b983f9ae746954c8d2aa3fda2556f3466025206f990eeee7403f8aaee4ffdba`;
+  signature verification PASSED against the previous release.
+- Base commit `c088df4c5025bf95e6efadf40cffaaf5d4361653` on
+  `feature/occasions-library`; the export modified only the tracked Shhimo
+  Gradle version fields per supplied diff. The reported working tree also had
+  existing untracked author preview/tools, debug assets and parchment image.
+  Do not stage these unrelated paths. No APK, media, signing key or local
+  artifacts are uploaded. The version fields are to be committed separately
+  by the author on Surface after syncing this documentation-only checkpoint.
+- Archive `D:/ShhimoReleases/0.1.0-beta.3/` includes APK, SHA256.txt,
+  release-info.txt and package-manifest.json. Existing beta.1/beta.2 archives
+  remain intact. Partner review is intended, not yet confirmed completed.
+
+
+## 2026-12-19 — Follow-up: removal and storage (MO.5.4 / MO.6)
+
+Author requests the ability to remove an installed Occasion from the user's
+library when no longer useful. This is explicitly in planned MO.5.4, not omitted.
+Design an explicit confirmed removal that withdraws the exact registry record,
+updates the live cover/search projection, stops or releases affected readers,
+audio and caches safely, and reclaims app-owned package storage when no active
+lease remains. Preserve other packages, author originals and source exports;
+retain favorites and settings, with unavailable/reinstall behavior to be agreed.
+Never delete shared assets still used by another installed package. Validate
+restart, offline operation, interrupted removals and reinstall, including
+storage size reporting. The current bundled APK management preview duplicates
+packages into private snapshots; removing a snapshot cannot shrink the APK
+that embeds those packages. Actual on-demand delivery in MO.6 permits a
+small base app and per-Occasion downloadable, removable resources. Explicit
+removal/replacement, physical cleanup and remote delivery are still pending;
+no deletion or implementation change authorized by this documentation.
+
+
+## 2026-12-19 — Follow-up: publication-specific media filtering
+
+Author observes that APK size did not fall after removing melody-recording
+controls. The shared UI policy in c088df4 removed access only; the package
+builder and existing packaged media were intentionally not pruned. For a
+future dedicated task, separate author/canonical Beth Gazo assets from the
+liturgical distribution profile for Shhimo and Occasions. Omit audio/video
+assets exclusively linked to Melody from those liturgical distribution
+packages, but preserve media referenced by any included liturgical
+PerformanceMedia or other required relationship, all eligible notation
+pages, texts, translations and notes. Keep the source audio, melody metadata
+and associations/intended Beth Gazo publication intact; derive a filtered
+package with consistent references and validate manifests, content revision,
+all playback and notation, deduplication and before/after sizes. Do not
+assume all melody-linked files are removable or promise a size reduction
+before measuring. Current beta.3 remains unchanged and approved for review;
+no package/schema alteration or deletion in this documentation checkpoint.
+
+
+## 2026-12-19 — Shared hymn UI icon refinement (discussion / pending)
+
+Author proposes replacing the visually heavy black play triangle in the
+hymn reader with the supplied ear-and-sound-wave reference; also asks for a
+more elegant previous/next hymn control, suggesting monochrome pointing hands
+(up/down) rather than the current stiff arrows. Suggested direction for
+review: simplified monochrome line-art ear with discreet sound waves in
+keeping with manuscript/approved glass palette, distinct pause/playing and
+disabled states; compare small elegant hand/manicule outlines against soft
+rounded chevrons for previous/next. Keep accessibility labels, hit areas,
+direction semantics, RTL and contrast, and the shared existing behaviors
+including verse and full-hymn playback. Confirm icon artwork and where it
+applies before implementation. Both apps share the hymn reader; no separate
+platform-dependent icon logic. Not an approval of a new icon design, and no
+changes to approved cover, release or shared navigation in this checkpoint.

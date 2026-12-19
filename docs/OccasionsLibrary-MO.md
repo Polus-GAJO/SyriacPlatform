@@ -1460,3 +1460,40 @@ Surface Gradle compilation and real Android checks of both apps are pending;
 verify multiple and single melody hymns, no contextual audio, contextual audio
 and verse timing, sequential playback, notation navigation and rotation, and
 search/favorites/library regression. No version/ID change, merge or release.
+
+## 2026-12-19 — Follow-up: removal and storage (MO.5.4 / MO.6)
+
+Author requests the ability to remove an installed Occasion from the user's
+library when no longer useful. This is explicitly in planned MO.5.4, not omitted.
+Design an explicit confirmed removal that withdraws the exact registry record,
+updates the live cover/search projection, stops or releases affected readers,
+audio and caches safely, and reclaims app-owned package storage when no active
+lease remains. Preserve other packages, author originals and source exports;
+retain favorites and settings, with unavailable/reinstall behavior to be agreed.
+Never delete shared assets still used by another installed package. Validate
+restart, offline operation, interrupted removals and reinstall, including
+storage size reporting. The current bundled APK management preview duplicates
+packages into private snapshots; removing a snapshot cannot shrink the APK
+that embeds those packages. Actual on-demand delivery in MO.6 permits a
+small base app and per-Occasion downloadable, removable resources. Explicit
+removal/replacement, physical cleanup and remote delivery are still pending;
+no deletion or implementation change authorized by this documentation.
+
+
+## 2026-12-19 — Follow-up: publication-specific media filtering
+
+Author observes that APK size did not fall after removing melody-recording
+controls. The shared UI policy in c088df4 removed access only; the package
+builder and existing packaged media were intentionally not pruned. For a
+future dedicated task, separate author/canonical Beth Gazo assets from the
+liturgical distribution profile for Shhimo and Occasions. Omit audio/video
+assets exclusively linked to Melody from those liturgical distribution
+packages, but preserve media referenced by any included liturgical
+PerformanceMedia or other required relationship, all eligible notation
+pages, texts, translations and notes. Keep the source audio, melody metadata
+and associations/intended Beth Gazo publication intact; derive a filtered
+package with consistent references and validate manifests, content revision,
+all playback and notation, deduplication and before/after sizes. Do not
+assume all melody-linked files are removable or promise a size reduction
+before measuring. Current beta.3 remains unchanged and approved for review;
+no package/schema alteration or deletion in this documentation checkpoint.
