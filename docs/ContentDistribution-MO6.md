@@ -200,3 +200,82 @@ with authenticated fixture/catalog and safe archive transport in MO.6.2;
 R2 sandbox MO.6.3, store sandbox MO.6.4, actual device/offline tests MO.6.5.
 No versions, app IDs, real publication, DNS change, branch merge, production
 store setup, file deletion or author database change.
+
+
+## 2026-12-19 — Surface verification of MO.6.1 and MO.6.2A
+
+Author ran the requested opt-in host test on Surface Pro 11 at code
+checkpoint 2a4ddf8. Reported all five expected markers (round-trip/target,
+invalid metadata rejection, independent update, rollback/remapping rejection,
+offline/revocation), BUILD SUCCESSFUL in 3m 16s, 33 actionable tasks
+(7 executed, 26 up-to-date), configuration cache stored. Accept MO.6.1
+within this reported host-test scope; the sixth test method does not emit a
+marker. No Android reader/runtime, iOS, production security, payment or R2
+test is implied.
+
+MO.6.2 is split into A (authenticated catalog fixtures), B (bounded archive
+acquisition, byte verification and safe staging), C (integration with existing
+install/update and exact target recheck). MO.6.2A adds an isolated common
+authentication/acceptance gate and Android/JVM JCA adapter:
+
+- ECDSA P-256 with SHA-256, ASN.1 DER signature, X.509 SubjectPublicKeyInfo
+  public-key pins. Signing input is UTF-8 of literal domain
+  SyriacPlatform/Occasions/RemoteCatalog/v1 followed by LF, expected channel
+  enum name followed by LF, key ID followed by LF, then exact payload
+  bytes. No JSON reserialization. Key ID is 1–64 ASCII letters, digits,
+  underscore or hyphen. Key selection comes only from application-trusted
+  per-channel configuration. Reject unknown pins, wrong curve, invalid
+  signature, and wrong channel (both signed domain and decoded payload).
+  No real keypair, private key, production key provisioning, or network
+  envelope decoder in the repository; temporary host-generated keys only.
+  Verify the actual publisher signing adapter and Android device provider
+  interoperability before any release.
+- Limit payload to 2 MiB, signature to 8–80 bytes, typed entries to 2,048,
+  JSON depth to 32 and values to 200,000. Preflight exact authenticated
+  UTF-8 with a bounded syntax/duplicate-member check, including escaped key
+  aliases and unpaired surrogates; decode with existing typed catalog
+  decoder after preflight. Unknown fields and invalid metadata are still
+  refused. Duplicate member handling follows the unambiguous-input
+  principle of RFC 8259. These limits are test defaults, not production
+  capacity claims.
+- AuthenticatedCatalogSession accepts verified envelopes in a single-owner,
+  in-memory fixture scope. Reject lower catalog sequences, unequal exact
+  payload bytes at the same sequence, identity remapping or release rollback
+  including previously omitted entries, and changed bindings for previously
+  seen content/archive hashes. Bound each retained history map to 10,000
+  entries; check whole candidate before replacing latest known-good state.
+  Existing structural successor logic is extracted into a reused entry
+  helper, with no relaxed invariants. Same verified payload may be accepted
+  idempotently. History is NOT yet persisted across process restarts and
+  does not defeat historical replay on new/fresh installations. Trusted
+  durable high-water/history storage, key provisioning/rotation/recovery,
+  first-install freshness, signed withdrawal and concurrent runtime
+  integration remain security gates before real publication. No catalog
+  entry grants a purchase or download permission.
+- Native signature adapter is a narrow Android/JVM implementation; future
+  iOS uses equivalent verification with the same domain and bytes.
+  No new runtime dependencies or reader/UI changes.
+
+Add Android host AuthenticatedRemoteCatalogTest with five tests using real
+ephemeral P-256 signatures, independently framed fixture input. Cover
+successful UTF-8 authentication, tampered bytes, unknown/wrong pin, wrong
+channel/curve, signed duplicate/nested/escaped JSON members, size/depth/UTF-8
+limits, exact replay/last-good state, and past identity/artifact history.
+Run the same opt-in contract command (now includes the six original tests
+plus five new tests and no author media):
+
+    .\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true --console=plain
+
+Expected new markers: SIGNED CATALOG AUTHENTIC / UTF8 OK;
+SIGNED CATALOG TAMPER / KEY / CHANNEL REJECTED;
+SIGNED CATALOG AMBIGUOUS / BOUNDED INPUT REJECTED;
+SIGNED CATALOG REPLAY / LAST GOOD OK;
+SIGNED CATALOG OMITTED IDENTITY / ARTIFACT HISTORY OK; BUILD SUCCESSFUL.
+Only static code review was possible for MO.6.2A by the coding agent;
+Surface compilation/host verification pending. No archive transport or
+installation integration yet, no R2/commerce setup, DNS, publication, branch
+merge, version change, author-data deletion or app UI changes.
+
+References:
+- https://developer.android.com/reference/java/security/KeyFactory
+- https://www.rfc-editor.org/rfc/rfc8259

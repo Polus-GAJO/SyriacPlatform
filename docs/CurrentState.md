@@ -5387,3 +5387,26 @@ remains unchanged. The production ID convention and free/paid conversion
 policy must be agreed before production. Next gate: Surface host run
 `:shared:testAndroidHostTest -PremoteCatalogContractTest=true --console=plain`,
 then review results before MO.6.2. No Gradle or device run by coding agent.
+
+
+## 2026-12-19 — MO.6.1 host acceptance and MO.6.2A authenticated catalog fixtures
+
+Author's Surface Pro run of `:shared:testAndroidHostTest -PremoteCatalogContractTest=true --console=plain`
+at checkpoint 2a4ddf8 reported all five expected output markers,
+BUILD SUCCESSFUL in 3m 16s (33 actionable tasks: 7 executed, 26 up-to-date).
+Accept MO.6.1 within the reported host scope; no paid runtime/device/iOS
+verification is asserted. Proceed with MO.6.2A, then B (archive verification
+and bounded staging) and C (existing installer integration).
+
+Added common authenticated catalog acceptance, a native Android/JVM P-256
+SHA-256 DER signature verifier using explicitly supplied public-key pins,
+bounded strict UTF-8 JSON preflight and single-owner in-memory sequence/
+identity/artifact history including omitted entries. Five Android host
+tests use temporary asymmetric keys and exercise signed fixtures and
+rejection cases. No production key, network transport, persistent trusted
+history or first-install replay protection, runtime license or service
+integration; these remain explicit future gates. No installed content,
+approved UI, app version, real purchases, R2, DNS or author data changes.
+See [ContentDistribution-MO6.md](ContentDistribution-MO6.md) for detailed
+signing contract and limitations. Same opt-in host command now runs both
+MO.6.1 and MO.6.2A tests; new compilation/tests pending on Surface.

@@ -158,6 +158,7 @@ tasks.withType<Test>().configureEach {
         }
         if (remoteCatalogRequested) {
             filter.includeTestsMatching("org.syriacplatform.content.library.RemoteOccasionCatalogContractTest")
+            filter.includeTestsMatching("org.syriacplatform.content.library.AuthenticatedRemoteCatalogTest")
             testLogging.showStandardStreams = true
             outputs.upToDateWhen { false }
         } else if (libraryRequested) {

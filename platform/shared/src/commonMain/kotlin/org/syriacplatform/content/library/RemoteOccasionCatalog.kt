@@ -168,25 +168,30 @@ fun requireRemoteCatalogSuccessor(previous: RemoteOccasionCatalog, next: RemoteO
             priorByPackage[entry.revision.packageId], priorByEntitlement[entry.entitlementId],
             entry.androidProductId?.let { priorByAndroid[it] }, entry.iosProductId?.let { priorByIos[it] })
         for (old in matches) {
-            require(old.revision.sameIdentity(entry.revision) && old.entitlementId == entry.entitlementId) {
-                "Previously assigned identity cannot be remapped."
-            }
-            require(old.androidProductId == null || old.androidProductId == entry.androidProductId) {
-                "Android product mapping changed."
-            }
-            require(old.iosProductId == null || old.iosProductId == entry.iosProductId) {
-                "iOS product mapping changed."
-            }
-            // Conversion needs a separate policy preserving already granted rights.
-            require(old.accessType == entry.accessType) { "Access-type migration requires a separate policy." }
-            require(entry.releaseNumber >= old.releaseNumber) { "Occasion release rollback." }
-            if (entry.releaseNumber == old.releaseNumber || entry.revision == old.revision ||
-                entry.artifact.archiveSha256 == old.artifact.archiveSha256) {
-                require(entry.revision == old.revision && entry.artifact == old.artifact &&
-                    entry.compatibility == old.compatibility) {
-                    "Existing release/content fingerprint cannot refer to different bytes or compatibility."
-                }
-            }
+            requireRemoteOccasionEntrySuccessor(old, entry)
+        }
+    }
+}
+
+/** Reused by authenticated catalog history, including previously omitted entries. */
+internal fun requireRemoteOccasionEntrySuccessor(old: RemoteOccasionEntry, entry: RemoteOccasionEntry) {
+    require(old.revision.sameIdentity(entry.revision) && old.entitlementId == entry.entitlementId) {
+        "Previously assigned identity cannot be remapped."
+    }
+    require(old.androidProductId == null || old.androidProductId == entry.androidProductId) {
+        "Android product mapping changed."
+    }
+    require(old.iosProductId == null || old.iosProductId == entry.iosProductId) {
+        "iOS product mapping changed."
+    }
+    // Conversion needs a separate policy preserving already granted rights.
+    require(old.accessType == entry.accessType) { "Access-type migration requires a separate policy." }
+    require(entry.releaseNumber >= old.releaseNumber) { "Occasion release rollback." }
+    if (entry.releaseNumber == old.releaseNumber || entry.revision == old.revision ||
+        entry.artifact.archiveSha256 == old.artifact.archiveSha256) {
+        require(entry.revision == old.revision && entry.artifact == old.artifact &&
+            entry.compatibility == old.compatibility) {
+            "Existing release/content fingerprint cannot refer to different bytes or compatibility."
         }
     }
 }
