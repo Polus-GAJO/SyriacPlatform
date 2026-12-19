@@ -23,7 +23,6 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import org.syriacplatform.common.result.Result
@@ -33,8 +32,10 @@ import org.syriacplatform.content.runtime.RuntimeContentStore
 /**
  * MO.6.3A explicitly selected, local real-package round trip. The input is an
  * already generated, traceable standalone preview, never an author DB/export.
- * Archive and installed copies live only in a newly owned temporary directory.
- * No upload, publication, persistent signing keys, production catalog or UI.
+ * Installed copies and working archives live in a newly owned temporary directory.
+ * MO.6.3C optionally retains only the verified ZIP and unsigned metadata in an
+ * explicitly generated local sandbox candidate. No upload, publication,
+ * persistent signing keys, production catalog or UI.
  */
 class RemoteRealOccasionArchiveTest {
     private data class InputFile(val path: Path, val name: String, val size: Long)
@@ -71,79 +72,7 @@ class RemoteRealOccasionArchiveTest {
                 prepareCandidate(root, id, index.toLong(), work.resolve("occasion-$id.zip"))
             }
 
-            // The source ZIPs already occupy disk. Install both expanded roots
-            // plus at most one extra compressed transfer, leaving a margin.
-            val requiredSpace = candidates.sumOf { it.entry.artifact.installedSizeBytes } +
-                candidates.maxOf { it.entry.artifact.downloadSizeBytes } + 256L * 1024 * 1024
-            require(Files.getFileStore(work).usableSpace >= requiredSpace) {
-                "Insufficient temporary disk space for verified real-package installation."
-            }
-
-            val catalog = RemoteOccasionCatalog(1, DistributionChannel.SANDBOX, 1,
-                candidates.map { it.entry })
-            val key = KeyPairGenerator.getInstance("EC").apply {
-                initialize(ECGenParameterSpec("secp256r1"))
-            }.generateKeyPair()
-            val payload = Json.encodeToString(RemoteOccasionCatalog.serializer(), catalog).encodeToByteArray()
-            val keyId = "real-local-fixture"
-            val signature = Signature.getInstance("SHA256withECDSA").run {
-                initSign(key.private)
-                update(remoteCatalogSigningInput(catalog.channel, keyId, payload))
-                sign()
-            }
-            val authenticated = AuthenticatedRemoteCatalog.authenticate(catalog.channel, keyId, payload, signature,
-                AndroidCatalogSignatureVerifier(mapOf(keyId to key.public.encoded)))
-
-            val privateRoot = work.resolve("private")
-            val transferRoot = work.resolve("transfer")
-            val storage = DirectoryOccasionSnapshotStorage(privateRoot)
-            val registry = InstalledOccasionRegistry(DirectoryInstalledOccasionRegistryPersistence(privateRoot))
-            val installer = LocalOccasionInstaller(registry)
-            val coordinator = RemoteOccasionSandboxInstaller(installer, storage::open)
-            val stager = RemoteOccasionArchiveStager(transferRoot, storage)
-            coordinator.accept(authenticated)
-            val records = mutableListOf<InstalledOccasionRecord>()
-            for (candidate in candidates) {
-                val target = requireNotNull(catalog.downloadTarget(candidate.entry.revision))
-                val record = assertIs<Result.Success<InstalledOccasionRecord>>(
-                    coordinator.install(target) { selection ->
-                        stager.stage(selection) { Files.newInputStream(candidate.archive, NOFOLLOW_LINKS) }
-                    }, "Failed verified real archive for ${candidate.entry.revision.occasionId}").data
-                assertEquals(candidate.entry.revision, record.revision)
-                records += record
-                assertEquals(records, registry.snapshot())
-                assertContentEquals(candidate.manifest, storage.open(record.rootToken).readBytesOrNull("manifest.json"))
-                println("REMOTE REAL ARCHIVE VERIFIED: OccN=${record.revision.occasionId}; " +
-                    "files=${candidate.fileCount}; mediaFiles=${candidate.mediaCount}; " +
-                    "expandedBytes=${candidate.entry.artifact.installedSizeBytes}; " +
-                    "archiveBytes=${candidate.entry.artifact.downloadSizeBytes}; " +
-                    "contentVersion=${record.revision.contentVersion}; archiveSha256=${candidate.entry.artifact.archiveSha256}")
-            }
-            assertNotEquals(records[0].rootToken, records[1].rootToken)
-            assertTrue(registry.pendingRemovals().isEmpty())
-            Files.list(transferRoot).use { assertEquals(0L, it.count(), "Transfer archives must be cleaned.") }
-
-            // Simulate a fresh registry + library using only committed roots.
-            val restarted = InstalledOccasionRegistry(DirectoryInstalledOccasionRegistryPersistence(privateRoot))
-            val reader = LocalOccasionInstaller(restarted)
-            val library = LocalOccasionLibrary()
-            assertEquals(records, restarted.snapshot())
-            for ((index, record) in records.withIndex()) {
-                assertIs<Result.Success<OccasionLibraryEntry>>(library.admitInstalled(reader, record, storage::open))
-                val id = OccasionId(ids[index])
-                val session = assertIs<Result.Success<OccasionPackageSession>>(library.open(id)).data
-                assertEquals(record.revision.contentVersion, session.entry.contentVersion)
-                val runtime = assertIs<Result.Success<RuntimeContentStore>>(session.repository.loadRuntimeStore()).data
-                assertTrue(runtime.content.mediaAssets.isNotEmpty(), "Expected actual packaged media.")
-                for (media in runtime.content.mediaAssets) {
-                    assertTrue(session.ownsMedia(media))
-                    assertTrue(Files.size(requireNotNull(storage.resolveInstalledMedia(record.rootToken, media.path))) > 0)
-                }
-                assertIs<Result.Success<*>>(session.repository.loadOccasion(id))
-                assertIs<Result.Failure>(session.repository.loadOccasion(OccasionId(ids[1 - index])))
-                println("REMOTE REAL REOPEN OK: OccN=${id.value}; declaredMedia=${runtime.content.mediaAssets.size}")
-            }
-            assertEquals(ids, library.entries().map { it.occasion.id.value })
+            verifyCandidates(work, candidates, ids)
             println("REMOTE REAL TWO PACKAGES / SIGNED ARCHIVE / ISOLATION OK")
         } finally {
             // Only files under the new test-owned directory (never any inputs).
@@ -151,6 +80,139 @@ class RemoteRealOccasionArchiveTest {
                 stream.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
             }
         }
+    }
+
+    /**
+     * MO.6.3C: build input is a fresh, isolated package from the explicit
+     * buildtools sandbox task. Only retain the exact locally verified ZIP
+     * and its unsigned catalog metadata; neither is a published release.
+     */
+    @Test
+    fun prepareSinglePrivateUploadCandidate() = runTest(timeout = 20.minutes) {
+        val configured = System.getProperty("syriacplatform.sandbox.candidateRoot") ?: return@runTest
+        val id = requireNotNull(System.getProperty("syriacplatform.sandbox.candidateOccasion")).toLong()
+        require(id > 0)
+        val requestedRoot = Path.of(configured).toAbsolutePath().normalize()
+        require(Files.isDirectory(requestedRoot, NOFOLLOW_LINKS))
+        val root = requestedRoot.toRealPath()
+        require(root.fileName.toString().matches(Regex("[0-9a-f]{32}")) &&
+            root.parent.fileName.toString() == "sandbox-candidates") { "Not a sandbox candidate root." }
+        val packageRoot = root.resolve("package")
+        require(Files.isDirectory(packageRoot, NOFOLLOW_LINKS) && packageRoot.toRealPath() == packageRoot)
+        val retained = root.resolve("validated")
+        require(Files.notExists(retained, NOFOLLOW_LINKS)) { "Candidate already prepared; choose a new run." }
+        val temp = Files.createTempDirectory("syriac-r2-candidate-")
+        try {
+            val work = temp.toRealPath()
+            require(!work.startsWith(root) && !root.startsWith(work))
+            val candidate = prepareCandidate(packageRoot, id, 0, work.resolve("candidate.zip"))
+            val catalog = verifyCandidates(work, listOf(candidate), listOf(id))
+            val artifact = candidate.entry.artifact
+            val objectKey = "occasion-$id-${artifact.archiveSha256.removePrefix("sha256:")}.zip"
+            // Only make these new, local outputs after the same verification
+            // used by the previous real-package test completes successfully.
+            require(Files.getFileStore(root).usableSpace >= artifact.downloadSizeBytes + 1024L * 1024)
+            Files.createDirectory(retained)
+            val output = retained.resolve(objectKey)
+            Files.copy(candidate.archive, output)
+            require(Files.size(output) == artifact.downloadSizeBytes &&
+                sha256OfFile(output) == artifact.archiveSha256) { "Retained archive differs from verified bytes." }
+            Files.writeString(retained.resolve("candidate-catalog.json"),
+                Json { prettyPrint = true }.encodeToString(RemoteOccasionCatalog.serializer(), catalog) + "\n",
+                CREATE_NEW, WRITE)
+            println("R2 CANDIDATE OCCASION: $id")
+            println("R2 CANDIDATE CONTENT VERSION: ${candidate.entry.revision.contentVersion}")
+            println("R2 CANDIDATE ARCHIVE SHA256: ${artifact.archiveSha256}")
+            println("R2 CANDIDATE ARCHIVE BYTES: ${artifact.downloadSizeBytes}")
+            println("R2 CANDIDATE EXPANDED BYTES: ${artifact.installedSizeBytes}")
+            println("R2 CANDIDATE OBJECT KEY: $objectKey")
+            println("R2 CANDIDATE LOCAL ZIP: $output")
+            println("R2 CANDIDATE LOCAL CATALOG: ${retained.resolve("candidate-catalog.json")}")
+            println("R2 LOCAL CANDIDATE VERIFIED / RETAINED / NOT UPLOADED")
+        } finally {
+            Files.walk(temp).use { stream ->
+                stream.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
+            }
+        }
+    }
+
+    private suspend fun verifyCandidates(work: Path, candidates: List<Candidate>, ids: List<Long>): RemoteOccasionCatalog {
+        // The source ZIPs already occupy disk. Install the expanded roots
+        // plus at most one extra compressed transfer, leaving a margin.
+        val requiredSpace = candidates.sumOf { it.entry.artifact.installedSizeBytes } +
+            candidates.maxOf { it.entry.artifact.downloadSizeBytes } + 256L * 1024 * 1024
+        require(Files.getFileStore(work).usableSpace >= requiredSpace) {
+            "Insufficient temporary disk space for verified real-package installation."
+        }
+
+        val catalog = RemoteOccasionCatalog(1, DistributionChannel.SANDBOX, 1,
+            candidates.map { it.entry })
+        val key = KeyPairGenerator.getInstance("EC").apply {
+            initialize(ECGenParameterSpec("secp256r1"))
+        }.generateKeyPair()
+        val payload = Json.encodeToString(RemoteOccasionCatalog.serializer(), catalog).encodeToByteArray()
+        val keyId = "real-local-fixture"
+        val signature = Signature.getInstance("SHA256withECDSA").run {
+            initSign(key.private)
+            update(remoteCatalogSigningInput(catalog.channel, keyId, payload))
+            sign()
+        }
+        val authenticated = AuthenticatedRemoteCatalog.authenticate(catalog.channel, keyId, payload, signature,
+            AndroidCatalogSignatureVerifier(mapOf(keyId to key.public.encoded)))
+
+        val privateRoot = work.resolve("private")
+        val transferRoot = work.resolve("transfer")
+        val storage = DirectoryOccasionSnapshotStorage(privateRoot)
+        val registry = InstalledOccasionRegistry(DirectoryInstalledOccasionRegistryPersistence(privateRoot))
+        val installer = LocalOccasionInstaller(registry)
+        val coordinator = RemoteOccasionSandboxInstaller(installer, storage::open)
+        val stager = RemoteOccasionArchiveStager(transferRoot, storage)
+        coordinator.accept(authenticated)
+        val records = mutableListOf<InstalledOccasionRecord>()
+        for (candidate in candidates) {
+            val target = requireNotNull(catalog.downloadTarget(candidate.entry.revision))
+            val record = assertIs<Result.Success<InstalledOccasionRecord>>(
+                coordinator.install(target) { selection ->
+                    stager.stage(selection) { Files.newInputStream(candidate.archive, NOFOLLOW_LINKS) }
+                }, "Failed verified real archive for ${candidate.entry.revision.occasionId}").data
+            assertEquals(candidate.entry.revision, record.revision)
+            records += record
+            assertEquals(records, registry.snapshot())
+            assertContentEquals(candidate.manifest, storage.open(record.rootToken).readBytesOrNull("manifest.json"))
+            println("REMOTE REAL ARCHIVE VERIFIED: OccN=${record.revision.occasionId}; " +
+                "files=${candidate.fileCount}; mediaFiles=${candidate.mediaCount}; " +
+                "expandedBytes=${candidate.entry.artifact.installedSizeBytes}; " +
+                "archiveBytes=${candidate.entry.artifact.downloadSizeBytes}; " +
+                "contentVersion=${record.revision.contentVersion}; archiveSha256=${candidate.entry.artifact.archiveSha256}")
+        }
+        assertEquals(records.size, records.map { it.rootToken }.distinct().size)
+        assertTrue(registry.pendingRemovals().isEmpty())
+        Files.list(transferRoot).use { assertEquals(0L, it.count(), "Transfer archives must be cleaned.") }
+
+        // Simulate a fresh registry + library using only committed roots.
+        val restarted = InstalledOccasionRegistry(DirectoryInstalledOccasionRegistryPersistence(privateRoot))
+        val reader = LocalOccasionInstaller(restarted)
+        val library = LocalOccasionLibrary()
+        assertEquals(records, restarted.snapshot())
+        for ((index, record) in records.withIndex()) {
+            assertIs<Result.Success<OccasionLibraryEntry>>(library.admitInstalled(reader, record, storage::open))
+            val id = OccasionId(ids[index])
+            val session = assertIs<Result.Success<OccasionPackageSession>>(library.open(id)).data
+            assertEquals(record.revision.contentVersion, session.entry.contentVersion)
+            val runtime = assertIs<Result.Success<RuntimeContentStore>>(session.repository.loadRuntimeStore()).data
+            assertTrue(runtime.content.mediaAssets.isNotEmpty(), "Expected actual packaged media.")
+            for (media in runtime.content.mediaAssets) {
+                assertTrue(session.ownsMedia(media))
+                assertTrue(Files.size(requireNotNull(storage.resolveInstalledMedia(record.rootToken, media.path))) > 0)
+            }
+            assertIs<Result.Success<*>>(session.repository.loadOccasion(id))
+            for (other in ids.filter { it != id.value }) {
+                assertIs<Result.Failure>(session.repository.loadOccasion(OccasionId(other)))
+            }
+            println("REMOTE REAL REOPEN OK: OccN=${id.value}; declaredMedia=${runtime.content.mediaAssets.size}")
+        }
+        assertEquals(ids, library.entries().map { it.occasion.id.value })
+        return catalog
     }
 
     private fun prepareCandidate(root: Path, id: Long, order: Long, archive: Path): Candidate {
@@ -230,17 +292,7 @@ class RemoteRealOccasionArchiveTest {
                 zip.closeEntry()
             }
         }
-        val digest = MessageDigest.getInstance("SHA-256")
-        Files.newInputStream(archive, NOFOLLOW_LINKS).use { input ->
-            while (true) {
-                val n = input.read(buffer)
-                if (n < 0) break
-                digest.update(buffer, 0, n)
-            }
-        }
-        val hash = "sha256:" + digest.digest().joinToString("") {
-            (it.toInt() and 255).toString(16).padStart(2, '0')
-        }
+        val hash = sha256OfFile(archive)
         val artifact = RemoteOccasionArtifact(OccasionArchiveFormat.ZIP, hash, Files.size(archive), expanded)
         limits.requireArtifact(artifact)
         return Candidate(RemoteOccasionEntry(
@@ -256,6 +308,21 @@ class RemoteRealOccasionArchiveTest {
             accessType = OccasionAccessType.FREE,
             availability = RemoteOccasionAvailability.AVAILABLE
         ), archive, manifest, files.size, files.count { it.name.startsWith("media/") })
+    }
+
+    private fun sha256OfFile(path: Path): String {
+        val buffer = ByteArray(65536)
+        val digest = MessageDigest.getInstance("SHA-256")
+        Files.newInputStream(path, NOFOLLOW_LINKS).use { input ->
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+            }
+        }
+        return "sha256:" + digest.digest().joinToString("") {
+            (it.toInt() and 255).toString(16).padStart(2, '0')
+        }
     }
 
     private class BoundedOutput(private val out: OutputStream, private val limit: Long) : OutputStream() {

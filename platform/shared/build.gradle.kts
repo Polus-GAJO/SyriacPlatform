@@ -153,6 +153,16 @@ tasks.withType<Test>().configureEach {
         require(auditPackageDir == null || compareOld == null) { "Choose audit or comparison, not both." }
         val remoteCatalogRequested = providers.gradleProperty("remoteCatalogContractTest").orNull == "true"
         val remoteRealPackageRequested = providers.gradleProperty("remoteRealPackageTest").orNull == "true"
+        val sandboxCandidateId = providers.gradleProperty("sandboxCandidateId").orNull
+        val sandboxCandidateOccasion = providers.gradleProperty("sandboxCandidateOccasion").orNull
+        val sandboxCandidateRequested = sandboxCandidateId != null || sandboxCandidateOccasion != null
+        require(!sandboxCandidateRequested || (sandboxCandidateId?.matches(Regex("[0-9a-f]{32}")) == true &&
+            sandboxCandidateOccasion?.toLongOrNull()?.let { it > 0 && it.toString() == sandboxCandidateOccasion } == true &&
+            !libraryRequested && !remoteCatalogRequested && !remoteRealPackageRequested &&
+            auditPackageDir == null && compareOld == null && !developmentContentEnabled && !libraryPreviewEnabled &&
+            !providers.gradleProperty("searchBenchmarkPackage").isPresent)) {
+            "Choose only a fresh sandbox candidate ID and occasion, without library, audit, benchmark or APK inputs."
+        }
         require(!remoteRealPackageRequested || (libraryRequested && !remoteCatalogRequested &&
             !developmentContentEnabled && !libraryPreviewEnabled &&
             !providers.gradleProperty("searchBenchmarkPackage").isPresent)) {
@@ -162,7 +172,16 @@ tasks.withType<Test>().configureEach {
             !providers.gradleProperty("searchBenchmarkPackage").isPresent && !developmentContentEnabled)) {
             "Choose remote catalog contract tests without package/preview/audit/benchmark inputs."
         }
-        if (remoteCatalogRequested) {
+        if (sandboxCandidateRequested) {
+            val candidateRoot = buildtoolsProject.layout.buildDirectory.dir(
+                "sandbox-candidates/${requireNotNull(sandboxCandidateId)}"
+            ).get().asFile
+            systemProperty("syriacplatform.sandbox.candidateRoot", candidateRoot.absolutePath)
+            systemProperty("syriacplatform.sandbox.candidateOccasion", requireNotNull(sandboxCandidateOccasion))
+            filter.includeTestsMatching("org.syriacplatform.content.library.RemoteRealOccasionArchiveTest.prepareSinglePrivateUploadCandidate")
+            testLogging.showStandardStreams = true
+            outputs.upToDateWhen { false }
+        } else if (remoteCatalogRequested) {
             filter.includeTestsMatching("org.syriacplatform.content.library.RemoteOccasionCatalogContractTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.AuthenticatedRemoteCatalogTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.RemoteOccasionArchiveStagerTest")

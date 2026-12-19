@@ -690,3 +690,43 @@ and independently reopen on the host, then test the app on Android before
 advancing. No actual content upload, DNS modification, production release,
 purchase, branch merge, version increment or original data change in this
 checkpoint. See ContentDistribution-MO6.md.
+
+
+## 2026-12-20 — MO.6.3C author-approved local candidate preparation (pending host test)
+
+Author chose OccN=370 for the next private real-content sandbox test.
+Added an explicit author-only `tools/Prepare-R2SandboxCandidate.ps1 -OccasionId 370`
+workflow. Reuse the present media-aware builder and traceability finalization
+with the latest already exported Occasion/shared-media CSVs and configured media
+library. Use a unique run under the Git-ignored
+`buildtools/build/sandbox-candidates/<run-id>/package`; refuse reuse, keep
+existing generated previews and original exports/media untouched. No APK
+build/install and no version change. Do not run Gradle clean on the retained
+candidate before the later tests. A failure leaves newly generated candidate
+files for inspection; never upload partial/unverified results.
+
+The explicit single-candidate Android host mode reuses the MO.6.3A bounded
+UTF-8 ZIP32 writer, transient ECDSA sandbox signature, exact catalog target,
+archive stager, guarded install, isolated registry, fresh reopen and declared
+media checks. The existing two-package test continues to use the same
+verification helper and retain its two-package isolation checks. Once the
+single-candidate test passes, retain a new copy of the verified ZIP under
+`validated/` with a digest-addressed filename
+`occasion-<OccN>-<archiveSha256 without sha256 prefix>.zip`, and an unsigned
+`candidate-catalog.json` in that directory. Recheck length/SHA-256 after copy
+and independently with PowerShell. Temporary transfer/install trees are
+test-owned; the generated source and retained ZIP/catalog are not cleaned.
+The catalog is local sandbox metadata, not durable publisher trust or rights.
+FREE is for this test only; no pricing decision. Production media-selection
+policy (remove melody-only recordings, keep needed notation and liturgical
+recordings) remains unchanged and pending its own gate.
+
+Expected host marker: R2 LOCAL CANDIDATE VERIFIED / RETAINED / NOT UPLOADED.
+Expected wrapper marker: R2 CANDIDATE READY FOR AUTHOR REVIEW - NOT UPLOADED.
+Record the actual new revision, digest, byte counts, exact object key and
+candidate path from the author's test before asking explicit approval of
+that exact private R2 upload. No live R2 request, credentials, actual
+publication, DNS, purchase, merge, device test or original-data changes in
+this preparation checkpoint. Agent reviewed current code but cannot run
+the author's Windows/Android/Gradle build or real export here; actual
+compilation/host verification remains pending.

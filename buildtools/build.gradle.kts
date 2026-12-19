@@ -1,3 +1,4 @@
+import java.nio.file.Files
 import java.util.Properties
 
 plugins {
@@ -139,6 +140,46 @@ tasks.register<JavaExec>(
             .asFile
             .absolutePath
     )
+}
+
+
+// MO.6.3C: fresh author-only sandbox source, deliberately independent of the
+// generated preview directories and of Android APK assembly.
+tasks.register<JavaExec>("buildOccasionSandboxCandidate") {
+    group = "syriacplatform"
+    description = "Builds one fresh local sandbox candidate from the exported CSV/media."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("org.syriacplatform.buildtools.packagebuilder.OccasionPackageBuildMainKt")
+
+    val candidateId = providers.gradleProperty("sandboxCandidateId").orNull
+    val candidateOccasion = providers.gradleProperty("sandboxCandidateOccasion").orNull
+    if (candidateId != null || candidateOccasion != null) {
+        require(candidateId?.matches(Regex("[0-9a-f]{32}")) == true &&
+            candidateOccasion?.toLongOrNull()?.let { it > 0 && it.toString() == candidateOccasion } == true) {
+            "Provide a fresh 32-digit lowercase hex sandboxCandidateId and a positive sandboxCandidateOccasion."
+        }
+        val runId = requireNotNull(candidateId)
+        val id = requireNotNull(candidateOccasion)
+        val candidateSource = layout.projectDirectory.dir("../author-database/exports/occasion-$id")
+        val candidateRoot = layout.buildDirectory.dir("sandbox-candidates/$runId").get().asFile
+        val candidatePackage = candidateRoot.resolve("package")
+        val sourceDir = candidateSource.asFile
+        val mediaDir = mediaSourceDirectory.asFile
+        val libraryDir = file(mediaLibraryRoot)
+        args(id, sourceDir.absolutePath, mediaDir.absolutePath, libraryDir.absolutePath, candidatePackage.absolutePath)
+
+        // No declared replaceable outputs: never ask Gradle to manage or
+        // clean this candidate. Every invocation must use a new run ID.
+        doFirst {
+            require(sourceDir.isDirectory && mediaDir.isDirectory && libraryDir.isDirectory) {
+                "Export the selected occasion and shared media first; confirm the media library path."
+            }
+            Files.createDirectories(candidateRoot.parentFile.toPath())
+            Files.createDirectory(candidateRoot.toPath())
+        }
+    } else {
+        doFirst { throw GradleException("Specify sandboxCandidateId and sandboxCandidateOccasion.") }
+    }
 }
 
 tasks.test {
