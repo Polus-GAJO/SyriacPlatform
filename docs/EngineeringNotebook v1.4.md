@@ -4925,3 +4925,30 @@ Official implementation references (consulted 2026-12-19):
 - https://developer.apple.com/help/app-store-connect/reference/in-app-purchases-and-subscriptions/in-app-purchase-types/
 - https://developer.android.com/google/play/billing/lifecycle/one-time
 - https://developers.cloudflare.com/r2/api/s3/presigned-urls/
+
+
+## 2026-12-19 — MO.6.1A approval and MO.6.1B common distribution contract
+
+Author approves no mandatory independent account, indefinite offline use
+of verified installed content, manual content updates, device-bound
+authorization, and automatic opportunistic entitlement reconciliation when
+online. Distinguish confirmed revocation/loss of right from unavailable or
+ambiguous verification. Suspend access only on confirmed denial; retain
+files/settings/favorites and allow verified restoration. Same-store legitimate
+device replacement/multiple devices are supported in principle; no fixed
+device limit initially. Cross-store identity and actual account-change
+behavior require later verification. Offline revocation cannot be immediate;
+no absolute DRM protection is promised.
+
+See [ContentDistribution-MO6.md](ContentDistribution-MO6.md) for the catalog
+contract, immutable artifact identity, author publication workflow, trust
+boundaries and security gates. Added isolated commonMain metadata, catalog
+successor/target helpers and pure paid-entitlement/device-license policy,
+with synthetic common tests and explicit host test mode
+`-PremoteCatalogContractTest=true`. No runtime wiring, network, cryptographic
+verification, protected device keys, payment, real R2 bucket, publication,
+versions, merge, DNS, author-data or visual change. Existing MO.5 lifecycle
+remains unchanged. The production ID convention and free/paid conversion
+policy must be agreed before production. Next gate: Surface host run
+`:shared:testAndroidHostTest -PremoteCatalogContractTest=true --console=plain`,
+then review results before MO.6.2. No Gradle or device run by coding agent.

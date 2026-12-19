@@ -151,7 +151,16 @@ tasks.withType<Test>().configureEach {
             "Choose library integration, audit, or comparison separately."
         }
         require(auditPackageDir == null || compareOld == null) { "Choose audit or comparison, not both." }
-        if (libraryRequested) {
+        val remoteCatalogRequested = providers.gradleProperty("remoteCatalogContractTest").orNull == "true"
+        require(!remoteCatalogRequested || (!libraryRequested && auditPackageDir == null && compareOld == null &&
+            !providers.gradleProperty("searchBenchmarkPackage").isPresent && !developmentContentEnabled)) {
+            "Choose remote catalog contract tests without package/preview/audit/benchmark inputs."
+        }
+        if (remoteCatalogRequested) {
+            filter.includeTestsMatching("org.syriacplatform.content.library.RemoteOccasionCatalogContractTest")
+            testLogging.showStandardStreams = true
+            outputs.upToDateWhen { false }
+        } else if (libraryRequested) {
             require(libraryOccasionA?.toLongOrNull()?.let { it > 0L } == true &&
                 libraryOccasionB?.toLongOrNull()?.let { it > 0L } == true &&
                 libraryOccasionA?.toLongOrNull() != libraryOccasionB?.toLongOrNull()) {
