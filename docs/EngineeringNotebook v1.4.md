@@ -4585,3 +4585,66 @@ including verse and full-hymn playback. Confirm icon artwork and where it
 applies before implementation. Both apps share the hymn reader; no separate
 platform-dependent icon logic. Not an approval of a new icon design, and no
 changes to approved cover, release or shared navigation in this checkpoint.
+
+## 2026-12-19 — Shared hymn-reader icon refinement, implementation pending Android verification
+
+The author approved the suggested monochrome listening ear with two sound
+waves, distinct rounded pause bars, and outline pointing hands (manicule)
+for previous/next hymns. Draw these in common Compose Canvas, not emoji,
+platform fonts or duplicated Android/iOS resources. Use warm dark-brown
+ink for dark inherited content colors, retain a light inherited color and
+disabled alpha when required for contrast. Localized accessibility descriptions
+(EN/AR/FR/DE) distinguish listening/pause and previous/next liturgical items;
+vertical hand direction does not mirror in RTL. Keep 48dp minimum navigation
+height and original placement, playback decisions, availability, verse taps,
+seek/close and adjacent-item callbacks. The shared compact player opts into
+this icon set only on the hymn screen. No change to prayer-list playback,
+notation, book-cover or launcher appearance. The author-approved drawings
+are implemented as line art; no Android rendering/build or iOS test has
+been performed by the coding agent. Check both apps on the phone before
+final visual acceptance, including disabled, playing/paused, rotation,
+first/last hymn, notation and translation. No version increment or release.
+
+
+## 2026-12-19 — Author daily preview workflow alongside durable stored library
+
+The author asks how to view ongoing changes made in Access. Shhimo's tracked
+`shhimo-preview.ps1` remains the daily preview workflow: export Book 1 and
+updated shared media metadata/files, use the trusted Shhimo signing property
+and run the script; it rebuilds the complete book and installs without version
+increment. `shhimo-export.ps1` remains for a deliberately numbered beta release.
+Legacy `preview.ps1 <OccasionId>` selects and cleans a single-Occasion build;
+it is not the multi-Occasion workflow.
+
+New author-only root script `occasions-preview.ps1` uses existing Gradle
+single-package builder per changed ID, keeps catalog order as explicitly
+provided and archives previous generated packages to a unique sibling backup
+root outside the repo. On a failed package build it preserves partial output
+and restores that package's old generated directory. Other generated roots
+are untouched unless explicitly refreshed. It stages a non-durable APK-backed
+multi-Occasion preview and optionally installs in-place with the established
+signing key. The direct catalog reader admits the freshly bundled packages,
+so text/media changes are visible without replacing durable installed records.
+The script leaves app ID, version, favorites/preferences, author sources,
+media originals and durable private package registry untouched; management
+is intentionally absent in direct preview mode. The existing management
+mode is still used to test install/restart; once reinstalled with both
+`libraryDurablePreview=true` and `libraryManagementPreview=true`, it restores
+previous registered revisions (a differing revision is not auto-replaced).
+MO.5.4 must implement explicit safe package replacement before individual
+edits become visible there. No uninstall or app-data reset to see changes.
+
+From repo root (after the Access export):
+
+~~~powershell
+$env:ORG_GRADLE_PROJECT_shhimoBetaKeystore = "D:/SyriacPlatformSigning/shhimo-beta.keystore"
+.\shhimo-preview.ps1
+.\occasions-preview.ps1 -OccasionIds 370,378,379,380 -RefreshIds 378
+~~~
+
+Omit RefreshIds to rebuild all listed packages when shared media/content has
+changed; use -BuildOnly to skip phone installation. The catalog can include
+new IDs after exporting their CSVs. Do not run this script alongside a
+concurrent Gradle build/export. Use project-local media root configuration
+as before; no new transport or APK release. Script and common icons require
+Surface PowerShell/Gradle and phone verification; static review only.

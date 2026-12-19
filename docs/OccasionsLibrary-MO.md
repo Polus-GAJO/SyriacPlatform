@@ -1497,3 +1497,46 @@ all playback and notation, deduplication and before/after sizes. Do not
 assume all melody-linked files are removable or promise a size reduction
 before measuring. Current beta.3 remains unchanged and approved for review;
 no package/schema alteration or deletion in this documentation checkpoint.
+
+## 2026-12-19 — Author daily preview workflow alongside durable stored library
+
+The author asks how to view ongoing changes made in Access. Shhimo's tracked
+`shhimo-preview.ps1` remains the daily preview workflow: export Book 1 and
+updated shared media metadata/files, use the trusted Shhimo signing property
+and run the script; it rebuilds the complete book and installs without version
+increment. `shhimo-export.ps1` remains for a deliberately numbered beta release.
+Legacy `preview.ps1 <OccasionId>` selects and cleans a single-Occasion build;
+it is not the multi-Occasion workflow.
+
+New author-only root script `occasions-preview.ps1` uses existing Gradle
+single-package builder per changed ID, keeps catalog order as explicitly
+provided and archives previous generated packages to a unique sibling backup
+root outside the repo. On a failed package build it preserves partial output
+and restores that package's old generated directory. Other generated roots
+are untouched unless explicitly refreshed. It stages a non-durable APK-backed
+multi-Occasion preview and optionally installs in-place with the established
+signing key. The direct catalog reader admits the freshly bundled packages,
+so text/media changes are visible without replacing durable installed records.
+The script leaves app ID, version, favorites/preferences, author sources,
+media originals and durable private package registry untouched; management
+is intentionally absent in direct preview mode. The existing management
+mode is still used to test install/restart; once reinstalled with both
+`libraryDurablePreview=true` and `libraryManagementPreview=true`, it restores
+previous registered revisions (a differing revision is not auto-replaced).
+MO.5.4 must implement explicit safe package replacement before individual
+edits become visible there. No uninstall or app-data reset to see changes.
+
+From repo root (after the Access export):
+
+~~~powershell
+$env:ORG_GRADLE_PROJECT_shhimoBetaKeystore = "D:/SyriacPlatformSigning/shhimo-beta.keystore"
+.\shhimo-preview.ps1
+.\occasions-preview.ps1 -OccasionIds 370,378,379,380 -RefreshIds 378
+~~~
+
+Omit RefreshIds to rebuild all listed packages when shared media/content has
+changed; use -BuildOnly to skip phone installation. The catalog can include
+new IDs after exporting their CSVs. Do not run this script alongside a
+concurrent Gradle build/export. Use project-local media root configuration
+as before; no new transport or APK release. Script and common icons require
+Surface PowerShell/Gradle and phone verification; static review only.

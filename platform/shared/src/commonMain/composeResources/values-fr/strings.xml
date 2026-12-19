@@ -109,4 +109,8 @@
     <string name="shhimo_no_days">Aucun jour disponible.</string>
     <string name="shhimo_today">Aujourd’hui</string>
     <string name="occasions_library_contents">Rites liturgiques</string>
+    <string name="listen_recording">Écouter l’enregistrement</string>
+    <string name="pause_recording">Mettre l’enregistrement en pause</string>
+    <string name="previous_liturgical_item">Élément liturgique précédent</string>
+    <string name="next_liturgical_item">Élément liturgique suivant</string>
 </resources>

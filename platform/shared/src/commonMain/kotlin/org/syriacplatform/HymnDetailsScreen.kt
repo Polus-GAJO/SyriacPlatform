@@ -7,6 +7,8 @@ import org.syriacplatform.presentation.components.glass.GlassButtonGroup
 import org.syriacplatform.presentation.components.glass.GlassTextButton
 import org.syriacplatform.presentation.components.glass.GlassIconButton
 import org.syriacplatform.presentation.components.NotationIcon
+import org.syriacplatform.presentation.components.ListeningPlaybackIcon
+import org.syriacplatform.presentation.components.HymnDirectionIcon
 
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -420,12 +422,12 @@ internal fun HymnDetailsScreen(
                 if (onPreviousItem != null) {
                     TextButton(
                         onClick = onPreviousItem,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                         colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
                             contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                         )
-                    ) { Text("↑", style = MaterialTheme.typography.headlineSmall) }
+                    ) { HymnDirectionIcon(previous = true) }
                 }
 
                 val translatedVerses = when (target) {
@@ -493,13 +495,11 @@ internal fun HymnDetailsScreen(
                                     }
                                 }
                             ) {
-                                Text(
-                                    if (fullTextRecording != null &&
+                                ListeningPlaybackIcon(
+                                    playing = fullTextRecording != null &&
                                         activeTextInterval == null &&
                                         playbackState.mediaAssetId == fullTextRecording.id &&
                                         playbackState.status == PlaybackStatus.Playing
-                                    ) "Ⅱ" else "▶",
-                                    style = MaterialTheme.typography.titleLarge
                                 )
                             }
                         }
@@ -654,10 +654,7 @@ internal fun HymnDetailsScreen(
                                     activeTextInterval == null &&
                                     playbackState.mediaAssetId == fullHymnRecording.id &&
                                     playbackState.status == PlaybackStatus.Playing
-                            Text(
-                                if (playingFullHymn) "Ⅱ" else "▶",
-                                style = MaterialTheme.typography.titleLarge
-                            )
+                            ListeningPlaybackIcon(playing = playingFullHymn)
                         }
                     }
                     }
@@ -913,12 +910,12 @@ internal fun HymnDetailsScreen(
                 if (onNextItem != null) {
                     androidx.compose.material3.TextButton(
                         onClick = onNextItem,
-                        modifier = Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 18.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 18.dp).heightIn(min = 48.dp),
                         colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
                             contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                         )
                     ) {
-                        Text("↓", style = MaterialTheme.typography.headlineMedium)
+                        HymnDirectionIcon(previous = false)
                     }
                 }
             }
@@ -1071,7 +1068,8 @@ internal fun HymnDetailsScreen(
             modifier = Modifier.align(Alignment.BottomCenter)
                 .then(if (parchmentBackground) Modifier.navigationBarsPadding() else Modifier)
                 .onSizeChanged { audioPlayerHeightPx = it.height },
-            glassStyle = true
+            glassStyle = true,
+            useListeningIcon = true
         )
     }
     shownTranslation?.let { translation ->

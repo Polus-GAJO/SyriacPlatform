@@ -300,3 +300,22 @@ changes to approved cover, release or shared navigation in this checkpoint.
 The accepted Shhimo visual baseline was included in the author's beta.3 export
 and general fresh-install verification (see CurrentState.md); this does not
 assert a new comprehensive visual regression or approve the proposed icons.
+
+## 2026-12-19 — Shared hymn-reader icon refinement, implementation pending Android verification
+
+The author approved the suggested monochrome listening ear with two sound
+waves, distinct rounded pause bars, and outline pointing hands (manicule)
+for previous/next hymns. Draw these in common Compose Canvas, not emoji,
+platform fonts or duplicated Android/iOS resources. Use warm dark-brown
+ink for dark inherited content colors, retain a light inherited color and
+disabled alpha when required for contrast. Localized accessibility descriptions
+(EN/AR/FR/DE) distinguish listening/pause and previous/next liturgical items;
+vertical hand direction does not mirror in RTL. Keep 48dp minimum navigation
+height and original placement, playback decisions, availability, verse taps,
+seek/close and adjacent-item callbacks. The shared compact player opts into
+this icon set only on the hymn screen. No change to prayer-list playback,
+notation, book-cover or launcher appearance. The author-approved drawings
+are implemented as line art; no Android rendering/build or iOS test has
+been performed by the coding agent. Check both apps on the phone before
+final visual acceptance, including disabled, playing/paused, rotation,
+first/last hymn, notation and translation. No version increment or release.

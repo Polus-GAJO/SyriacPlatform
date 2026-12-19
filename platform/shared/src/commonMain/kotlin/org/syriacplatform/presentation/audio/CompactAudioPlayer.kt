@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.syriacplatform.audio.models.PlaybackStatus
+import org.syriacplatform.presentation.components.ListeningPlaybackIcon
 import org.syriacplatform.presentation.components.glass.GlassButtonGroup
 import org.syriacplatform.presentation.components.glass.GlassSurface
 
@@ -46,7 +47,8 @@ fun CompactAudioPlayer(
     onSeek: (Long) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    glassStyle: Boolean = false
+    glassStyle: Boolean = false,
+    useListeningIcon: Boolean = false
 ) {
     val start = intervalStartMs ?: 0L
     val end = intervalEndMs ?: durationMs ?: 0L
@@ -81,7 +83,7 @@ fun CompactAudioPlayer(
                 }
             }
             GlassButtonGroup {
-                AudioPlayerControls(playing, canTogglePlayback, onTogglePlayback, onClose)
+                AudioPlayerControls(playing, canTogglePlayback, onTogglePlayback, onClose, useListeningIcon)
             }
         }
     } else {
@@ -105,7 +107,7 @@ fun CompactAudioPlayer(
                         onSeek = onSeek,
                         modifier = Modifier.weight(1f)
                     )
-                    AudioPlayerControls(playing, canTogglePlayback, onTogglePlayback, onClose)
+                    AudioPlayerControls(playing, canTogglePlayback, onTogglePlayback, onClose, useListeningIcon)
                 }
             }
         }
@@ -127,10 +129,12 @@ private fun AudioPlayerControls(
     playing: Boolean,
     canTogglePlayback: Boolean,
     onTogglePlayback: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    useListeningIcon: Boolean
 ) {
     IconButton(enabled = canTogglePlayback, onClick = onTogglePlayback) {
-        Text(if (playing) "Ⅱ" else "▶", style = MaterialTheme.typography.titleLarge)
+        if (useListeningIcon) ListeningPlaybackIcon(playing)
+        else Text(if (playing) "Ⅱ" else "▶", style = MaterialTheme.typography.titleLarge)
     }
     IconButton(onClick = onClose) {
         Text("×", style = MaterialTheme.typography.titleLarge)

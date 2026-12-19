@@ -109,4 +109,8 @@
     <string name="shhimo_no_days">لا توجد أيام متاحة.</string>
     <string name="shhimo_today">اليوم</string>
     <string name="occasions_library_contents">الرتب الطقسية</string>
+    <string name="listen_recording">الاستماع إلى التسجيل</string>
+    <string name="pause_recording">إيقاف التسجيل مؤقتًا</string>
+    <string name="previous_liturgical_item">الترتيلة السابقة</string>
+    <string name="next_liturgical_item">الترتيلة التالية</string>
 </resources>
