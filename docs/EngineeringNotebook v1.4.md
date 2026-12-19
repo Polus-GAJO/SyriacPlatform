@@ -4865,3 +4865,63 @@ management, search and reader UI, and avoid duplicating common lifecycle
 policy on iOS. Plan the liturgical distribution media filter separately so
 unused melody-only recordings do not inflate downloadable packages. No remote
 content publication or hosting decision is implied by this acceptance.
+
+
+## 2026-12-19 — MO.6 distribution decisions: R2 and per-Occasion access
+
+Author explicitly approves Cloudflare R2 as the proposed storage provider and
+a free Ma'da'dono/Occasions application with individually priced digital
+Occasions and the ability to offer some free of charge. The rationale is that
+the rites vary substantially in scope and resource volume. Neither specific
+prices, price tiers, publication dates nor a live deployment are approved yet.
+This decision concerns Occasions; no change to Shhimo or Beth Gazo business
+models is implied. No subscription is selected.
+
+Proposed implementation policy (to be confirmed in detailed MO.6 design):
+- A stable product/entitlement identity per logical Occasion, independent of
+  snapshot token, content revision/hash, title, ordering and price changes.
+  Paid rites use non-consumable one-time in-app purchases, with a persistent
+  entitlement separate from installation. A valid purchase should permit
+  updates and redownload after removal without another payment; a refund/
+  revocation and restoration policy must be designed and verified separately.
+- Free, not-owned paid, owned-not-installed, acquiring, installed, update
+  available and failed are distinct commerce/catalog/lifecycle states.
+  Display localized store-provided pricing for paid products, never infer
+  purchase from local installation or a price string in a remote catalog.
+  Paid product identity mapping is stable across content revisions.
+- Apple StoreKit and Google Play Billing are the intended platform purchase
+  mechanisms. Authorize paid download on a trusted backend after checking
+  store transaction evidence; use separate native commerce adapters and
+  shared entitlement/catalog and install policy. No real checkout before
+  sandbox verification. Do not assume purchases automatically transfer
+  between Google and Apple accounts; cross-store entitlement/account
+  recovery/sync and any independent sign-in are explicit later decisions.
+- R2 storage stays private by default; approved catalog metadata may be
+  publicly discoverable. Authorize download using short-lived scoped URLs
+  or an authenticated endpoint; do not embed upload/storage credentials
+  in application binaries. A URL is not a DRM system or proof of purchase.
+  Preserve offline reading/playback for installed authorized content under
+  a defined entitlement/revocation policy; no continuous network dependence.
+- Maintain development versus published content separation; publish only
+  validated, explicitly approved editions and distribution-authorized media.
+  Catalog authentication, integrity and archive safety gates remain required.
+  Keep content identity and download artifact immutable per revision; preserve
+  existing staged install/atomic registry/retirement logic and accepted UI.
+  Proposed production endpoint content.polusgajo.com is not yet configured;
+  do not modify existing website/DNS or expose real media without approval.
+
+Next recommended incremental gate MO.6.1: specify the common remote catalog,
+artifact metadata and download authorization boundary; exercise with synthetic
+or author-approved private fixtures, no real payment or public publishing.
+Then test streaming/staging/validation, configure private R2 sandbox under
+author control, and integrate verified store-specific purchases in test
+environments before production distribution. Pricing, author rights, regional
+availability, account/restore policy, commercial compliance and store reviews
+must be settled before launch. No live R2 account/bucket/charge, DNS change,
+content publication, purchase product, version change, branch merge, release,
+or runtime implementation in this documentation-only checkpoint.
+
+Official implementation references (consulted 2026-12-19):
+- https://developer.apple.com/help/app-store-connect/reference/in-app-purchases-and-subscriptions/in-app-purchase-types/
+- https://developer.android.com/google/play/billing/lifecycle/one-time
+- https://developers.cloudflare.com/r2/api/s3/presigned-urls/
