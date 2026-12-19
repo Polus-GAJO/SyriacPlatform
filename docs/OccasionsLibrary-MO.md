@@ -1661,3 +1661,14 @@ reopen. Check USER REMOVED and REMOVED SNAPSHOT CLEANED (same token; bytes > 0)
 in OccasionDurablePreview log; then re-add from the catalog and verify reopening.
 No merge, version bump, release or author-data deletion. Code reviewed statically;
 Surface compilation and device acceptance pending.
+
+## 2026-12-19 — MO.5.4B Android acceptance
+
+Accepted on the author's Android phone (code checkpoint `aa35dc36f55124f66f9dad8a8d7885ee637d53da`). Author reports all requested checks succeeded; supplied OccasionDurablePreview log provides direct evidence of the following:
+
+- Initial restore included 370, 378, 379 and 380.
+- Removed 378 (token `f41154535c8d4e2d9c2fecaaadeb2c50`), re-added it in the same process with distinct token `6cd79a74433e45de92f7c21b905a99f8`, then removed the new installation too. Both exact retired roots were cleaned on the next process start at 13:45:21, each reporting 9,571,796 bytes. Other three installed tokens were unchanged.
+- Re-added 378 with token `c8207899b2574b9fb6b8da6be2d99992`. Removed 370 (token `ba9cb7c88715460bb4f19a1775982174`), then restarted. At 13:46:48 exact cleanup reported 61,025,703 bytes; 378, 379 and 380 restored with their unchanged tokens. The log ends with 370 absent; no subsequent reinstall of 370 is asserted.
+- Total logical file bytes reported cleaned across the three retired snapshots: 80,169,295 bytes (about 76.46 MiB). This is not an OS free-space measurement and does not shrink embedded APK resources.
+
+MO.5.4B device acceptance complete. Explicit addition, replacement and removal are now accepted for the local durable management preview. Author reported all checks successful; raw host-test summary was not included in this acceptance message. Future work remains separate: safe retirement of superseded replacement roots and abandoned staging, remote catalog/download transport and distribution, and iOS Foundation/runtime verification. Never infer permission to delete original exports or author resources. No versions, branch merges or release changes in this documentation checkpoint.
