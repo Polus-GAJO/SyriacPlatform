@@ -231,7 +231,7 @@ class LocalOccasionInstallerIntegrationTest {
         val idB = requireNotNull(System.getProperty("syriacplatform.library.occasionB")).toLong()
         require(idA != idB && sourceA != sourceB)
         fun revision(source: Path, id: Long): OccasionPackageRevision {
-            val manifest = Json.parseToJsonElement(Files.readString(source.resolve("manifest.json"))).jsonObject
+            val manifest = Json.parseToJsonElement(String(Files.readAllBytes(source.resolve("manifest.json")), Charsets.UTF_8)).jsonObject
             return OccasionPackageRevision(manifest.getValue("packageId").jsonPrimitive.content, id,
                 manifest.getValue("contentVersion").jsonPrimitive.content)
         }
@@ -262,16 +262,16 @@ class LocalOccasionInstallerIntegrationTest {
                 }
             }
             val occasionPath = revisedSource.resolve("content/occasions.json")
-            val collection = Json.parseToJsonElement(Files.readString(occasionPath)).jsonObject
+            val collection = Json.parseToJsonElement(String(Files.readAllBytes(occasionPath), Charsets.UTF_8)).jsonObject
             val item = collection.getValue("items").jsonArray.single().jsonObject
             val revisedTitle = item.getValue("name").jsonPrimitive.content + " (test revision)"
-            Files.writeString(occasionPath, JsonObject(collection + ("items" to JsonArray(listOf(
+            Files.write(occasionPath, JsonObject(collection + ("items" to JsonArray(listOf(
                 JsonObject(item + ("name" to JsonPrimitive(revisedTitle)))
-            )))).toString())
+            )))).toString().toByteArray(Charsets.UTF_8))
             val fingerprint = storage.stage(revisedSource).contentFingerprint()
             val manifestPath = revisedSource.resolve("manifest.json")
-            val manifest = Json.parseToJsonElement(Files.readString(manifestPath)).jsonObject
-            Files.writeString(manifestPath, JsonObject(manifest + ("contentVersion" to JsonPrimitive(fingerprint))).toString())
+            val manifest = Json.parseToJsonElement(String(Files.readAllBytes(manifestPath), Charsets.UTF_8)).jsonObject
+            Files.write(manifestPath, JsonObject(manifest + ("contentVersion" to JsonPrimitive(fingerprint))).toString().toByteArray(Charsets.UTF_8))
             val revisedA = revision(revisedSource, idA)
             assertNotEquals(originalA, revisedA)
 
