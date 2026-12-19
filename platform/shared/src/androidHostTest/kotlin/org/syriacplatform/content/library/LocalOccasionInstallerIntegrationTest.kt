@@ -5,6 +5,10 @@ import java.nio.file.Path
 import java.util.Comparator
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
@@ -213,6 +217,141 @@ class LocalOccasionInstallerIntegrationTest {
             assertEquals(ids, reopenedLibrary.entries().map { it.occasion.id.value })
             assertEquals(listOf(b, a), reopenedRegistry.snapshot())
             println("LOCAL USER SELECTION OK: empty start; only selected packages; catalog order; unchanged restart records.")
+        } finally {
+            deleteTestTree(temp)
+        }
+    }
+
+    @Test
+    fun replacementValidatesCandidateAndPreservesOtherPackageAndPreviousRoot() = runTest(timeout = 10.minutes) {
+        val configured = System.getProperty("syriacplatform.library.packageA") ?: return@runTest
+        val sourceA = Path.of(configured).toRealPath()
+        val sourceB = Path.of(requireNotNull(System.getProperty("syriacplatform.library.packageB"))).toRealPath()
+        val idA = requireNotNull(System.getProperty("syriacplatform.library.occasionA")).toLong()
+        val idB = requireNotNull(System.getProperty("syriacplatform.library.occasionB")).toLong()
+        require(idA != idB && sourceA != sourceB)
+        fun revision(source: Path, id: Long): OccasionPackageRevision {
+            val manifest = Json.parseToJsonElement(Files.readString(source.resolve("manifest.json"))).jsonObject
+            return OccasionPackageRevision(manifest.getValue("packageId").jsonPrimitive.content, id,
+                manifest.getValue("contentVersion").jsonPrimitive.content)
+        }
+
+        val originalA = revision(sourceA, idA)
+        val originalB = revision(sourceB, idB)
+        val temp = Files.createTempDirectory("syriac-occasion-replacement-")
+        try {
+            val root = temp.resolve("private")
+            val storage = DirectoryOccasionSnapshotStorage(root)
+            val registry = InstalledOccasionRegistry(DirectoryInstalledOccasionRegistryPersistence(root))
+            val installer = LocalOccasionInstaller(registry)
+            val a = assertIs<Result.Success<InstalledOccasionRecord>>(
+                installer.install(originalA) { storage.stage(sourceA) }).data
+            val b = assertIs<Result.Success<InstalledOccasionRecord>>(
+                installer.install(originalB) { storage.stage(sourceB) }).data
+
+            // Copy into the test-owned root only. Change one authored field and
+            // recompute the actual canonical content fingerprint; never patch originals.
+            val revisedSource = temp.resolve("revised-input")
+            val originalManifest = Files.readAllBytes(sourceA.resolve("manifest.json"))
+            val originalOccasions = Files.readAllBytes(sourceA.resolve("content/occasions.json"))
+            Files.walk(sourceA).use { stream ->
+                stream.forEach { file ->
+                    val destination = revisedSource.resolve(sourceA.relativize(file))
+                    if (Files.isDirectory(file)) Files.createDirectories(destination)
+                    else Files.copy(file, destination)
+                }
+            }
+            val occasionPath = revisedSource.resolve("content/occasions.json")
+            val collection = Json.parseToJsonElement(Files.readString(occasionPath)).jsonObject
+            val item = collection.getValue("items").jsonArray.single().jsonObject
+            val revisedTitle = item.getValue("name").jsonPrimitive.content + " (test revision)"
+            Files.writeString(occasionPath, JsonObject(collection + ("items" to JsonArray(listOf(
+                JsonObject(item + ("name" to JsonPrimitive(revisedTitle)))
+            )))).toString())
+            val fingerprint = storage.stage(revisedSource).contentFingerprint()
+            val manifestPath = revisedSource.resolve("manifest.json")
+            val manifest = Json.parseToJsonElement(Files.readString(manifestPath)).jsonObject
+            Files.writeString(manifestPath, JsonObject(manifest + ("contentVersion" to JsonPrimitive(fingerprint))).toString())
+            val revisedA = revision(revisedSource, idA)
+            assertNotEquals(originalA, revisedA)
+
+            val catalog = listOf(OccasionCatalogEntry(revisedA, revisedTitle),
+                OccasionCatalogEntry(originalB, "Occasion $idB"))
+            val library = LocalOccasionLibrary()
+            var badCandidate = true
+            var failFinalOpen = false
+            var prepared = 0
+            val manager = OccasionLibraryManager(registry, installer, library, catalog, { token ->
+                if (failFinalOpen && token != a.rootToken && token != b.rootToken) {
+                    error("Test injected failure opening the promoted candidate")
+                }
+                storage.open(token)
+            }) {
+                prepared++
+                storage.stage(if (badCandidate) sourceA else revisedSource)
+            }
+            assertTrue(manager.restore().all { it.second is Result.Success<*> })
+            assertEquals(listOf(OccasionCatalogStatus.DifferentRevision, OccasionCatalogStatus.Installed),
+                manager.rows().map { it.status })
+            val previousSession = assertIs<Result.Success<OccasionPackageSession>>(library.open(OccasionId(idA))).data
+            val otherSession = assertIs<Result.Success<OccasionPackageSession>>(library.open(OccasionId(idB))).data
+            val oldLibraryRevision = library.snapshot().revision
+
+            // Wrong identity/stale choice refuses before copying.
+            assertIs<Result.Failure>(manager.replace(b, revisedA))
+            assertIs<Result.Failure>(manager.replace(a, originalA))
+            assertEquals(0, prepared)
+
+            // Wrong package bytes refuse; both installed records and live sessions remain unchanged.
+            assertIs<Result.Failure>(manager.replace(a, revisedA))
+            assertEquals(1, prepared)
+            assertEquals(listOf(a, b), registry.snapshot())
+            assertEquals(oldLibraryRevision, library.snapshot().revision)
+            assertTrue(previousSession === assertIs<Result.Success<OccasionPackageSession>>(library.open(OccasionId(idA))).data)
+
+            badCandidate = false
+            // A promoted but unreadable candidate must not replace the record.
+            failFinalOpen = true
+            assertIs<Result.Failure>(manager.replace(a, revisedA))
+            assertEquals(2, prepared)
+            assertEquals(listOf(a, b), registry.snapshot())
+            assertEquals(oldLibraryRevision, library.snapshot().revision)
+            assertTrue(previousSession === assertIs<Result.Success<OccasionPackageSession>>(library.open(OccasionId(idA))).data)
+            failFinalOpen = false
+
+            val replacement = assertIs<Result.Success<InstalledOccasionRecord>>(manager.replace(a, revisedA)).data
+            assertEquals(3, prepared)
+            assertEquals(revisedA, replacement.revision)
+            assertEquals(revisedTitle, replacement.displayTitle)
+            assertNotEquals(a.rootToken, replacement.rootToken)
+            assertEquals(listOf(replacement, b), registry.snapshot())
+            assertTrue(library.snapshot().revision > oldLibraryRevision)
+            assertEquals(listOf(idA, idB), library.entries().map { it.occasion.id.value })
+            val updatedSession = assertIs<Result.Success<OccasionPackageSession>>(library.open(OccasionId(idA))).data
+            assertEquals(revisedTitle, updatedSession.entry.occasion.name)
+            assertEquals(revisedA.contentVersion, updatedSession.entry.contentVersion)
+            assertTrue(otherSession === assertIs<Result.Success<OccasionPackageSession>>(library.open(OccasionId(idB))).data)
+            assertTrue(manager.rows().all { it.status == OccasionCatalogStatus.Installed })
+            val runtime = assertIs<Result.Success<RuntimeContentStore>>(updatedSession.repository.loadRuntimeStore()).data
+            val media = runtime.content.mediaAssets.first()
+            assertTrue(updatedSession.ownsMedia(media))
+            assertTrue(requireNotNull(storage.resolveInstalledMedia(replacement.rootToken, media.path))
+                .startsWith(root.toRealPath().resolve("snapshots").resolve(replacement.rootToken)))
+            assertTrue(Files.isDirectory(root.resolve("snapshots").resolve(a.rootToken)))
+            assertIs<Result.Failure>(manager.replace(a, revisedA))
+            assertEquals(3, prepared)
+
+            // Restart opens the new root, not the old root or the APK copy.
+            val reopenedRegistry = InstalledOccasionRegistry(DirectoryInstalledOccasionRegistryPersistence(root))
+            val reopened = LocalOccasionLibrary()
+            val reopenedManager = OccasionLibraryManager(reopenedRegistry, LocalOccasionInstaller(reopenedRegistry),
+                reopened, catalog, storage::open) { error("Restart must not copy any package.") }
+            assertTrue(reopenedManager.restore().all { it.second is Result.Success<*> })
+            assertEquals(listOf(replacement, b), reopenedRegistry.snapshot())
+            assertEquals(revisedTitle, reopened.entries().first().occasion.name)
+            assertTrue(originalManifest.contentEquals(Files.readAllBytes(sourceA.resolve("manifest.json"))))
+            assertTrue(originalOccasions.contentEquals(Files.readAllBytes(sourceA.resolve("content/occasions.json"))))
+            println("LOCAL REPLACEMENT OK: invalid candidate and promoted-root failure refused; only OccN=$idA replaced; new revision=${revisedA.contentVersion}; other record and previous root retained; restart restored.")
         } finally {
             deleteTestTree(temp)
         }

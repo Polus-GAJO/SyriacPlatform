@@ -172,6 +172,38 @@ class LocalOccasionLibrary(
         is Result.Failure -> result
     }
 
+    /**
+     * Keep live membership locked for the exact replacement transaction.
+     * Validation uses a separate temporary library inside the installer.
+     * A missing old session is allowed (recovery of an unavailable record).
+     */
+    internal suspend fun replaceInstalled(
+        installer: LocalOccasionInstaller,
+        previous: InstalledOccasionRecord,
+        expected: OccasionPackageRevision,
+        prepare: suspend () -> StagedOccasionSnapshot,
+        open: suspend (String) -> LocalOccasionSnapshot
+    ): Result<InstalledOccasionRecord> = mutex.withLock {
+        val id = OccasionId(previous.revision.occasionId)
+        val current = sessions[id]
+        if (!previous.revision.sameIdentity(expected) || previous.revision == expected ||
+            (current != null && (current.entry.packageId != previous.revision.packageId ||
+                current.entry.contentVersion != previous.revision.contentVersion)) ||
+            sessions.any { (otherId, other) -> otherId != id && other.entry.packageId == expected.packageId }) {
+            return@withLock failure(ErrorCode.INVALID_STATE, "The live Occasion replacement no longer matches.")
+        }
+        when (val replacement = installer.replace(previous, expected, prepare, open)) {
+            is Result.Failure -> replacement
+            is Result.Success -> {
+                // The installer validates the final session against expected,
+                // and publishes the exact record before returning success.
+                sessions[id] = replacement.data.session
+                revision++
+                Result.Success(replacement.data.record)
+            }
+        }
+    }
+
     private suspend fun publish(session: OccasionPackageSession): Result<OccasionLibraryEntry> {
         val entry = session.entry
         val occasion = entry.occasion

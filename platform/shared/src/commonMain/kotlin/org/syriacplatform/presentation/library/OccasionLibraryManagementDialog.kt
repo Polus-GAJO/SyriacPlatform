@@ -6,11 +6,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import org.syriacplatform.content.library.InstalledOccasionRecord
 import org.syriacplatform.content.library.OccasionCatalogRow
 import org.syriacplatform.content.library.OccasionCatalogStatus
 import org.syriacplatform.content.library.OccasionPackageRevision
@@ -31,11 +36,14 @@ fun OccasionLibraryManagementDialog(
     rows: List<OccasionCatalogRow>,
     admitted: Set<OccasionPackageRevision>,
     installing: OccasionPackageRevision?,
+    replacing: Boolean,
     error: String?,
     onAdd: (OccasionPackageRevision) -> Unit,
+    onReplace: (InstalledOccasionRecord, OccasionPackageRevision) -> Unit,
     onDismiss: () -> Unit
 ) {
     val busy = installing != null
+    var pendingReplacement by remember { mutableStateOf<OccasionCatalogRow?>(null) }
     Dialog(onDismissRequest = { if (!busy) onDismiss() }) {
         Surface(shape = MaterialTheme.shapes.large,
             color = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.surface else Color(0xFFF6F0E2),
@@ -74,6 +82,7 @@ fun OccasionLibraryManagementDialog(
                                 Text(row.available?.title ?: requireNotNull(row.installed).displayTitle,
                                     style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer))
                                 val status = when {
+                                    selected && replacing -> words("جارٍ التحديث", "Updating", "Mise à jour", "Aktualisierung")
                                     selected -> words("جارٍ التثبيت", "Installing", "Installation", "Installation")
                                     row.status == OccasionCatalogStatus.IdentityConflict ->
                                         words("تعارض في الهوية", "Identity conflict", "Conflit d’identité", "Identitätskonflikt")
@@ -92,6 +101,10 @@ fun OccasionLibraryManagementDialog(
                                 TextButton(enabled = !busy, onClick = { onAdd(requireNotNull(row.available).revision) }) {
                                     Text(words("إضافة", "Add", "Ajouter", "Hinzufügen"))
                                 }
+                            } else if (row.status == OccasionCatalogStatus.DifferentRevision) {
+                                TextButton(enabled = !busy, onClick = { pendingReplacement = row }) {
+                                    Text(words("تحديث", "Update", "Mettre à jour", "Aktualisieren"))
+                                }
                             }
                         }
                         HorizontalDivider()
@@ -99,5 +112,38 @@ fun OccasionLibraryManagementDialog(
                 }
             }
         }
+    }
+    pendingReplacement?.let { row ->
+        val previous = requireNotNull(row.installed)
+        val replacement = requireNotNull(row.available)
+        AlertDialog(
+            onDismissRequest = { if (!busy) pendingReplacement = null },
+            title = { Text(words("تحديث الرتبة الطقسية", "Update liturgical rite",
+                "Mettre à jour le rite", "Ritus aktualisieren")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(replacement.title, style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer))
+                    Text(words(
+                        "ستحل النسخة المتاحة محل النسخة المستخدمة حالياً بعد التحقق منها. تبقى باقي الرتب والمفضلة والإعدادات محفوظة.",
+                        "The available revision will replace the current one after validation. Other rites, favorites and settings are retained.",
+                        "La version disponible remplacera la version actuelle après validation. Les autres rites, favoris et réglages sont conservés.",
+                        "Die verfügbare Revision ersetzt die aktuelle nach der Prüfung. Andere Riten, Favoriten und Einstellungen bleiben erhalten."
+                    ))
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    pendingReplacement = null
+                    onReplace(previous, replacement.revision)
+                }) {
+                    Text(words("تحديث", "Update", "Mettre à jour", "Aktualisieren"))
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { pendingReplacement = null }) {
+                    Text(words("إلغاء", "Cancel", "Annuler", "Abbrechen"))
+                }
+            }
+        )
     }
 }

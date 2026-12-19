@@ -1,5 +1,9 @@
 package org.syriacplatform.content.library
 
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.syriacplatform.common.result.Result
@@ -7,7 +11,7 @@ import org.syriacplatform.common.types.ErrorCode
 import org.syriacplatform.common.types.OccasionId
 import org.syriacplatform.common.types.PlatformError
 
-/** Shared user-controlled local installation policy. No implicit seeding or replacement. */
+/** Shared user-controlled local installation/replacement policy. No implicit seeding or replacement. */
 class OccasionLibraryManager(
     private val registry: InstalledOccasionRegistry,
     private val installer: LocalOccasionInstaller,
@@ -56,6 +60,34 @@ class OccasionLibraryManager(
             is Result.Success -> {
                 applyOrder()
                 Result.Success(record)
+            }
+        }
+    }
+
+    /** Replace only the exact installed record with the explicitly selected different catalog revision. */
+    suspend fun replace(
+        previous: InstalledOccasionRecord,
+        revision: OccasionPackageRevision
+    ): Result<InstalledOccasionRecord> = mutex.withLock {
+        val row = occasionCatalogRows(available, registry.snapshot()).singleOrNull {
+            it.status == OccasionCatalogStatus.DifferentRevision &&
+                it.installed == previous && it.available?.revision == revision
+        } ?: return@withLock Result.Failure(PlatformError(
+            ErrorCode.INVALID_STATE, "The installed record or selected replacement has changed."
+        ))
+        val entry = requireNotNull(row.available)
+        currentCoroutineContext().ensureActive()
+        // This confirmed operation has no cancel button. Complete the registry
+        // and live membership transition together even if the UI owner is
+        // cancelled; process death restores the authoritative committed root.
+        withContext(NonCancellable) {
+            when (val replacement = library.replaceInstalled(installer, previous, revision,
+                { prepare(entry) }, openSnapshot)) {
+                is Result.Failure -> replacement
+                is Result.Success -> {
+                    applyOrder()
+                    replacement
+                }
             }
         }
     }

@@ -4648,3 +4648,71 @@ new IDs after exporting their CSVs. Do not run this script alongside a
 concurrent Gradle build/export. Use project-local media root configuration
 as before; no new transport or APK release. Script and common icons require
 Surface PowerShell/Gradle and phone verification; static review only.
+
+## 2026-12-19 — MO.5.4A explicit replacement of an installed Occasion
+
+The author reported the new shared listening/pause and manicule previous/next
+icons work well on the phone; accept their appearance within that reported
+scope (code 18ea8ee). The author-preview script's independent test result was
+not supplied. Proceed with the first bounded MO.5.4 increment: explicit
+replacement by a different catalog revision of the same logical package and
+Occasion identity. A fingerprint is an equality token, not proof of a newer
+version. Keep the menu, green home and existing reading UI unchanged.
+
+The management row offers an Update action only for DifferentRevision,
+including a registered but unavailable old snapshot; the localized confirmation
+names the rite and states that other rites, favorites and settings are retained.
+Confirm the exact prior record and selected catalog revision again in the
+shared manager; duplicate/same revision, absent or stale record and identity
+conflict refuse before copying. Only at the home management dialog with no
+active reader, search or favorites, and one operation at a time. The UI marks
+Updating, blocks dismiss while working, retires search, then refreshes search
+and the affected native media resolver after success.
+
+Installer stages a unique immutable candidate, validates fingerprint, manifest
+identity, runtime references and every declared media asset before promotion,
+reopens/validates the final root (staging paths are obsolete after the atomic
+move), then uses registry compare-and-replace. The shared library holds its
+membership lock across the verified replacement and publishes that validated
+session in the old position (or admits a recovered unavailable record).
+The confirmed operation completes registry/live transition even on coroutine
+cancellation; process restarts restore the registry as authority. Keep both
+old and failed/promoted-unregistered roots intact for safety. No automatic
+replacement, physical deletion, removal action, cleanup or reclaim claim yet;
+MO.5.4B will address explicit removal/lease-safe storage policy. No version,
+app ID, schema change, merge, release or iOS build. Original exports and
+media remain untouched.
+
+Added real-package host test using test-owned copy of A with a changed title
+and recalculated valid SHA-256 content fingerprint. It tests rejection of a
+wrong candidate, injected promoted-root open failure and stale/incorrect selection,
+unchanged previous and other
+record/session, exact replacement with a new token and content title, correct
+native media root, previous-root retention and restored new revision on restart.
+Run the existing focused host integration command for 370/379 and expect
+LOCAL REPLACEMENT OK. Test copies are temporary; actual source packages are
+never modified. Static review only; no Surface compilation or device test
+performed by the coding agent.
+
+For device verification, use an actual new Access correction to an already
+installed Occasion (e.g. 378), export its data/media, then from repo root run
+`./occasions-preview.ps1 -OccasionIds 370,378,379,380 -RefreshIds 378 -BuildOnly`
+(PowerShell accepts .\\ paths). This preserves the old generated root in a
+unique backup; no phone install by that command. Build the explicit durable
+management preview separately and install -r with the known signature:
+
+~~~powershell
+cd D:\SyriacPlatform\platform
+.\gradlew.bat :androidApp:assembleDebug "-PlibraryPreviewOccasionIds=370,378,379,380" "-PlibraryDurablePreview=true" "-PlibraryManagementPreview=true" "-PoccasionsDebugKeystore=D:/SyriacPlatformSigning/shhimo-beta.keystore" --console=plain
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb install -r .\androidApp\build\outputs\apk\debug\androidApp-debug.apk
+~~~
+
+Before Update verify old text is still shown, the changed row shows a different
+revision and other rows Installed. Cancel confirmation once and verify old
+content remains; then confirm update, verify correct new text/media/search,
+other occasions and favorites/preferences unchanged, restart and use
+`adb logcat -d -s OccasionDurablePreview:I '*:S'` (with configured adb path)
+for USER UPDATED old/new tokens, followed by MANAGEMENT RESTORED of the new
+and other unchanged tokens. No update possible if available content revision
+is the same; a successful build alone does not demonstrate replacement.

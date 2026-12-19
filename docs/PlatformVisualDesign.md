@@ -319,3 +319,11 @@ are implemented as line art; no Android rendering/build or iOS test has
 been performed by the coding agent. Check both apps on the phone before
 final visual acceptance, including disabled, playing/paused, rotation,
 first/last hymn, notation and translation. No version increment or release.
+
+## 2026-12-19 — Shared hymn icon device acceptance
+
+The author reported the new shared icons for listening/pause and previous/next
+hymn navigation at checkpoint 18ea8ee were tested on the phone and are good.
+Accept within that author-tested scope. No comprehensive automated regression,
+iOS verification or new beta export reported. Continue MO.5.4 library lifecycle
+work without changing the accepted visuals.

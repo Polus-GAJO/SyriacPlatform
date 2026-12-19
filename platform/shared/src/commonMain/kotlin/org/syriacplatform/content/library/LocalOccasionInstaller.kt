@@ -34,11 +34,16 @@ interface StagedOccasionSnapshot : LocalOccasionSnapshot {
     suspend fun promote()
 }
 
+/** Validated final immutable source paired with the newly committed record. */
+internal data class ReplacedOccasion(
+    val record: InstalledOccasionRecord,
+    val session: OccasionPackageSession
+)
+
 /**
- * Initial local install and reopen coordinator (MO.5.2). Does not modify
- * the running preview library, favorites or preferences. One owner per
- * registry. Explicit replacement, removal, root cleanup and live reader
- * leases are separate lifecycle work.
+ * Local install, reopen and explicit replacement coordinator. Does not
+ * modify the live library, favorites or preferences. One owner per registry.
+ * Removal, root cleanup and reader leases remain separate lifecycle work.
  */
 class LocalOccasionInstaller(
     private val registry: InstalledOccasionRegistry,
@@ -81,6 +86,64 @@ class LocalOccasionInstaller(
             throw cancelled
         } catch (error: Exception) {
             installFailure(ErrorCode.STORAGE_ERROR, "Local Occasion installation failed: ${error.message}", error)
+        }
+    }
+
+    /**
+     * Validate and promote a distinct candidate, validate its final immutable
+     * root, then compare-and-replace the exact registry record. Old roots
+     * remain untouched (including on failure). The manager holds the UI
+     * operation open through live publication and resolver refresh.
+     */
+    internal suspend fun replace(
+        previous: InstalledOccasionRecord,
+        expected: OccasionPackageRevision,
+        prepare: suspend () -> StagedOccasionSnapshot,
+        open: suspend (String) -> LocalOccasionSnapshot
+    ): Result<ReplacedOccasion> = mutex.withLock {
+        try {
+            val committed = registry.snapshot()
+            if (previous !in committed || !previous.revision.sameIdentity(expected) ||
+                previous.revision == expected) {
+                return@withLock installFailure(ErrorCode.INVALID_STATE,
+                    "The installed record or selected replacement is no longer valid.")
+            }
+            if (!isTraceableRevision(expected.contentVersion)) {
+                return@withLock installFailure(ErrorCode.INVALID_PACKAGE_DATA,
+                    "Replacement requires a SHA-256 content revision.")
+            }
+            currentCoroutineContext().ensureActive()
+            val staged = prepare()
+            if (!isOccasionSnapshotToken(staged.rootToken) ||
+                committed.any { it.rootToken == staged.rootToken }) {
+                return@withLock installFailure(ErrorCode.INVALID_PACKAGE_DATA,
+                    "Replacement must use a distinct snapshot token.")
+            }
+            when (val verified = validate(expected, staged)) {
+                is Result.Failure -> return@withLock verified
+                is Result.Success -> Unit
+            }
+            currentCoroutineContext().ensureActive()
+            staged.promote()
+            // The staging source points at its old directory after promotion.
+            // Reopen and validate from the final root before the registry CAS.
+            val source = open(staged.rootToken)
+            if (source.rootToken != staged.rootToken) {
+                return@withLock installFailure(ErrorCode.INVALID_PACKAGE_DATA,
+                    "Promoted snapshot token mismatch.")
+            }
+            val session = when (val verified = validate(expected, source)) {
+                is Result.Success -> verified.data
+                is Result.Failure -> return@withLock verified
+            }
+            val record = InstalledOccasionRecord(expected, staged.rootToken, session.entry.occasion.name)
+            currentCoroutineContext().ensureActive()
+            registry.replace(previous, record)
+            Result.Success(ReplacedOccasion(record, session))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            installFailure(ErrorCode.STORAGE_ERROR, "Local Occasion replacement failed: ${error.message}", error)
         }
     }
 
