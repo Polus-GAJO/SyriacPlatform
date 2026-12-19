@@ -11,7 +11,7 @@ import org.syriacplatform.common.types.ErrorCode
 import org.syriacplatform.common.types.OccasionId
 import org.syriacplatform.common.types.PlatformError
 
-/** Shared user-controlled local installation/replacement policy. No implicit seeding or replacement. */
+/** Shared user-controlled local installation/replacement/removal policy. No implicit seeding or replacement. */
 class OccasionLibraryManager(
     private val registry: InstalledOccasionRegistry,
     private val installer: LocalOccasionInstaller,
@@ -89,6 +89,19 @@ class OccasionLibraryManager(
                     replacement
                 }
             }
+        }
+    }
+
+    /** Explicit removal of the exact selected installed row, even if unavailable/offline. */
+    suspend fun remove(previous: InstalledOccasionRecord): Result<InstalledOccasionRecord> = mutex.withLock {
+        if (occasionCatalogRows(available, registry.snapshot()).none { it.installed == previous }) {
+            return@withLock Result.Failure(PlatformError(
+                ErrorCode.INVALID_STATE, "The installed record no longer matches the selected row."
+            ))
+        }
+        currentCoroutineContext().ensureActive()
+        withContext(NonCancellable) {
+            library.removeInstalled(installer, previous)
         }
     }
 

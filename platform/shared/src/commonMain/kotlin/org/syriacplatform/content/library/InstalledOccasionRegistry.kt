@@ -27,7 +27,8 @@ interface InstalledOccasionRegistryPersistence {
 @Serializable
 private data class InstalledOccasionDocument(
     val schemaVersion: Int,
-    val records: List<InstalledOccasionRecord>
+    val records: List<InstalledOccasionRecord>,
+    val pendingRemovals: List<String> = emptyList()
 )
 
 /**
@@ -46,12 +47,15 @@ class InstalledOccasionRegistry(
     private val persistence: InstalledOccasionRegistryPersistence
 ) {
     private val mutex = Mutex()
-    private val json = Json { encodeDefaults = true }
-    private var committed: List<InstalledOccasionRecord>? = null
+    // Keep the existing document shape when the optional cleanup queue is empty.
+    private val json = Json { encodeDefaults = false }
+    private var committed: InstalledOccasionDocument? = null
 
     suspend fun snapshot(): List<InstalledOccasionRecord> = mutex.withLock {
-        load().toList()
+        load().records.toList()
     }
+
+    suspend fun pendingRemovals(): List<String> = mutex.withLock { load().pendingRemovals.toList() }
 
     /** Only adds a new logical identity. A duplicate cannot replace an installation. */
     suspend fun install(record: InstalledOccasionRecord) = mutate { old ->
@@ -84,36 +88,60 @@ class InstalledOccasionRegistry(
         old.filterNot { it == expected }
     }
 
-    private suspend fun load(): List<InstalledOccasionRecord> {
-        committed?.let { return it }
-        val raw = persistence.read()
-        val records = if (raw == null) emptyList() else {
-            val document = json.decodeFromString<InstalledOccasionDocument>(raw)
-            require(document.schemaVersion == 1) { "Unsupported installed Occasion registry schema." }
-            validateInstalledOccasions(document.records)
-            document.records.toList()
-        }
-        committed = records
-        return records
+    /**
+     * Atomically withdraw a confirmed exact record and queue ONLY its root.
+     * The queue is additive optional metadata, never an arbitrary path.
+     */
+    suspend fun removeAndScheduleCleanup(expected: InstalledOccasionRecord) = mutateDocument { old ->
+        check(expected in old.records) { "Installed record changed or no longer exists." }
+        old.copy(records = old.records.filterNot { it == expected },
+            pendingRemovals = old.pendingRemovals + expected.rootToken)
     }
 
-    private suspend fun mutate(transform: (List<InstalledOccasionRecord>) -> List<InstalledOccasionRecord>) {
+    /** Acknowledge only a queued token, after the platform confirms its root is absent. */
+    suspend fun acknowledgeRemoval(token: String) = mutateDocument { old ->
+        check(token in old.pendingRemovals) { "Snapshot is not scheduled for removal." }
+        old.copy(pendingRemovals = old.pendingRemovals.filterNot { it == token })
+    }
+
+    private fun validateDocument(document: InstalledOccasionDocument) {
+        require(document.schemaVersion == 1) { "Unsupported installed Occasion registry schema." }
+        validateInstalledOccasions(document.records)
+        require(document.pendingRemovals.all(::isOccasionSnapshotToken) &&
+            document.pendingRemovals.distinct().size == document.pendingRemovals.size &&
+            document.records.none { it.rootToken in document.pendingRemovals }) {
+            "Invalid pending snapshot removal queue."
+        }
+    }
+
+    private suspend fun load(): InstalledOccasionDocument {
+        committed?.let { return it }
+        val raw = persistence.read()
+        val document = if (raw == null) InstalledOccasionDocument(1, emptyList())
+            else json.decodeFromString<InstalledOccasionDocument>(raw)
+        validateDocument(document)
+        committed = document
+        return document
+    }
+
+    private suspend fun mutate(transform: (List<InstalledOccasionRecord>) -> List<InstalledOccasionRecord>) =
+        mutateDocument { old -> old.copy(records = transform(old.records)) }
+
+    private suspend fun mutateDocument(
+        transform: (InstalledOccasionDocument) -> InstalledOccasionDocument
+    ) {
         mutex.withLock {
             val old = load()
             val next = transform(old)
-            validateInstalledOccasions(next)
-            val encoded = json.encodeToString(InstalledOccasionDocument(1, next))
-            // Honor cancellation before starting the commit. Once begun, keep
-            // persisted and in-memory state in sync even if the caller cancels.
+            validateDocument(next)
+            val encoded = json.encodeToString(next)
+            // Commit the whole document, including deletion intent, atomically.
             currentCoroutineContext().ensureActive()
             withContext(NonCancellable) {
                 try {
                     persistence.writeAtomically(encoded)
-                    committed = next.toList()
+                    committed = next
                 } catch (error: Throwable) {
-                    // Re-read on the next access. A platform I/O failure must
-                    // never leave a stale cache authoritative after an
-                    // ambiguous atomic-rename outcome.
                     committed = null
                     throw error
                 }

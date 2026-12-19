@@ -81,7 +81,8 @@ internal data class OccasionLibrarySnapshot(
 /**
  * MO.2.1 in-memory local-library foundation. Loading/validation uses the
  * existing per-package repository. Sources must be prepared immutable roots.
- * No durable install, removal, update, download or global search yet.
+ * Local installation, replacement and removal are coordinated with the installer;
+ * global search consumes the immutable membership snapshot.
  *
  * Admission validates manifest identity and package data only; complete
  * physical media audit and transactional installation are separate gates.
@@ -200,6 +201,26 @@ class LocalOccasionLibrary(
                 sessions[id] = replacement.data.session
                 revision++
                 Result.Success(replacement.data.record)
+            }
+        }
+    }
+
+    /** Withdraw an exact registered identity; old sessions cannot lose files during this process. */
+    internal suspend fun removeInstalled(
+        installer: LocalOccasionInstaller,
+        previous: InstalledOccasionRecord
+    ): Result<InstalledOccasionRecord> = mutex.withLock {
+        val id = OccasionId(previous.revision.occasionId)
+        val current = sessions[id]
+        if (current != null && (current.entry.packageId != previous.revision.packageId ||
+            current.entry.contentVersion != previous.revision.contentVersion)) {
+            return@withLock failure(ErrorCode.INVALID_STATE, "The live Occasion removal no longer matches.")
+        }
+        when (val removed = installer.remove(previous)) {
+            is Result.Failure -> removed
+            is Result.Success -> {
+                if (sessions.remove(id) != null) revision++
+                removed
             }
         }
     }

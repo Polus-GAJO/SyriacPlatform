@@ -37,13 +37,16 @@ fun OccasionLibraryManagementDialog(
     admitted: Set<OccasionPackageRevision>,
     installing: OccasionPackageRevision?,
     replacing: Boolean,
+    removing: Boolean,
     error: String?,
     onAdd: (OccasionPackageRevision) -> Unit,
     onReplace: (InstalledOccasionRecord, OccasionPackageRevision) -> Unit,
+    onRemove: (InstalledOccasionRecord) -> Unit,
     onDismiss: () -> Unit
 ) {
     val busy = installing != null
     var pendingReplacement by remember { mutableStateOf<OccasionCatalogRow?>(null) }
+    var pendingRemoval by remember { mutableStateOf<InstalledOccasionRecord?>(null) }
     Dialog(onDismissRequest = { if (!busy) onDismiss() }) {
         Surface(shape = MaterialTheme.shapes.large,
             color = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.surface else Color(0xFFF6F0E2),
@@ -75,13 +78,14 @@ fun OccasionLibraryManagementDialog(
                             ?: "installed:${requireNotNull(row.installed).rootToken}"
                     }) { row ->
                         val ready = row.installed?.revision?.let { it in admitted } == true
-                        val selected = row.available?.revision == installing && busy
+                        val selected = busy && (if (removing) row.installed?.revision else row.available?.revision) == installing
                         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(row.available?.title ?: requireNotNull(row.installed).displayTitle,
                                     style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer))
                                 val status = when {
+                                    selected && removing -> words("جارٍ الإزالة", "Removing", "Suppression", "Entfernen")
                                     selected && replacing -> words("جارٍ التحديث", "Updating", "Mise à jour", "Aktualisierung")
                                     selected -> words("جارٍ التثبيت", "Installing", "Installation", "Installation")
                                     row.status == OccasionCatalogStatus.IdentityConflict ->
@@ -97,13 +101,21 @@ fun OccasionLibraryManagementDialog(
                                     color = if (!ready && row.status != OccasionCatalogStatus.Available && !selected)
                                         MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
-                            if (row.status == OccasionCatalogStatus.Available) {
-                                TextButton(enabled = !busy, onClick = { onAdd(requireNotNull(row.available).revision) }) {
-                                    Text(words("إضافة", "Add", "Ajouter", "Hinzufügen"))
+                            Column(horizontalAlignment = Alignment.End) {
+                                if (row.status == OccasionCatalogStatus.Available) {
+                                    TextButton(enabled = !busy, onClick = { onAdd(requireNotNull(row.available).revision) }) {
+                                        Text(words("إضافة", "Add", "Ajouter", "Hinzufügen"))
+                                    }
+                                } else if (row.status == OccasionCatalogStatus.DifferentRevision) {
+                                    TextButton(enabled = !busy, onClick = { pendingReplacement = row }) {
+                                        Text(words("تحديث", "Update", "Mettre à jour", "Aktualisieren"))
+                                    }
                                 }
-                            } else if (row.status == OccasionCatalogStatus.DifferentRevision) {
-                                TextButton(enabled = !busy, onClick = { pendingReplacement = row }) {
-                                    Text(words("تحديث", "Update", "Mettre à jour", "Aktualisieren"))
+                                row.installed?.let { record ->
+                                    TextButton(enabled = !busy, onClick = { pendingRemoval = record }) {
+                                        Text(words("إزالة", "Remove", "Retirer", "Entfernen"),
+                                            color = MaterialTheme.colorScheme.error)
+                                    }
                                 }
                             }
                         }
@@ -141,6 +153,37 @@ fun OccasionLibraryManagementDialog(
             },
             dismissButton = {
                 TextButton(enabled = !busy, onClick = { pendingReplacement = null }) {
+                    Text(words("إلغاء", "Cancel", "Annuler", "Abbrechen"))
+                }
+            }
+        )
+    }
+    pendingRemoval?.let { record ->
+        AlertDialog(
+            onDismissRequest = { if (!busy) pendingRemoval = null },
+            title = { Text(words("إزالة الرتبة الطقسية", "Remove liturgical rite",
+                "Retirer le rite", "Ritus entfernen")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(record.displayTitle, style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer))
+                    Text(words(
+                        "ستُزال من المكتبة فوراً. تُحذف ملفات النسخة المثبتة من التخزين الخاص عند تشغيل التطبيق من جديد بالكامل. تبقى المفضلة والإعدادات محفوظة، ويمكن إعادة إضافتها إن كانت متاحة.",
+                        "The rite will be removed from the library immediately. Its installed files are deleted at the next full app restart. Favorites and settings are retained; you may add the rite again if available.",
+                        "Le rite sera retiré immédiatement. Ses fichiers installés seront supprimés au prochain redémarrage complet de l’application. Les favoris et réglages sont conservés. Le rite pourra être ajouté s’il reste disponible.",
+                        "Der Ritus wird sofort entfernt. Seine installierten Dateien werden beim nächsten vollständigen App-Neustart gelöscht. Favoriten und Einstellungen bleiben erhalten. Der Ritus kann erneut hinzugefügt werden, sofern verfügbar."
+                    ))
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    pendingRemoval = null
+                    onRemove(record)
+                }) {
+                    Text(words("إزالة", "Remove", "Retirer", "Entfernen"), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { pendingRemoval = null }) {
                     Text(words("إلغاء", "Cancel", "Annuler", "Abbrechen"))
                 }
             }

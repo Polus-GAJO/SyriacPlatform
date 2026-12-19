@@ -1608,3 +1608,56 @@ other occasions and favorites/preferences unchanged, restart and use
 for USER UPDATED old/new tokens, followed by MANAGEMENT RESTORED of the new
 and other unchanged tokens. No update possible if available content revision
 is the same; a successful build alone does not demonstrate replacement.
+
+
+## 2026-12-19 — MO.5.4A accepted; MO.5.4B explicit removal and deferred storage reclamation
+
+Author host integration output confirmed LOCAL REPLACEMENT OK (370), invalid
+candidate/final-root failure refused, unrelated record and old root preserved;
+other installation, restore, selection and isolation checks passed. On Android
+the author changed a real text in 379, exported/refreshed its package using
+occasions-preview.ps1 -BuildOnly, installed the durable preview (the initial
+adb relative path mistake was corrected), verified the old text before Update
+and the corrected text after Update. This accepts the reported update behavior,
+not unreported restart/token or favorite checks.
+
+MO.5.4B adds a localized explicit Remove action for an exact installed record
+(including offline/unavailable), confirmation, and busy-state gating. Removal
+withdraws only that record and its live session from the library immediately,
+refreshes search and drops its resolver; other rites, favorites and preferences
+remain untouched. A removed rite can be added again from the catalog. A favorite
+for an absent rite remains stored but cannot open the absent content.
+
+The shared registry commits removal plus its exact opaque snapshot token in one
+atomic document. Optional pendingRemovals metadata uses existing schemaVersion 1
+and is omitted when empty. No package schema or application version change;
+do not downgrade to an older APK while cleanup is pending (old decoder may reject
+the optional field). During the current process retain old immutable files to
+protect existing readers. At the next full process start, before opening any
+durable preview session, a one-time bootstrap cleanup processes only queued
+tokens. Android private-directory adapter validates the path/entries without
+following symbolic links, deletes only the exact snapshot subtree, acknowledges
+only after the root is absent, logs bytes reclaimed, and retains failed or
+partially completed queue items for retry next cold start. Reinstallation uses
+a distinct token, including before cleanup. No scan or deletion of unrelated
+roots, replacement-retired roots, orphan staging folders, source exports,
+author media, APK assets, favorites, or preferences. Bytes in the preview APK
+remain embedded; removal reclaims its private installed copy, not the APK itself.
+Old replacement roots and abandoned staging require a separate lifetime policy.
+Use management mode, not the legacy auto-seeding durable preview, for this test.
+
+Added common registry atomicity/restart tests and real-package Android host
+integration covering stale removal, exact withdrawal, membership, old-root
+retention, re-add, cleanup failure/retry, invalid token, exact bytes and
+unrelated-root safety. All destructive test operations are confined to new
+temporary test directories. Common policy/UI remains shared for future iOS;
+only physical directory operations and process bootstrap are Android-specific.
+Run host integration with A=370/B=379 and expect LOCAL REMOVAL OK. Rebuild the
+durable management APK with 370,378,379,380 and the existing signing key.
+Install -r from platform directory; no uninstall or data clear. In Manage
+Library cancel removal once, confirm removal of a selected test rite, check
+home/search and unaffected rites/favorites/preferences, then force-stop and
+reopen. Check USER REMOVED and REMOVED SNAPSHOT CLEANED (same token; bytes > 0)
+in OccasionDurablePreview log; then re-add from the catalog and verify reopening.
+No merge, version bump, release or author-data deletion. Code reviewed statically;
+Surface compilation and device acceptance pending.

@@ -61,6 +61,41 @@ class InstalledOccasionRegistryTest {
     }
 
     @Test
+    fun removalIntentCommitsWithExactRecordAndSurvivesRestart() = runTest {
+        val persistence = MemoryPersistence()
+        val registry = InstalledOccasionRegistry(persistence)
+        val a = record(370)
+        val b = record(379)
+        registry.install(a)
+        registry.install(b)
+        val before = persistence.content
+        persistence.fail = true
+        assertFailsWith<IllegalStateException> { registry.removeAndScheduleCleanup(a) }
+        assertEquals(before, persistence.content)
+        assertEquals(listOf(a, b), registry.snapshot())
+        assertTrue(registry.pendingRemovals().isEmpty())
+
+        persistence.fail = false
+        registry.removeAndScheduleCleanup(a)
+        val restarted = InstalledOccasionRegistry(persistence)
+        assertEquals(listOf(b), restarted.snapshot())
+        assertEquals(listOf(a.rootToken), restarted.pendingRemovals())
+        assertFailsWith<IllegalStateException> { restarted.removeAndScheduleCleanup(a) }
+        assertFailsWith<IllegalArgumentException> { restarted.install(a) }
+        val newA = record(370, token = 1000)
+        restarted.install(newA)
+        persistence.fail = true
+        assertFailsWith<IllegalStateException> { restarted.acknowledgeRemoval(a.rootToken) }
+        assertEquals(listOf(a.rootToken), restarted.pendingRemovals())
+        persistence.fail = false
+        restarted.acknowledgeRemoval(a.rootToken)
+        val finalRegistry = InstalledOccasionRegistry(persistence)
+        assertEquals(listOf(b, newA), finalRegistry.snapshot())
+        assertTrue(finalRegistry.pendingRemovals().isEmpty())
+        assertTrue("pendingRemovals" !in requireNotNull(persistence.content))
+    }
+
+    @Test
     fun noImplicitOverwriteOrCrossIdentityReplacement() = runTest {
         val p = MemoryPersistence()
         val registry = InstalledOccasionRegistry(p)
@@ -118,6 +153,9 @@ class InstalledOccasionRegistryTest {
         val invalid = listOf(
             "not-json",
             """{"schemaVersion":2,"records":[]}""",
+            """{"schemaVersion":1,"records":[],"pendingRemovals":["../unsafe"]}""",
+            """{"schemaVersion":1,"records":[],"pendingRemovals":["00000000000000000000000000000001","00000000000000000000000000000001"]}""",
+            """{"schemaVersion":1,"records":[{"revision":{"packageId":"a","occasionId":370,"contentVersion":"v"},"rootToken":"00000000000000000000000000000001","displayTitle":"A"}],"pendingRemovals":["00000000000000000000000000000001"]}""",
             """{"schemaVersion":1,"records":[{"revision":{"packageId":"a","occasionId":370,"contentVersion":"v"},"rootToken":"../unsafe","displayTitle":"A"}]}""",
             """{"schemaVersion":1,"records":[{"revision":{"packageId":"a","occasionId":0,"contentVersion":"v"},"rootToken":"00000000000000000000000000000001","displayTitle":"A"}]}""",
             """{"schemaVersion":1,"records":[{"revision":{"packageId":"a","occasionId":370,"contentVersion":"v"},"rootToken":"00000000000000000000000000000001","displayTitle":"A"},{"revision":{"packageId":"b","occasionId":370,"contentVersion":"v"},"rootToken":"00000000000000000000000000000002","displayTitle":"B"}]}"""

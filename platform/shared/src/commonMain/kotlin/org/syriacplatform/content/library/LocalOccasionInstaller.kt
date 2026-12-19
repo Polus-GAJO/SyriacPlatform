@@ -43,7 +43,7 @@ internal data class ReplacedOccasion(
 /**
  * Local install, reopen and explicit replacement coordinator. Does not
  * modify the live library, favorites or preferences. One owner per registry.
- * Removal, root cleanup and reader leases remain separate lifecycle work.
+ * Removal queues an exact root for a cold-start-only cleanup, never a live sweep.
  */
 class LocalOccasionInstaller(
     private val registry: InstalledOccasionRegistry,
@@ -145,6 +145,45 @@ class LocalOccasionInstaller(
         } catch (error: Exception) {
             installFailure(ErrorCode.STORAGE_ERROR, "Local Occasion replacement failed: ${error.message}", error)
         }
+    }
+
+    /** Confirmed logical removal; the root is not deleted by this operation. */
+    internal suspend fun remove(previous: InstalledOccasionRecord): Result<InstalledOccasionRecord> = mutex.withLock {
+        try {
+            if (previous !in registry.snapshot()) return@withLock installFailure(
+                ErrorCode.INVALID_STATE, "Installed record changed or no longer exists.")
+            registry.removeAndScheduleCleanup(previous)
+            Result.Success(previous)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            installFailure(ErrorCode.STORAGE_ERROR, "Local Occasion removal failed: ${error.message}", error)
+        }
+    }
+
+    /**
+     * Cold-start-only cleanup. Caller must ensure no live session in this
+     * process has opened the storage yet. Never sweep unregistered roots.
+     * A failed/partial deletion remains queued for the next cold start.
+     */
+    suspend fun cleanupRemovedSnapshots(
+        delete: suspend (String) -> Long
+    ): List<Pair<String, Result<Long>>> = mutex.withLock {
+        val outcomes = mutableListOf<Pair<String, Result<Long>>>()
+        for (token in registry.pendingRemovals()) {
+            try {
+                check(registry.snapshot().none { it.rootToken == token }) { "Snapshot is still registered." }
+                val bytes = delete(token)
+                registry.acknowledgeRemoval(token)
+                outcomes += token to Result.Success(bytes)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                outcomes += token to installFailure(ErrorCode.STORAGE_ERROR,
+                    "Removed snapshot cleanup failed: ${error.message}", error)
+            }
+        }
+        outcomes
     }
 
     /** Revalidate an exact committed root on reopen; never silently remove a broken record. */

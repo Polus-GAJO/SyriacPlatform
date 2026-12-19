@@ -89,6 +89,7 @@ internal data class LibraryPreviewState(
     val catalogRows: List<OccasionCatalogRow> = emptyList(),
     val installing: OccasionPackageRevision? = null,
     val replacing: Boolean = false,
+    val removing: Boolean = false,
     val managementError: String? = null
 )
 
@@ -223,13 +224,19 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
     fun replaceOccasion(previous: InstalledOccasionRecord, revision: OccasionPackageRevision) =
         changeOccasion(revision, previous)
 
-    private fun changeOccasion(revision: OccasionPackageRevision, previous: InstalledOccasionRecord?) {
+    fun removeOccasion(previous: InstalledOccasionRecord) =
+        changeOccasion(previous.revision, previous, remove = true)
+
+    private fun changeOccasion(
+        revision: OccasionPackageRevision, previous: InstalledOccasionRecord?, remove: Boolean = false
+    ) {
         val current = mutableState.value
         val manager = management ?: return
         val adapter = durable ?: return
         if (!current.managementOpen || current.loading || current.opening || current.reader != null ||
             current.searchOpen || current.favoritesOpen || current.installing != null) return
-        mutableState.value = current.copy(installing = revision, replacing = previous != null, opening = true, managementError = null)
+        mutableState.value = current.copy(installing = revision, replacing = previous != null && !remove,
+            removing = remove, opening = true, managementError = null)
         closeSearch()
         viewModelScope.launch {
             val errors = current.errors.toMutableList()
@@ -237,14 +244,20 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
             var rows = current.catalogRows
             try {
                 val result = withContext(Dispatchers.Default) {
-                    if (previous == null) manager.add(revision) else manager.replace(previous, revision)
+                    when {
+                        remove -> manager.remove(requireNotNull(previous))
+                        previous == null -> manager.add(revision)
+                        else -> manager.replace(previous, revision)
+                    }
                 }
                 when (result) {
                     is Result.Success -> {
-                        mediaResolvers[OccasionId(revision.occasionId)] = adapter.resolverFor(result.data)
+                        if (remove) mediaResolvers.remove(OccasionId(revision.occasionId))
+                        else mediaResolvers[OccasionId(revision.occasionId)] = adapter.resolverFor(result.data)
                         errors.removeAll { it.startsWith("Occasion ${revision.occasionId}:") }
                         android.util.Log.i("OccasionDurablePreview",
-                            if (previous == null) "USER INSTALLED: OccN=${revision.occasionId}; token=${result.data.rootToken}"
+                            if (remove) "USER REMOVED: OccN=${revision.occasionId}; token=${result.data.rootToken}; cleanup pending"
+                            else if (previous == null) "USER INSTALLED: OccN=${revision.occasionId}; token=${result.data.rootToken}"
                             else "USER UPDATED: OccN=${revision.occasionId}; old=${previous.rootToken}; new=${result.data.rootToken}")
                     }
                     is Result.Failure -> failure = result.error.message ?: result.error.code.toString()
@@ -252,7 +265,7 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                failure = error.message ?: "Installation failed."
+                failure = error.message ?: "Library operation failed."
             }
             try {
                 rows = manager.rows()
@@ -265,7 +278,7 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
             }
             refreshSearch(errors)
             mutableState.value = mutableState.value.copy(
-                opening = false, installing = null, replacing = false, catalogRows = rows,
+                opening = false, installing = null, replacing = false, removing = false, catalogRows = rows,
                 entries = library.entries(), errors = errors, managementError = failure
             )
         }
@@ -628,8 +641,8 @@ internal fun OccasionLibraryPreviewContent(model: OccasionLibraryPreviewModel) {
                 val admitted = state.entries.map {
                     OccasionPackageRevision(it.packageId, it.occasion.id.value, it.contentVersion)
                 }.toSet()
-                OccasionLibraryManagementDialog(state.catalogRows, admitted, state.installing, state.replacing,
-                    state.managementError, model::addOccasion, model::replaceOccasion, model::dismissManagement)
+                OccasionLibraryManagementDialog(state.catalogRows, admitted, state.installing, state.replacing, state.removing,
+                    state.managementError, model::addOccasion, model::replaceOccasion, model::removeOccasion, model::dismissManagement)
             }
             if (userSettingsOpen) {
                 UserReadingSettingsDialog(

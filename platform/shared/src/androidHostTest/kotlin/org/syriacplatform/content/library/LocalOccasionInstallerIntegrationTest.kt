@@ -357,6 +357,101 @@ class LocalOccasionInstallerIntegrationTest {
         }
     }
 
+    @Test
+    fun removalWithdrawsOnlySelectedRecordAndReclaimsOnlyQueuedRootOnRestart() = runTest(timeout = 5.minutes) {
+        val configured = System.getProperty("syriacplatform.library.packageA") ?: return@runTest
+        val sourceA = Path.of(configured).toRealPath()
+        val sourceB = Path.of(requireNotNull(System.getProperty("syriacplatform.library.packageB"))).toRealPath()
+        val idA = requireNotNull(System.getProperty("syriacplatform.library.occasionA")).toLong()
+        val idB = requireNotNull(System.getProperty("syriacplatform.library.occasionB")).toLong()
+        require(sourceA != sourceB && idA != idB)
+        fun revision(path: Path, id: Long): OccasionPackageRevision {
+            val manifest = Json.parseToJsonElement(
+                String(Files.readAllBytes(path.resolve("manifest.json")), Charsets.UTF_8)).jsonObject
+            return OccasionPackageRevision("org.syriacplatform.preview.occasion$id", id,
+                manifest.getValue("contentVersion").jsonPrimitive.content)
+        }
+        val revisionA = revision(sourceA, idA)
+        val revisionB = revision(sourceB, idB)
+        val catalog = listOf(OccasionCatalogEntry(revisionA, "Occasion $idA"),
+            OccasionCatalogEntry(revisionB, "Occasion $idB"))
+        val temp = Files.createTempDirectory("syriac-occasion-remove-")
+        try {
+            val root = temp.resolve("private")
+            val storage = DirectoryOccasionSnapshotStorage(root)
+            val registry = InstalledOccasionRegistry(DirectoryInstalledOccasionRegistryPersistence(root))
+            val installer = LocalOccasionInstaller(registry)
+            val library = LocalOccasionLibrary()
+            val manager = OccasionLibraryManager(registry, installer, library, catalog, storage::open) {
+                storage.stage(if (it.revision == revisionA) sourceA else sourceB)
+            }
+            val a = assertIs<Result.Success<InstalledOccasionRecord>>(manager.add(revisionA)).data
+            val b = assertIs<Result.Success<InstalledOccasionRecord>>(manager.add(revisionB)).data
+            val aPath = root.resolve("snapshots").resolve(a.rootToken)
+            val bPath = root.resolve("snapshots").resolve(b.rootToken)
+            val bSession = assertIs<Result.Success<OccasionPackageSession>>(library.open(OccasionId(idB))).data
+            val before = library.snapshot().revision
+            val unrelated = root.resolve("snapshots").resolve("f".repeat(32))
+            assertTrue(unrelated != aPath && unrelated != bPath)
+            Files.createDirectory(unrelated)
+            val sentinel = unrelated.resolve("keep")
+            Files.write(sentinel, byteArrayOf(42))
+
+            assertIs<Result.Failure>(manager.remove(a.copy(displayTitle = "Stale title")))
+            assertEquals(listOf(a, b), registry.snapshot())
+            assertEquals(emptyList(), registry.pendingRemovals())
+            assertEquals(before, library.snapshot().revision)
+
+            assertEquals(a, assertIs<Result.Success<InstalledOccasionRecord>>(manager.remove(a)).data)
+            assertEquals(listOf(b), registry.snapshot())
+            assertEquals(listOf(a.rootToken), registry.pendingRemovals())
+            assertTrue(library.snapshot().revision > before)
+            assertIs<Result.Failure>(library.open(OccasionId(idA)))
+            assertTrue(bSession === assertIs<Result.Success<OccasionPackageSession>>(library.open(OccasionId(idB))).data)
+            assertEquals(listOf(OccasionCatalogStatus.Available, OccasionCatalogStatus.Installed),
+                manager.rows().map { it.status })
+            assertTrue(Files.isDirectory(aPath), "A live process must retain retired files.")
+            assertIs<Result.Failure>(manager.remove(a))
+
+            // Re-add before restart; the new immutable root must not be deleted.
+            val newA = assertIs<Result.Success<InstalledOccasionRecord>>(manager.add(revisionA)).data
+            val newPath = root.resolve("snapshots").resolve(newA.rootToken)
+            assertNotEquals(a.rootToken, newA.rootToken)
+            assertEquals(listOf(idA, idB), library.entries().map { it.occasion.id.value })
+            assertEquals(listOf(a.rootToken), registry.pendingRemovals())
+            assertTrue(bSession === assertIs<Result.Success<OccasionPackageSession>>(library.open(OccasionId(idB))).data)
+
+            val restartedRegistry = InstalledOccasionRegistry(DirectoryInstalledOccasionRegistryPersistence(root))
+            val restartedInstaller = LocalOccasionInstaller(restartedRegistry)
+            assertEquals(listOf(a.rootToken), restartedRegistry.pendingRemovals())
+            val refused = restartedInstaller.cleanupRemovedSnapshots { error("Injected cleanup failure") }
+            assertIs<Result.Failure>(refused.single().second)
+            assertEquals(listOf(a.rootToken), restartedRegistry.pendingRemovals())
+            assertTrue(Files.isDirectory(aPath))
+            assertFailsWith<IllegalArgumentException> { storage.deleteRemovedSnapshot("../outside") }
+
+            val cleaned = restartedInstaller.cleanupRemovedSnapshots(storage::deleteRemovedSnapshot)
+            assertEquals(a.rootToken, cleaned.single().first)
+            val bytes = assertIs<Result.Success<Long>>(cleaned.single().second).data
+            assertTrue(bytes > 0)
+            assertTrue(Files.notExists(aPath))
+            assertTrue(Files.isDirectory(bPath) && Files.isDirectory(newPath) && Files.isRegularFile(sentinel))
+            assertTrue(restartedRegistry.pendingRemovals().isEmpty())
+            assertEquals(0L, storage.deleteRemovedSnapshot(a.rootToken))
+            assertTrue(restartedInstaller.cleanupRemovedSnapshots(storage::deleteRemovedSnapshot).isEmpty())
+            val reopened = LocalOccasionLibrary()
+            val reopenedManager = OccasionLibraryManager(restartedRegistry, restartedInstaller, reopened,
+                catalog, storage::open) { error("Restart must not copy packages.") }
+            assertTrue(reopenedManager.restore().all { it.second is Result.Success<*> })
+            assertEquals(listOf(idA, idB), reopened.entries().map { it.occasion.id.value })
+            assertEquals(listOf(b, newA), restartedRegistry.snapshot())
+            assertTrue(InstalledOccasionRegistry(DirectoryInstalledOccasionRegistryPersistence(root)).pendingRemovals().isEmpty())
+            println("LOCAL REMOVAL OK: exact withdrawal; old files retained while live; re-add isolated; restart cleanup bytes=$bytes; other and unrelated roots retained; failure retried.")
+        } finally {
+            deleteTestTree(temp)
+        }
+    }
+
     private fun deleteTestTree(temp: Path) {
         val paths = Files.walk(temp).use { stream ->
             stream.sorted(Comparator.reverseOrder<Path>()).iterator().asSequence().toList()

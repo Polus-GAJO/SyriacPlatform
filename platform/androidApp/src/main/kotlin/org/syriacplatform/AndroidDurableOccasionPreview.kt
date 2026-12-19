@@ -40,6 +40,7 @@ internal class AndroidDurableOccasionPreview private constructor(context: Contex
     private val storage = DirectoryOccasionSnapshotStorage(root)
     private val registry = InstalledOccasionRegistry(DirectoryInstalledOccasionRegistryPersistence(root))
     private val installer = LocalOccasionInstaller(registry)
+    private var startupCleanupDone = false
 
     suspend fun restore(
         ids: List<OccasionId>,
@@ -49,6 +50,7 @@ internal class AndroidDurableOccasionPreview private constructor(context: Contex
     ) = bootstrapMutex.withLock {
         // If the registry itself is unreadable, abort; never recreate it.
         registry.snapshot()
+        cleanupAtColdStart(errors)
         for (id in ids) {
             try {
                 val expected = revision(id)
@@ -104,6 +106,7 @@ internal class AndroidDurableOccasionPreview private constructor(context: Contex
         library: LocalOccasionLibrary,
         errors: MutableList<String>
     ): OccasionLibraryManager {
+        bootstrapMutex.withLock { cleanupAtColdStart(errors) }
         val catalog = mutableListOf<OccasionCatalogEntry>()
         for (id in ids) {
             try {
@@ -128,6 +131,21 @@ internal class AndroidDurableOccasionPreview private constructor(context: Contex
             val id = OccasionId(entry.revision.occasionId)
             storage.stageFiles(inventory(id)) { relative ->
                 app.assets.open("occasion-library/occasion-${id.value}/$relative")
+            }
+        }
+    }
+
+    // Called under the process-wide bootstrap lock, before any reader opens.
+    private suspend fun cleanupAtColdStart(errors: MutableList<String>) {
+        if (startupCleanupDone) return
+        startupCleanupDone = true
+        for ((token, result) in installer.cleanupRemovedSnapshots(storage::deleteRemovedSnapshot)) {
+            when (result) {
+                is Result.Success -> Log.i(TAG, "REMOVED SNAPSHOT CLEANED: token=$token; bytes=${result.data}")
+                is Result.Failure -> {
+                    Log.w(TAG, "REMOVED SNAPSHOT CLEANUP FAILED: token=$token; ${result.error.code}")
+                    errors += "Removed Occasion storage cleanup pending; will retry after restart."
+                }
             }
         }
     }

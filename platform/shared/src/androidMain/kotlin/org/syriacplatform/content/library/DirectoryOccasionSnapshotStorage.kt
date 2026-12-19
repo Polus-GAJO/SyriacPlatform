@@ -25,8 +25,8 @@ data class OccasionSnapshotFile(val path: String, val size: Long)
 /**
  * MO.5.2 directory adapter (Android API 26+ and JVM host tests).
  * The caller must supply a trusted, private, single-process storage root;
- * source directory must not be changed while copying. No file deletion,
- * archive extraction, network access or native media URI resolution here.
+ * source directory must not be changed while copying. Exact queued-root deletion
+ * is allowed only at cold start. No archive extraction or network access here.
  */
 class DirectoryOccasionSnapshotStorage(
     private val storageRoot: Path,
@@ -108,6 +108,52 @@ class DirectoryOccasionSnapshotStorage(
 
     suspend fun open(token: String): LocalOccasionSnapshot = withContext(Dispatchers.IO) {
         DirectorySnapshot(token, installedRoot(token))
+    }
+
+    /**
+     * Delete only the exact retired token supplied by the durable removal queue.
+     * Missing roots are successful (e.g. a previous cleanup finished before
+     * acknowledging the queue). Refuse links and unrelated paths.
+     */
+    suspend fun deleteRemovedSnapshot(token: String): Long = withContext(Dispatchers.IO) {
+        require(isOccasionSnapshotToken(token)) { "Invalid snapshot token." }
+        if (Files.notExists(storageRoot, NOFOLLOW_LINKS)) return@withContext 0L
+        require(Files.isDirectory(storageRoot, NOFOLLOW_LINKS)) { "Invalid storage root." }
+        val parent = storageRoot.toRealPath().resolve("snapshots")
+        if (Files.notExists(parent, NOFOLLOW_LINKS)) return@withContext 0L
+        require(Files.isDirectory(parent, NOFOLLOW_LINKS)) { "Invalid snapshots directory." }
+        val path = parent.resolve(token)
+        if (Files.notExists(path, NOFOLLOW_LINKS)) return@withContext 0L
+        require(Files.isDirectory(path, NOFOLLOW_LINKS)) { "Invalid retired snapshot." }
+        val entries = ArrayList<Path>()
+        var bytes = 0L
+        // Validate the complete remaining subtree before deleting anything.
+        Files.walk(path).use { stream ->
+            val iterator = stream.iterator()
+            while (iterator.hasNext()) {
+                currentCoroutineContext().ensureActive()
+                val file = iterator.next()
+                val attributes = Files.readAttributes(file, BasicFileAttributes::class.java, NOFOLLOW_LINKS)
+                require(attributes.isDirectory || attributes.isRegularFile) { "Unsupported retired snapshot entry." }
+                if (file != path) {
+                    require(isSafeOccasionPackagePath(path.relativize(file).joinToString("/"))) {
+                        "Invalid retired snapshot path."
+                    }
+                }
+                require(entries.size <= maxEntries) { "Retired snapshot entry limit exceeded." }
+                if (attributes.isRegularFile) {
+                    require(attributes.size() in 0..(maxTotalBytes - bytes)) { "Retired snapshot byte limit exceeded." }
+                    bytes += attributes.size()
+                }
+                entries.add(file)
+            }
+        }
+        for (file in entries.sortedByDescending { it.nameCount }) {
+            currentCoroutineContext().ensureActive()
+            Files.delete(file)
+        }
+        check(Files.notExists(path, NOFOLLOW_LINKS)) { "Retired snapshot still exists." }
+        bytes
     }
 
     /** Only the native resolver of an already admitted, owned session may use this. */
