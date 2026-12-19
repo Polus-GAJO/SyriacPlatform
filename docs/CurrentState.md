@@ -5265,3 +5265,38 @@ confirm USER UPDATED old/new; REMOVED SNAPSHOT CLEANED for the old token only;
 MANAGEMENT RESTORED for the exact new token and unchanged other tokens.
 No uninstall or app-data clear. Host compilation/device tests pending; code
 reviewed statically and not built by the coding agent.
+
+
+## 2026-12-19 — MO.5.4C Android acceptance and MO.6 handoff
+
+Author confirms successful on-phone testing of the replacement workflow after
+an actual authored correction. Code checkpoint b02844892d13785bc6949c4f855a2b5170dd515b.
+The supplied OccasionDurablePreview log restores four exact installed tokens
+initially, then shows USER UPDATED for OccN=379 at 17:30:34 with old token
+c5c4c4484d88458a82e54bd85744843f and new token
+378196e3fbe0492f834fb6a01c5b74ce, cleanup pending. On full process restart at
+17:31:08 the exact old token is cleaned, reporting 102,534,351 logical file
+bytes (102.53 MB / 97.78 MiB); at 17:31:09 the new 379 token is restored.
+OccN=370 (4e144fff7cf246f3ad95dca226a9291b), 378
+(c8207899b2574b9fb6b8da6be2d99992) and 380
+(c2f551021c49459dbeacd4658fac8498) retain their initial tokens.
+No new or unrelated token was reported cleaned. The log directly demonstrates
+cold-start retirement and independent installed identities; author reports the
+content/UI tests succeeded. Raw host-test output is not included in this report.
+
+Accept MO.5.4C within the tested Android scope. MO.5 local durable management
+now has user-selected addition, validated replacement, removal and exact-token
+cleanup for removed/superseded snapshots. Do not infer recovery of untracked
+historical roots or actual filesystem free-space from logical bytes; those
+roots remain untouched. No source data deletion, app version change, merge,
+release, or new runtime code in this documentation checkpoint.
+
+Next proposed milestone MO.6: actual on-demand delivery. First agree the
+distribution model (hosting, content rights, public versus entitled access,
+trusted catalog and package authentication), then design/test remote metadata
+and transport against the existing common staged validation/registry logic.
+Installed reading must stay offline-capable. Retain the existing book-cover,
+management, search and reader UI, and avoid duplicating common lifecycle
+policy on iOS. Plan the liturgical distribution media filter separately so
+unused melody-only recordings do not inflate downloadable packages. No remote
+content publication or hosting decision is implied by this acceptance.
