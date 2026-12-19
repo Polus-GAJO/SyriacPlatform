@@ -5049,3 +5049,44 @@ purchases or DNS change. Do not rebuild missing/legacy previews blindly.
 No agent Gradle or device run; actual package inventory/profile/size and
 regression results pending author test. Preserve originals and existing
 versions/branches. See [ContentDistribution-MO6.md](ContentDistribution-MO6.md).
+
+
+## 2026-12-19 — MO.6.3A real-package acceptance and MO.6.3B private R2 proposal
+
+Author reported the combined MO.5 regression and explicit real-package
+round-trip at eda6e98 on Surface Pro: all reported local installer,
+replacement/cleanup, removal, selection, restore, and two-source
+isolation checks passed. RemoteRealOccasionArchiveTest verified two signed
+archives, reopened both independently with their declared media, and
+printed REMOTE REAL TWO PACKAGES / SIGNED ARCHIVE / ISOLATION OK.
+BUILD SUCCESSFUL in 53s, 33 actionable tasks (3 executed, 30 up-to-date),
+configuration cache stored. Accept MO.6.3A within the reported Android host
+scope; not live device/HTTP/R2/paid/iOS acceptance.
+
+Measured temporary sandbox artifacts (decimal MB; exact bytes below):
+| OccN | Files | Media files | Expanded bytes | Archive bytes |
+|---|---:|---:|---:|---:|
+| 370 | 55 | 39 | 61025703 | 56615236 |
+| 379 | 60 | 43 | 102534405 | 100077516 |
+
+Total expanded 163560108 bytes; compressed 156692752 bytes, 4.20% less.
+Both fit the current controlled ZIP32 profile in these tests; the modest
+savings do not justify lossy audio changes. Larger occasions and the
+final media-selection policy still need their own measurements. The two
+temporary archives are not durable publishable artifacts.
+
+Next proposal: author-controlled MO.6.3B empty, private R2 Standard sandbox
+bucket, provisionally named syriacplatform-sandbox, automatic location or
+Western Europe hint if desired. No public r2.dev address, custom domain,
+DNS migration or published object. R2 requires account subscription
+checkout; free Standard monthly included usage is not a hard spending cap.
+Author to review/approve terms and any billing setup personally. First test
+a harmless synthetic fixture, only after explicit approval of upload;
+later select an exact private, validated real-package candidate under
+author approval. Use narrowly scoped credentials, never in GitHub/app/chat.
+A short-lived GET grant will later allow the client to fetch one object
+from the S3 API endpoint; signed catalog and local installer remain the
+integrity gate. Production grant service/device rights, persistent trust,
+live UI integration, purchase and content publication remain later work.
+No actual account/bucket/token/DNS changes or published content performed
+in this checkpoint; no version or merge. See ContentDistribution-MO6.md.

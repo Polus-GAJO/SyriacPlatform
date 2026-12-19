@@ -525,3 +525,101 @@ recordings, keep source database intact) remains a production packaging
 gate, not part of this read-only baseline measurement. Test actual publisher
 output and production identity/grant/trusted history/live runtime integration
 separately. New host test statically reviewed, not compiled by coding agent.
+
+
+## 2026-12-19 — MO.6.3A real-package acceptance and MO.6.3B private R2 proposal
+
+Author reported the combined MO.5 regression and explicit real-package
+round-trip at eda6e98 on Surface Pro: all reported local installer,
+replacement/cleanup, removal, selection, restore, and two-source
+isolation checks passed. RemoteRealOccasionArchiveTest verified two signed
+archives, reopened both independently with their declared media, and
+printed REMOTE REAL TWO PACKAGES / SIGNED ARCHIVE / ISOLATION OK.
+BUILD SUCCESSFUL in 53s, 33 actionable tasks (3 executed, 30 up-to-date),
+configuration cache stored. Accept MO.6.3A within the reported Android host
+scope; not live device/HTTP/R2/paid/iOS acceptance.
+
+Measured temporary sandbox artifacts (decimal MB; exact bytes below):
+| OccN | Files | Media files | Expanded bytes | Archive bytes |
+|---|---:|---:|---:|---:|
+| 370 | 55 | 39 | 61025703 | 56615236 |
+| 379 | 60 | 43 | 102534405 | 100077516 |
+
+Total expanded 163560108 bytes; compressed 156692752 bytes, 4.20% less.
+Both fit the current controlled ZIP32 profile in these tests; the modest
+savings do not justify lossy audio changes. Larger occasions and the
+final media-selection policy still need their own measurements. The two
+temporary archives are not durable publishable artifacts.
+
+Next proposal: author-controlled MO.6.3B empty, private R2 Standard sandbox
+bucket, provisionally named syriacplatform-sandbox, automatic location or
+Western Europe hint if desired. No public r2.dev address, custom domain,
+DNS migration or published object. R2 requires account subscription
+checkout; free Standard monthly included usage is not a hard spending cap.
+Author to review/approve terms and any billing setup personally. First test
+a harmless synthetic fixture, only after explicit approval of upload;
+later select an exact private, validated real-package candidate under
+author approval. Use narrowly scoped credentials, never in GitHub/app/chat.
+A short-lived GET grant will later allow the client to fetch one object
+from the S3 API endpoint; signed catalog and local installer remain the
+integrity gate. Production grant service/device rights, persistent trust,
+live UI integration, purchase and content publication remain later work.
+No actual account/bucket/token/DNS changes or published content performed
+in this checkpoint; no version or merge. See ContentDistribution-MO6.md.
+
+### Recorded real fixture identity (not a release record)
+
+- 370: contentVersion
+  `sha256:0d05cde19909df0d297a3265448fefb34de41ed68276fb0e56bb699df9ee5e0a`;
+  observed temporary ZIP hash
+  `sha256:e0402419f39656612c0243db34c842a62a59681a69ab7e0a62982a9be2223c1b`;
+  reopened declaredMedia=39, one prayer / 14 items.
+- 379: contentVersion
+  `sha256:ff905f186ea0d45ce35a2bc9462403777a4664da75e2b1c5c253bd3495776087`;
+  observed temporary ZIP hash
+  `sha256:42a2ffa8d699129c4a0360e30eca8750674ec7bc68c882adfb94e21a5bfe3d08`;
+  reopened declaredMedia=43, one prayer / 23 items.
+- Author's earlier local regression reports overlap item IDs=0/media IDs=0,
+  successful A/B/A independent source access, duplicate/corrupt rejection,
+  preservation of old roots until restart, precise cleanup and retry.
+  The replacement revision and token from that test are test-only state.
+
+### MO.6.3B proposed setup and limits (pending author acceptance)
+
+Consulted official R2 documentation 2026-12-19:
+- https://developers.cloudflare.com/r2/get-started/
+- https://developers.cloudflare.com/r2/buckets/create-buckets/
+- https://developers.cloudflare.com/r2/reference/data-location/
+- https://developers.cloudflare.com/r2/pricing/
+- https://developers.cloudflare.com/r2/api/s3/presigned-urls/
+
+Standard monthly free included usage: 10 GB-month storage, 1 million
+Class A and 10 million Class B requests, no R2 direct internet egress
+charge. The measured two ZIPs total ~0.157 GB and fit within free storage
+if account usage stays within allowances; no total-cost guarantee (other
+account traffic/services may bill; checkout and terms are for author).
+Infrequent Access has no Standard allowance; do not select it for first
+sandbox. No need to move polusgajo.com DNS to Cloudflare for this private
+S3 API test, no custom domain required. The current private presigned URLs
+use R2's S3 API hostname, not a custom domain. Reserve content.polusgajo.com
+for later architecture review (e.g. broker service), not raw presigned
+URL substitution. Location hint is not legal-residency guarantee; choose
+jurisdiction restrictions separately if actually required.
+
+Sequence: (1) author confirms checkout and an empty private bucket under
+their account; (2) prepare a separate harmless local synthetic test object/
+sandbox catalog and an author-reviewed locally generated upload/download
+workflow, distinct from production publication; (3) explicitly approve
+upload and test unauthorized GET denial, authorized short-lived single-
+object GET, exact-length/hash/staging, and error handling; (4) separately
+approve selected real test candidate and use a controlled persistent
+candidate bundle, not the already cleaned temporary artifacts. The actual
+download authorization broker must authenticate rights before issuing grants;
+no server secret or long-lived credentials in app, no reliance on secrecy
+of URLs or catalog signatures as store rights. Never share signed URL query
+strings, access/secret keys, payment fields or account credentials in chat
+or logs. Scope permissions and separate test from future production tokens.
+Melody-only recording exclusion, retaining needed notation and liturgical
+recordings and protecting original author media, remains a production
+content gate. No code or configuration changes in this documentation-only
+checkpoint.
