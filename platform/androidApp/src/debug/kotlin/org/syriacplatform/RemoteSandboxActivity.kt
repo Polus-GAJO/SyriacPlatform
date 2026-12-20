@@ -49,14 +49,17 @@ class RemoteSandboxActivity : ComponentActivity() {
 
 private const val TAG = "R2DeviceSandbox"
 private const val ASSETS = "remote-occasion-sandbox"
+private const val WORKER_HOST = "syriacplatform-sandbox-grants.poles-gajuo.workers.dev"
+private const val R2_HOST = "fd9f2e4fe4c195f9cd5d08340037b5e0.r2.cloudflarestorage.com"
+private const val WORKER_HANDOFF = "r2-sandbox-operator.pending"
+private const val LEGACY_HANDOFF = "r2-sandbox-grant.pending"
 
 /**
- * No grant arrives from an intent or network broker in this test. The author
- * supplies one short-lived URL over adb stdin into this app's private no-backup
- * file. Consume and unlink that exact test-owned file on launch; hold the grant in memory until explicit selection.
+ * Historical explicit direct-grant regression mode only. No implicit fallback
+ * from a Worker refusal. Unlink the exact private handoff on startup.
  */
 private fun consumeGrant(app: Context): String? {
-    val path = app.noBackupFilesDir.resolve("r2-sandbox-grant.pending").toPath()
+    val path = app.noBackupFilesDir.resolve(LEGACY_HANDOFF).toPath()
     if (Files.notExists(path, NOFOLLOW_LINKS)) return null
     try {
         require(Files.isRegularFile(path, NOFOLLOW_LINKS) && Files.size(path) in 1L..4098L)
@@ -66,6 +69,20 @@ private fun consumeGrant(app: Context): String? {
     }
 }
 
+
+/** Debug-only operator bootstrap. Never persist the token beyond this handoff. */
+private fun consumeWorkerToken(app: Context): String? {
+    val path = app.noBackupFilesDir.resolve(WORKER_HANDOFF).toPath()
+    if (Files.notExists(path, NOFOLLOW_LINKS)) return null
+    try {
+        require(Files.isRegularFile(path, NOFOLLOW_LINKS) && Files.size(path) in 64L..66L)
+        val raw = Files.readAllBytes(path).decodeToString(throwOnInvalidSequence = true)
+        require(Regex("[0-9a-f]{64}(?:\\r?\\n)?").matches(raw))
+        return raw.take(64)
+    } finally {
+        Files.deleteIfExists(path)
+    }
+}
 
 // Keep diagnostics available even if the device suppresses logcat. Only the
 // fixed sandbox markers (and the existing sanitized error code/count) enter
@@ -115,10 +132,21 @@ private suspend fun restoreRemoteSandbox(
     try {
         // Remove the private handoff file immediately; retain the bearer only
         // in this ViewModel's manager closure until explicit Add/Update.
+        val hadWorker = !Files.notExists(app.noBackupFilesDir.resolve(WORKER_HANDOFF).toPath(), NOFOLLOW_LINKS)
+        val hadLegacy = !Files.notExists(app.noBackupFilesDir.resolve(LEGACY_HANDOFF).toPath(), NOFOLLOW_LINKS)
         var pendingGrant = try { consumeGrant(app) } catch (_: Exception) {
             trace.warn("R2 DEVICE GRANT REFUSED")
             null
         }
+        val receivedToken = try { consumeWorkerToken(app) } catch (_: Exception) {
+            trace.warn("R2 DEVICE WORKER TOKEN REFUSED")
+            null
+        }
+        val sessionToken = if (hadWorker && hadLegacy) {
+            pendingGrant = null
+            trace.warn("R2 DEVICE AMBIGUOUS HANDOFFS REFUSED")
+            null
+        } else receivedToken
         fun asset(name: String): ByteArray = app.assets.open("$ASSETS/$name").use { it.readBytes() }
         val anchor = JSONObject(asset("anchor.json").decodeToString(throwOnInvalidSequence = true))
         val sandbox = sandboxMutex.withLock {
@@ -156,16 +184,26 @@ private suspend fun restoreRemoteSandbox(
             pendingGrant = null
             trace.info("R2 DEVICE EXISTING RECORD RETAINED; NO AUTOMATIC REPLACEMENT")
         }
+        if (sessionToken != null) trace.info("R2 DEVICE WORKER SESSION READY; WAITING FOR USER SELECTION")
         if (pendingGrant != null) trace.info("R2 DEVICE GRANT READY; WAITING FOR USER SELECTION")
         if (before.isEmpty()) trace.info("R2 DEVICE REGISTRY EMPTY; NO AUTOMATIC INSTALL")
 
-        val manager = sandbox.manager(library, grantForSelection = {
-            // Consume once even when the request is expired, tampered, or fails.
-            val grant = pendingGrant
-            pendingGrant = null
-            if (grant == null) trace.info("R2 DEVICE USER SELECTION NEEDS FRESH GRANT")
-            else trace.info("R2 DEVICE USER SELECTED HTTPS INSTALL; GRANT CONSUMED")
-            grant
+        val manager = sandbox.manager(library, grantForSelection = { target ->
+            if (sessionToken != null) {
+                trace.info("R2 DEVICE USER REQUESTED WORKER GRANT: OccN=370")
+                sandbox.requestWorkerGrant(target, sessionToken, WORKER_HOST, R2_HOST) { status ->
+                    trace.info("R2 DEVICE WORKER HTTP $status")
+                }.also {
+                    trace.info("R2 DEVICE WORKER GRANT VERIFIED: OccN=370")
+                }
+            } else {
+                // Explicit legacy regression input, consumed once even on failure.
+                val grant = pendingGrant
+                pendingGrant = null
+                if (grant == null) trace.info("R2 DEVICE USER SELECTION NEEDS FRESH GRANT")
+                else trace.info("R2 DEVICE USER SELECTED HTTPS INSTALL; GRANT CONSUMED")
+                grant
+            }
         }, onProgress = onProgress)
 
         fun resolverFor(record: InstalledOccasionRecord): (OccasionPackageSession) -> MediaResourceResolver =

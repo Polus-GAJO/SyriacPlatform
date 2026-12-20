@@ -5900,3 +5900,47 @@ updates, offline use of installed content, and explicit removal.
 No R2 keys on phone, production release, DNS change, remote catalog
 publication, actual purchases, DB/media mutation, version change
 or branch merge. Device integration is a separate verification gate.
+
+### MO.6.3E.2(c) — 2026-12-20 Android selection-to-Worker implementation
+
+Author confirmed SANDBOX_ENABLED returned to false, and approved E.2(c).
+The isolated debug sandbox now requests schema-1 grants only during an
+explicit selected acquisition, through the common exact-target request/
+response validator and Android native pinned HTTPS POST adapter. It
+validates a bounded strict JSON response, exact target and exact
+digest-addressed R2 host/path/SigV4 query, 300-second lifetime and
+expiry consistency (up to 30 seconds future clock skew). Non-200,
+redirects, unsafe response headers or malformed/oversized data fail
+closed with sanitized errors. Existing direct R2 streaming, verified
+archive staging, registry protection, progress and reopening remain
+unchanged. No new external dependency or public release.
+
+Debug-only Worker and R2 hosts are the already tested account's
+workers.dev and R2 S3 endpoints. The author provisions the temporary
+64-hex operator token via Send-R2SandboxDeviceWorkerToken.ps1, using
+ADB stdin, an exact private no-backup pending file and no command-line
+secret. Startup consumes and removes that file; the token remains in
+the current library session closure, not persistent preferences/APK.
+No request at startup or mere receipt of the token. Multiple explicit
+downloads may obtain fresh grants within the same session; cold
+restart requires author reprovisioning. The historical manual URL
+handoff is kept only as a separate explicit regression mode; ambiguous
+dual handoffs are refused, and a failed Worker grant never falls back
+to it. The token and URL are bearer material; this sandbox is not
+production purchase verification or a device entitlement. No R2 keys
+on mobile or in code. No Worker deployment or DNS changes made.
+
+Added common contract and Android fake HTTPS transport tests to the
+remoteCatalogContractTest gate. Kotlin/Android/PowerShell execution
+requires the author's Windows environment; results not yet accepted.
+Build via tools/Prepare-R2SandboxDevice370.ps1 with service disabled.
+Inspect cold startup and installed record; explicitly remove the rite
+if installed. Test valid operator with service disabled (HTTP 503),
+wrong token with service enabled (HTTP 401), correct token and explicit
+Download (HTTP 200, verified grant, progress, install/reopen, 39 media).
+Verify failed attempts preserve empty registry; select removal and
+same-session Download again without PC handoff; disable service
+after controlled tests and cold-start offline to verify installed
+content. Check private status markers, not raw headers or URLs.
+No automatic replacement, changes to DB/media, publishing, purchases,
+app version change, merge, public bucket or production enablement.

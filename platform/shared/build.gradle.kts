@@ -207,6 +207,8 @@ tasks.withType<Test>().configureEach {
             filter.includeTestsMatching("org.syriacplatform.content.library.AuthenticatedRemoteCatalogTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.RemoteOccasionArchiveStagerTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.RemoteOccasionHttpsGrantTest")
+            filter.includeTestsMatching("org.syriacplatform.content.library.RemoteOccasionWorkerGrantContractTest")
+            filter.includeTestsMatching("org.syriacplatform.content.library.RemoteOccasionWorkerTransportTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.RemoteOccasionInstallerIntegrationTest")
             testLogging.showStandardStreams = true
             outputs.upToDateWhen { false }

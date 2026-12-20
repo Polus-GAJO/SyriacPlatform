@@ -49,15 +49,29 @@ class AndroidRemoteOccasionDeviceSandbox(
     /** Explicit UI selection is the only caller of the one-use grant provider. */
     suspend fun manager(
         library: LocalOccasionLibrary,
-        grantForSelection: suspend () -> String?,
+        grantForSelection: suspend (RemoteOccasionDownloadTarget) -> String?,
         onProgress: (Float?) -> Unit = {}
     ): OccasionLibraryManager = coordinator.manager(authenticated, registry, library) { selection ->
-        val grant = grantForSelection()
+        val grant = grantForSelection(selection.target)
             ?: error("A fresh sandbox download grant is required.")
         val uri = exactSandboxGrant(grant, entry)
         stager.stage(selection) {
             openSandboxHttps(uri, selection.artifact.downloadSizeBytes, onProgress)
         }
+    }
+
+    /** Only the exact signed sandbox selection may be sent to the debug broker. */
+    suspend fun requestWorkerGrant(
+        target: RemoteOccasionDownloadTarget,
+        operatorToken: String,
+        workerHost: String,
+        expectedR2Host: String,
+        onHttpStatus: (Int) -> Unit = {}
+    ): String {
+        require(authenticated.catalog().downloadTarget(entry.revision) == target) { "Unexpected sandbox target." }
+        val transport = AndroidSandboxWorkerGrantTransport(workerHost, onHttpStatus)
+        return SandboxWorkerGrantClient(expectedR2Host, { System.currentTimeMillis() / 1000 }, transport::post)
+            .request(target, operatorToken)
     }
 
     suspend fun admit(library: LocalOccasionLibrary, record: InstalledOccasionRecord): Result<OccasionLibraryEntry> =

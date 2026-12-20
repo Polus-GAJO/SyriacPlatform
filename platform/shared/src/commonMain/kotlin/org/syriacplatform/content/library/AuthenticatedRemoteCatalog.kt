@@ -131,7 +131,7 @@ internal class AuthenticatedCatalogSession(private val expectedChannel: Distribu
 }
 
 /** Bounded syntax/duplicate-name preflight; typed decoding remains in the existing catalog decoder. */
-private class StrictCatalogJson(private val source: String) {
+internal class StrictCatalogJson(private val source: String) {
     private var index = 0
     private var nodes = 0
 
