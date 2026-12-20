@@ -5442,3 +5442,48 @@ Rebuild/reinstall only the isolated APK using the existing prepare
 wrapper and repeat the tampered grant before attempting a genuine grant.
 No local data clearance, content changes, release/version bump, R2
 write, or DNS modifications. Rebuild and actual Android result pending.
+
+
+### MO.6.3D — 2026-12-20 Android private R2 download and initial reopen verified
+
+The author rebuilt the isolated sandbox using checkpoint `3946e79`.
+The private status trace now works independently of logcat. With the
+intentionally tampered grant, the sandbox consumed the grant, verified
+the signed target, confirmed an initially empty registry, started the
+direct HTTPS install, refused it with `STORAGE_ERROR`, confirmed the
+registry was preserved and empty, and finished. This proves the failed
+attempt did not publish an installed record; the generic error code
+does not establish the exact HTTP status. The earlier private R2 probe
+separately established HTTP 403 for its tampered and expired URLs.
+
+Next, without rebuilding or clearing data, the author supplied a genuine
+short-lived grant to the same separate app. The actual phone trace was:
+
+```text
+R2 DEVICE SANDBOX TRACE STARTED
+R2 DEVICE GRANT CONSUMED
+R2 DEVICE SIGNED SANDBOX TARGET OK: OccN=370
+R2 DEVICE REGISTRY INITIALLY EMPTY
+R2 DEVICE DIRECT HTTPS INSTALL STARTED
+R2 DEVICE DIRECT HTTPS / VERIFIED INSTALL OK: OccN=370
+R2 DEVICE RESTORED: OccN=370; declaredMedia=39
+R2 DEVICE SANDBOX TRACE FINISHED
+```
+
+Author confirmed the downloaded rite appeared on the home page and its
+information was updated. This validates the approved private R2 object,
+direct Android HTTPS acquisition, verified installation and immediate
+reopen within the isolated sandbox. The ordinary library management menu
+is deliberately not enabled in this test APK; the accepted MO.5.4 UI is
+unchanged and must be integrated with remote distribution in a later
+step. No production authorization broker, purchase, entitlement,
+cross-device restore or remote update was exercised.
+
+Remaining MO.6.3D checks: disable both Wi-Fi and mobile data, force-stop
+and reopen the sandbox with no grant, confirm restored OccN=370 and
+39 media, and test updated text, notation and recording playback offline.
+Reconnect, send a fresh genuine grant to the installed sandbox, and
+confirm existing record retained/no automatic replacement. Do not
+accept MO.6.3D in full until these checks pass. No app rebuild, version,
+R2 write, public access, DNS, source content or branch merge change in
+this documentation checkpoint.
