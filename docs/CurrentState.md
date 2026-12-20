@@ -5729,3 +5729,48 @@ Only test-owned temporary installation roots are reclaimed; the downloaded
 file is retained. Actual Windows PowerShell/Android compile and live R2
 transfer/host installation tests are pending the author run. No APK build,
 phone test, real purchase, version increment, merge or source modification.
+
+
+### MO.6.3C real private R2 download and isolated host installation accepted
+
+Author reported successful Windows execution of the workflow at `fb13318`.
+RemoteRealOccasionArchiveTest.installDownloadedPrivateR2Candidate printed:
+- REMOTE REAL ARCHIVE VERIFIED: OccN=370; files=56; mediaFiles=39;
+  expandedBytes=61028863; archiveBytes=56616790.
+- REMOTE REAL REOPEN OK: OccN=370; declaredMedia=39.
+- R2 DOWNLOADED ARCHIVE / SIGNED TARGET / INSTALL / REOPEN OK:
+  OccN=370; bytes=56616790.
+- BUILD SUCCESSFUL in 20s; 33 actionable tasks (3 executed, 30 up-to-date);
+  configuration cache stored.
+- R2 REAL DOWNLOAD AND HOST INSTALL TEST COMPLETE.
+
+The author masked the digest/revision text when reporting output; the
+previously recorded exact anchor remains authoritative. In this wrapper
+the final completion marker is reached only after unsigned refusal,
+authorized HTTP 200, exact size and SHA-256 of the downloaded file, and
+successful host Gradle verification. The supplied excerpt did not
+separately show the HTTP status lines; success of those gates follows
+from the code and final marker. The host test checks the same anchored
+metadata independently, uses the downloaded ZIP as its sole installation
+archive, validates via the signed SANDBOX target and existing stager and
+installer, and reopens the independent installed root. Accept this first
+real R2 candidate transport/integrity/host installation scope. This is
+not a real-device download, mobile transport integration, actual purchase,
+cross-device rights, or production release. No source data, credentials,
+versions, public access, DNS or merge changed in this documentation checkpoint.
+
+Next proposed MO.6.3D: an explicit debug-only Android real-device download
+test of the same anchored sandbox candidate. Design a bounded HTTPS byte
+source with redirects refused, cancellation and error handling, pass
+bytes directly to existing stager/guarded installer. Use an author-generated
+short-lived one-object grant via an isolated test handoff, never embed the
+R2 S3 access/secret keys in app/build/config, never log or persist the
+signed query in source, production configuration or catalog. Select
+the exact SANDBOX test target, keep existing installed-library state and
+approved visuals intact; isolate test storage or otherwise obtain explicit
+author approval before affecting existing records. Verify online direct
+download, reopen after restart, text/notation/audio offline, failed
+download leaves prior state intact, and manual update policy. No real
+paid rights or production grant service implied. Review the test handoff
+and scope with the author before implementing device work; MO.6.4 remains
+separate.
