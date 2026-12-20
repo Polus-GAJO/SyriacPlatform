@@ -116,7 +116,14 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
     var searchController: SearchSessionController? = null
         private set
 
-    fun start(appContext: Context) {
+    fun start(
+        appContext: Context,
+        restoreOverride: (suspend (
+            LocalOccasionLibrary,
+            MutableMap<OccasionId, (OccasionPackageSession) -> MediaResourceResolver>,
+            MutableList<String>
+        ) -> Unit)? = null
+    ) {
         if (started) return
         started = true
         context = appContext.applicationContext
@@ -125,50 +132,54 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
         favorites = DefaultFavoritesService(JsonFavoritesStore(AndroidFavoritesPersistence(context)))
         viewModelScope.launch {
             val errors = mutableListOf<String>()
-            val managementEnabled = AndroidDurableOccasionPreview.managementEnabled(context)
+            val managementEnabled = restoreOverride == null && AndroidDurableOccasionPreview.managementEnabled(context)
             var rows: List<OccasionCatalogRow> = emptyList()
             var managementError: String? = null
             try {
-                val ids = withContext(Dispatchers.IO) {
-                    context.assets.open(CATALOG).bufferedReader(Charsets.UTF_8).use { reader ->
-                        reader.readLines().filter { it.isNotBlank() }.map { line ->
-                            val id = line.trim().toLongOrNull()
-                            require(id != null && id > 0L) { "Invalid Occasion ID in preview catalog." }
-                            OccasionId(id)
-                        }.also { require(it.isNotEmpty() && it.distinct().size == it.size) {
-                            "Empty or duplicate preview catalog."
-                        } }
-                    }
-                }
-                if (AndroidDurableOccasionPreview.enabled(context)) {
-                    val adapter = AndroidDurableOccasionPreview.get(context)
-                    durable = adapter
-                    if (managementEnabled) {
-                        val manager = withContext(Dispatchers.Default) { adapter.manager(ids, library, errors) }
-                        management = manager
-                        val restored = withContext(Dispatchers.Default) { manager.restore() }
-                        for ((record, result) in restored) {
-                            when (result) {
-                                is Result.Success -> {
-                                    mediaResolvers[OccasionId(record.revision.occasionId)] = adapter.resolverFor(record)
-                                    android.util.Log.i("OccasionDurablePreview",
-                                        "MANAGEMENT RESTORED: OccN=${record.revision.occasionId}; token=${record.rootToken}")
-                                }
-                                is Result.Failure -> errors += "Occasion ${record.revision.occasionId}: ${result.error.message ?: result.error.code}"
-                            }
+                if (restoreOverride != null) {
+                    withContext(Dispatchers.Default) { restoreOverride(library, mediaResolvers, errors) }
+                } else {
+                    val ids = withContext(Dispatchers.IO) {
+                        context.assets.open(CATALOG).bufferedReader(Charsets.UTF_8).use { reader ->
+                            reader.readLines().filter { it.isNotBlank() }.map { line ->
+                                val id = line.trim().toLongOrNull()
+                                require(id != null && id > 0L) { "Invalid Occasion ID in preview catalog." }
+                                OccasionId(id)
+                            }.also { require(it.isNotEmpty() && it.distinct().size == it.size) {
+                                "Empty or duplicate preview catalog."
+                            } }
                         }
-                        rows = manager.rows()
-                    } else withContext(Dispatchers.Default) {
-                        adapter.restore(ids, library, mediaResolvers, errors)
                     }
-                } else for (id in ids) {
-                    val source = AndroidLibraryPreviewPackageSource(context, id)
-                    val result = withContext(Dispatchers.Default) {
-                        library.admit("org.syriacplatform.preview.occasion${id.value}", id, source)
-                    }
-                    when (result) {
-                        is Result.Success -> mediaResolvers[id] = source::mediaResolver
-                        is Result.Failure -> errors += "Occasion ${id.value}: ${result.error.message ?: result.error.code}"
+                    if (AndroidDurableOccasionPreview.enabled(context)) {
+                        val adapter = AndroidDurableOccasionPreview.get(context)
+                        durable = adapter
+                        if (managementEnabled) {
+                            val manager = withContext(Dispatchers.Default) { adapter.manager(ids, library, errors) }
+                            management = manager
+                            val restored = withContext(Dispatchers.Default) { manager.restore() }
+                            for ((record, result) in restored) {
+                                when (result) {
+                                    is Result.Success -> {
+                                        mediaResolvers[OccasionId(record.revision.occasionId)] = adapter.resolverFor(record)
+                                        android.util.Log.i("OccasionDurablePreview",
+                                            "MANAGEMENT RESTORED: OccN=${record.revision.occasionId}; token=${record.rootToken}")
+                                    }
+                                    is Result.Failure -> errors += "Occasion ${record.revision.occasionId}: ${result.error.message ?: result.error.code}"
+                                }
+                            }
+                            rows = manager.rows()
+                        } else withContext(Dispatchers.Default) {
+                            adapter.restore(ids, library, mediaResolvers, errors)
+                        }
+                    } else for (id in ids) {
+                        val source = AndroidLibraryPreviewPackageSource(context, id)
+                        val result = withContext(Dispatchers.Default) {
+                            library.admit("org.syriacplatform.preview.occasion${id.value}", id, source)
+                        }
+                        when (result) {
+                            is Result.Success -> mediaResolvers[id] = source::mediaResolver
+                            is Result.Failure -> errors += "Occasion ${id.value}: ${result.error.message ?: result.error.code}"
+                        }
                     }
                 }
             } catch (cancelled: CancellationException) {

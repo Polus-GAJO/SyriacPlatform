@@ -172,27 +172,8 @@ internal class AndroidDurableOccasionPreview private constructor(context: Contex
             }
     }
 
-    private fun installedResolver(record: InstalledOccasionRecord, session: OccasionPackageSession): MediaResourceResolver {
-        require(record.revision.packageId == session.entry.packageId &&
-            record.revision.occasionId == session.entry.occasion.id.value &&
-            record.revision.contentVersion == session.entry.contentVersion)
-        return object : MediaResourceResolver {
-            override fun resolve(mediaAsset: MediaAsset): Result<MediaResource> {
-                if (!session.ownsMedia(mediaAsset)) return Result.Failure(PlatformError(
-                    ErrorCode.ENTITY_NOT_FOUND, "Media is not owned by ${session.entry.packageId}."
-                ))
-                return try {
-                    val path = requireNotNull(storage.resolveInstalledMedia(record.rootToken, mediaAsset.path)) {
-                        "Installed media is missing."
-                    }
-                    Result.Success(MediaResource(mediaAsset.id, Uri.fromFile(path.toFile()).toString()))
-                } catch (error: Exception) {
-                    Result.Failure(PlatformError(ErrorCode.RESOURCE_UNAVAILABLE,
-                        "Unable to open installed media: ${mediaAsset.path}", error))
-                }
-            }
-        }
-    }
+    private fun installedResolver(record: InstalledOccasionRecord, session: OccasionPackageSession): MediaResourceResolver =
+        installedOccasionMediaResolver(storage, record, session)
 
     companion object {
         // Separate Activity instances must not seed the same document concurrently.
@@ -207,5 +188,28 @@ internal class AndroidDurableOccasionPreview private constructor(context: Contex
         private const val TAG = "OccasionDurablePreview"
         fun enabled(context: Context): Boolean =
             context.assets.list("occasion-library")?.contains("durable.txt") == true
+    }
+}
+
+
+internal fun installedOccasionMediaResolver(storage: DirectoryOccasionSnapshotStorage, record: InstalledOccasionRecord, session: OccasionPackageSession): MediaResourceResolver {
+    require(record.revision.packageId == session.entry.packageId &&
+        record.revision.occasionId == session.entry.occasion.id.value &&
+        record.revision.contentVersion == session.entry.contentVersion)
+    return object : MediaResourceResolver {
+        override fun resolve(mediaAsset: MediaAsset): Result<MediaResource> {
+            if (!session.ownsMedia(mediaAsset)) return Result.Failure(PlatformError(
+                ErrorCode.ENTITY_NOT_FOUND, "Media is not owned by ${session.entry.packageId}."
+            ))
+            return try {
+                val path = requireNotNull(storage.resolveInstalledMedia(record.rootToken, mediaAsset.path)) {
+                    "Installed media is missing."
+                }
+                Result.Success(MediaResource(mediaAsset.id, Uri.fromFile(path.toFile()).toString()))
+            } catch (error: Exception) {
+                Result.Failure(PlatformError(ErrorCode.RESOURCE_UNAVAILABLE,
+                    "Unable to open installed media: ${mediaAsset.path}", error))
+            }
+        }
     }
 }

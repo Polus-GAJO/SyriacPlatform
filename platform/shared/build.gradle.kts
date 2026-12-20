@@ -103,12 +103,13 @@ val androidAppRequested =
         }
 
 val libraryPreviewEnabled = providers.gradleProperty("libraryPreviewOccasionIds").isPresent
+val remoteSandboxDeviceEnabled = providers.gradleProperty("remoteSandboxDevicePreview").orNull == "true"
 
 val developmentContentEnabled =
-    !libraryPreviewEnabled && (androidAppRequested || commandLineOccasionId != null)
+    !libraryPreviewEnabled && !remoteSandboxDeviceEnabled && (androidAppRequested || commandLineOccasionId != null)
 
 if (
-    androidAppRequested && !libraryPreviewEnabled &&
+    androidAppRequested && !libraryPreviewEnabled && !remoteSandboxDeviceEnabled &&
     configuredOccasionId == null
 ) {
     throw GradleException(
@@ -205,6 +206,7 @@ tasks.withType<Test>().configureEach {
             filter.includeTestsMatching("org.syriacplatform.content.library.RemoteOccasionCatalogContractTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.AuthenticatedRemoteCatalogTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.RemoteOccasionArchiveStagerTest")
+            filter.includeTestsMatching("org.syriacplatform.content.library.RemoteOccasionHttpsGrantTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.RemoteOccasionInstallerIntegrationTest")
             testLogging.showStandardStreams = true
             outputs.upToDateWhen { false }

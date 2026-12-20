@@ -2231,3 +2231,56 @@ download leaves prior state intact, and manual update policy. No real
 paid rights or production grant service implied. Review the test handoff
 and scope with the author before implementing device work; MO.6.4 remains
 separate.
+
+
+### MO.6.3D author-approved isolated Android device sandbox (implementation pending tests)
+
+Author approved the next Android device scope. Add explicit debug-only
+`remoteSandboxDevicePreview=true`, separate application ID
+`org.syriacplatform.r2sandbox`, distinct launcher label and no-backup,
+HTTPS-only manifest overlay with INTERNET permission; normal app ID,
+version, approved visuals and bundled/durable preview branches unchanged.
+Reuse the existing library model/reader, search, favorites and media
+resolver, with an injected restoration path for the separate debug launcher.
+The sandbox is an independent app/private storage and registry; no APK
+install, clear-data, uninstall or replacement of regular app records.
+
+The build stages only the already approved anchor and local catalog
+metadata, a fresh ephemeral P-256 SANDBOX signature and public pin
+(no content ZIP, R2 secrets or long-lived private key). The debug task
+uses the v1 signing frame, and the Android sandbox facade authenticates
+using the shared verifier, confirms the exact anchor and passes an exact
+free sandbox target to the existing guarded installer and bounded stager.
+The new Android HTTPS adapter restricts to the S3 HTTPS host and exact
+digest-named object, refuses redirects, requires successful HTTP and
+matching declared length when supplied, disables caching, requests
+identity encoding and uses bounded connect/read and transfer deadlines.
+The existing stager handles byte/hash/ZIP/CRC/expanded-size validation
+and coroutine checks. No raw bearer errors logged. Test-only source
+adapter is not a production grant service or proof of paid rights.
+
+`tools/Prepare-R2SandboxDevice370.ps1` runs the host remote contract
+suite including the exact HTTPS grant rejection test, builds the opt-in
+debug APK and verifies its separate application ID with aapt2 and that
+the required catalog assets and no bundled Occasion package are present
+before installing. `tools/Send-R2SandboxDeviceGrant.ps1` prompts for R2
+read credentials locally, generates a 300-second object grant using the
+tested SigV4 helper, and sends only the URL through adb stdin (not a
+command argument) to a new, non-overwriting test-owned no-backup pending
+file. The debug launcher consumes and deletes that exact file before
+network use. Force-stop applies to the sandbox only. No secrets in the
+APK, no URL in Git/Gradle/catalog/ordinary app. A handoff failure may
+leave a short-lived pending file; launch the test app to consume it,
+never reset ordinary app data. This controlled temporary private handoff
+is not a production authorization method.
+
+First device run with `-TamperSignature`: expect install refused and
+registry preserved (empty). Then send a genuine grant to the same test
+app without rebuild, expect direct HTTPS/verified install and restored
+39 media. Force-stop/reopen the separate app without grant/offline, test
+reading/notation/audio; a later grant must not replace an existing
+record automatically. No real update artifact, revocation, purchase or
+cross-device rights tested in this step. All implementation, build,
+host and device results remain pending actual author tests; agent did
+not run Windows or Android compilation. No R2 write, DNS, version,
+production release, source data or branch merge change.

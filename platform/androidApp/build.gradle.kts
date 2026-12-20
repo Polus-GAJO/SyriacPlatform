@@ -1,4 +1,9 @@
 import javax.inject.Inject
+import java.security.KeyPairGenerator
+import java.security.Signature
+import java.security.spec.ECGenParameterSpec
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.InputFile
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
@@ -41,6 +46,25 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
 }
 
+
+// The remote-device sandbox is a separately installable debug APK. No effect
+// on ordinary preview / release builds; never stage a real ZIP into this APK.
+val remoteSandboxSetting = providers.gradleProperty("remoteSandboxDevicePreview").orNull
+val remoteSandboxRunId = providers.gradleProperty("remoteSandboxCandidateRunId").orNull
+val remoteSandboxEnabled = remoteSandboxSetting != null
+require(!remoteSandboxEnabled || (remoteSandboxSetting == "true" &&
+    remoteSandboxRunId?.matches(Regex("[0-9a-f]{32}")) == true &&
+    gradle.startParameter.taskNames.map { it.trimStart(':') } == listOf("androidApp:assembleDebug") &&
+    !providers.gradleProperty("occasionId").isPresent &&
+    !providers.gradleProperty("libraryPreviewOccasionIds").isPresent &&
+    !providers.gradleProperty("libraryDurablePreview").isPresent &&
+    !providers.gradleProperty("libraryManagementPreview").isPresent)) {
+    "Remote sandbox requires only explicit :androidApp:assembleDebug and the candidate run ID."
+}
+require(remoteSandboxEnabled || remoteSandboxRunId == null) {
+    "Remote sandbox candidate run ID requires remoteSandboxDevicePreview=true."
+}
+
 android {
     namespace = "org.syriacplatform"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -73,9 +97,15 @@ android {
         }
     }
     buildTypes {
+        if (remoteSandboxEnabled) {
+            getByName("debug") { applicationIdSuffix = ".r2sandbox" }
+        }
         getByName("release") {
             isMinifyEnabled = false
         }
+    }
+    if (remoteSandboxEnabled) {
+        sourceSets.getByName("debug").manifest.srcFile("src/r2Sandbox/AndroidManifest.xml")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -192,6 +222,76 @@ if (libraryPreviewSetting != null) {
         onVariants(selector().withBuildType("debug")) { variant ->
             requireNotNull(variant.sources.assets).addGeneratedSourceDirectory(
                 stage, PrepareOccasionLibraryPreviewAssets::outputDirectory
+            )
+        }
+    }
+}
+
+
+// Test-only catalog signer. The private key exists only in this task's memory;
+// only the exact local metadata, public pin and signature are staged as assets.
+@DisableCachingByDefault(because = "A new ephemeral sandbox catalog key is generated for each explicit build")
+abstract class PrepareRemoteOccasionSandboxAssets : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val catalogFile: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val anchorFile: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun stageCatalog() {
+        val payload = catalogFile.get().asFile.readBytes()
+        val anchor = anchorFile.get().asFile.readBytes()
+        require(payload.size in 1..2 * 1024 * 1024 && anchor.size in 1..4096)
+        val key = KeyPairGenerator.getInstance("EC").apply {
+            initialize(ECGenParameterSpec("secp256r1"))
+        }.generateKeyPair()
+        // Exact v1 framing from shared remoteCatalogSigningInput; test-only.
+        val frame = "SyriacPlatform/Occasions/RemoteCatalog/v1\nSANDBOX\nr2-device-sandbox-v1\n"
+            .toByteArray(Charsets.UTF_8)
+        val signature = Signature.getInstance("SHA256withECDSA").run {
+            initSign(key.private)
+            update(frame)
+            update(payload)
+            sign()
+        }
+        val base = outputDirectory.get().asFile
+        val destination = base.resolve("remote-occasion-sandbox")
+        destination.mkdirs()
+        destination.resolve("catalog.json").writeBytes(payload)
+        destination.resolve("anchor.json").writeBytes(anchor)
+        destination.resolve("signature.der").writeBytes(signature)
+        destination.resolve("public.der").writeBytes(key.public.encoded)
+        require(base.walkTopDown().filter { it.isFile }.map {
+            it.relativeTo(base).invariantSeparatorsPath
+        }.toSet() == setOf("remote-occasion-sandbox/catalog.json", "remote-occasion-sandbox/anchor.json",
+            "remote-occasion-sandbox/signature.der", "remote-occasion-sandbox/public.der")) {
+            "Unexpected generated sandbox asset."
+        }
+    }
+}
+
+if (remoteSandboxEnabled) {
+    val workspace = rootProject.projectDir.parentFile
+    val catalog = workspace.resolve("buildtools/build/sandbox-candidates/$remoteSandboxRunId/validated/candidate-catalog.json")
+    val anchor = workspace.resolve("tools/R2SandboxOccasion370.json")
+    require(catalog.isFile && anchor.isFile) { "Approved candidate metadata missing." }
+    val stage = tasks.register<PrepareRemoteOccasionSandboxAssets>("prepareRemoteOccasionSandboxAssets") {
+        group = "syriacplatform"
+        catalogFile.set(catalog)
+        anchorFile.set(anchor)
+        outputDirectory.set(layout.buildDirectory.dir("generated/remoteOccasionSandboxAssets"))
+        outputs.upToDateWhen { false }
+    }
+    androidComponents {
+        onVariants(selector().withBuildType("debug")) { variant ->
+            requireNotNull(variant.sources.assets).addGeneratedSourceDirectory(
+                stage, PrepareRemoteOccasionSandboxAssets::outputDirectory
             )
         }
     }
