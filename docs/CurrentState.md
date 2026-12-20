@@ -6497,3 +6497,32 @@ iOS, and later production acceptance only after separate security,
 multi-package/update and real-device checks. No code or design changes,
 version increment, production publication, DNS change or purchases
 at this documentation-only checkpoint.
+
+## 2026-12-20 — MO.6.4A decisions accepted; MO.6.4B.1 shared contract submitted
+
+The author approved the sustainability and commerce design recommendations.
+See [CommerceEntitlements-MO64.md](CommerceEntitlements-MO64.md) for the
+accepted decisions, trust boundaries, residual offline/copy risks and staged
+implementation. Keep the Occasion app free, each rite independently free or
+non-consumable; restore valid purchases within the purchasing store and allow
+legitimate multi-device usage without an arbitrary device limit. No initial
+SyriacPlatform account, no automatic cross-store transfer, indefinite offline
+use of valid installed non-consumables with verification on connectivity,
+manual content updates. A confirmed authoritative denial suspends access
+without deleting files/settings; uncertain evidence preserves last decision.
+Shhimo annual subscription remains a separate intended model. An optional
+annual Occasion library pass is a future candidate only; if pursued, preserve
+independent purchased rights. No prices or subscription products approved.
+
+B.1 adds internal shared `OccasionCommerceContract.kt` and six common tests
+`OccasionCommerceContractTest` to the existing remote catalog host test group.
+The pure model maps exact store/product identity and per-installation scope,
+requires matching license evidence for a confirmed positive decision, rejects
+scope mismatch and stale/conflicting authoritative sequence, and never
+licenses a new download. License evidence is a placeholder, not cryptographic
+verification; protected keys, signed verification, persistent rollback
+resistance, native adapters and backend are later gates. No runtime wiring,
+visual or version changes, R2/Worker/D1 deployment, DNS modification, real
+purchase, release, original database modification or branch merge. Windows
+compilation and author host tests are pending. Keep the existing sandbox
+disabled. Next gate: host test acceptance, then MO.6.4B.2 trust protocol.

@@ -196,7 +196,7 @@ internal fun requireRemoteOccasionEntrySuccessor(old: RemoteOccasionEntry, entry
     }
 }
 
-private fun isDistributionIdentifier(value: String): Boolean =
+internal fun isDistributionIdentifier(value: String): Boolean =
     value.length in 1..128 && isAsciiLetterOrDigit(value.first()) &&
         value.all { isAsciiLetterOrDigit(it) || it in "._-" } && ".." !in value
 

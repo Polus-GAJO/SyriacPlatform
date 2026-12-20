@@ -204,6 +204,7 @@ tasks.withType<Test>().configureEach {
             outputs.upToDateWhen { false }
         } else if (remoteCatalogRequested) {
             filter.includeTestsMatching("org.syriacplatform.content.library.RemoteOccasionCatalogContractTest")
+            filter.includeTestsMatching("org.syriacplatform.content.library.OccasionCommerceContractTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.AuthenticatedRemoteCatalogTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.RemoteOccasionArchiveStagerTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.RemoteOccasionHttpsGrantTest")
