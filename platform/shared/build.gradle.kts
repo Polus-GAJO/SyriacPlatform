@@ -207,6 +207,7 @@ tasks.withType<Test>().configureEach {
             filter.includeTestsMatching("org.syriacplatform.content.library.OccasionCommerceContractTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.AuthenticatedOccasionEntitlementTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.OccasionInstallationProofTest")
+            filter.includeTestsMatching("org.syriacplatform.content.library.OccasionEntitlementCoordinatorTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.AuthenticatedRemoteCatalogTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.RemoteOccasionArchiveStagerTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.RemoteOccasionHttpsGrantTest")

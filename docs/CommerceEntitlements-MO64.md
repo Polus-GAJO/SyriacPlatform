@@ -408,3 +408,133 @@ runtime disabled until secure state integration and real-device verification.
 
 Reference: https://developer.android.com/reference/android/security/keystore/KeyGenParameterSpec
 and https://developer.android.com/privacy-and-security/keystore.
+
+## MO.6.4B.2(b.1) — Author host acceptance (2026-12-20)
+
+At `ff64da4` author reported BUILD SUCCESSFUL in 1m 13s (33 tasks,
+7 executed, 26 up-to-date). All six explicit new test markers:
+
+- INSTALLATION PROOF CANONICAL FINGERPRINT / REAL SIGNATURE / NO READ AUTHORIZATION OK
+- INSTALLATION PROOF KEY ENCODING / CURVE / SIGNATURE BOUNDS REFUSED
+- INSTALLATION PROOF LOST KEY / SIGNER FAILURE / DENIAL / SCOPE REFUSED
+- INSTALLATION PROOF EXACT AUTHORITY STATEMENT / SEQUENCE / NONCE OK
+- INSTALLATION PROOF COPIED LICENSE / PUBLIC KEY / WRONG PRIVATE KEY REFUSED
+- INSTALLATION PROOF FRESH CHALLENGE / REPLAY / MUTATED INPUT REFUSED
+
+Reported same-run archive, remote catalog, HTTPS grant, installer/management,
+Worker grant and transport cases also passed. Accept host cryptographic proof
+only; the AndroidKeyStore adapter itself still needs an actual isolated device
+exercise.
+
+## MO.6.4B.2(b.2) — Durable decision lifecycle, isolated host-test gate
+
+### Design / exact storage
+
+Separate from installed-content registry and publisher catalog. One
+serialized coordinator/process owner per exact stable non-consumable scope
+(app, store, environment, product, package, Occasion, entitlement, key
+fingerprint). No receipt, R2 token, account ID, price or contents in storage.
+Store only bounded canonical envelope: four ASCII LF-separated lines, no
+trailing LF (version 1, authority key ID, lowercase hex exact signed payload,
+lowercase hex original signature). Maximum 4608 bytes; payload 1–2048 and
+signature 8–80 bytes. Re-authenticate B.2(a) signature and exact expected
+scope on every load. No unsigned ownership boolean or independently mutable
+sequence is trusted.
+
+Persist two independently atomic slots: signed anchor and signed record.
+The anchor is a redundant signed decision checkpoint, **not** a protected
+hardware counter. Publish anchor first, read back exact bytes, then publish
+record, then read back both. Any mismatch, corrupt/missing single slot or
+failure to confirm publication prevents offline reads. An observed valid
+record from either slot contributes to the monotonic in-process floor; a
+contradiction at the same highest sequence requires a higher authenticated
+sequence to resolve. Remember known decisions even on failed publication or
+read failures. Preserve signed denials as tombstones; never remove them when
+content is removed. Both slots must authenticate and match exact bytes for a
+coherent cached decision. A new online response may re-sign the identical
+verdict/sequence with a new nonce or advance the sequence, never go below
+any known valid floor or contradict the highest verdict at the same sequence.
+If storage is corrupt/partial, only a fresh online authoritative decision
+can repair, using every remaining authentic floor and the current in-process
+floor. No silent reset. Storage IO errors propagate; reading returns safe
+revalidation-required status. Missing both slots on a fresh scope is UNKNOWN,
+not ownership. The coordinator never creates keys; trusted configuration must
+supply an opener of the existing installation key.
+
+Online verification starts with a fresh platform random nonce, only one
+outstanding request per coordinator (new request cancels previous). An
+actual positive response needs correct request nonce, signature, scope,
+monotonic acceptance and fresh local private-key proof before publication.
+Confirmed authoritative denial needs no positive proof. Invalid, stale,
+ambiguous or cancelled responses do not overwrite a healthy last decision.
+Once an applicable authoritative reply is accepted and proof/publication is
+pending, block the running owner's read path until a coherent verified commit.
+Commit section is non-cancellable after checking cancellation, so cancellation
+cannot deliberately leave half-written state; interruption/process loss can
+still occur. Every later evaluation re-reads and verifies both slots and
+opens the existing local key again for a new fresh proof; only then project
+B.1 license evidence inside this isolated evaluation. The already installed
+content must be independently validated by its existing package pipeline;
+no new download/installation is authorized. No access expiry by date; loss of
+key or storage integrity requires new verification, not automatic subscription
+or refund. No runtime wiring so far.
+
+### Android storage adapter and limitations
+
+Use `Context.noBackupFilesDir/occasion-entitlements-v1`, one anchor and
+record file per hash of exact scope using a fixed domain/schema payload as
+hash input. No paths from server or user. Android `AtomicFile` provides
+per-file publication; sync write and verify read-back. Bounded stream reads;
+absence distinguished from stranded sidecars or known unreadable entries.
+I/O on background dispatcher, single owner per scope, no cross-process
+coordination. Android documentation excludes noBackupFilesDir from normal
+Auto Backup; real migration/restore behavior still needs device validation.
+No production or sandbox files actually written by this checkpoint.
+
+The two-phase pair detects interruption after the anchor advances and
+before the record is committed, single-slot loss/corruption/rollback, and
+rollback of both slots inside a live coordinator (remembered floor). A
+failed very first durable write of an authoritative denial may leave both
+old slots unchanged; the running coordinator blocks but after complete
+process death the older pair is indistinguishable from unmodified state.
+A privileged actor restoring both old coherent files and restarting with the
+same still-valid key may evade file-only rollback detection. A static
+non-exportable key and backup exclusion are not hardware monotonic counters.
+Do not advertise absolute DRM or instant offline revocation. Revalidation
+on connectivity, protected ordering hardening and physical-device testing
+are required before paid runtime acceptance. In particular consider a
+separate device-bound checkpoint/fence that is not restored with app files
+and explicit recovery behavior for lost keystore state; do not assume
+hardware rollback resistance available on every device. No automatically
+expiring licenses or automatic key regeneration introduced. No real keys
+or store purchases provisioned.
+
+### Host tests
+
+Eight tests in `OccasionEntitlementCoordinatorTest` (ephemeral JCA key fixtures,
+in-memory fault injection, one temporary host disk fixture using atomic rename,
+not Android AtomicFile/Keystore instrumentation):
+
+- disk reopen by a fresh owner, offline non-consumable and revision independence;
+- signed denial tombstone after restart, stale/conflicting reply and verified restore;
+- interruption after anchor publication, refuse old record, repair with fresh denial;
+- missing/corrupt/single-slot rollback and repair respecting remaining floor;
+- missing/replaced key, copied scope and failed proof without overwriting state;
+- cancelled/pending/stale/wrong reply, healthy prior decision preserved;
+- first-slot write, read and read-back failures, fail closed in running owner;
+- canonical signed envelope and whole-pair rollback resistance in a live owner.
+
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+cd platform
+.\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true --console=plain
+```
+
+Kotlin/Gradle compilation and author tests pending. Next gate: audit observed
+results, then isolated Android device key/storage acceptance and rollback
+hardening before store adapters and any paid production client. User's
+ordinary apps, source content, Cloudflare/DNS and versions unchanged.
+
+References: https://developer.android.com/reference/android/util/AtomicFile
+and https://developer.android.com/identity/data/autobackup.

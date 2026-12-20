@@ -1,0 +1,314 @@
+package org.syriacplatform.content.library
+
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.security.KeyPair
+import java.security.KeyPairGenerator
+import java.security.Signature
+import java.security.spec.ECGenParameterSpec
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+
+class OccasionEntitlementCoordinatorTest {
+    private val crypto = AndroidOccasionInstallationProofCrypto
+    private fun keyPair(): KeyPair =
+        KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+
+    private fun sign(pair: KeyPair, bytes: ByteArray): ByteArray =
+        Signature.getInstance("SHA256withECDSA").run {
+            initSign(pair.private)
+            update(bytes)
+            sign()
+        }
+
+    private class Memory : OccasionDecisionPersistence {
+        var anchor: ByteArray? = null
+        var record: ByteArray? = null
+        var failAnchor = false
+        var failRecord = false
+        var discardRecordWrite = false
+        var failRecordRead = false
+        override fun readAnchor(): ByteArray? = anchor?.copyOf()
+        override fun readRecord(): ByteArray? {
+            if (failRecordRead) throw IOException("Fixture read failure.")
+            return record?.copyOf()
+        }
+        override fun writeAnchorAtomically(bytes: ByteArray) {
+            if (failAnchor) throw IOException("Fixture anchor write failure.")
+            anchor = bytes.copyOf()
+        }
+        override fun writeRecordAtomically(bytes: ByteArray) {
+            if (failRecord) throw IOException("Fixture record write failure.")
+            if (!discardRecordWrite) record = bytes.copyOf()
+        }
+    }
+
+    /** Host-only disk fixture; not Android AtomicFile or AndroidKeyStore. */
+    private class Disk(private val root: Path) : OccasionDecisionPersistence {
+        private fun read(name: String): ByteArray? {
+            val file = root.resolve(name)
+            return if (Files.exists(file)) Files.readAllBytes(file) else null
+        }
+        private fun write(name: String, bytes: ByteArray) {
+            val tmp = Files.createTempFile(root, "fixture-", ".tmp")
+            try {
+                Files.write(tmp, bytes)
+                Files.move(tmp, root.resolve(name), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } finally {
+                Files.deleteIfExists(tmp)
+            }
+        }
+        override fun readAnchor() = read("anchor")
+        override fun readRecord() = read("record")
+        override fun writeAnchorAtomically(bytes: ByteArray) = write("anchor", bytes)
+        override fun writeRecordAtomically(bytes: ByteArray) = write("record", bytes)
+    }
+
+    private fun scope(pair: KeyPair) = PaidOccasionInstallationScope(
+        OccasionPurchaseBinding(CommerceStoreProduct(DistributionChannel.SANDBOX, CommerceStore.GOOGLE_PLAY,
+            "org.syriacplatform.commerce.fixture", "fixture_occasion_370", StorePurchaseKind.NON_CONSUMABLE),
+            "org.syriacplatform.sandbox.occasion.370", 370, "fixture-right-370"),
+        crypto.publicKeyFingerprint(pair.public.encoded))
+
+    private inner class Fixture(val storage: OccasionDecisionPersistence = Memory()) {
+        private val authority = keyPair()
+        val installed = keyPair()
+        val scope = this@OccasionEntitlementCoordinatorTest.scope(installed)
+        val verifier = AndroidEntitlementDecisionSignatureVerifier(mapOf("authority-a" to authority.public.encoded))
+        var localKey: KeyPair? = installed
+        val revision = OccasionPackageRevision(scope.binding.packageId, 370, "sha256:" + "a".repeat(64))
+
+        fun owner(
+            persistence: OccasionDecisionPersistence = storage,
+            expected: PaidOccasionInstallationScope = scope
+        ) = OccasionEntitlementCoordinator(expected, persistence, verifier, {
+            localKey?.let { pair ->
+                object : OccasionInstallationKeySigner {
+                    override fun publicKeySpki(): ByteArray = pair.public.encoded
+                    override fun signInstallationProof(message: ByteArray): ByteArray = sign(pair, message)
+                }
+            }
+        }, crypto)
+
+        fun response(nonce: String, seq: Long = 1, denied: Boolean = false,
+                     expected: PaidOccasionInstallationScope = scope): Pair<ByteArray, ByteArray> {
+            val decision = ScopedPaidOccasionDecision(expected, seq, if (denied) PaidEntitlementCheck.CONFIRMED_DENIED
+                else PaidEntitlementCheck.CONFIRMED_OWNED)
+            val payload = occasionEntitlementPayload(decision, nonce)
+            val signature = sign(authority, ("SyriacPlatform/Occasions/EntitlementDecision/v1\n" +
+                expected.binding.product.channel.name + "\nauthority-a\n").encodeToByteArray() + payload)
+            return payload to signature
+        }
+
+        suspend fun submit(owner: OccasionEntitlementCoordinator, seq: Long = 1, denied: Boolean = false,
+                           expected: PaidOccasionInstallationScope = scope) {
+            val nonce = owner.beginOnlineVerification()
+            val (payload, signature) = response(nonce, seq, denied, expected)
+            owner.acceptOnlineDecision(nonce, "authority-a", payload, signature)
+        }
+    }
+
+    private fun expect(status: StoredOccasionRightStatus, read: Boolean = false) =
+        StoredOccasionReadEvaluation(status, read)
+
+    @Test
+    fun freshOwnershipPersistsAcrossDiskReopenAndContentRevisions() = runTest {
+        val root = Files.createTempDirectory("occasion-entitlement-fixture-")
+        try {
+            val f = Fixture(Disk(root))
+            val owner = f.owner()
+            assertEquals(expect(StoredOccasionRightStatus.UNKNOWN), owner.evaluateInstalled(f.revision))
+            f.submit(owner)
+            assertEquals(expect(StoredOccasionRightStatus.OWNED, true), owner.evaluateInstalled(f.revision))
+            val reopened = f.owner(Disk(root))
+            assertEquals(expect(StoredOccasionRightStatus.OWNED, true), reopened.evaluateInstalled(f.revision))
+            assertEquals(expect(StoredOccasionRightStatus.OWNED, true), reopened.evaluateInstalled(
+                f.revision.copy(contentVersion = "sha256:" + "b".repeat(64))))
+            assertEquals(expect(StoredOccasionRightStatus.OWNED), reopened.evaluateInstalled(
+                f.revision.copy(occasionId = 379)))
+            println("DURABLE ENTITLEMENT DISK REOPEN / OFFLINE / REVISION INDEPENDENCE OK")
+        } finally {
+            root.toFile().deleteRecursively() // Only this test's disposable directory.
+        }
+    }
+
+    @Test
+    fun signedDenialSurvivesRestartAndOlderOrConflictingReplyCannotRestore() = runTest {
+        val store = Memory()
+        val f = Fixture(store)
+        val owner = f.owner()
+        f.submit(owner)
+        f.submit(owner, seq = 2, denied = true)
+        val tombstone = assertNotNull(store.anchor).copyOf()
+        assertContentEquals(tombstone, assertNotNull(store.record))
+        val restarted = f.owner()
+        assertEquals(expect(StoredOccasionRightStatus.SUSPENDED), restarted.evaluateInstalled(f.revision))
+        assertFailsWith<IllegalArgumentException> { f.submit(restarted, seq = 1) }
+        assertFailsWith<IllegalArgumentException> { f.submit(restarted, seq = 2) }
+        assertContentEquals(tombstone, assertNotNull(store.anchor))
+        assertContentEquals(tombstone, assertNotNull(store.record))
+        assertEquals(expect(StoredOccasionRightStatus.SUSPENDED), restarted.evaluateInstalled(f.revision))
+        f.submit(restarted, seq = 3)
+        assertEquals(expect(StoredOccasionRightStatus.OWNED, true), f.owner().evaluateInstalled(f.revision))
+        println("DURABLE ENTITLEMENT DENIAL TOMBSTONE / ROLLBACK / VERIFIED RESTORE OK")
+    }
+
+    @Test
+    fun anchorFirstInterruptedRecordWriteBlocksRestartAndRepairsWithFreshDenial() = runTest {
+        val store = Memory()
+        val f = Fixture(store)
+        val owner = f.owner()
+        f.submit(owner)
+        val old = assertNotNull(store.record).copyOf()
+        store.failRecord = true
+        assertFailsWith<IOException> { f.submit(owner, seq = 2, denied = true) }
+        assertContentEquals(old, assertNotNull(store.record))
+        assertEquals(PaidEntitlementState.SUSPENDED, decodeStoredOccasionDecision(f.scope,
+            assertNotNull(store.anchor), f.verifier).decision.state)
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), owner.evaluateInstalled(f.revision))
+        val reopened = f.owner()
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), reopened.evaluateInstalled(f.revision))
+        store.failRecord = false
+        assertFailsWith<IllegalArgumentException> { f.submit(reopened, seq = 1) }
+        f.submit(reopened, seq = 2, denied = true)
+        assertEquals(expect(StoredOccasionRightStatus.SUSPENDED), f.owner().evaluateInstalled(f.revision))
+        println("DURABLE ENTITLEMENT INTERRUPTED WRITE / FAIL CLOSED / DENIAL REPAIR OK")
+    }
+
+    @Test
+    fun absentCorruptAndSingleSlotRollbackRequireFreshAuthority() = runTest {
+        val store = Memory()
+        val f = Fixture(store)
+        f.submit(f.owner())
+        val old = assertNotNull(store.anchor).copyOf()
+        f.submit(f.owner(), seq = 2, denied = true)
+        val latest = assertNotNull(store.record).copyOf()
+        store.anchor = old
+        val rolledBack = f.owner()
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), rolledBack.evaluateInstalled(f.revision))
+        assertFailsWith<IllegalArgumentException> { f.submit(rolledBack, seq = 1) }
+        f.submit(rolledBack, seq = 2, denied = true)
+        store.record = ByteArray(MAX_STORED_OCCASION_DECISION_BYTES + 1)
+        val corrupt = f.owner()
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), corrupt.evaluateInstalled(f.revision))
+        assertFailsWith<IllegalArgumentException> { f.submit(corrupt, seq = 1) }
+        f.submit(corrupt, seq = 2, denied = true)
+        store.anchor = null
+        store.record = latest
+        val missing = f.owner()
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), missing.evaluateInstalled(f.revision))
+        assertFailsWith<IllegalArgumentException> { f.submit(missing, seq = 1) }
+        f.submit(missing, seq = 3)
+        assertEquals(expect(StoredOccasionRightStatus.OWNED, true), f.owner().evaluateInstalled(f.revision))
+        println("DURABLE ENTITLEMENT ABSENT / CORRUPT / SINGLE SLOT ROLLBACK REFUSED")
+    }
+
+    @Test
+    fun keyLossCopiedScopeAndFailedProofCannotAuthorizeOrOverwrite() = runTest {
+        val store = Memory()
+        val f = Fixture(store)
+        val owner = f.owner()
+        f.submit(owner)
+        val previous = assertNotNull(store.record).copyOf()
+        f.localKey = null
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), f.owner().evaluateInstalled(f.revision))
+        val wrongKey = keyPair()
+        f.localKey = wrongKey
+        val copied = f.owner(expected = scope(wrongKey))
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), copied.evaluateInstalled(f.revision))
+        assertFailsWith<IllegalArgumentException> { f.submit(owner, seq = 2) }
+        assertContentEquals(previous, assertNotNull(store.record))
+        assertContentEquals(previous, assertNotNull(store.anchor))
+        f.localKey = f.installed
+        // A latched failed positive proof cannot resume reads until fresh authority.
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), owner.evaluateInstalled(f.revision))
+        f.submit(owner, seq = 2)
+        assertEquals(expect(StoredOccasionRightStatus.OWNED, true), owner.evaluateInstalled(f.revision))
+        println("DURABLE ENTITLEMENT KEY LOSS / COPY / FAILED PROOF REFUSED")
+    }
+
+    @Test
+    fun cancelledPendingInvalidOrOldRequestDoesNotAlterHealthyRecord() = runTest {
+        val store = Memory()
+        val f = Fixture(store)
+        val owner = f.owner()
+        f.submit(owner)
+        val previous = assertNotNull(store.record).copyOf()
+        val abandoned = owner.beginOnlineVerification()
+        val (payload, signature) = f.response(abandoned, seq = 2, denied = true)
+        owner.cancelOnlineVerification(abandoned)
+        assertFailsWith<IllegalArgumentException> {
+            owner.acceptOnlineDecision(abandoned, "authority-a", payload, signature)
+        }
+        val nonce = owner.beginOnlineVerification()
+        assertFailsWith<IllegalArgumentException> {
+            owner.acceptOnlineDecision(nonce, "authority-a", payload, signature)
+        }
+        val wrong = owner.beginOnlineVerification()
+        val (newPayload, _) = f.response(wrong, seq = 2)
+        assertFailsWith<IllegalArgumentException> {
+            owner.acceptOnlineDecision(wrong, "authority-a", newPayload, ByteArray(64))
+        }
+        assertContentEquals(previous, assertNotNull(store.record))
+        assertContentEquals(previous, assertNotNull(store.anchor))
+        assertEquals(expect(StoredOccasionRightStatus.OWNED, true), owner.evaluateInstalled(f.revision))
+        println("DURABLE ENTITLEMENT NETWORK AMBIGUITY / INVALID REPLY / LAST GOOD OK")
+    }
+
+    @Test
+    fun firstWriteFailureReadFailureAndUnconfirmedPublicationBlockLiveOwner() = runTest {
+        val store = Memory()
+        val f = Fixture(store)
+        val owner = f.owner()
+        f.submit(owner)
+        val original = assertNotNull(store.record).copyOf()
+        store.failAnchor = true
+        assertFailsWith<IOException> { f.submit(owner, seq = 2, denied = true) }
+        assertContentEquals(original, assertNotNull(store.record))
+        assertContentEquals(original, assertNotNull(store.anchor))
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), owner.evaluateInstalled(f.revision))
+        store.failAnchor = false
+        store.failRecordRead = true
+        assertFailsWith<IOException> { f.submit(owner, seq = 2, denied = true) }
+        store.failRecordRead = false
+        store.discardRecordWrite = true
+        assertFailsWith<IllegalStateException> { f.submit(owner, seq = 2, denied = true) }
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), f.owner().evaluateInstalled(f.revision))
+        store.discardRecordWrite = false
+        f.submit(owner, seq = 2, denied = true)
+        assertEquals(expect(StoredOccasionRightStatus.SUSPENDED), f.owner().evaluateInstalled(f.revision))
+        println("DURABLE ENTITLEMENT IO / FIRST WRITE / READ BACK FAILURE REFUSED")
+    }
+
+    @Test
+    fun canonicalEnvelopeAndInProcessWholePairRollbackRefused() = runTest {
+        val store = Memory()
+        val f = Fixture(store)
+        val owner = f.owner()
+        f.submit(owner)
+        val old = assertNotNull(store.record).copyOf()
+        val authentic = decodeStoredOccasionDecision(f.scope, old, f.verifier)
+        assertContentEquals(old, encodeStoredOccasionDecision(authentic))
+        val invalid = listOf(old + byteArrayOf(10), ByteArray(4609),
+            old.decodeToString().replaceFirst("1\n", "2\n").encodeToByteArray(),
+            old.decodeToString().replaceFirst("\nauthority-a\n", "\nunknown\n").encodeToByteArray())
+        for (bad in invalid) assertFails { decodeStoredOccasionDecision(f.scope, bad, f.verifier) }
+        f.submit(owner, seq = 2, denied = true)
+        store.anchor = old.copyOf()
+        store.record = old.copyOf()
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), owner.evaluateInstalled(f.revision))
+        assertFailsWith<IllegalArgumentException> { f.submit(owner, seq = 1) }
+        f.submit(owner, seq = 2, denied = true)
+        assertEquals(expect(StoredOccasionRightStatus.SUSPENDED), owner.evaluateInstalled(f.revision))
+        // Whole private-state rollback across process death is explicitly
+        // NOT claimed detectable by these two slots; test covers live floor.
+        println("DURABLE ENTITLEMENT CANONICAL ENVELOPE / LIVE WHOLE PAIR ROLLBACK REFUSED")
+    }
+}

@@ -3048,3 +3048,39 @@ ECDSA signature and changed-challenge rejection passed; not a Kotlin or
 Android build. See CommerceEntitlements-MO64.md for trust boundaries.
 No UI, version, store, Cloudflare/author database, DNS, release, device
 data or branch merge changes. Keep sandbox disabled.
+
+## 2026-12-20 — MO.6.4B.2(b.1) host acceptance; B.2(b.2) durable coordinator submitted
+
+Author supplied all six `OccasionInstallationProofTest` success markers at
+`ff64da4`: canonical fingerprint/real signature/no read authorization;
+key encoding/curve/signature bounds refused; lost key/signer failure/denial/
+scope refused; exact authority statement/sequence/nonce; copied license/
+public key/wrong private key refused; and fresh challenge/replay/mutated
+input refused. Reported archive, remote catalog, HTTPS grant, installer/
+management, Worker grant and transport regression markers passed. BUILD
+SUCCESSFUL in 1m 13s, 33 tasks (7 executed, 26 up-to-date). Accept B.2(b.1)
+Android host cryptographic proof only; no physical AndroidKeyStore exercise.
+
+B.2(b.2) adds isolated `OccasionEntitlementCoordinator`, bounded canonical
+stored envelope, two independently atomic slots (signed anchor first,
+signed record second), exact read-back, and Android AtomicFile adapter in
+noBackupFilesDir with scope-derived paths. Re-authenticate both, remember
+highest authentic sequence/contradictions, and require byte-exact agreement
+and fresh local key proof before projecting B.1 read evidence for already
+validated installed content. Signed denials persist as tombstones. Fresh
+online response bound to coordinator-generated nonce is needed for initial
+rights or repair; uncertain responses do not change healthy state. No
+automatic enrollment, key replacement, files/content deletion or acquisition.
+Loss, stale or corrupt one-slot state and partial publication fail closed;
+a fresh authoritative same verdict/sequence or newer may repair. A failed
+first write that changes no durable state blocks the running owner but
+cannot guarantee a persisted denial after total process loss. Coordinated
+rollback of both private slots and restart is not detected by a static
+Keystore key alone. Keep these limitations explicit; neither this adapter
+nor proof is a hardware monotonic counter or absolute DRM. Review physical
+key, backup and storage behavior and independent rollback safeguard before
+paid runtime integration. See CommerceEntitlements-MO64.md.
+Eight `OccasionEntitlementCoordinatorTest` cases in opt-in host group;
+actual Kotlin/Gradle build pending author execution. No phone/storage
+operation, prices, actual store products, Cloudflare, DNS, UI, version,
+publication, original source data or merge changed. Keep sandbox disabled.
