@@ -6560,3 +6560,34 @@ protected key proof, trusted initialization, persistent atomic decision
 ordering and corrupted/restored state before any paid runtime wiring.
 No versions, UI, original data, store products, remote deployment, DNS,
 release or branch merge changed. Keep sandbox disabled.
+
+## 2026-12-20 — MO.6.4B.2(a) host acceptance; B.2(b.1) installation proof submitted
+
+Author reported all six `AuthenticatedOccasionEntitlementTest` markers
+at `ae44cff`: tamper/pin/domain/curve refusal; exact wire/authentic/no
+read authorization; denial/sequence/fresh restore; fresh nonce/replay/
+cancellation; malformed/noncanonical/bounds refusal; all scope boundaries
+refused. All reported existing signed catalog, B.1 commerce, archive,
+remote catalog, HTTPS grant, installer/management, Worker grant and
+transport regression markers passed. BUILD SUCCESSFUL in 1m 49s;
+33 tasks, 7 executed and 26 up-to-date. Accept B.2(a) host scope only.
+
+B.2(b.1) adds isolated shared local proof-of-possession contract,
+canonical P-256 SPKI SHA-256 fingerprint, fresh local challenge bound to
+the exact authenticated positive authority statement, and real JCA
+verification. AndroidKeyStore adapter uses explicit create-new versus
+open-existing, per-channel app-scoped alias, non-exportable EC signing
+key and no import, deletion, software fallback or automatic replacement.
+Host fixtures exercise the mathematical proof using ephemeral JCA keys,
+not the physical AndroidKeyStore. No actual key creation on a device in
+this checkpoint. A signature or proof alone still cannot grant B.1
+license evidence, reading or paid download; the persistent authoritative
+record and protected ordering must be addressed next (B.2(b.2)).
+A separate real-device test must check key behavior before runtime use.
+Six `OccasionInstallationProofTest` cases are included in the opt-in
+remote contract host group; Windows build and host results pending.
+Independent scratch Python/OpenSSL check of the canonical SPKI prefix,
+ECDSA signature and changed-challenge rejection passed; not a Kotlin or
+Android build. See CommerceEntitlements-MO64.md for trust boundaries.
+No UI, version, store, Cloudflare/author database, DNS, release, device
+data or branch merge changes. Keep sandbox disabled.

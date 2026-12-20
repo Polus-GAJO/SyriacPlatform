@@ -300,3 +300,111 @@ Cloudflare change in B.2(a).
 
 JCA verification reference: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/security/Signature.html;
 public key encoding reference: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/security/spec/X509EncodedKeySpec.html.
+
+## MO.6.4B.2(a) — Author host acceptance (2026-12-20)
+
+At `ae44cff` the author reported BUILD SUCCESSFUL in 1m 49s (33 tasks,
+7 executed, 26 up-to-date). All six new markers:
+
+- SIGNED ENTITLEMENT TAMPER / PIN / DOMAIN / CURVE REFUSED
+- SIGNED ENTITLEMENT EXACT WIRE / AUTHENTIC / NO READ AUTHORIZATION OK
+- SIGNED ENTITLEMENT DENIAL / SEQUENCE / FRESH RESTORE OK
+- SIGNED ENTITLEMENT FRESH NONCE / REPLAY / CANCELLATION OK
+- SIGNED ENTITLEMENT MALFORMED / NONCANONICAL / BOUNDS REFUSED
+- SIGNED ENTITLEMENT ALL SCOPE BOUNDARIES REFUSED
+
+Reported signed catalog, commerce, archives, remote catalog, HTTPS grant,
+installer/management, Worker grant and transport tests also passed.
+Accept B.2(a) in the shared/Android host signature/request scope alone.
+
+## MO.6.4B.2(b.1) — Isolated local installation key proof
+
+Subdivide B.2(b) into (b.1) protected key interface, local proof and
+Android adapter, and (b.2) durable current-decision lifecycle. The latter
+must precede any read/download authorization; separately verify physical
+key handling in the isolated Android sandbox. No real app integration.
+
+The installation identity is SHA-256 of canonical DER SubjectPublicKeyInfo
+for the P-256 named curve (id-ecPublicKey and prime256v1/secp256r1 OIDs,
+uncompressed SEC1 point 04 plus X and Y, each 32 bytes). Canonical SPKI
+length is 91 bytes and the first 27 are hex
+`3059301306072a8648ce3d020106082a8648ce3d03010703420004`.
+No trailing bytes, alternate curve or alternate encoding; the platform
+uses its cryptographic key parser and SHA-256, formatting the fingerprint
+as `sha256:` plus 64 lowercase hex digits. iOS must use the same canonical
+representation later (not its raw point bytes or device ID).
+
+`VerifiedOccasionInstallationProof.verify` takes the trusted expected
+installation scope, authentic authority statement, local signing key handle
+and trusted platform crypto. Require exact scope and CONFIRMED_OWNED,
+then compare the fingerprint of the local public key. Missing, different,
+invalid or inaccessible keys cannot make positive evidence. A fresh 32-byte
+local random challenge is generated *inside* each evaluation; signer receives
+only a defensive copy of the message; verify its DER P-256/SHA-256 signature
+against the checked public key. This proves possession, not just knowledge
+of the public key/fingerprint. Proof domain is ASCII:
+
+```text
+SyriacPlatform/Occasions/InstallationProof/v1
+<32-byte random challenge as 64 lowercase hex digits>
+<exact B.2(a) authority signing input (domain, channel, key ID, payload)>
+```
+
+Each of the first two lines ends in LF; append exact authority signing input,
+including the original online request nonce. The local challenge is distinct
+from the response nonce, and is not server-side device authentication or
+attestation. No proof bytes from the network are accepted; the signer receives
+a fresh challenge for every evaluation. An in-memory proof has exact statement
+identity (decision, authority key ID and request nonce), cannot be serialized
+as durable entitlement, and is not evidence of freshness or durable ordering.
+Never grant read access from it alone, and do not issue B.1 license evidence
+in this stage. Confirmed denial requires no positive proof and is handled
+by the future current-decision coordinator. No account ID or clock dependency.
+
+Android implementation uses the existing JCA primitives and AndroidKeyStore
+(min SDK already 26). `AndroidOccasionInstallationKeys` separates initial
+`createNew` from `openExisting`; the latter may return absent or fail but
+never generates a substitute. Create refuses an existing alias including an
+unreadable entry, uses EC P-256, purpose SIGN, SHA-256, no user-authentication
+prompt, and checks non-exportable private key representation on read. Separate
+app-UID-scoped SANDBOX and PRODUCTION aliases, single-process synchronized
+creation. No key import/export, software fallback, replacement or deletion.
+No installation key is actually created by this checkpoint. The future trusted
+coordinator must distinguish first enrollment from lost keys and restored
+records, prevent concurrent/multiprocess enrollment, re-open the key for
+fresh proofs, and never auto-enroll on corrupt or missing decision records.
+Non-exportability is an AndroidKeyStore contract, not proof of hardware
+backing, attestation or compromised-device resistance. Actual physical device
+including key-loss/restart/backup behavior remains a separate test. Apple
+native key adapter and canonical key conversion remain later work.
+
+### Host tests / next gate
+
+`OccasionInstallationProofTest` uses ephemeral software JCA key pairs and
+real signatures: canonical fingerprint and independent domain encoding;
+copied statement/public key and mismatched private key; fresh challenge,
+replay and mutation refusal; unavailable/failed key, denial and wrong scope;
+malformed encoding/wrong curve/signature bounds; exact statement scope,
+sequence and nonce matching. No AndroidKeyStore call is executed by host
+tests. Independent scratch Python/OpenSSL verification confirmed canonical
+91-byte DER SPKI prefix, ECDSA signature and changed-challenge rejection;
+this is not an Android or Kotlin build. No production keys or credentials.
+
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+cd platform
+.\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true --console=plain
+```
+
+Windows Kotlin compilation and author host acceptance are pending. Next
+B.2(b.2): design trusted durable monotonic decision storage (including
+signed denial tombstones), atomic persistence, consistency/rollback and
+restart/corruption tests with fail-closed handling for unknown/lost state.
+A fully restored old private app state cannot be assumed detectable using
+only a static keystore key; specify platform limitations and require fresh
+online enrollment/revalidation when state cannot be trusted. Keep paid
+runtime disabled until secure state integration and real-device verification.
+
+Reference: https://developer.android.com/reference/android/security/keystore/KeyGenParameterSpec
+and https://developer.android.com/privacy-and-security/keystore.
