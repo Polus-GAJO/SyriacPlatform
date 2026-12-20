@@ -5944,3 +5944,62 @@ after controlled tests and cold-start offline to verify installed
 content. Check private status markers, not raw headers or URLs.
 No automatic replacement, changes to DB/media, publishing, purchases,
 app version change, merge, public bucket or production enablement.
+
+### MO.6.3E.2(c) — 2026-12-20 controlled Android Worker/device acceptance
+
+Author tested implementation at `d9e9e72` using the isolated Android
+debug APK and the preapproved private R2 Occasion 370 object.
+Prepare-R2SandboxDevice370.ps1 completed: BUILD SUCCESSFUL in 1m 50s,
+59 tasks (21 executed, 38 up-to-date), APK identity verified as
+org.syriacplatform.r2sandbox with no bundled occasion package, adb
+install succeeded and the separate sandbox launched. The committed
+script runs the remoteCatalogContractTest host gate before assembly
+and stops on failure; reaching APK READY supports passage of that
+gate. Individual host-test case output was not supplied.
+
+Author-provided private device status traces show:
+- With SANDBOX_ENABLED=false and a valid operator token: signed target
+  accepted, session ready, no automatic install, explicit selection
+  requested the Worker, HTTP 503, action refused (STORAGE_ERROR),
+  empty registry remained available.
+- With SANDBOX_ENABLED=true and intentionally wrong token: no automatic
+  install; explicit selection received HTTP 401, action refused
+  (STORAGE_ERROR), empty registry preserved.
+- With correct temporary operator token: explicit selection received
+  HTTP 200, R2 DEVICE WORKER GRANT VERIFIED: OccN=370, R2 DEVICE USER
+  VERIFIED INSTALL OK: OccN=370, authored title verified, R2 DEVICE
+  RESTORED: OccN=370; declaredMedia=39, registry installed, user
+  action finished. No secret, grant URL or local root identifier is
+  recorded here.
+- Author confirmed returning SANDBOX_ENABLED to false after the real
+  install. For the requested offline restart test the next trace
+  shows signed target, authored title, restored 39 declared media,
+  management ready and trace finished, without operator-session-ready
+  or Worker-request markers. This is evidence of local restoration
+  without a new grant; it is not a separate playback/notation audit
+  of every asset or an independently observed network capture.
+
+Accept the explicit Android Worker-to-private-R2 grant, verified
+installation, unauthorized/disabled refusal and offline restoration
+path for the single approved sandbox target. The two authorization
+failures are still rendered through the generic STORAGE_ERROR
+mapping, not distinct production-facing messages. No production
+entitlement or purchase validation is claimed. A second explicit
+download after removal in the same running Worker session, without
+a new PC handoff, was included in the implementation test plan but
+has not yet been evidenced; keep this focused regression open before
+closing the entire E.2(c) test checklist. Do not enable the service
+again except for an agreed controlled test; leave private R2 and
+SANDBOX_ENABLED=false otherwise. No code, UI baseline, app version,
+database, media, DNS, public content, purchase or branch merge changes
+in this documentation checkpoint.
+
+Next after the remaining regression: review the complete MO.6.3
+sandbox scope and agree the production distribution/entitlement
+boundary before MO.6.4 store-purchase implementation. Keep manual
+content updates and offline verified ownership independent of
+short-lived download grants. Remote multi-package/update device
+acceptance, production authentication and store-right restoration,
+device/account-change verification and iOS integration remain
+separate work; no user account system or production policy is
+implicitly approved by these sandbox tests.
