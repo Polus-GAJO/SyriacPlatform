@@ -91,3 +91,26 @@ References:
 - https://developers.cloudflare.com/r2/api/s3/presigned-urls/
 - https://developers.cloudflare.com/workers/configuration/secrets/
 - https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sigv4-query-string-auth.html
+
+
+## Controlled deployment checkpoint — 2026-12-20
+
+The author approved and manually deployed the sandbox module. A disabled
+live POST returned 503 SANDBOX_UNAVAILABLE; after author configuration
+and temporary enablement, an unauthenticated POST returned 401
+UNAUTHORIZED. No authorized grant or real archive retrieval has yet
+been recorded for this Worker. The initial local test commands above
+remain independent of the deployment.
+
+For the controlled live test use `tools/Test-R2SandboxWorkerGrant.ps1`
+from the repository root, with the exact intended Worker and R2 account
+base URLs and the local operator token converted to a SecureString
+from memory. It does not need the R2 S3 credentials. The test checks
+missing/wrong token, wrong/stale/production target, unsigned and
+tampered GET, exact scope/size/digest, reuse after expiry (waits up to
+310 seconds) and runs the existing isolated downloaded-archive host
+verification. No grant, operator token or credential is printed. It
+retains a fresh local download under the ignored build directory.
+PowerShell/runtime and live test execution are pending author verification.
+Disable the temporary service when the controlled test is finished.
+No additional deployment configuration, DNS or public content is implied.

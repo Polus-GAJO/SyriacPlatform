@@ -5780,3 +5780,45 @@ publication, paid verification, iOS, device transfer and real
 remote multi-rite/update remain future scope. No DNS, public
 bucket/catalog/package publication, purchase, merge, deletion or
 version change. Not an acceptance of the live E.2 workflow.
+
+
+### MO.6.3E.2(b) — 2026-12-20 controlled Worker deployment and initial refusal
+
+Author explicitly approved the controlled sandbox deployment, manually
+created the named sandbox Worker on a workers.dev endpoint and pasted
+the module from `da6e300` into the dashboard. Author's live POST to
+/v1/download-grants returned HTTP 503 with SANDBOX_UNAVAILABLE before
+configuration; no-store/private JSON response confirmed the deployed
+fail-closed code. Dashboard screenshots showed the canonical workers.dev
+route enabled, preview route disabled, no custom domain or route, and
+the two text variables plus three encrypted secrets. Observability was
+disabled in the dashboard. Author was instructed to create a separate
+Object Read only R2 Account API token restricted to syriacplatform-sandbox
+and a random 32-byte local operator token with only its hash stored in
+the Worker. No secret values were shared. These credential scope/expiry
+settings are author-configured; not independently inspected by agent.
+Author set SANDBOX_ENABLED=true for the controlled test. Live POST
+without credentials returned HTTP 401 with UNAUTHORIZED and no-store,
+establishing the enabled request gate, not successful R2 authorization.
+
+Added `tools/Test-R2SandboxWorkerGrant.ps1` (Windows PowerShell 5.1+)
+for the next author-run live test. Explicit Worker and expected R2
+account endpoints, operator token supplied as SecureString from the
+author's existing PowerShell session; never print token or grant URI.
+No R2 credentials in the script/client. Test missing/wrong token,
+wrong Occasion, stale sequence and production target, direct unsigned
+R2 refusal, exact authorized grant/300-second scope and expiry,
+tampered signature refusal, bounded direct HTTPS GET without redirects,
+exact byte count/SHA-256 against approved anchor, expired reuse of
+the same URL, then existing independent downloaded-archive host test.
+Only safe diagnostics, fresh uniquely named retained local download
+run and existing isolated host tests; no local deletion, upload,
+APK installation or production publication. This script was statically
+reviewed against the existing tested transfer code; PowerShell runtime
+was unavailable to the coding agent and live test remains pending.
+Disable SANDBOX_ENABLED after controlled testing; the temporary token/
+credential must not be used in production, and a production abuse/
+rate-limiting design is still required. No version increment, merge,
+DNS change, database/content mutation, or store purchase. Do not
+accept E.2(b) until successful real grant and independent download/
+host verification results are recorded.
