@@ -71,4 +71,6 @@ try {
 & $adb shell am start -n "$appId/org.syriacplatform.RemoteSandboxActivity"
 if ($LASTEXITCODE -ne 0) { throw 'Sandbox app did not start; launch it promptly to consume the grant.' }
 Write-Host 'R2 DEVICE SANDBOX STARTED - wait for download or refusal'
-Write-Host 'Inspect only safe sandbox markers: adb logcat -d -s R2DeviceSandbox:I "*:S"'
+Write-Host 'Inspect only safe sandbox markers:'
+Write-Host '& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell run-as org.syriacplatform.r2sandbox cat no_backup/r2-sandbox-status.txt'
+Write-Host 'Wait for R2 DEVICE SANDBOX TRACE FINISHED; do not restart before reading the result.'

@@ -5853,3 +5853,27 @@ Compose content/media paths, reporting matching entry names if detected.
 No local files deleted, no APK installed, no R2 access or original
 content change. Actual corrected Windows build/APK inventory and device
 tests pending.
+
+
+### MO.6.3D isolated device build installed; diagnostic fallback
+
+At `25a91b9` the author reported the corrected separate APK built and
+opened on the connected Android phone, with no bundled occasion visible.
+The empty sandbox and absent ordinary library management option are
+intentional. The tampered one-object grant handoff reported success;
+`adb get-state` returned `device`, the sandbox process was running, and
+the private pending grant file was absent. Both tag-filtered logcat
+queries returned no output. This alone does not prove tamper rejection
+or preservation of an empty registry; do not accept the device security
+test yet.
+
+Add a debug-only private no-backup `r2-sandbox-status.txt` trace for each
+restore attempt, with the existing safe markers plus grant consumption,
+initial/final empty registry, and trace start/finish. Never write the
+URL, credentials or raw exceptions. Retain normal logcat diagnostics.
+Read the file using `adb shell run-as org.syriacplatform.r2sandbox cat no_backup/r2-sandbox-status.txt`
+before restarting, since a new restore replaces the test-owned trace.
+Rebuild/reinstall only the isolated APK using the existing prepare
+wrapper and repeat the tampered grant before attempting a genuine grant.
+No local data clearance, content changes, release/version bump, R2
+write, or DNS modifications. Rebuild and actual Android result pending.

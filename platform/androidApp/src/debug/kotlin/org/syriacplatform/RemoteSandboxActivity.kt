@@ -62,20 +62,55 @@ private fun consumeGrant(app: Context): String? {
     }
 }
 
+
+// Keep diagnostics available even if the device suppresses logcat. Only the
+// fixed sandbox markers (and the existing sanitized error code/count) enter
+// this private, no-backup file; never the grant, URL, credential or exception.
+private class SandboxTrace(app: Context) {
+    private val file = app.noBackupFilesDir.resolve("r2-sandbox-status.txt")
+    private var writable = true
+
+    init {
+        try {
+            file.writeText("R2 DEVICE SANDBOX TRACE STARTED\n", Charsets.UTF_8)
+        } catch (_: Exception) {
+            writable = false
+            Log.w(TAG, "R2 DEVICE STATUS FILE UNAVAILABLE")
+        }
+    }
+
+    fun info(message: String) = record(message, false)
+    fun warn(message: String) = record(message, true)
+
+    private fun record(message: String, warning: Boolean) {
+        if (writable) {
+            try {
+                file.appendText(message + "\n", Charsets.UTF_8)
+            } catch (_: Exception) {
+                writable = false
+                Log.w(TAG, "R2 DEVICE STATUS FILE UNAVAILABLE")
+            }
+        }
+        if (warning) Log.w(TAG, message) else Log.i(TAG, message)
+    }
+}
+
 private suspend fun restoreRemoteSandbox(
     app: Context,
     library: LocalOccasionLibrary,
     resolvers: MutableMap<OccasionId, (OccasionPackageSession) -> MediaResourceResolver>,
     errors: MutableList<String>
 ) = withContext(Dispatchers.IO) {
+    val trace = SandboxTrace(app)
     // Any exception involving the bearer grant is deliberately reported by a
     // fixed diagnostic, never through the preview model's raw error text.
     try {
         val grant = try { consumeGrant(app) } catch (_: Exception) {
             errors += "R2 sandbox: invalid one-time grant."
-            Log.w(TAG, "R2 DEVICE GRANT REFUSED")
+            trace.warn("R2 DEVICE GRANT REFUSED")
             null
         }
+        if (grant != null) trace.info("R2 DEVICE GRANT CONSUMED")
         fun asset(name: String): ByteArray = app.assets.open("$ASSETS/$name").use { it.readBytes() }
         val anchor = JSONObject(asset("anchor.json").decodeToString(throwOnInvalidSequence = true))
         val sandbox = AndroidRemoteOccasionDeviceSandbox(
@@ -89,37 +124,39 @@ private suspend fun restoreRemoteSandbox(
             anchor.getString("archiveSha256") == entry.artifact.archiveSha256 &&
             anchor.getLong("downloadSizeBytes") == entry.artifact.downloadSizeBytes &&
             anchor.getLong("installedSizeBytes") == entry.artifact.installedSizeBytes)
-        Log.i(TAG, "R2 DEVICE SIGNED SANDBOX TARGET OK: OccN=370")
+        trace.info("R2 DEVICE SIGNED SANDBOX TARGET OK: OccN=370")
         val before = sandbox.records()
+        if (before.isEmpty()) trace.info("R2 DEVICE REGISTRY INITIALLY EMPTY")
         var installFailed = false
         if (grant != null && before.isEmpty()) {
-            Log.i(TAG, "R2 DEVICE DIRECT HTTPS INSTALL STARTED")
+            trace.info("R2 DEVICE DIRECT HTTPS INSTALL STARTED")
             when (val result = sandbox.install(grant)) {
-                is Result.Success -> Log.i(TAG, "R2 DEVICE DIRECT HTTPS / VERIFIED INSTALL OK: OccN=370")
+                is Result.Success -> trace.info("R2 DEVICE DIRECT HTTPS / VERIFIED INSTALL OK: OccN=370")
                 is Result.Failure -> {
                     installFailed = true
                     errors += "R2 sandbox: download or verification failed. No record published."
-                    Log.w(TAG, "R2 DEVICE INSTALL REFUSED: ${result.error.code}")
+                    trace.warn("R2 DEVICE INSTALL REFUSED: ${result.error.code}")
                 }
             }
         } else if (grant != null) {
-            Log.i(TAG, "R2 DEVICE EXISTING RECORD RETAINED; NO AUTOMATIC REPLACEMENT")
+            trace.info("R2 DEVICE EXISTING RECORD RETAINED; NO AUTOMATIC REPLACEMENT")
         }
         val records = sandbox.records()
         if (records.isEmpty() && grant == null) {
             errors += "R2 sandbox: waiting for an explicit one-time download grant."
-            Log.i(TAG, "R2 DEVICE WAITING FOR GRANT")
+            trace.info("R2 DEVICE WAITING FOR GRANT")
         }
         require(records.size <= 1)
         if (before.isNotEmpty() || installFailed) require(records == before)
-        if (installFailed) Log.i(TAG, "R2 DEVICE FAILED INSTALL / REGISTRY PRESERVED")
+        if (installFailed) trace.info("R2 DEVICE FAILED INSTALL / REGISTRY PRESERVED")
+        if (records.isEmpty()) trace.info("R2 DEVICE REGISTRY EMPTY")
         for (record in records) {
             require(record.revision == entry.revision)
             val id = OccasionId(record.revision.occasionId)
             when (sandbox.admit(library, record)) {
                 is Result.Failure -> {
                     errors += "R2 sandbox: installed record could not be reopened."
-                    Log.w(TAG, "R2 DEVICE RESTORE REFUSED")
+                    trace.warn("R2 DEVICE RESTORE REFUSED")
                 }
                 is Result.Success -> {
                     val session = (library.open(id) as? Result.Success<OccasionPackageSession>)?.data
@@ -132,7 +169,7 @@ private suspend fun restoreRemoteSandbox(
                             Files.size(requireNotNull(sandbox.storage.resolveInstalledMedia(record.rootToken, media.path))) > 0)
                     }
                     resolvers[id] = { opened -> installedOccasionMediaResolver(sandbox.storage, record, opened) }
-                    Log.i(TAG, "R2 DEVICE RESTORED: OccN=370; declaredMedia=${runtime.content.mediaAssets.size}")
+                    trace.info("R2 DEVICE RESTORED: OccN=370; declaredMedia=${runtime.content.mediaAssets.size}")
                 }
             }
         }
@@ -140,7 +177,8 @@ private suspend fun restoreRemoteSandbox(
         throw cancelled
     } catch (_: Exception) {
         errors += "R2 sandbox: verification or restoration failed."
-        Log.w(TAG, "R2 DEVICE SANDBOX FAILED")
+        trace.warn("R2 DEVICE SANDBOX FAILED")
     }
+    trace.info("R2 DEVICE SANDBOX TRACE FINISHED")
     Unit
 }
