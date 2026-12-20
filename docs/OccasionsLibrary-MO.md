@@ -2895,3 +2895,62 @@ acceptance, production authentication and store-right restoration,
 device/account-change verification and iOS integration remain
 separate work; no user account system or production policy is
 implicitly approved by these sandbox tests.
+
+### MO.6.3E.2(c) — 2026-12-20 repeated acquisition gate and scoped closure
+
+Author performed two explicit removal/reinstall cycles for Occasion 370
+in a single running Android sandbox session with SANDBOX_ENABLED=true,
+following one operator-token handoff. Supplied status trace has one
+startup/session-ready sequence (restored the initially installed rite)
+followed by two independent cycles:
+- USER REMOVED / cleanup pending; REGISTRY EMPTY; AVAILABLE.
+- USER REQUESTED WORKER GRANT: OccN=370; WORKER HTTP 200;
+  WORKER GRANT VERIFIED; USER VERIFIED INSTALL OK.
+- AUTHORED TITLE VERIFIED; RESTORED declaredMedia=39; REGISTRY INSTALLED;
+  USER ACTION FINISHED.
+The successive installation root identifiers in the supplied trace
+differ, and the second removal references the first newly installed
+root. No identifiers, operator token or signed URL reproduced here.
+No additional startup or operator handoff occurred in this trace.
+Both download actions made their own successful Worker requests;
+this does not claim that grants obtained within the same signing
+second have distinct URL bytes or are single-use at the R2 layer.
+Both retired roots were queued for cleanup; physical reclamation on
+subsequent cold restart was not part of this particular trace.
+Earlier MO.5.4C/MO.6.3E.1 cleanup behavior remains separately covered.
+
+The final missing E.2(c) same-session acquisition check passed.
+Accept MO.6.3E.2(c) and close MO.6.3 (A–E) in its agreed controlled
+sandbox/author-test scope. The author stated they would return
+SANDBOX_ENABLED to false after this test; actual dashboard change not
+independently verified. Keep it disabled between controlled tests.
+MO.6.3 established private R2 hosting, author-reviewed artifact
+preparation, secure grant contract, live private retrieval, explicit
+Android selection, independent local installation/removal and
+offline restoration for the approved real Occasion 370. The real
+two-package local/host validation is separately accepted; this
+is not a remote multi-package Android/iOS or production release
+acceptance. Generic refusal error presentation, production remote
+catalog publishing/refresh, authenticated paid grants, device/account
+change, purchase restoration/revocation and iOS device integration
+remain outstanding work.
+
+Recommended next gate MO.6.4A: design and author agreement on the
+production entitlement/store boundary before implementation. Preserve
+the already agreed free base app, independently free/paid occasions,
+one-time purchase direction, no initial SyriacPlatform user account,
+manual content update, and indefinite offline use following verified
+ownership with revalidation when connected. Examine official store
+verification and restoration mechanisms, safe local entitlement
+binding/backup exclusion, reliable server verification and refund/
+revocation handling, and explicitly distinguish a short-lived R2 grant
+from durable store ownership and device installation. Do not assume
+an account change or missing network is proof of revocation; do not
+promise DRM or cross-store transfer. Keep prices, multi-device limits,
+cross-store portability, restoration/account policy, release catalog
+publication and real purchases subject to explicit decisions.
+Propose isolated Android test-store work first, shared contracts for
+iOS, and later production acceptance only after separate security,
+multi-package/update and real-device checks. No code or design changes,
+version increment, production publication, DNS change or purchases
+at this documentation-only checkpoint.
