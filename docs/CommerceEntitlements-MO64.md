@@ -178,3 +178,125 @@ Proceed after the gate passes.
 - [Apple device-only Keychain accessibility](https://developer.apple.com/documentation/security/ksecattraccessiblewhenunlockedthisdeviceonly)
 - [App Store Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
 - [Cloudflare D1 Worker API](https://developers.cloudflare.com/d1/worker-api/d1-database/)
+
+## MO.6.4B.1 — Author test acceptance (2026-12-20)
+
+Author reported `BUILD SUCCESSFUL in 2m 49s` (33 actionable tasks, 14
+executed, 19 up-to-date) at the B.1 checkpoint `969a306`. Six explicit
+new test markers:
+
+- OCCASION COMMERCE STABLE STORE / REVISION MAPPINGS OK
+- OCCASION COMMERCE OWNED / OFFLINE / REVISION INDEPENDENCE OK
+- OCCASION COMMERCE FREE / WITHDRAWN / UNSUPPORTED SUBSCRIPTION OK
+- OCCASION COMMERCE CROSS STORE / APP / CHANNEL / DEVICE REFUSED
+- OCCASION COMMERCE NO OFFLINE / PENDING / UNVERIFIED OWNERSHIP OK
+- OCCASION COMMERCE REVOCATION / ROLLBACK / VERIFIED RESTORE OK
+
+Reported same-run remote archive, catalog, exact HTTPS grant, installer,
+management, Worker grant and Worker transport tests also passed. Accept
+B.1 at the host-model scope. No paid device, store, persistence or backend
+validation implied.
+
+## MO.6.4B.2(a) — Authenticated decision and request binding
+
+Split B.2 into an independently testable signature/request gate (a) and
+protected installation key/durable decision lifecycle (b, possibly further
+subdivided). Keep the existing B.1 structural model independent and do
+not construct its license evidence from a signed decision alone.
+
+### Entitlement authority protocol v1 (isolated implementation)
+
+Use ECDSA P-256 with SHA-256 and ASN.1 DER signature, as in the existing
+catalog verification primitive, but with a separate entitlement authority
+key set and domain. The trusted app configuration chooses keys for its
+expected channel; no key supplied by the transport becomes trusted. The
+adapter takes dedicated pins and has no real pins or runtime wiring. Android
+JCA verifies the P-256 key and signature; iOS adapter is later work.
+
+The signed input is the ASCII domain line
+`SyriacPlatform/Occasions/EntitlementDecision/v1`, channel name line, key
+ID line, each terminated by LF, followed by the exact payload. Key ID is
+1–64 ASCII letters/digits/underscore/hyphen. Payload is a canonical ASCII
+record (13 LF-separated fields, no final LF, max 2048 bytes); signature
+bounded to 8–80 bytes and cryptographically verified before decoding:
+
+```text
+1
+SANDBOX
+GOOGLE_PLAY
+org.syriacplatform.commerce.fixture
+fixture_occasion_370
+NON_CONSUMABLE
+org.syriacplatform.sandbox.occasion.370
+370
+fixture-right-370
+sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+1
+CONFIRMED_OWNED
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+```
+
+Fields: schema version, distribution channel, store, store app ID,
+product ID, purchase kind, package ID, positive Occasion ID, entitlement
+ID, installation public-key fingerprint, positive decision sequence,
+confirmed aggregate verdict, 32-byte nonce (64 lowercase hexadecimal
+characters). Integers must be positive canonical decimal; unsupported
+verdicts including INDETERMINATE and unsupported purchase kinds are refused.
+No price, version of content, store token, personal data or clock expiry.
+The fixture is not a real product/right/key. The code reconstructs expected
+canonical bytes from the trusted expected scope and parsed sequence, verdict
+and nonce, and requires exact equality, rejecting alternate encodings,
+extra fields, whitespace, malformed UTF-8 and any scope mismatch.
+
+The authenticated object is privately constructed only after signature and
+scope checking; it retains defensive copies of original signed bytes for a
+future persistence adapter. An authentic record alone is not guaranteed
+fresh; offline authenticity does not create a right. Online use requires
+an `OccasionEntitlementRequest` with a new cryptographically random nonce
+chosen by the trusted platform (generation not yet wired). It accepts only
+its exact nonce, consumes the in-memory request on every attempted response,
+and supports cancellation. A request must never be reused or concurrently
+owned. This is online response binding, not a server-side nonce issuance or
+replay database, and not device proof. If a previous authenticated record
+is supplied, reject lower sequence or a contradictory verdict at the same
+sequence; same decision at equal sequence may be freshly signed with a new
+nonce. The previous record is not changed on rejection. This relies on the
+caller supplying the actual last accepted protected record, not arbitrary
+fresh or stale cached state. Server must check current rights before signing,
+not return a fresh nonce on an outdated decision. Wire transport/envelope,
+key rotation, backend freshness, secure nonce generation, private-key proof,
+trusted first enrollment, revalidation scheduler and atomic persistent
+anti-rollback state are not implemented in (a). A freshly constructed
+request or a verified historical signature cannot by itself defeat restored
+old local state. No wall-clock expiration for existing non-consumables.
+
+### Host tests and next gate
+
+`AuthenticatedOccasionEntitlementTest` uses ephemeral P-256 keys, independent
+literal wire and JCA signing fixtures, no real data or remote network:
+
+- canonical wire, true signature, defensive copies, no read authorization;
+- tampering, unknown/wrong pin, cross-purpose/channel signatures, wrong curve;
+- all exact scope boundaries even with trusted signer;
+- signed malformed/noncanonical/oversized inputs;
+- exact request nonce, replay, cancellation, and random nonce fixture;
+- authenticated denial, rollback, equal sequence conflict, fresh restore.
+
+Run the existing opt-in remote contract test group:
+
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+cd platform
+.\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true --console=plain
+```
+
+No Windows/Kotlin/Gradle compilation was performed by the coding agent;
+test and author acceptance remain pending. Next B.2(b): actual local
+protected-key proof-of-possession adapter and secure decision persistence
+protocol, with loss/copy/replay/corruption and restart cases. No actual
+rights granted, application wiring, store product, real purchase or
+Cloudflare change in B.2(a).
+
+JCA verification reference: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/security/Signature.html;
+public key encoding reference: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/security/spec/X509EncodedKeySpec.html.

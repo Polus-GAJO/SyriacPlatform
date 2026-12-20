@@ -2983,3 +2983,37 @@ visual or version changes, R2/Worker/D1 deployment, DNS modification, real
 purchase, release, original database modification or branch merge. Windows
 compilation and author host tests are pending. Keep the existing sandbox
 disabled. Next gate: host test acceptance, then MO.6.4B.2 trust protocol.
+
+## 2026-12-20 — MO.6.4B.1 author host acceptance; MO.6.4B.2(a) signed decision gate submitted
+
+Author supplied all six `OccasionCommerceContractTest` success markers at
+`969a306`: stable store/revision mapping; owned/offline/revision
+independence; free/withdrawn/unsupported subscription; cross-store/app/
+channel/device refusal; no offline/pending/unverified ownership; and
+revocation/rollback/verified restore. The same run supplied successful
+archive stager, remote catalog, exact HTTPS grant, installer/management,
+Worker grant and Worker transport regression markers. BUILD SUCCESSFUL in
+2m 49s; 33 tasks, 14 executed and 19 up-to-date. Accept B.1 within the
+reported shared/Android host model scope, not device or purchase acceptance.
+
+B.2(a) implements the isolated authoritative signed-decision protocol:
+`AuthenticatedOccasionEntitlement.kt`, a dedicated entitlement verifier
+interface and Android JCA adapter reusing the existing P-256 verifier
+primitive with independently configured authority pins. The canonical
+bounded v1 payload includes exact app/store/channel/product/logical right,
+installation key fingerprint, sequence, confirmed verdict and request
+nonce. Both positive and negative decisions are signed; a distinct signing
+domain rejects catalog signatures. Verify exact bytes before parsing, then
+reject noncanonical scope, sequence, verdict, or nonce. A one-request
+in-memory gate compares against the outstanding random challenge, consumes
+every attempt, rejects older/conflicting decisions relative to the supplied
+previous authenticated record, and allows equal verdict at equal sequence
+with a new request nonce. Signature evidence alone never grants reading,
+download, installation or ownership; no B.1 license evidence is issued.
+Six new Android host tests use actual ephemeral ECDSA keys and independent
+wire/signing fixtures. See CommerceEntitlements-MO64.md for exact protocol
+and limits. Build and author tests pending for B.2(a). B.2(b) will address
+protected key proof, trusted initialization, persistent atomic decision
+ordering and corrupted/restored state before any paid runtime wiring.
+No versions, UI, original data, store products, remote deployment, DNS,
+release or branch merge changed. Keep sandbox disabled.
