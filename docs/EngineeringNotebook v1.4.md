@@ -5392,3 +5392,29 @@ cross-device rights tested in this step. All implementation, build,
 host and device results remain pending actual author tests; agent did
 not run Windows or Android compilation. No R2 write, DNS, version,
 production release, source data or branch merge change.
+
+
+### MO.6.3D first APK build succeeded; bundled-content gate correctly refused install
+
+At `7001769` author reported Android APK BUILD SUCCESSFUL in 26s,
+59 tasks (20 executed, 39 up-to-date), configuration cache stored.
+The prepare wrapper then refused installation because the APK contained
+`assets/composeResources/org.syriacplatform.resources/files/manifest.json`
+(848 bytes), confirmed by a read-only ZIP inventory. The previous output
+directory was shared with ordinary preview builds; the finding is
+consistent with a stale generated Compose resource. The actual origin
+of the residual bytes is not independently established. Do not weaken
+the gate, install this APK, clear ordinary app data or run Gradle clean.
+
+Correction: for the explicit device sandbox build only, configure the
+shared and androidApp build directories early in the root project as
+`platform/build/r2-device-sandbox/shared` and
+`platform/build/r2-device-sandbox/androidApp` respectively. Leave all
+ordinary build outputs and buildtools candidate intact; use no build
+cache for this sandbox assemble invocation to avoid reusing suspect
+cached outputs. Update wrapper to read the separate APK path; preserve
+identity and catalog asset checks and additionally reject packaged
+Compose content/media paths, reporting matching entry names if detected.
+No local files deleted, no APK installed, no R2 access or original
+content change. Actual corrected Windows build/APK inventory and device
+tests pending.

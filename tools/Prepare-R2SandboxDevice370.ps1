@@ -9,7 +9,7 @@ $platform = Join-Path $root 'platform'
 $gradle = Join-Path $platform 'gradlew.bat'
 $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
 $adb = Join-Path $sdk 'platform-tools\adb.exe'
-$apk = Join-Path $platform 'androidApp\build\outputs\apk\debug\androidApp-debug.apk'
+$apk = Join-Path $platform 'build\r2-device-sandbox\androidApp\outputs\apk\debug\androidApp-debug.apk'
 $appId = 'org.syriacplatform.r2sandbox'
 $anchor = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'R2SandboxOccasion370.json') -Encoding UTF8 -Raw | ConvertFrom-Json
 if ($anchor.occasionId -ne 370 -or $anchor.candidateRunId -cnotmatch '^[0-9a-f]{32}$') {
@@ -42,7 +42,7 @@ Push-Location $platform
 try {
     & $gradle ':shared:testAndroidHostTest' '-PremoteCatalogContractTest=true' '--console=plain'
     if ($LASTEXITCODE -ne 0) { throw 'Remote contract/HTTPS target tests failed. No APK installed.' }
-    & $gradle ':androidApp:assembleDebug' '-PremoteSandboxDevicePreview=true' "-PremoteSandboxCandidateRunId=$($anchor.candidateRunId)" '--console=plain'
+    & $gradle ':androidApp:assembleDebug' '-PremoteSandboxDevicePreview=true' "-PremoteSandboxCandidateRunId=$($anchor.candidateRunId)" '--no-build-cache' '--console=plain'
     if ($LASTEXITCODE -ne 0) { throw 'R2 sandbox debug build failed. No APK installed.' }
 } finally {
     Pop-Location
@@ -61,7 +61,13 @@ try {
     foreach ($file in @('catalog.json','anchor.json','signature.der','public.der')) {
         if ($names -cnotcontains "assets/remote-occasion-sandbox/$file") { throw 'Required sandbox catalog asset missing.' }
     }
-    if (@($names | Where-Object { $_ -like 'assets/occasion-library/*' -or $_ -like '*/files/manifest.json' }).Count -ne 0) {
+    $bundled = @($names | Where-Object {
+        $_ -like 'assets/occasion-library/*' -or $_ -like '*/files/manifest.json' -or
+        $_ -like '*/files/content/*' -or $_ -like '*/files/media/*'
+    })
+    if ($bundled.Count -ne 0) {
+        Write-Host "Unexpected bundled asset count: $($bundled.Count)"
+        $bundled | Select-Object -First 15 | ForEach-Object { Write-Host $_ }
         throw 'A bundled Occasion package was unexpectedly included. No APK installed.'
     }
 } finally { $zip.Dispose() }

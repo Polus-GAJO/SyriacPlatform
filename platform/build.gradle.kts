@@ -8,3 +8,14 @@ plugins {
     alias(libs.plugins.kotlinMultiplatform) apply false
     alias(libs.plugins.kotlinJvm) apply false
 }
+
+// The separate, opt-in R2 device APK must not reuse either module's normal
+// generated Compose resources, merged assets, intermediates or APK outputs.
+// Configure before subproject plugins/tasks capture their build directories.
+// Keep buildtools untouched: it holds the approved retained source candidate.
+if (providers.gradleProperty("remoteSandboxDevicePreview").orNull == "true") {
+    val sandboxBuildRoot = layout.buildDirectory.dir("r2-device-sandbox")
+    for (module in listOf("shared", "androidApp")) {
+        project(":$module").layout.buildDirectory.set(sandboxBuildRoot.map { it.dir(module) })
+    }
+}
