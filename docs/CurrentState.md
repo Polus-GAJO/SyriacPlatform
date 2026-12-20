@@ -6161,3 +6161,57 @@ First implement and verify grant issuer locally; only deploy or
 configure secrets after explicit author approval. No code, source
 content, versions, branches, Cloudflare settings or purchases changed
 in this documentation checkpoint.
+
+
+### MO.6.3E.2(a) — 2026-12-20 local sandbox grant issuer
+
+Author approved proceeding with local implementation following the
+scoped E.1 acceptance at `578ebaa`. Added the standalone Cloudflare
+Worker module and Node test suite in `workers/r2-sandbox-grants/`;
+the adjacent README records the schema-1 wire/configuration contract
+and separate future deployment gate. No changes to Kotlin/Android/iOS
+code, existing visual design, installed content, original database,
+retained archive/catalog or app version.
+
+The single HTTPS POST /v1/download-grants accepts a bounded
+unambiguous UTF-8 JSON request (2048 bytes), with the exact
+RemoteOccasionDownloadTarget descriptor for approved 370: SANDBOX,
+catalogSequence 2, releaseNumber 1, sandbox-preview-370 and the
+identities/fingerprints in the retained anchor. Server-side allowlist
+and fixed bucket/object path, never caller-provided storage paths;
+only AVAILABLE/FREE 370, no production or paid rights. Reject missing,
+invalid or mismatched config/authorization/target/format and issues
+no grant on refusal. The test gate is a temporary random 32-byte
+hex operator token (digest held in a Worker secret), not a user
+account or entitlement. Dedicated sandbox-scoped read-only S3
+credentials are server secrets, not shipped to the app. Issuer is
+off unless configured and explicitly enabled. Uses Web Crypto
+SHA-256/HMAC SigV4 framing consistent with the previously verified
+PowerShell signer; gives a 300-second GET URL, server target and
+expiry metadata. Both errors and successes use no-store; no request
+logging, raw error details, network fetch or R2 writes. A presigned
+URL may be reused until expiry and cannot enforce device entitlement
+on its own. Client must still perform exact target verification and
+all authenticated archive/content/installation validation; existing
+offline/manual-update policies continue unchanged.
+
+Local test executed by coding agent on Node 24.24.0:
+`node --test workers/r2-sandbox-grants/worker.test.mjs`.
+8 tests passed, 0 failed: public AWS reference signature,
+independent Node HMAC and exact approved anchor/target/GET/expiry,
+missing/wrong credentials, disabled/incomplete configuration,
+production/stale/future/identity/paid-claim and arbitrary-path
+refusals, malformed/duplicate/UTF-8/oversized body refusal, HTTP
+method/path/type rejection and Worker entry fail-closed.
+No actual Cloudflare runtime, network, live R2 signing credential,
+deployment or device test occurred. No Worker or API tokens have
+been created by this step. Next, after explicit author approval:
+configure isolated Worker and separate credentials/temporary token
+securely; switch on only controlled endpoint after validating
+configuration, preview/logging and abuse controls; test real grant
+and exact R2 download/refusal/expiry, then separately wire the
+isolated Android explicit-selection flow to it. Remote catalog
+publication, paid verification, iOS, device transfer and real
+remote multi-rite/update remain future scope. No DNS, public
+bucket/catalog/package publication, purchase, merge, deletion or
+version change. Not an acceptance of the live E.2 workflow.
