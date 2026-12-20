@@ -2552,3 +2552,69 @@ select Download before expiry, check progress and committed/reopened
 39 media and authored title. Then offline force-stop/reopen and check
 library/reading. Use the status trace before restarting. No purchase
 or real remote update test is claimed in this checkpoint.
+
+
+### MO.6.3E.1 — 2026-12-20 scoped Android management acceptance
+
+Author reported successful corrected build at `6dd6f1a`, isolated APK
+identity/no-bundled-content gate and install. The screenshot confirmed
+the available 370 row now displays its authored Syriac name and
+56.6 MB size. The tampered grant was supplied via the controlled
+handoff; startup retained an empty registry, waited for explicit
+selection, then refused the selected operation (generic STORAGE_ERROR).
+Subsequent clicks required a fresh grant and the registry stayed
+empty. Do not conclude a precise HTTP status from the device error.
+
+With a genuine grant, the author explicitly selected Download via
+management, observed the download percentage and approved the
+experience. The supplied final trace was:
+
+```text
+R2 DEVICE SANDBOX TRACE STARTED
+R2 DEVICE SIGNED SANDBOX TARGET OK: OccN=370
+R2 DEVICE GRANT READY; WAITING FOR USER SELECTION
+R2 DEVICE REGISTRY EMPTY; NO AUTOMATIC INSTALL
+R2 DEVICE MANAGEMENT READY: OccN=370
+R2 DEVICE SANDBOX TRACE FINISHED
+R2 DEVICE USER SELECTED HTTPS INSTALL; GRANT CONSUMED
+R2 DEVICE USER VERIFIED INSTALL OK: OccN=370; token=8f467efc46e84517ad101314bc8d54df
+R2 DEVICE AUTHORED TITLE VERIFIED: OccN=370
+R2 DEVICE RESTORED: OccN=370; declaredMedia=39
+R2 DEVICE REGISTRY INSTALLED
+R2 DEVICE USER ACTION FINISHED
+```
+
+The author also reported that the app works without Internet. A
+separate post-restart offline trace and the exact retired-root cleanup
+marker for this specific E.1 run were not supplied; earlier D and
+MO.5.4 tests verified those mechanisms in their own scopes. Accept
+E.1 within the author-tested one-rite isolated Android management
+scope: explicit removal, no-grant/tampered-grant refusal, correct
+authored title, real explicit verified download with progress,
+installed registry and reopened 39 media, reported offline use.
+Host-suite wrapper/build gates succeeded; the individual test
+markers were not supplied. The real device catalog is still pinned
+to a single revision; actual remote multi-package/update and iOS
+device workflows, entitlement issuance/purchase/restore remain
+unverified and must not be implied by this acceptance.
+
+Next proposed MO.6.3E.2, design before implementation/deployment:
+retain direct R2 GET with short-lived server-generated presigned URL,
+while the Worker validates exact approved SANDBOX target and its
+availability/access policy. Use a separate read-only R2 S3 credential
+scoped to the sandbox bucket, held in Cloudflare Worker secrets;
+never embed credentials in an APK or commit them. Keep the bucket
+private. During the controlled sandbox, gate grant issuance with
+an operator-provisioned high-entropy test-only access token (separate
+from R2 credentials, no permanent app account, no compiled token),
+restrict to the exact approved 370 object, HTTPS POST, no URL/secret
+logging or caching and bounded requests; a test token and presigned
+URL are bearer capabilities, not store entitlements, and presigned
+URLs can be reused until expiry even if consumed only once by this
+app. Use a temporary workers.dev endpoint if approved; no DNS
+change or public catalog/package publication. The production policy
+for free items and verified paid rights remains a later design.
+First implement and verify grant issuer locally; only deploy or
+configure secrets after explicit author approval. No code, source
+content, versions, branches, Cloudflare settings or purchases changed
+in this documentation checkpoint.

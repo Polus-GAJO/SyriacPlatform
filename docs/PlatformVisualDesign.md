@@ -347,3 +347,12 @@ packageName instead of the authored rite name. Correct the metadata
 at the isolated catalog publisher/signer; retain the existing dialog,
 style, layout and ordinary library appearance. Corrected device
 rendering and full download flow still pending.
+
+### MO.6.3E.1 — controlled Android management visual acceptance
+
+Author observed the corrected authored Syriac title and package size
+in the management screen and explicitly approved the appearance of
+the real download progress percentage. Retain the shared dialog,
+reader, cover and navigation baseline. Acceptance concerns the
+author-tested isolated Android UI, not a comprehensive visual
+regression, production release or iOS verification.
