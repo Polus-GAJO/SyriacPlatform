@@ -42,6 +42,24 @@ class AndroidRemoteOccasionDeviceSandbox(
 
     suspend fun records(): List<InstalledOccasionRecord> = registry.snapshot()
 
+    /** Call only before the first library admission of a cold process. */
+    suspend fun cleanupRemovedSnapshots(): List<Pair<String, Result<Long>>> =
+        installer.cleanupRemovedSnapshots(storage::deleteRemovedSnapshot)
+
+    /** Explicit UI selection is the only caller of the one-use grant provider. */
+    suspend fun manager(
+        library: LocalOccasionLibrary,
+        grantForSelection: suspend () -> String?,
+        onProgress: (Float?) -> Unit = {}
+    ): OccasionLibraryManager = coordinator.manager(authenticated, registry, library) { selection ->
+        val grant = grantForSelection()
+            ?: error("A fresh sandbox download grant is required.")
+        val uri = exactSandboxGrant(grant, entry)
+        stager.stage(selection) {
+            openSandboxHttps(uri, selection.artifact.downloadSizeBytes, onProgress)
+        }
+    }
+
     suspend fun admit(library: LocalOccasionLibrary, record: InstalledOccasionRecord): Result<OccasionLibraryEntry> =
         library.admitInstalled(installer, record, storage::open)
 
@@ -89,7 +107,9 @@ internal fun exactSandboxGrant(grant: String, entry: RemoteOccasionEntry): URI {
 }
 
 /** Response stream only; the existing archive stager enforces exact length/hash/ZIP/CRC. */
-private fun openSandboxHttps(uri: URI, expectedLength: Long): InputStream {
+private fun openSandboxHttps(
+    uri: URI, expectedLength: Long, onProgress: (Float?) -> Unit = {}
+): InputStream {
     var connection: HttpsURLConnection? = null
     try {
         val http = uri.toURL().openConnection() as HttpsURLConnection
@@ -107,7 +127,20 @@ private fun openSandboxHttps(uri: URI, expectedLength: Long): InputStream {
         val encoding = http.getHeaderField("Content-Encoding")
         require(encoding == null || encoding.equals("identity", ignoreCase = true)) { "Unexpected HTTP encoding." }
         val stream = http.inputStream
+        onProgress(0f)
         return object : FilterInputStream(stream) {
+            private var received = 0L
+            private var reported = 0
+            private fun report(count: Int) {
+                if (count <= 0) return
+                received += count
+                val percent = ((received.toDouble() / expectedLength) * 100).toInt().coerceIn(0, 100)
+                if (percent != reported) {
+                    reported = percent
+                    onProgress(percent / 100f)
+                }
+            }
+
             private fun <T> boundedRead(read: () -> T): T {
                 try {
                     require(System.nanoTime() - start < 300_000_000_000L)
@@ -119,14 +152,17 @@ private fun openSandboxHttps(uri: URI, expectedLength: Long): InputStream {
                 }
             }
 
-            override fun read(): Int = boundedRead { stream.read() }
+            override fun read(): Int = boundedRead { stream.read() }.also { if (it >= 0) report(1) }
             override fun read(bytes: ByteArray, offset: Int, count: Int): Int =
-                boundedRead { stream.read(bytes, offset, count) }
+                boundedRead { stream.read(bytes, offset, count) }.also { report(it) }
 
             override fun close() {
                 try { super.close() }
                 catch (_: Exception) { throw IOException("Sandbox HTTPS stream close failed.") }
-                finally { http.disconnect() }
+                finally {
+                    http.disconnect()
+                    onProgress(null)
+                }
             }
         }
     } catch (_: Exception) {

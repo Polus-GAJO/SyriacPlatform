@@ -55,7 +55,7 @@ try {
     $phase = 'PRIVATE ADB STDIN HANDOFF'
     # -T disables terminal echo. The URL is stdin, not a process argument,
     # and the exact no-backup file is new (shell noclobber). The app unlinks
-    # this test-owned file before opening the HTTPS stream.
+    # this test-owned file on launch; the UI starts a transfer only after selection.
     $handoff = "run-as $appId sh -c 'umask 077; mkdir -p no_backup && set -C && cat > no_backup/r2-sandbox-grant.pending'"
     $grant | & $adb shell -T $handoff | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Private handoff failed.' }
@@ -70,7 +70,7 @@ try {
 }
 & $adb shell am start -n "$appId/org.syriacplatform.RemoteSandboxActivity"
 if ($LASTEXITCODE -ne 0) { throw 'Sandbox app did not start; launch it promptly to consume the grant.' }
-Write-Host 'R2 DEVICE SANDBOX STARTED - wait for download or refusal'
+Write-Host 'R2 DEVICE SANDBOX STARTED - open Manage library and select Download within 5 minutes'
 Write-Host 'Inspect only safe sandbox markers:'
 Write-Host '& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell run-as org.syriacplatform.r2sandbox cat no_backup/r2-sandbox-status.txt'
-Write-Host 'Wait for R2 DEVICE SANDBOX TRACE FINISHED; do not restart before reading the result.'
+Write-Host 'Wait for R2 DEVICE SANDBOX TRACE FINISHED at startup; after explicit selection wait for R2 DEVICE USER ACTION FINISHED.'

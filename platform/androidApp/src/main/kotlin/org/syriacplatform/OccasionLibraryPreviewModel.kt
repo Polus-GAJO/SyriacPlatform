@@ -18,6 +18,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.syriacplatform.audio.android.AndroidAudioPlayerBackend
@@ -90,7 +91,16 @@ internal data class LibraryPreviewState(
     val installing: OccasionPackageRevision? = null,
     val replacing: Boolean = false,
     val removing: Boolean = false,
-    val managementError: String? = null
+    val managementError: String? = null,
+    val remoteManagement: Boolean = false,
+    val downloadProgress: Float? = null
+)
+
+/** Debug sandbox binds the shared manager and the existing installed-media resolver. */
+internal class PreviewRemoteManagement(
+    val manager: OccasionLibraryManager,
+    val resolverFor: (InstalledOccasionRecord) -> (OccasionPackageSession) -> MediaResourceResolver,
+    val onResult: suspend (OccasionPackageRevision, InstalledOccasionRecord?, Boolean, Result<InstalledOccasionRecord>) -> Unit
 )
 
 /**
@@ -112,17 +122,19 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
     private var started = false
     private var searchSource: OccasionLibrarySearchSource? = null
     private var management: OccasionLibraryManager? = null
-    private var durable: AndroidDurableOccasionPreview? = null
+    private var resolverFor: ((InstalledOccasionRecord) -> (OccasionPackageSession) -> MediaResourceResolver)? = null
+    private var remote: PreviewRemoteManagement? = null
     var searchController: SearchSessionController? = null
         private set
 
     fun start(
         appContext: Context,
-        restoreOverride: (suspend (
+        remoteOverride: (suspend (
             LocalOccasionLibrary,
             MutableMap<OccasionId, (OccasionPackageSession) -> MediaResourceResolver>,
-            MutableList<String>
-        ) -> Unit)? = null
+            MutableList<String>,
+            (Float?) -> Unit
+        ) -> PreviewRemoteManagement)? = null
     ) {
         if (started) return
         started = true
@@ -132,12 +144,23 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
         favorites = DefaultFavoritesService(JsonFavoritesStore(AndroidFavoritesPersistence(context)))
         viewModelScope.launch {
             val errors = mutableListOf<String>()
-            val managementEnabled = restoreOverride == null && AndroidDurableOccasionPreview.managementEnabled(context)
+            val managementEnabled = remoteOverride != null || AndroidDurableOccasionPreview.managementEnabled(context)
             var rows: List<OccasionCatalogRow> = emptyList()
             var managementError: String? = null
             try {
-                if (restoreOverride != null) {
-                    withContext(Dispatchers.Default) { restoreOverride(library, mediaResolvers, errors) }
+                if (remoteOverride != null) {
+                    val binding = withContext(Dispatchers.IO) {
+                        remoteOverride(library, mediaResolvers, errors) { progress ->
+                            mutableState.update { current ->
+                                if (current.installing != null && !current.removing)
+                                    current.copy(downloadProgress = progress) else current
+                            }
+                        }
+                    }
+                    remote = binding
+                    management = binding.manager
+                    resolverFor = binding.resolverFor
+                    rows = binding.manager.rows()
                 } else {
                     val ids = withContext(Dispatchers.IO) {
                         context.assets.open(CATALOG).bufferedReader(Charsets.UTF_8).use { reader ->
@@ -152,7 +175,7 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
                     }
                     if (AndroidDurableOccasionPreview.enabled(context)) {
                         val adapter = AndroidDurableOccasionPreview.get(context)
-                        durable = adapter
+                        resolverFor = adapter::resolverFor
                         if (managementEnabled) {
                             val manager = withContext(Dispatchers.Default) { adapter.manager(ids, library, errors) }
                             management = manager
@@ -185,13 +208,16 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                errors += "Library: ${error.message ?: "Unable to load preview."}"
-                if (managementEnabled) managementError = error.message ?: "Library unavailable."
+                val message = if (remoteOverride != null) "R2 sandbox: library verification or restoration failed."
+                    else error.message ?: "Unable to load preview."
+                errors += "Library: $message"
+                if (managementEnabled) managementError = message
             }
             val entries = library.entries()
             refreshSearch(errors)
             mutableState.value = LibraryPreviewState(loading = false, entries = entries, errors = errors,
-                managementEnabled = managementEnabled, catalogRows = rows, managementError = managementError)
+                managementEnabled = managementEnabled, catalogRows = rows, managementError = managementError,
+                remoteManagement = remoteOverride != null)
         }
     }
 
@@ -243,11 +269,13 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
     ) {
         val current = mutableState.value
         val manager = management ?: return
-        val adapter = durable ?: return
+        val resolve = resolverFor ?: return
+        val remoteBinding = remote
         if (!current.managementOpen || current.loading || current.opening || current.reader != null ||
             current.searchOpen || current.favoritesOpen || current.installing != null) return
         mutableState.value = current.copy(installing = revision, replacing = previous != null && !remove,
-            removing = remove, opening = true, managementError = null)
+            removing = remove, opening = true, managementError = null,
+            downloadProgress = if (remoteBinding != null && !remove) 0f else null)
         closeSearch()
         viewModelScope.launch {
             val errors = current.errors.toMutableList()
@@ -264,19 +292,34 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
                 when (result) {
                     is Result.Success -> {
                         if (remove) mediaResolvers.remove(OccasionId(revision.occasionId))
-                        else mediaResolvers[OccasionId(revision.occasionId)] = adapter.resolverFor(result.data)
+                        else mediaResolvers[OccasionId(revision.occasionId)] = resolve(result.data)
                         errors.removeAll { it.startsWith("Occasion ${revision.occasionId}:") }
                         android.util.Log.i("OccasionDurablePreview",
                             if (remove) "USER REMOVED: OccN=${revision.occasionId}; token=${result.data.rootToken}; cleanup pending"
                             else if (previous == null) "USER INSTALLED: OccN=${revision.occasionId}; token=${result.data.rootToken}"
                             else "USER UPDATED: OccN=${revision.occasionId}; old=${previous.rootToken}; new=${result.data.rootToken}; cleanup pending")
                     }
-                    is Result.Failure -> failure = result.error.message ?: result.error.code.toString()
+                    is Result.Failure -> failure = if (remoteBinding != null) {
+                        if (result.error.message?.contains("A fresh sandbox download grant is required.") == true)
+                            "R2 sandbox: a fresh download grant is required."
+                        else "R2 sandbox: operation refused (${result.error.code})."
+                    } else result.error.message ?: result.error.code.toString()
+                }
+                if (remoteBinding != null) {
+                    try {
+                        withContext(Dispatchers.IO) { remoteBinding.onResult(revision, previous, remove, result) }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // Test diagnostics must not change the operation outcome.
+                        android.util.Log.w("R2DeviceSandbox", "R2 DEVICE USER ACTION DIAGNOSTIC FAILED")
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                failure = error.message ?: "Library operation failed."
+                failure = if (remoteBinding != null) "R2 sandbox: operation failed."
+                    else error.message ?: "Library operation failed."
             }
             try {
                 rows = manager.rows()
@@ -285,12 +328,13 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
             } catch (error: Exception) {
                 // Never leave a stale available action after an ambiguous storage failure.
                 rows = emptyList()
-                failure = error.message ?: "Registry unavailable."
+                failure = if (remoteBinding != null) "R2 sandbox: registry unavailable."
+                    else error.message ?: "Registry unavailable."
             }
             refreshSearch(errors)
             mutableState.value = mutableState.value.copy(
                 opening = false, installing = null, replacing = false, removing = false, catalogRows = rows,
-                entries = library.entries(), errors = errors, managementError = failure
+                entries = library.entries(), errors = errors, managementError = failure, downloadProgress = null
             )
         }
     }
@@ -653,7 +697,8 @@ internal fun OccasionLibraryPreviewContent(model: OccasionLibraryPreviewModel) {
                     OccasionPackageRevision(it.packageId, it.occasion.id.value, it.contentVersion)
                 }.toSet()
                 OccasionLibraryManagementDialog(state.catalogRows, admitted, state.installing, state.replacing, state.removing,
-                    state.managementError, model::addOccasion, model::replaceOccasion, model::removeOccasion, model::dismissManagement)
+                    state.managementError, model::addOccasion, model::replaceOccasion, model::removeOccasion, model::dismissManagement,
+                    remoteDownload = state.remoteManagement, downloadProgress = state.downloadProgress)
             }
             if (userSettingsOpen) {
                 UserReadingSettingsDialog(

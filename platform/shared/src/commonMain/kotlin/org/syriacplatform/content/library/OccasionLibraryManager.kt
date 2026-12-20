@@ -11,15 +11,28 @@ import org.syriacplatform.common.types.ErrorCode
 import org.syriacplatform.common.types.OccasionId
 import org.syriacplatform.common.types.PlatformError
 
-/** Shared user-controlled local installation/replacement/removal policy. No implicit seeding or replacement. */
-class OccasionLibraryManager(
+/** Shared user-controlled installation/replacement/removal policy. No implicit seeding or replacement. */
+class OccasionLibraryManager internal constructor(
     private val registry: InstalledOccasionRegistry,
     private val installer: LocalOccasionInstaller,
     private val library: LocalOccasionLibrary,
     catalog: List<OccasionCatalogEntry>,
     private val openSnapshot: suspend (String) -> LocalOccasionSnapshot,
-    private val prepare: suspend (OccasionCatalogEntry) -> StagedOccasionSnapshot
+    private val installSelected: suspend (OccasionCatalogEntry) -> Result<InstalledOccasionRecord>,
+    private val replaceSelected: suspend (InstalledOccasionRecord, OccasionCatalogEntry) -> Result<InstalledOccasionRecord>
 ) {
+    /** Existing bundled/local acquisition policy. Remote callers use the guarded strategy. */
+    constructor(
+        registry: InstalledOccasionRegistry,
+        installer: LocalOccasionInstaller,
+        library: LocalOccasionLibrary,
+        catalog: List<OccasionCatalogEntry>,
+        openSnapshot: suspend (String) -> LocalOccasionSnapshot,
+        prepare: suspend (OccasionCatalogEntry) -> StagedOccasionSnapshot
+    ) : this(registry, installer, library, catalog, openSnapshot,
+        { entry -> installer.install(entry.revision) { prepare(entry) } },
+        { previous, entry -> library.replaceInstalled(installer, previous, entry.revision,
+            { prepare(entry) }, openSnapshot) })
     private val mutex = Mutex()
     private val available = catalog.toList()
 
@@ -51,7 +64,7 @@ class OccasionLibraryManager(
             ErrorCode.INVALID_STATE, "The selected revision is not available for a new installation."
         ))
         val entry = requireNotNull(row.available)
-        val record = when (val installed = installer.install(revision) { prepare(entry) }) {
+        val record = when (val installed = installSelected(entry)) {
             is Result.Success -> installed.data
             is Result.Failure -> return@withLock installed
         }
@@ -81,8 +94,7 @@ class OccasionLibraryManager(
         // and live membership transition together even if the UI owner is
         // cancelled; process death restores the authoritative committed root.
         withContext(NonCancellable) {
-            when (val replacement = library.replaceInstalled(installer, previous, revision,
-                { prepare(entry) }, openSnapshot)) {
+            when (val replacement = replaceSelected(previous, entry)) {
                 is Result.Failure -> replacement
                 is Result.Success -> {
                     applyOrder()

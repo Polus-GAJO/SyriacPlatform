@@ -42,7 +42,9 @@ fun OccasionLibraryManagementDialog(
     onAdd: (OccasionPackageRevision) -> Unit,
     onReplace: (InstalledOccasionRecord, OccasionPackageRevision) -> Unit,
     onRemove: (InstalledOccasionRecord) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    remoteDownload: Boolean = false,
+    downloadProgress: Float? = null
 ) {
     val busy = installing != null
     var pendingReplacement by remember { mutableStateOf<OccasionCatalogRow?>(null) }
@@ -59,9 +61,22 @@ fun OccasionLibraryManagementDialog(
                         Text(words("إغلاق", "Close", "Fermer", "Schließen"))
                     }
                 }
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 6.dp))
+                if (busy) {
+                    val progress = downloadProgress
+                    if (remoteDownload && !removing && progress != null) {
+                        LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+                        Text("${(progress.coerceIn(0f, 1f) * 100).toInt()}%",
+                            style = MaterialTheme.typography.bodySmall)
+                    } else LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 6.dp))
+                }
                 if (error != null) {
-                    Text(words("تعذر إتمام العملية. تحقق من الحزمة أو مساحة التخزين.",
+                    Text(if (remoteDownload) words(
+                        "تعذر إتمام العملية. تحقق من الاتصال والتصريح ومساحة التخزين.",
+                        "The operation could not be completed. Check the connection, grant and storage.",
+                        "Opération impossible. Vérifiez la connexion, l’autorisation et le stockage.",
+                        "Vorgang fehlgeschlagen. Verbindung, Berechtigung und Speicher prüfen.")
+                    else words("تعذر إتمام العملية. تحقق من الحزمة أو مساحة التخزين.",
                         "The operation could not be completed. Check the package or storage.",
                         "Opération impossible. Vérifiez le paquet ou le stockage.",
                         "Vorgang fehlgeschlagen. Paket oder Speicher prüfen."),
@@ -86,6 +101,10 @@ fun OccasionLibraryManagementDialog(
                                     style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer))
                                 val status = when {
                                     selected && removing -> words("جارٍ الإزالة", "Removing", "Suppression", "Entfernen")
+                                    selected && remoteDownload && downloadProgress != null ->
+                                        words("جارٍ التنزيل", "Downloading", "Téléchargement", "Herunterladen")
+                                    selected && remoteDownload ->
+                                        words("جارٍ التحقق والتثبيت", "Verifying and installing", "Vérification et installation", "Prüfen und installieren")
                                     selected && replacing -> words("جارٍ التحديث", "Updating", "Mise à jour", "Aktualisierung")
                                     selected -> words("جارٍ التثبيت", "Installing", "Installation", "Installation")
                                     row.status == OccasionCatalogStatus.IdentityConflict ->
@@ -97,6 +116,15 @@ fun OccasionLibraryManagementDialog(
                                     ready -> words("مثبتة", "Installed", "Installé", "Installiert")
                                     else -> null
                                 }
+                                if (remoteDownload && (row.status == OccasionCatalogStatus.Available ||
+                                        row.status == OccasionCatalogStatus.DifferentRevision)) {
+                                    row.available?.byteSize?.let { bytes ->
+                                        val tenths = bytes / 100_000L
+                                        val size = if (tenths == 0L) "<0.1 MB" else "${tenths / 10}.${tenths % 10} MB"
+                                        Text(size, style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
                                 status?.let { Text(it, style = MaterialTheme.typography.bodySmall,
                                     color = if (!ready && row.status != OccasionCatalogStatus.Available && !selected)
                                         MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -104,7 +132,8 @@ fun OccasionLibraryManagementDialog(
                             Column(horizontalAlignment = Alignment.End) {
                                 if (row.status == OccasionCatalogStatus.Available) {
                                     TextButton(enabled = !busy, onClick = { onAdd(requireNotNull(row.available).revision) }) {
-                                        Text(words("إضافة", "Add", "Ajouter", "Hinzufügen"))
+                                        Text(if (remoteDownload) words("تنزيل", "Download", "Télécharger", "Herunterladen")
+                                            else words("إضافة", "Add", "Ajouter", "Hinzufügen"))
                                     }
                                 } else if (row.status == OccasionCatalogStatus.DifferentRevision) {
                                     TextButton(enabled = !busy, onClick = { pendingReplacement = row }) {

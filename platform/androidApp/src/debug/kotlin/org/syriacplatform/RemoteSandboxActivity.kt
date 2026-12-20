@@ -12,6 +12,8 @@ import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.syriacplatform.audio.contracts.MediaResourceResolver
@@ -19,6 +21,8 @@ import org.syriacplatform.common.result.Result
 import org.syriacplatform.common.types.OccasionId
 import org.syriacplatform.content.library.AndroidRemoteOccasionDeviceSandbox
 import org.syriacplatform.content.library.LocalOccasionLibrary
+import org.syriacplatform.content.library.InstalledOccasionRecord
+import org.syriacplatform.content.library.OccasionCatalogStatus
 import org.syriacplatform.content.library.OccasionPackageSession
 import org.syriacplatform.content.runtime.RuntimeContentStore
 
@@ -36,8 +40,8 @@ class RemoteSandboxActivity : ComponentActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         val model = ViewModelProvider(this)[OccasionLibraryPreviewModel::class.java]
         val app = applicationContext
-        model.start(app) { library, resolvers, errors ->
-            restoreRemoteSandbox(app, library, resolvers, errors)
+        model.start(app) { library, resolvers, errors, progress ->
+            restoreRemoteSandbox(app, library, resolvers, errors, progress)
         }
         setContent { OccasionLibraryPreviewContent(model) }
     }
@@ -49,7 +53,7 @@ private const val ASSETS = "remote-occasion-sandbox"
 /**
  * No grant arrives from an intent or network broker in this test. The author
  * supplies one short-lived URL over adb stdin into this app's private no-backup
- * file. Consume and unlink that exact test-owned file before requesting bytes.
+ * file. Consume and unlink that exact test-owned file on launch; hold the grant in memory until explicit selection.
  */
 private fun consumeGrant(app: Context): String? {
     val path = app.noBackupFilesDir.resolve("r2-sandbox-grant.pending").toPath()
@@ -95,28 +99,34 @@ private class SandboxTrace(app: Context) {
     }
 }
 
+// One storage/registry owner and one cleanup attempt per cold process.
+private val sandboxMutex = Mutex()
+private var deviceSandbox: AndroidRemoteOccasionDeviceSandbox? = null
+private var cleanupDone = false
+
 private suspend fun restoreRemoteSandbox(
     app: Context,
     library: LocalOccasionLibrary,
     resolvers: MutableMap<OccasionId, (OccasionPackageSession) -> MediaResourceResolver>,
-    errors: MutableList<String>
-) = withContext(Dispatchers.IO) {
+    errors: MutableList<String>,
+    onProgress: (Float?) -> Unit
+): PreviewRemoteManagement = withContext(Dispatchers.IO) {
     val trace = SandboxTrace(app)
-    // Any exception involving the bearer grant is deliberately reported by a
-    // fixed diagnostic, never through the preview model's raw error text.
     try {
-        val grant = try { consumeGrant(app) } catch (_: Exception) {
-            errors += "R2 sandbox: invalid one-time grant."
+        // Remove the private handoff file immediately; retain the bearer only
+        // in this ViewModel's manager closure until explicit Add/Update.
+        var pendingGrant = try { consumeGrant(app) } catch (_: Exception) {
             trace.warn("R2 DEVICE GRANT REFUSED")
             null
         }
-        if (grant != null) trace.info("R2 DEVICE GRANT CONSUMED")
         fun asset(name: String): ByteArray = app.assets.open("$ASSETS/$name").use { it.readBytes() }
         val anchor = JSONObject(asset("anchor.json").decodeToString(throwOnInvalidSequence = true))
-        val sandbox = AndroidRemoteOccasionDeviceSandbox(
-            app.noBackupFilesDir.resolve("remote-occasion-sandbox-v1").toPath(),
-            asset("catalog.json"), asset("signature.der"), asset("public.der")
-        )
+        val sandbox = sandboxMutex.withLock {
+            deviceSandbox ?: AndroidRemoteOccasionDeviceSandbox(
+                app.noBackupFilesDir.resolve("remote-occasion-sandbox-v1").toPath(),
+                asset("catalog.json"), asset("signature.der"), asset("public.der")
+            ).also { deviceSandbox = it }
+        }
         val entry = sandbox.entry
         require(anchor.getLong("occasionId") == entry.revision.occasionId &&
             anchor.getString("packageId") == entry.revision.packageId &&
@@ -125,60 +135,106 @@ private suspend fun restoreRemoteSandbox(
             anchor.getLong("downloadSizeBytes") == entry.artifact.downloadSizeBytes &&
             anchor.getLong("installedSizeBytes") == entry.artifact.installedSizeBytes)
         trace.info("R2 DEVICE SIGNED SANDBOX TARGET OK: OccN=370")
+
         val before = sandbox.records()
-        if (before.isEmpty()) trace.info("R2 DEVICE REGISTRY INITIALLY EMPTY")
-        var installFailed = false
-        if (grant != null && before.isEmpty()) {
-            trace.info("R2 DEVICE DIRECT HTTPS INSTALL STARTED")
-            when (val result = sandbox.install(grant)) {
-                is Result.Success -> trace.info("R2 DEVICE DIRECT HTTPS / VERIFIED INSTALL OK: OccN=370")
-                is Result.Failure -> {
-                    installFailed = true
-                    errors += "R2 sandbox: download or verification failed. No record published."
-                    trace.warn("R2 DEVICE INSTALL REFUSED: ${result.error.code}")
+        require(before.size <= 1 && before.all { it.revision == entry.revision })
+        sandboxMutex.withLock {
+            if (!cleanupDone) {
+                cleanupDone = true
+                for ((token, outcome) in sandbox.cleanupRemovedSnapshots()) {
+                    when (outcome) {
+                        is Result.Success -> trace.info("R2 DEVICE RETIRED ROOT CLEANED: token=$token; bytes=${outcome.data}")
+                        is Result.Failure -> {
+                            errors += "R2 sandbox: retired root cleanup pending."
+                            trace.warn("R2 DEVICE RETIRED ROOT CLEANUP REFUSED: ${outcome.error.code}")
+                        }
+                    }
                 }
             }
-        } else if (grant != null) {
+        }
+        if (before.isNotEmpty() && pendingGrant != null) {
+            pendingGrant = null
             trace.info("R2 DEVICE EXISTING RECORD RETAINED; NO AUTOMATIC REPLACEMENT")
         }
-        val records = sandbox.records()
-        if (records.isEmpty() && grant == null) {
-            errors += "R2 sandbox: waiting for an explicit one-time download grant."
-            trace.info("R2 DEVICE WAITING FOR GRANT")
-        }
-        require(records.size <= 1)
-        if (before.isNotEmpty() || installFailed) require(records == before)
-        if (installFailed) trace.info("R2 DEVICE FAILED INSTALL / REGISTRY PRESERVED")
-        if (records.isEmpty()) trace.info("R2 DEVICE REGISTRY EMPTY")
-        for (record in records) {
-            require(record.revision == entry.revision)
+        if (pendingGrant != null) trace.info("R2 DEVICE GRANT READY; WAITING FOR USER SELECTION")
+        if (before.isEmpty()) trace.info("R2 DEVICE REGISTRY EMPTY; NO AUTOMATIC INSTALL")
+
+        val manager = sandbox.manager(library, grantForSelection = {
+            // Consume once even when the request is expired, tampered, or fails.
+            val grant = pendingGrant
+            pendingGrant = null
+            if (grant == null) trace.info("R2 DEVICE USER SELECTION NEEDS FRESH GRANT")
+            else trace.info("R2 DEVICE USER SELECTED HTTPS INSTALL; GRANT CONSUMED")
+            grant
+        }, onProgress = onProgress)
+
+        fun resolverFor(record: InstalledOccasionRecord): (OccasionPackageSession) -> MediaResourceResolver =
+            { session -> installedOccasionMediaResolver(sandbox.storage, record, session) }
+
+        suspend fun verifyOpened(record: InstalledOccasionRecord) {
             val id = OccasionId(record.revision.occasionId)
-            when (sandbox.admit(library, record)) {
+            require(record.revision == entry.revision)
+            val session = (library.open(id) as? Result.Success<OccasionPackageSession>)?.data
+                ?: error("Unable to reopen sandbox session.")
+            val runtime = (session.repository.loadRuntimeStore() as? Result.Success<RuntimeContentStore>)?.data
+                ?: error("Unable to reopen sandbox content.")
+            require(runtime.content.mediaAssets.size == anchor.getInt("mediaCount"))
+            for (media in runtime.content.mediaAssets) {
+                require(session.ownsMedia(media) &&
+                    Files.size(requireNotNull(sandbox.storage.resolveInstalledMedia(record.rootToken, media.path))) > 0)
+            }
+            trace.info("R2 DEVICE RESTORED: OccN=370; declaredMedia=${runtime.content.mediaAssets.size}")
+        }
+
+        for ((record, outcome) in manager.restore()) {
+            when (outcome) {
                 is Result.Failure -> {
-                    errors += "R2 sandbox: installed record could not be reopened."
+                    errors += "Occasion 370: installed sandbox record could not be reopened."
                     trace.warn("R2 DEVICE RESTORE REFUSED")
                 }
                 is Result.Success -> {
-                    val session = (library.open(id) as? Result.Success<OccasionPackageSession>)?.data
-                        ?: error("Unable to reopen sandbox session.")
-                    val runtime = (session.repository.loadRuntimeStore() as? Result.Success<RuntimeContentStore>)?.data
-                        ?: error("Unable to reopen sandbox content.")
-                    require(runtime.content.mediaAssets.size == anchor.getInt("mediaCount"))
-                    for (media in runtime.content.mediaAssets) {
-                        require(session.ownsMedia(media) &&
-                            Files.size(requireNotNull(sandbox.storage.resolveInstalledMedia(record.rootToken, media.path))) > 0)
-                    }
-                    resolvers[id] = { opened -> installedOccasionMediaResolver(sandbox.storage, record, opened) }
-                    trace.info("R2 DEVICE RESTORED: OccN=370; declaredMedia=${runtime.content.mediaAssets.size}")
+                    resolvers[OccasionId(record.revision.occasionId)] = resolverFor(record)
+                    verifyOpened(record)
                 }
             }
+        }
+        require(sandbox.records() == before)
+        trace.info("R2 DEVICE MANAGEMENT READY: OccN=370")
+        trace.info("R2 DEVICE SANDBOX TRACE FINISHED")
+        PreviewRemoteManagement(manager, ::resolverFor) { revision, previous, remove, result ->
+            try {
+                require(revision == entry.revision)
+                when (result) {
+                    is Result.Success -> {
+                        if (remove) {
+                            trace.info("R2 DEVICE USER REMOVED: OccN=370; token=${result.data.rootToken}; cleanup pending")
+                        } else {
+                            trace.info(if (previous == null)
+                                "R2 DEVICE USER VERIFIED INSTALL OK: OccN=370; token=${result.data.rootToken}"
+                            else "R2 DEVICE USER VERIFIED UPDATE OK: OccN=370; token=${result.data.rootToken}")
+                            verifyOpened(result.data)
+                        }
+                    }
+                    is Result.Failure -> trace.warn("R2 DEVICE USER ACTION REFUSED: ${result.error.code}")
+                }
+                val rows = manager.rows()
+                if (rows.single().status == OccasionCatalogStatus.Available)
+                    trace.info("R2 DEVICE REGISTRY EMPTY; AVAILABLE")
+                else if (rows.single().status == OccasionCatalogStatus.Installed)
+                    trace.info("R2 DEVICE REGISTRY INSTALLED")
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                trace.warn("R2 DEVICE USER ACTION DIAGNOSTIC FAILED")
+            }
+            trace.info("R2 DEVICE USER ACTION FINISHED")
         }
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
-        errors += "R2 sandbox: verification or restoration failed."
         trace.warn("R2 DEVICE SANDBOX FAILED")
+        trace.info("R2 DEVICE SANDBOX TRACE FINISHED")
+        // Never allow a raw error carrying a grant into the preview model.
+        error("R2 sandbox: library verification or restoration failed.")
     }
-    trace.info("R2 DEVICE SANDBOX TRACE FINISHED")
-    Unit
 }

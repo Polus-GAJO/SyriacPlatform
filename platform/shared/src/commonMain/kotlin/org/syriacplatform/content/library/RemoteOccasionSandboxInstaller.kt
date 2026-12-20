@@ -49,6 +49,40 @@ internal class RemoteOccasionSandboxInstaller(
         }
     }
 
+    /** Bind an authenticated catalog to the same shared explicit-selection
+     * manager as local packages. Paid/withdrawn entries cannot become Add/Update
+     * actions in this free-only sandbox. The coordinator still checks the exact
+     * current target again at staging and registry publication.
+     */
+    suspend fun manager(
+        candidate: AuthenticatedRemoteCatalog,
+        registry: InstalledOccasionRegistry,
+        library: LocalOccasionLibrary,
+        stage: suspend (RemoteOccasionArchiveSelection) -> StagedOccasionSnapshot
+    ): OccasionLibraryManager {
+        val accepted = accept(candidate)
+        val available = accepted.orderedAvailableEntries().filter { it.accessType == OccasionAccessType.FREE }
+        return OccasionLibraryManager(registry, installer, library,
+            available.map { it.toLocalCatalogEntry() }, openSnapshot,
+            { entry -> install(requireNotNull(accepted.downloadTarget(entry.revision)), stage) },
+            { previous, entry -> replaceInLibrary(library, previous,
+                requireNotNull(accepted.downloadTarget(entry.revision)), stage) })
+    }
+
+    private suspend fun replaceInLibrary(
+        library: LocalOccasionLibrary,
+        previous: InstalledOccasionRecord,
+        target: RemoteOccasionDownloadTarget,
+        stage: suspend (RemoteOccasionArchiveSelection) -> StagedOccasionSnapshot
+    ): Result<InstalledOccasionRecord> = acquire(target) { selection ->
+        library.replaceInstalledWith(previous, target.revision) {
+            installer.replaceGuarded(previous, target.revision,
+                { stageIfCurrent(selection, stage) }, openSnapshot) { publish ->
+                commitIfCurrent(selection, publish)
+            }
+        }
+    }
+
     private suspend fun acquire(
         target: RemoteOccasionDownloadTarget,
         operation: suspend (RemoteOccasionArchiveSelection) -> Result<InstalledOccasionRecord>

@@ -12,6 +12,7 @@ import java.security.spec.ECGenParameterSpec
 import java.util.Comparator
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import java.util.zip.ZipInputStream
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -169,6 +170,141 @@ class RemoteOccasionInstallerIntegrationTest {
 
     private fun cleanup(temp: Path) {
         Files.walk(temp).use { files -> files.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) } }
+    }
+
+    @Test
+    fun unchangedLocalManagementStrategyAddsReplacesAndRemoves() = runTest {
+        val temp = Files.createTempDirectory("local-management-strategy-")
+        try {
+            val roots = Roots(temp)
+            val library = LocalOccasionLibrary()
+            val old = fixture(370, "Local A")
+            val newer = fixture(370, "Local A2", release = 2)
+            var prepares = 0
+            // Synthetic regular files from the test's own ZIP, not a remote
+            // download. Exercise the existing public local-manager constructor.
+            suspend fun prepare(fixture: Fixture): StagedOccasionSnapshot {
+                prepares++
+                val files = linkedMapOf<String, ByteArray>()
+                ZipInputStream(ByteArrayInputStream(fixture.bytes), Charsets.UTF_8).use { zip ->
+                    while (true) {
+                        val item = zip.nextEntry ?: break
+                        files[item.name] = zip.readBytes()
+                        zip.closeEntry()
+                    }
+                }
+                return roots.storage.stageFiles(files.map { OccasionSnapshotFile(it.key, it.value.size.toLong()) }) {
+                    ByteArrayInputStream(files.getValue(it))
+                }
+            }
+            val initial = OccasionLibraryManager(roots.registry, roots.installer, library,
+                listOf(old.entry.toLocalCatalogEntry()), roots.storage::open) { prepare(old) }
+            assertTrue(initial.restore().isEmpty())
+            assertEquals(0, prepares)
+            val installed = assertIs<Result.Success<InstalledOccasionRecord>>(initial.add(old.entry.revision)).data
+            val manager = OccasionLibraryManager(roots.registry, roots.installer, library,
+                listOf(newer.entry.toLocalCatalogEntry()), roots.storage::open) { prepare(newer) }
+            val updated = assertIs<Result.Success<InstalledOccasionRecord>>(
+                manager.replace(installed, newer.entry.revision)).data
+            assertEquals(newer.entry.revision.contentVersion, library.entries().single().contentVersion)
+            assertIs<Result.Success<InstalledOccasionRecord>>(manager.remove(updated))
+            assertEquals(2, prepares)
+            assertTrue(roots.registry.snapshot().isEmpty())
+            assertTrue(library.entries().isEmpty())
+            assertEquals(listOf(installed.rootToken, updated.rootToken), roots.registry.pendingRemovals())
+            println("LOCAL MANAGEMENT STRATEGY REGRESSION OK")
+        } finally { cleanup(temp) }
+    }
+
+    @Test
+    fun remoteManagementRequiresExplicitSelectionAndKeepsLiveLibraryIsolated() = runTest {
+        val temp = Files.createTempDirectory("remote-management-")
+        try {
+            val roots = Roots(temp)
+            val library = LocalOccasionLibrary()
+            val a = fixture(370, "A")
+            val b = fixture(379, "B")
+            val paid = fixture(380, "Paid", paid = true)
+            val withdrawn = fixture(378, "Withdrawn").entry.copy(availability = RemoteOccasionAvailability.WITHDRAWN)
+            val firstCatalog = catalog(1, a.entry, b.entry, paid.entry, withdrawn)
+            var stageCalls = 0
+            var grant = false
+            val oldManager = roots.remote.manager(roots.publisher.sign(firstCatalog), roots.registry, library) { selection ->
+                stageCalls++
+                check(grant) { "No test grant." }
+                grant = false
+                val chosen = listOf(a, b).single { it.entry.revision == selection.target.revision }
+                roots.stage(selection, chosen)
+            }
+            assertTrue(oldManager.restore().isEmpty())
+            assertEquals(listOf(a.entry.revision, b.entry.revision), oldManager.rows().map { it.available?.revision })
+            assertTrue(library.entries().isEmpty())
+            assertEquals(0, stageCalls)
+            assertIs<Result.Failure>(oldManager.add(paid.entry.revision))
+            assertIs<Result.Failure>(oldManager.add(withdrawn.revision))
+            assertEquals(0, stageCalls)
+            assertIs<Result.Failure>(oldManager.add(a.entry.revision))
+            assertEquals(1, stageCalls)
+            assertTrue(roots.registry.snapshot().isEmpty())
+            assertTrue(library.entries().isEmpty())
+
+            grant = true
+            val first = assertIs<Result.Success<InstalledOccasionRecord>>(oldManager.add(a.entry.revision)).data
+            assertFalse(grant)
+            grant = true
+            val second = assertIs<Result.Success<InstalledOccasionRecord>>(oldManager.add(b.entry.revision)).data
+            assertFalse(grant)
+            assertEquals(listOf(first, second), roots.registry.snapshot())
+            assertEquals(listOf(370L, 379L), library.entries().map { it.occasion.id.value })
+            assertIs<Result.Failure>(oldManager.add(a.entry.revision))
+            assertEquals(3, stageCalls)
+            assertTrue(oldManager.rows().all { it.status == OccasionCatalogStatus.Installed })
+
+            val newer = fixture(370, "A2", release = 2)
+            val nextCatalog = catalog(2, newer.entry, b.entry, paid.entry, withdrawn)
+            val manager = roots.remote.manager(roots.publisher.sign(nextCatalog), roots.registry, library) { selection ->
+                stageCalls++
+                check(grant) { "No test grant." }
+                grant = false
+                assertEquals(newer.entry.revision, selection.target.revision)
+                roots.stage(selection, newer)
+            }
+            assertEquals(OccasionCatalogStatus.DifferentRevision, manager.rows().first().status)
+            assertEquals(first.revision.contentVersion, library.entries().first().contentVersion)
+            assertIs<Result.Failure>(manager.add(newer.entry.revision))
+            assertIs<Result.Failure>(manager.replace(first, a.entry.revision))
+            assertEquals(3, stageCalls)
+
+            // Failed guarded update preserves both the committed and live record.
+            roots.failFinalOpen = true
+            grant = true
+            assertIs<Result.Failure>(manager.replace(first, newer.entry.revision))
+            assertEquals(listOf(first, second), roots.registry.snapshot())
+            assertEquals(first.revision.contentVersion, library.entries().first().contentVersion)
+            assertTrue(roots.registry.pendingRemovals().isEmpty())
+            roots.failFinalOpen = false
+            grant = true
+            val updated = assertIs<Result.Success<InstalledOccasionRecord>>(
+                manager.replace(first, newer.entry.revision)).data
+            assertEquals(listOf(updated, second), roots.registry.snapshot())
+            assertEquals(listOf(newer.entry.revision.contentVersion, second.revision.contentVersion),
+                library.entries().map { it.contentVersion })
+            assertEquals(listOf(first.rootToken), roots.registry.pendingRemovals())
+            assertTrue(Files.isDirectory(roots.root.resolve("snapshots").resolve(first.rootToken)))
+
+            assertIs<Result.Success<InstalledOccasionRecord>>(manager.remove(updated))
+            assertEquals(listOf(second), roots.registry.snapshot())
+            assertEquals(listOf(379L), library.entries().map { it.occasion.id.value })
+            assertEquals(listOf(first.rootToken, updated.rootToken), roots.registry.pendingRemovals())
+            assertEquals(OccasionCatalogStatus.Available, manager.rows().first().status)
+            // The stale catalog cannot reacquire the old revision, even though
+            // its manager's row projection still lists it as available.
+            val calls = stageCalls
+            assertIs<Result.Failure>(oldManager.add(a.entry.revision))
+            assertEquals(calls, stageCalls)
+            roots.reopen(listOf(second))
+            println("REMOTE MANAGEMENT EXPLICIT SELECT / GUARDED LIVE UPDATE / REMOVE / ISOLATION OK")
+        } finally { cleanup(temp) }
     }
 
     @Test

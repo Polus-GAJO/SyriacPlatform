@@ -5976,3 +5976,70 @@ public bucket access, purchase products, accounts, release, version,
 original data or branch merge changes. Preserve the accepted shared
 visual and library baseline. MO.6.4/6.5 payment and rights work remains
 pending.
+
+
+### MO.6.3E.1 — 2026-12-20 explicit remote management integration (implementation pending tests)
+
+Author approved proceeding after MO.6.3D device acceptance at `2ae19ab`.
+Reuse the existing shared OccasionLibraryManagementDialog and
+OccasionLibraryManager; do not fork the accepted ordinary UI or duplicate
+reader, favorite, search, registry or installer logic. The remote strategy
+projects only available FREE entries from the authenticated SANDBOX
+catalog, acquires an exact selected target through the existing
+RemoteOccasionSandboxInstaller and retains catalog rechecks immediately
+before staging and registry publication. Use the same locked live
+replacement transaction for guarded remote replacements and same exact
+record removal/retired-root queue as MO.5.4. Local public constructor
+retains its existing acquisition behavior.
+
+The existing isolated APK/application ID and private storage remain
+unchanged: installed 370 from MO.6.3D must reopen on upgrade. The debug
+launcher now displays the management menu and signed 370 row whether
+installed or not; it consumes and unlinks the author-supplied private
+pending grant at startup, retains it only in the manager's in-memory
+one-use closure, and NEVER installs merely from receipt of a grant.
+Discard a grant if the pinned revision is already installed. After an
+explicit Download selection, consume the grant once even on failure;
+no grant/expired/tampered grant must fail safely without publishing an
+installation. New remote-only dialog state displays download size,
+byte-based progress and verification/install status, with separate
+manual removal/update actions. Existing favorites/settings/search and
+ordinary design remain; no storage sweep. At a cold process start,
+clean only queued retired tokens before admission, retaining failures
+for retry. Diagnostics write safe markers only to the existing private
+status trace, never credential, bearer URL or raw transport exception.
+
+Added synthetic Android host tests to the existing remote contract test
+suite: empty/no automatic acquisition; paid/withdrawn and wrong/stale
+selection refusal; missing grant; explicit two-package addition;
+failed guarded replacement preserves registry and live session;
+successful manual update changes only selected live/registry identity
+and queues exact old root; removal isolates other rite; local strategy
+constructor add/replace/remove regression. No host build or tests were
+run by the coding agent (Windows/Gradle environment unavailable).
+The existing Prepare-R2SandboxDevice370 script runs the suite and
+identity/no-bundled-package gates before installing only the isolated APK.
+
+Device smoke test: sync the branch and run Prepare-R2SandboxDevice370.
+Confirm 370 remains installed and management is available. Explicitly
+remove only 370 via management confirmation, then verify it disappears
+from the home page and becomes downloadable; favorites/settings should
+remain. Try Download without a grant to confirm refusal. Use
+Send-R2SandboxDeviceGrant with -TamperSignature, then open management
+and press Download; check R2 DEVICE USER ACTION REFUSED and empty
+registry. Send a genuine grant, confirm the home remains empty until
+explicit Download, select within five minutes, observe progress, then
+verify R2 DEVICE USER VERIFIED INSTALL OK, reopened 39 media and
+installed status. Read the private status trace after each action
+before restarting. The next cold process after removal must report
+exact retired-root cleanup. Check offline restart and reading/playback.
+The 370 device sandbox is intentionally pinned to one approved
+revision: real manual update and multi-package downloads require an
+additional explicitly approved signed candidate/catalog; only the
+synthetic host tests exercise the new remote manual-update logic now.
+
+The grant issuer and remotely fetched catalog remain MO.6.3E.2 design
+work; no R2 write, purchase, publication, version increment, new
+account, DNS, ordinary APK install, original database/media changes,
+or branch merge. Do not accept E.1 until the Windows host suite, build
+and author Android device checks are successful.

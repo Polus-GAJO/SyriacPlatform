@@ -327,3 +327,14 @@ hymn navigation at checkpoint 18ea8ee were tested on the phone and are good.
 Accept within that author-tested scope. No comprehensive automated regression,
 iOS verification or new beta export reported. Continue MO.5.4 library lifecycle
 work without changing the accepted visuals.
+
+## 2026-12-20 — MO.6.3E.1 remote library management integration, verification pending
+
+Retain the accepted personal-library dialog/menu, cover, reader, search,
+favorites and settings designs. In the isolated R2 sandbox only, reuse
+the existing management screen with explicit Download action, catalog
+download size, actual byte progress while transferring, and verification
+status after the transfer. Keep the existing manual update/removal
+confirmation pattern. Ordinary local management retains its existing
+Add label, indeterminate progress and previous messages. No visual
+redesign, release or author device acceptance yet.

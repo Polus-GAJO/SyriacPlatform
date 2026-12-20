@@ -184,6 +184,15 @@ class LocalOccasionLibrary(
         expected: OccasionPackageRevision,
         prepare: suspend () -> StagedOccasionSnapshot,
         open: suspend (String) -> LocalOccasionSnapshot
+    ): Result<InstalledOccasionRecord> = replaceInstalledWith(previous, expected) {
+        installer.replace(previous, expected, prepare, open)
+    }
+
+    /** Same locked live publication, with a catalog-guarded remote replacement. */
+    internal suspend fun replaceInstalledWith(
+        previous: InstalledOccasionRecord,
+        expected: OccasionPackageRevision,
+        acquire: suspend () -> Result<ReplacedOccasion>
     ): Result<InstalledOccasionRecord> = mutex.withLock {
         val id = OccasionId(previous.revision.occasionId)
         val current = sessions[id]
@@ -193,7 +202,7 @@ class LocalOccasionLibrary(
             sessions.any { (otherId, other) -> otherId != id && other.entry.packageId == expected.packageId }) {
             return@withLock failure(ErrorCode.INVALID_STATE, "The live Occasion replacement no longer matches.")
         }
-        when (val replacement = installer.replace(previous, expected, prepare, open)) {
+        when (val replacement = acquire()) {
             is Result.Failure -> replacement
             is Result.Success -> {
                 // The installer validates the final session against expected,
