@@ -2107,3 +2107,42 @@ the same host verifier and independent PowerShell digest/length check.
 Preserve the successful source build and all existing files. The fix is
 reviewed but not yet compiled/tested on the author's machine. No upload,
 version, DNS, original data or UI changes.
+
+
+### MO.6.3C local OccN=370 candidate verified and retained (upload approval pending)
+
+Author resumed run `d61ace7efd7b4e1381b0a4740e7d97a2` at code checkpoint
+`0872613`. Android host test compiled and reported BUILD SUCCESSFUL in
+23s, 33 actionable tasks (3 executed, 30 up-to-date), configuration cache
+reused. A nonfatal warning about redundant Json format instance creation
+does not invalidate the test. Previous separate build reported one prayer,
+14 liturgical items and 39 media assets.
+
+Exact retained candidate:
+- OccN: 370; package ID: org.syriacplatform.preview.occasion370
+- contentVersion: sha256:f1e56b2c4e44db35e9f2f17d45cd0e99e7ddf14363680ef44fd9b1f5e1a0f4e5
+- archiveSha256: sha256:3f09fe512cdc901640dcca666cd93df301630bf4409daadd20cea8e7145fd9d3
+- Files: 56; media files and reopened declared media: 39
+- Archive bytes: 56616790; expanded bytes: 61028863
+- Exact object key (bucket root):
+  `occasion-370-3f09fe512cdc901640dcca666cd93df301630bf4409daadd20cea8e7145fd9d3.zip`
+- Retained relative directory:
+  `buildtools/build/sandbox-candidates/d61ace7efd7b4e1381b0a4740e7d97a2/validated/`
+  (ZIP above and local unsigned candidate-catalog.json).
+
+REMOTE REAL ARCHIVE VERIFIED, REMOTE REAL REOPEN OK,
+R2 LOCAL CANDIDATE VERIFIED / RETAINED / NOT UPLOADED, independent
+PowerShell SHA-256 matched the archive exactly, and R2 CANDIDATE READY
+FOR AUTHOR REVIEW - NOT UPLOADED. Accept local candidate preparation in
+the reported host test scope. The contentVersion differs from the earlier
+370 fixture; the new object must not be substituted by the earlier ZIP.
+Keep this precise verified file, do not rebuild it or run Gradle clean
+before the next step. Author approval of the exact private upload is
+still required; only the ZIP is proposed for manual upload to the private
+syriacplatform-sandbox bucket root. Do not upload unsigned candidate metadata,
+expose the bucket, change DNS, release publicly, or upload credentials.
+After the author confirms the upload, verify the authenticated HTTP byte
+stream against these anchored metadata and existing installer, reopen
+and test the phone separately. No claim of actual R2 candidate transfer,
+device installation, purchase entitlements, or production release yet.
+This checkpoint is documentation only.
