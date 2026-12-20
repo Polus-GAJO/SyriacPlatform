@@ -5922,3 +5922,57 @@ confirm existing record retained/no automatic replacement. Do not
 accept MO.6.3D in full until these checks pass. No app rebuild, version,
 R2 write, public access, DNS, source content or branch merge change in
 this documentation checkpoint.
+
+
+### MO.6.3D — 2026-12-20 Android device acceptance
+
+The author confirmed the downloaded 370 rite continued to work well on
+the phone with Internet disconnected. A full sandbox app restart without
+a new grant reported:
+
+```text
+R2 DEVICE SANDBOX TRACE STARTED
+R2 DEVICE SIGNED SANDBOX TARGET OK: OccN=370
+R2 DEVICE RESTORED: OccN=370; declaredMedia=39
+R2 DEVICE SANDBOX TRACE FINISHED
+```
+
+After reconnecting and supplying a fresh genuine grant to the same
+installed sandbox, the author reported:
+
+```text
+R2 DEVICE SANDBOX TRACE STARTED
+R2 DEVICE GRANT CONSUMED
+R2 DEVICE SIGNED SANDBOX TARGET OK: OccN=370
+R2 DEVICE EXISTING RECORD RETAINED; NO AUTOMATIC REPLACEMENT
+R2 DEVICE RESTORED: OccN=370; declaredMedia=39
+R2 DEVICE SANDBOX TRACE FINISHED
+```
+
+Accept MO.6.3D within the controlled Android sandbox scope: private R2
+real archive downloaded and verified from an initially empty registry,
+tampered grant install refused without publishing a record (generic
+STORAGE_ERROR, not proof of the exact HTTP status), approved updated
+content visible, offline full-process restart restored the installed
+rite and declared 39 media, and a fresh grant did not automatically
+replace the installed record. The reported offline functional check
+was positive; no individual playback/notation inventory or iOS test
+was supplied. This is not acceptance of a production authorization
+broker, remote catalog publication, purchase/restore rights, or actual
+remote replacement of one installed revision by another.
+
+Next proposed MO.6.3E (design/author approval pending): connect the
+existing approved personal-library management UI to the verified remote
+catalog and installer in an isolated sandbox, with explicit user
+selection of downloads, status/progress/error, removal and manual
+updates (not automatic replacement); keep ownership separate from
+installation. First validate UI flows using the controlled test grant
+mechanism; then design and test a sandbox server-side grant issuer so
+no R2 access key or secret is embedded in the app. The current manually
+supplied grant and locally embedded signed sandbox catalog are testing
+mechanisms only. Any additional actual package or remotely published
+catalog requires the author's explicit approval; no production DNS,
+public bucket access, purchase products, accounts, release, version,
+original data or branch merge changes. Preserve the accepted shared
+visual and library baseline. MO.6.4/6.5 payment and rights work remains
+pending.
