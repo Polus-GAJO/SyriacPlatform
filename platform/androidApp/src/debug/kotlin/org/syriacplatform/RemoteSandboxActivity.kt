@@ -176,6 +176,8 @@ private suspend fun restoreRemoteSandbox(
             require(record.revision == entry.revision)
             val session = (library.open(id) as? Result.Success<OccasionPackageSession>)?.data
                 ?: error("Unable to reopen sandbox session.")
+            require(session.entry.occasion.name == entry.title) { "Catalog title does not match the authored rite." }
+            trace.info("R2 DEVICE AUTHORED TITLE VERIFIED: OccN=370")
             val runtime = (session.repository.loadRuntimeStore() as? Result.Success<RuntimeContentStore>)?.data
                 ?: error("Unable to reopen sandbox content.")
             require(runtime.content.mediaAssets.size == anchor.getInt("mediaCount"))

@@ -2500,3 +2500,55 @@ work; no R2 write, purchase, publication, version increment, new
 account, DNS, ordinary APK install, original database/media changes,
 or branch merge. Do not accept E.1 until the Windows host suite, build
 and author Android device checks are successful.
+
+
+### MO.6.3E.1 — 2026-12-20 initial device checks and authored catalog title correction
+
+Author reported all requested initial checks successful at `9475bbc`:
+the host-suite gated build passed, isolated sandbox APK identity/no
+bundled package gate passed, APK installed, 370 restored with 39 media,
+management was available, explicit removal queued exact root token
+and yielded an empty available registry. Three Download attempts with
+no grant were refused as STORAGE_ERROR, leaving the registry empty.
+The supplied screenshot shows the installed row in the existing
+management dialog, but its title incorrectly reads
+"Occasion 370 Development Preview". Actual host test log markers were
+not included; the successful wrapper gates and author report are recorded.
+Do not yet accept E.1: explicit tampered/genuine-grant UI tests still
+remain, as do title verification and fresh-process cleanup/reopen.
+
+Root cause: candidate preparation used manifest packageName as the
+remote entry title rather than the authored single Occasion name in
+content/occasions.json. Correct new candidate preparation to read
+the authored name (matching the exact Occasion ID) and assert it
+matches the independently opened installed record. Historical
+downloaded-candidate host tests derive the title in memory and verify
+it against installed content, without rewriting retained metadata.
+
+For the existing approved 370 artifact, the isolated Gradle signer
+now reads the retained candidate ZIP as an input only. Check exact
+object key, length, SHA-256, anchor identity and metadata sizes;
+extract the bounded single content/occasions.json from the verified
+ZIP and require exactly the matching Occasion ID with nonempty name.
+Produce fresh local signed sandbox metadata with that authored title
+and catalogSequence 2 (previous retained candidate metadata sequence 1
+stays untouched). Only display metadata and the local sandbox catalog
+sequence change; package ID/contentVersion/release number/archive
+hash/size/object and entitlement ID do not change. The debug reader
+expects sequence 2 and verifies the opened authored name against the
+signed title. Add metadata-only title correction contract test
+asserting Unicode round trip, available and installed rows, exact
+artifact and unchanged installation. No ordinary dialog or visual
+style change, no new ZIP, no source DB/media change, no R2 write,
+publication, app version change or branch merge. Windows build
+and device outcome of the correction remain pending.
+
+Next: sync, rebuild the isolated APK (retained local ZIP required),
+confirm the not-installed 370 row displays its authored name without
+a grant. Check exact retired-root cleanup on startup. Send tampered
+grant and explicitly select Download; verify refusal and empty
+registry. Send genuine grant; verify no auto-install, explicitly
+select Download before expiry, check progress and committed/reopened
+39 media and authored title. Then offline force-stop/reopen and check
+library/reading. Use the status trace before restarting. No purchase
+or real remote update test is claimed in this checkpoint.

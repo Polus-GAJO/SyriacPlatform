@@ -16,7 +16,9 @@ if ($anchor.occasionId -ne 370 -or $anchor.candidateRunId -cnotmatch '^[0-9a-f]{
     throw 'Unexpected approved sandbox candidate.'
 }
 $catalogPath = Join-Path $root "buildtools\build\sandbox-candidates\$($anchor.candidateRunId)\validated\candidate-catalog.json"
-foreach ($required in @($gradle, $adb, $catalogPath)) {
+if ($anchor.objectKey -cnotmatch '^occasion-370-[0-9a-f]{64}\.zip$') { throw 'Unexpected approved object key.' }
+$archivePath = Join-Path (Split-Path -Parent $catalogPath) $anchor.objectKey
+foreach ($required in @($gradle, $adb, $catalogPath, $archivePath)) {
     if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Required local file missing: $required" }
 }
 $catalog = Get-Content -LiteralPath $catalogPath -Encoding UTF8 -Raw | ConvertFrom-Json

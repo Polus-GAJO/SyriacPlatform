@@ -32,7 +32,7 @@ class AndroidRemoteOccasionDeviceSandbox(
         AndroidCatalogSignatureVerifier(mapOf(KEY_ID to pinnedPublicKey))
     )
     val entry: RemoteOccasionEntry = authenticated.catalog().entries.single().also {
-        require(authenticated.catalog().catalogSequence == 1L &&
+        require(authenticated.catalog().catalogSequence == 2L &&
             it.revision.occasionId == 370L &&
             it.revision.packageId == "org.syriacplatform.preview.occasion370" &&
             it.entitlementId == "sandbox-preview-370" &&

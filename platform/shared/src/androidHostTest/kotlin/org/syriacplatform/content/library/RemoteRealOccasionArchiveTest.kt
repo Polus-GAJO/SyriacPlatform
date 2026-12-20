@@ -18,6 +18,7 @@ import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -182,7 +183,10 @@ class RemoteRealOccasionArchiveTest {
         require(Files.isRegularFile(downloaded, NOFOLLOW_LINKS) && downloaded.toRealPath() == downloaded)
         assertEquals(archiveBytes, Files.size(downloaded))
         val manifest = readSmallMetadata(candidateRoot.resolve("package/manifest.json"))
-        val candidate = Candidate(entry, downloaded, manifest, fileCount, mediaCount)
+        // Older retained metadata used packageName. Copy only the authored title
+        // in memory, then require the verified archive's installed name to match.
+        val title = authoredTitle(readSmallMetadata(candidateRoot.resolve("package/content/occasions.json")), id)
+        val candidate = Candidate(entry.copy(title = title), downloaded, manifest, fileCount, mediaCount)
         val temp = Files.createTempDirectory("syriac-r2-downloaded-")
         try {
             val work = temp.toRealPath()
@@ -205,6 +209,15 @@ class RemoteRealOccasionArchiveTest {
             "Missing or oversized local test metadata."
         }
         return Files.readAllBytes(path)
+    }
+
+    private fun authoredTitle(bytes: ByteArray, id: Long): String {
+        val collection = Json.parseToJsonElement(bytes.decodeToString(throwOnInvalidSequence = true)).jsonObject
+        val occasion = collection.getValue("items").jsonArray.single().jsonObject
+        require(occasion.getValue("id").jsonPrimitive.content.toLong() == id)
+        val name = occasion.getValue("name").jsonPrimitive
+        require(name.isString && name.content.isNotBlank())
+        return name.content
     }
 
     private suspend fun verifyCandidates(
@@ -249,6 +262,7 @@ class RemoteRealOccasionArchiveTest {
                     stager.stage(selection) { Files.newInputStream(candidate.archive, NOFOLLOW_LINKS) }
                 }, "Failed verified real archive for ${candidate.entry.revision.occasionId}").data
             assertEquals(candidate.entry.revision, record.revision)
+            assertEquals(candidate.entry.title, record.displayTitle, "Catalog title must equal the authored rite name.")
             records += record
             assertEquals(records, registry.snapshot())
             assertContentEquals(candidate.manifest, storage.open(record.rootToken).readBytesOrNull("manifest.json"))
@@ -336,6 +350,7 @@ class RemoteRealOccasionArchiveTest {
         require(isTraceableRevision(contentVersion)) { "Rebuild this legacy preview with the traceable exporter first." }
         require(metadata.getValue("profile").jsonPrimitive.content.equals("Occasion", ignoreCase = true))
         val compatibility = metadata.getValue("compatibility").jsonObject
+        val title = authoredTitle(readSmallMetadata(files.single { it.name == "content/occasions.json" }.path), id)
 
         // Deliberately temporary writer, not the production publisher.
         // Fixed DOS-representable time avoids generated timestamp extra fields.
@@ -372,7 +387,7 @@ class RemoteRealOccasionArchiveTest {
         return Candidate(RemoteOccasionEntry(
             revision = OccasionPackageRevision(packageId, id, contentVersion),
             entitlementId = "sandbox-preview-$id",
-            title = metadata.getValue("packageName").jsonPrimitive.content,
+            title = title,
             displayOrder = order, releaseNumber = 1,
             artifact = artifact,
             compatibility = RemoteOccasionCompatibility(

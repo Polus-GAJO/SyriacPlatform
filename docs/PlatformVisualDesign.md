@@ -338,3 +338,12 @@ status after the transfer. Keep the existing manual update/removal
 confirmation pattern. Ordinary local management retains its existing
 Add label, indeterminate progress and previous messages. No visual
 redesign, release or author device acceptance yet.
+
+### MO.6.3E.1 initial phone observation — catalog title
+
+Author confirmed the library management dialog is available and the
+installed row is visible. Screenshot revealed the technical manifest
+packageName instead of the authored rite name. Correct the metadata
+at the isolated catalog publisher/signer; retain the existing dialog,
+style, layout and ordinary library appearance. Corrected device
+rendering and full download flow still pending.

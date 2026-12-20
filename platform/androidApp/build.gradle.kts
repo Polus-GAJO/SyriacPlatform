@@ -1,6 +1,10 @@
 import javax.inject.Inject
 import java.security.KeyPairGenerator
 import java.security.Signature
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+import groovy.json.JsonSlurper
+import groovy.json.JsonOutput
 import java.security.spec.ECGenParameterSpec
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.tasks.InputFile
@@ -229,7 +233,8 @@ if (libraryPreviewSetting != null) {
 
 
 // Test-only catalog signer. The private key exists only in this task's memory;
-// only the exact local metadata, public pin and signature are staged as assets.
+// only the corrected, locally derived metadata, public pin and signature
+// are staged as assets. Never modify the retained candidate or archive.
 @DisableCachingByDefault(because = "A new ephemeral sandbox catalog key is generated for each explicit build")
 abstract class PrepareRemoteOccasionSandboxAssets : DefaultTask() {
     @get:InputFile
@@ -240,14 +245,69 @@ abstract class PrepareRemoteOccasionSandboxAssets : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val anchorFile: RegularFileProperty
 
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val archiveFile: RegularFileProperty
+
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
 
     @TaskAction
     fun stageCatalog() {
-        val payload = catalogFile.get().asFile.readBytes()
+        val retained = catalogFile.get().asFile.readBytes()
         val anchor = anchorFile.get().asFile.readBytes()
-        require(payload.size in 1..2 * 1024 * 1024 && anchor.size in 1..4096)
+        require(retained.size in 1..2 * 1024 * 1024 && anchor.size in 1..4096)
+        val anchorData = JsonSlurper().parseText(anchor.decodeToString(throwOnInvalidSequence = true)) as Map<*, *>
+        val catalogData = (JsonSlurper().parseText(retained.decodeToString(throwOnInvalidSequence = true)) as Map<*, *>).toMutableMap()
+        require(catalogData["channel"] == "SANDBOX" &&
+            (catalogData["catalogSequence"] as Number).toLong() == 1L)
+        val entry = ((catalogData["entries"] as List<*>).single() as Map<*, *>).toMutableMap()
+        val revision = entry["revision"] as Map<*, *>
+        val artifact = entry["artifact"] as Map<*, *>
+        val id = (anchorData["occasionId"] as Number).toLong()
+        require(id == 370L && (revision["occasionId"] as Number).toLong() == id &&
+            revision["packageId"] == anchorData["packageId"] &&
+            revision["contentVersion"] == anchorData["contentVersion"] &&
+            artifact["archiveSha256"] == anchorData["archiveSha256"] &&
+            (artifact["downloadSizeBytes"] as Number).toLong() == (anchorData["downloadSizeBytes"] as Number).toLong() &&
+            (artifact["installedSizeBytes"] as Number).toLong() == (anchorData["installedSizeBytes"] as Number).toLong())
+        val archive = archiveFile.get().asFile
+        val expectedHash = anchorData["archiveSha256"] as String
+        require(expectedHash.matches(Regex("sha256:[0-9a-f]{64}")) &&
+            archive.name == "occasion-$id-${expectedHash.removePrefix("sha256:")}.zip" &&
+            archive.name == anchorData["objectKey"] && archive.length() == (anchorData["downloadSizeBytes"] as Number).toLong())
+        val digest = MessageDigest.getInstance("SHA-256")
+        archive.inputStream().use { input ->
+            val buffer = ByteArray(65536)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        val actualHash = "sha256:" + digest.digest().joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
+        require(actualHash == expectedHash) { "Approved archive SHA-256 mismatch." }
+
+        // Exact already-approved bytes, not editable exports or packageName.
+        val title = ZipFile(archive, Charsets.UTF_8).use { zip ->
+            val matches = zip.entries().asSequence().filter { it.name == "content/occasions.json" }.toList()
+            val item = matches.single()
+            require(!item.isDirectory && item.size in 1L..(2L * 1024 * 1024))
+            val bytes = zip.getInputStream(item).use { it.readNBytes(2 * 1024 * 1024 + 1) }
+            require(bytes.size.toLong() == item.size)
+            val collection = JsonSlurper().parseText(bytes.decodeToString(throwOnInvalidSequence = true)) as Map<*, *>
+            val occasion = (collection["items"] as List<*>).single() as Map<*, *>
+            require((occasion["id"] as Number).toLong() == id)
+            (occasion["name"] as String).also { require(it.isNotBlank()) }
+        }
+        entry["title"] = title
+        catalogData["entries"] = listOf(entry)
+        // Signed metadata changed; advance only the isolated catalog sequence.
+        // The package/content version, release number, and exact ZIP stay unchanged.
+        catalogData["catalogSequence"] = 2L
+        val payload = JsonOutput.toJson(catalogData).toByteArray(Charsets.UTF_8)
+        require(payload.size in 1..2 * 1024 * 1024)
+        logger.lifecycle("R2 SANDBOX SIGNED CATALOG AUTHORED TITLE VERIFIED: OccN=$id; catalogSequence=2")
         val key = KeyPairGenerator.getInstance("EC").apply {
             initialize(ECGenParameterSpec("secp256r1"))
         }.generateKeyPair()
@@ -281,10 +341,16 @@ if (remoteSandboxEnabled) {
     val catalog = workspace.resolve("buildtools/build/sandbox-candidates/$remoteSandboxRunId/validated/candidate-catalog.json")
     val anchor = workspace.resolve("tools/R2SandboxOccasion370.json")
     require(catalog.isFile && anchor.isFile) { "Approved candidate metadata missing." }
+    val anchorData = JsonSlurper().parseText(anchor.readText(Charsets.UTF_8)) as Map<*, *>
+    val objectKey = anchorData["objectKey"] as String
+    require(objectKey.matches(Regex("occasion-370-[0-9a-f]{64}\\.zip"))) { "Unexpected candidate object key." }
+    val archive = catalog.parentFile.resolve(objectKey)
+    require(archive.isFile) { "Approved candidate ZIP missing." }
     val stage = tasks.register<PrepareRemoteOccasionSandboxAssets>("prepareRemoteOccasionSandboxAssets") {
         group = "syriacplatform"
         catalogFile.set(catalog)
         anchorFile.set(anchor)
+        archiveFile.set(archive)
         outputDirectory.set(layout.buildDirectory.dir("generated/remoteOccasionSandboxAssets"))
         outputs.upToDateWhen { false }
     }

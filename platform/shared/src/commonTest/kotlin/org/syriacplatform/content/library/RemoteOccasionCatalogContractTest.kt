@@ -106,6 +106,26 @@ class RemoteOccasionCatalogContractTest {
     }
 
     @Test
+    fun correctedTitleKeepsInstallationAndArtifactIdentity() {
+        val old = entry(370, paid = false).copy(title = "Development Preview")
+        val authored = "ܛܟܣܐ"
+        val corrected = old.copy(title = authored)
+        val before = catalog(old)
+        val after = catalog(corrected, sequence = 2)
+        requireRemoteCatalogSuccessor(before, after)
+        val roundTrip = decodeRemoteOccasionCatalog(Json.encodeToString(RemoteOccasionCatalog.serializer(), after))
+        val rows = roundTrip.orderedAvailableEntries().map { it.toLocalCatalogEntry() }
+        assertEquals(authored, rows.single().title)
+        assertEquals(OccasionCatalogStatus.Available, occasionCatalogRows(rows, emptyList()).single().status)
+        val record = InstalledOccasionRecord(old.revision, "1".repeat(32), authored)
+        val installed = occasionCatalogRows(rows, listOf(record)).single()
+        assertEquals(OccasionCatalogStatus.Installed, installed.status)
+        assertEquals(record, installed.installed)
+        assertEquals(before.downloadTarget(old.revision)?.copy(catalogSequence = 2), after.downloadTarget(old.revision))
+        println("REMOTE CATALOG AUTHORED TITLE / SAME INSTALLATION OK")
+    }
+
+    @Test
     fun rejectRollbackArtifactMutationAndIdentityRemapping() {
         val old = entry(379).copy(releaseNumber = 2)
         val previous = catalog(old, sequence = 5)
