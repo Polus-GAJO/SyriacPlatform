@@ -6279,3 +6279,59 @@ of identity/scope/expiry/size/digest checks and no secret or URL
 output. The actual Worker source/deployment is unchanged. Retest
 the same command. No PowerShell runtime available to coding agent;
 Windows run pending. No source content, release, DNS or purchase changes.
+
+
+### MO.6.3E.2(b) — 2026-12-20 live Worker/host acceptance
+
+Author reported that the corrected verification script at `aa7f448`
+completed successfully. Supplied Gradle test output verified approved
+OccN=370, 56 files, 39 media files, expandedBytes=61028863,
+archiveBytes=56616790, independently reopened 39 declared media and
+R2 DOWNLOADED ARCHIVE / SIGNED TARGET / INSTALL / REOPEN OK. The author
+redacted digest values in chat. BUILD SUCCESSFUL in 2m 4s, 33 tasks
+(10 executed, 23 up-to-date), and the final
+R2 WORKER LIVE GRANT / DOWNLOAD / HOST INSTALL TEST COMPLETE marker
+were supplied. In the committed script that final marker is reached
+only after all preceding gates (missing/wrong token, wrong/stale/
+production target, unsigned R2 GET, exact authorized grant scope/TTL,
+tampered GET refusal, exact byte count and SHA-256, expiry refusal
+of the same URL) and successful independent downloaded-archive host
+test. The individual gate markers/numeric refusal codes from this
+second run were not supplied; infer completion from the explicit
+final marker and build result, not an independently observed network
+trace. The first-run 401/403/400 refusal markers were supplied earlier.
+The precise first-run local grant-check failure substage is unknown.
+Accept E.2(b) within this one-rite controlled Worker-to-R2-to-Windows
+host scope. No changes to deployed Worker source were required for
+the successful rerun. No Android Worker request, production purchase,
+iOS device or remote multi-package/update acceptance yet.
+
+Author should return SANDBOX_ENABLED to false after the host test,
+until the next controlled device test; this dashboard change has not
+been independently confirmed. Preserve private bucket, temporary
+operator gate, disabled preview/observability and scoped temporary
+read credential. Do not treat sandbox authorization as an account,
+payment proof or production device entitlement. Production rate
+limiting and entitlement verification remain future scope.
+
+Next proposed MO.6.3E.2(c), subject to author approval: keep the
+isolated Android sandbox and the approved design/management dialog;
+introduce a common exact-target grant request/response contract,
+using a native HTTPS transport adapter rather than duplicating
+policy across Android/iOS. Replace the pre-generated URL handoff for
+normal sandbox selection with a POST to the exact approved Worker
+only when Download is explicitly selected, then use the existing
+direct R2 GET/stager/verified installation and progress path.
+Provision the temporary operator test token separately from R2
+credentials, once per test process through the existing author-only
+ADB/private handoff pattern (no plaintext token in APK, source,
+command line, logs or durable app preferences; consume the pending
+handoff and retain only in process memory). No network request merely
+because of app startup, offline reading, or receipt of the token.
+Reject missing/wrong token, mismatching response target, stale/
+withdrawn selection, wrong host/path/TTL and unsafe redirects; do
+not publish failed installs or alter existing records. Retain manual
+updates, offline use of installed content, and explicit removal.
+No R2 keys on phone, production release, DNS change, remote catalog
+publication, actual purchases, DB/media mutation, version change
+or branch merge. Device integration is a separate verification gate.
