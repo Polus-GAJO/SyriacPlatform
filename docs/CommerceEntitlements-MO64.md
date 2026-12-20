@@ -538,3 +538,82 @@ ordinary apps, source content, Cloudflare/DNS and versions unchanged.
 
 References: https://developer.android.com/reference/android/util/AtomicFile
 and https://developer.android.com/identity/data/autobackup.
+
+## MO.6.4B.2(b.2) — Author host acceptance (2026-12-20)
+
+At `77d42f53`, all eight explicit durable markers were reported:
+
+- DURABLE ENTITLEMENT NETWORK AMBIGUITY / INVALID REPLY / LAST GOOD OK
+- DURABLE ENTITLEMENT KEY LOSS / COPY / FAILED PROOF REFUSED
+- DURABLE ENTITLEMENT ABSENT / CORRUPT / SINGLE SLOT ROLLBACK REFUSED
+- DURABLE ENTITLEMENT CANONICAL ENVELOPE / LIVE WHOLE PAIR ROLLBACK REFUSED
+- DURABLE ENTITLEMENT IO / FIRST WRITE / READ BACK FAILURE REFUSED
+- DURABLE ENTITLEMENT DISK REOPEN / OFFLINE / REVISION INDEPENDENCE OK
+- DURABLE ENTITLEMENT INTERRUPTED WRITE / FAIL CLOSED / DENIAL REPAIR OK
+- DURABLE ENTITLEMENT DENIAL TOMBSTONE / ROLLBACK / VERIFIED RESTORE OK
+
+Reported installation proof, archive, catalog, HTTPS grant, installer,
+management and Worker grant/transport regression markers passed.
+BUILD SUCCESSFUL in 49s; 33 tasks, 7 executed and 26 up-to-date.
+Accept host scope, not device or production runtime.
+
+## MO.6.4B.2(b.3) — Isolated device diagnostic submitted
+
+Explicit opt-in build only: `:entitlementSandbox:assembleDebug
+-PentitlementDeviceSandbox=true`. Dedicated APK ID
+`org.syriacplatform.entitlementsandbox`, dedicated generated build roots;
+the shared diagnostic source is not compiled into ordinary builds.
+The PowerShell script checks exact APK ID, debug status, absence of
+network and Play billing permissions and bundled Occasion assets before
+installation. App checks its own package/flags/permissions at runtime.
+No launcher action, Cloudflare, receipt, actual store, production
+authority pin, author media, or changes to either existing app/version.
+No uninstall or app-data clearing. Only this diagnostic process is stopped.
+
+Initialize creates a fresh synthetic run with four independently scoped
+rights. Only the explicit initial enrollment path can create the sandbox
+key, in this separate application UID; subsequent runs open existing
+key (refuse missing key if prior fixture history exists). Duplicate
+enrollment is refused and the fingerprint remains identical. The actual
+Android adapter requires a non-exportable private key and canonical P-256
+SPKI. Synthetic authority is an ephemeral JCA software key on-device,
+not a trust anchor used in real programs; only the public pin, installation
+fingerprint, initial PID and ready marker are saved. All rights use the
+real Android AtomicFile / noBackupFilesDir adapter; no content is installed.
+Test only the shared read predicate with synthetic revisions.
+
+- 900001: initial unknown -> verified owned; revision independence and
+  other Occasion refused; null and wrong-key injected openers refused
+  without mutating the records; genuine key still proves ownership.
+- 900002: owned -> signed denial; stale reply denied, tombstone retained.
+- 900003: owned -> interrupted denial; real anchor write, injected failure
+  before record publication; old record retained, mismatched pair refused.
+- 900004: owned -> deliberately corrupt this synthetic record only -> fresh
+  denial repair -> newer signed restore; coherent access again.
+
+Reopen explicitly force-stops only diagnostics app, checks a different
+PID and same existing key, re-authenticates the stored decisions with
+the persisted public pin and verifies A owned, B suspended, C revalidation
+required and D owned. No authority private key or network is used on
+reopen; no new right is created. This is a process-death test, not actual
+device migration, destructive key deletion, privileged whole-pair restore
+or a hardware rollback counter. Fault injection is an actual first-slot
+publication with simulated second-slot failure, not a power-cut test.
+No actual store purchases or paid-content runtime validation.
+
+Run from Windows with one authorized device connected:
+
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+.\tools\Test-OccasionEntitlementDeviceSandbox.ps1 -Phase Initialize
+# After PASS, optionally disable Wi-Fi/mobile data (APK has no INTERNET).
+.\tools\Test-OccasionEntitlementDeviceSandbox.ps1 -Phase Reopen
+```
+
+The script prints only fixed trace markers and exact phase/run PASS/FAIL.
+Save both outputs before further runs. No sensitive purchases, tokens
+or signing keys printed or required. Device build/test pending.
+Do not claim physical acceptance until both traces arrive; then evaluate
+the independent protected ordering/recovery fence before real store
+adapters and paid runtime integration.

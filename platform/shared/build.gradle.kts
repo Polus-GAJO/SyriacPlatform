@@ -28,6 +28,9 @@ kotlin {
     }
     
     sourceSets {
+        if (providers.gradleProperty("entitlementDeviceSandbox").orNull == "true") {
+            getByName("androidMain").kotlin.srcDir("src/entitlementDeviceSandbox/kotlin")
+        }
         androidMain.dependencies {
             implementation(libs.compose.uiToolingPreview)
         }

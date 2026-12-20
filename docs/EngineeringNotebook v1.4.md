@@ -6192,3 +6192,36 @@ Eight `OccasionEntitlementCoordinatorTest` cases in opt-in host group;
 actual Kotlin/Gradle build pending author execution. No phone/storage
 operation, prices, actual store products, Cloudflare, DNS, UI, version,
 publication, original source data or merge changed. Keep sandbox disabled.
+
+## 2026-12-20 — MO.6.4B.2(b.2) host acceptance; B.2(b.3) isolated device diagnostic
+
+Author reported all eight `OccasionEntitlementCoordinatorTest` markers
+at `77d42f53`, including uncertainty/last good, key loss/copy, missing or
+corrupt slot, live whole-pair rollback, I/O/read-back failure, disk reopen,
+interrupted publication, denial tombstone and verified restoration.
+Reported installation-proof, archive, remote catalog, HTTPS grant,
+installer/management and Worker transport regressions passed.
+BUILD SUCCESSFUL in 49s (33 tasks: 7 executed, 26 up-to-date).
+Accept B.2(b.2) host scope, not physical device or paid runtime.
+
+B.2(b.3) submits opt-in isolated Android diagnostic APK
+`org.syriacplatform.entitlementsandbox`, built separately from both real
+apps and the R2 sandbox. No INTERNET/BILLING permissions, no author
+package assets, backup disabled. No external authority, store or R2.
+Synthetic, run-specific scopes use the actual AndroidKeyStore adapter,
+AtomicFile adapter and shared coordinator with a temporary on-device
+software authority (only public pin retained). Initial phase checks
+nonexportable key opening, duplicate enrollment refusal, signed ownership
+and revision independence, wrong/missing key refusal (injected opener),
+denial and stale reply refusal, an injected record-write failure after
+actual anchor publication, and actual fixture slot corruption/repair.
+Second phase force-stops only the diagnostics app and verifies a new
+process, the same existing key, coherent owned/denied, interrupted-pair
+refusal and repaired owned records without any private authority key
+or network. No old fixture or existing app files removed.
+Device build and both phases pending author execution.
+This is not a hardware monotonic counter, actual key deletion/migration,
+device-wide backup transfer, hostile whole-pair rollback after process
+death, or real store/paid-content runtime validation. No version changes
+to existing apps, real purchase, Cloudflare changes, DNS, content
+publication, author data or merge. Keep R2 sandbox disabled.

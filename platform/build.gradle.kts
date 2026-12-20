@@ -19,3 +19,10 @@ if (providers.gradleProperty("remoteSandboxDevicePreview").orNull == "true") {
         project(":$module").layout.buildDirectory.set(sandboxBuildRoot.map { it.dir(module) })
     }
 }
+
+if (providers.gradleProperty("entitlementDeviceSandbox").orNull == "true") {
+    val sandboxBuildRoot = layout.buildDirectory.dir("entitlement-device-sandbox")
+    for (module in listOf("shared", "entitlementSandbox")) {
+        project(":$module").layout.buildDirectory.set(sandboxBuildRoot.map { it.dir(module) })
+    }
+}
