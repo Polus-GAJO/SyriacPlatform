@@ -2714,3 +2714,25 @@ rate-limiting design is still required. No version increment, merge,
 DNS change, database/content mutation, or store purchase. Do not
 accept E.2(b) until successful real grant and independent download/
 host verification results are recorded.
+
+
+### MO.6.3E.2(b) first live verification attempt — 2026-12-20
+
+Author ran the new live smoke test at `297e114`. Missing/wrong operator
+token was rejected HTTP 401; wrong Occasion/stale catalog/production
+target rejected HTTP 403 using the correct operator token; unsigned
+R2 GET rejected HTTP 400. All three gates passed. Script stopped at
+EXACT WORKER GRANT before download. That aggregate marker does not
+establish whether the valid POST returned an issued grant or which
+local validation failed. Do not mark this workflow accepted.
+
+Refine only the PowerShell verifier: report numeric HTTP status and
+separate safe stages for HTTP/JSON, root schema, target shape and
+identity, exact URI prefix/components, raw SigV4 query and expiry
+consistency. Explicitly delimit string interpolation next to '?' and
+validate the original query rather than relying on URI normalization;
+handle date objects/ISO strings with invariant parsing. No relaxation
+of identity/scope/expiry/size/digest checks and no secret or URL
+output. The actual Worker source/deployment is unchanged. Retest
+the same command. No PowerShell runtime available to coding agent;
+Windows run pending. No source content, release, DNS or purchase changes.

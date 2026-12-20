@@ -76,7 +76,7 @@ Add-Type -AssemblyName System.Net.Http
 # Never write request/response bodies, URLs or auth headers to the console.
 # Bounded response stream and timeout; the caller checks every status.
 function Invoke-WorkerPost {
-    param([System.Net.Http.HttpClient]$Client, [string]$Body, [string]$Token)
+    param([System.Net.Http.HttpClient]$Client, [string]$Body, [string]$Token, [switch]$ReportStatus)
     $request = $response = $stream = $cts = $null
     try {
         $cts = [System.Threading.CancellationTokenSource]::new([TimeSpan]::FromSeconds(30))
@@ -87,6 +87,7 @@ function Invoke-WorkerPost {
         }
         $response = $Client.SendAsync($request, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead, $cts.Token).GetAwaiter().GetResult()
         $status = [int]$response.StatusCode
+        if ($ReportStatus) { Write-Host "R2 WORKER AUTHORIZED RESPONSE: HTTP $status" }
         if ($null -eq $response.Headers.CacheControl -or -not $response.Headers.CacheControl.NoStore) {
             throw 'Missing no-store response policy.'
         }
@@ -173,36 +174,65 @@ try {
     if ($status -notin @(400, 401, 403)) { throw 'Unsigned R2 GET not explicitly refused.' }
     Write-Host "R2 WORKER PRIVATE OBJECT REJECTED UNSIGNED GET: HTTP $status"
 
-    $phase = 'EXACT WORKER GRANT'
-    $reply = Invoke-WorkerPost $client $body $token
+    $phase = 'EXACT WORKER GRANT HTTP/JSON'
+    $reply = Invoke-WorkerPost $client $body $token -ReportStatus
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
     $token = $null
     $grant = $reply.Data
-    if ($reply.Status -ne 200 -or $grant.schemaVersion -ne 1 -or
-        @($grant.PSObject.Properties).Count -ne 5 -or $grant.expiresInSeconds -ne 300 -or
-        @($grant.target.PSObject.Properties).Count -ne 6 -or
-        @($grant.target.revision.PSObject.Properties).Count -ne 3 -or
-        $grant.target.channel -cne 'SANDBOX' -or $grant.target.catalogSequence -ne 2 -or
+
+    $phase = 'GRANT HTTP STATUS'
+    if ($reply.Status -ne 200) { throw 'Worker did not issue a grant.' }
+    $phase = 'GRANT ROOT SCHEMA'
+    if ($grant.schemaVersion -ne 1 -or
+        @($grant.PSObject.Properties | ForEach-Object { $_.Name }).Count -ne 5 -or
+        $grant.expiresInSeconds -ne 300) { throw 'Unexpected grant schema or TTL.' }
+    $phase = 'GRANT TARGET SCHEMA'
+    if (@($grant.target.PSObject.Properties | ForEach-Object { $_.Name }).Count -ne 6 -or
+        @($grant.target.revision.PSObject.Properties | ForEach-Object { $_.Name }).Count -ne 3) {
+        throw 'Unexpected target schema.'
+    }
+    $phase = 'GRANT TARGET IDENTITY'
+    if ($grant.target.channel -cne 'SANDBOX' -or $grant.target.catalogSequence -ne 2 -or
         $grant.target.revision.occasionId -ne 370 -or
         $grant.target.revision.packageId -cne $anchor.packageId -or
         $grant.target.revision.contentVersion -cne $anchor.contentVersion -or
         $grant.target.entitlementId -cne 'sandbox-preview-370' -or $grant.target.releaseNumber -ne 1 -or
-        $grant.target.archiveSha256 -cne $anchor.archiveSha256) { throw 'Unexpected grant target or expiry policy.' }
+        $grant.target.archiveSha256 -cne $anchor.archiveSha256) { throw 'Unexpected grant target.' }
+    Write-Host 'R2 WORKER GRANT TARGET / TTL METADATA OK'
+
+    $phase = 'GRANT URI EXACT PREFIX'
     $signedUri = [string]$grant.url
-    if ($signedUri.Length -gt 4096 -or -not $signedUri.StartsWith("https://$hostName$path?", [StringComparison]::Ordinal)) {
+    # Explicit delimiters prevent ambiguous interpolation adjacent to '?'.
+    $expectedBase = "https://${hostName}${path}"
+    $expectedPrefix = $expectedBase + '?'
+    if ($signedUri.Length -gt 4096 -or -not $signedUri.StartsWith($expectedPrefix, [StringComparison]::Ordinal)) {
         throw 'Grant is not for the approved exact R2 endpoint and object.'
     }
+    $phase = 'GRANT URI PARSED COMPONENTS'
     $uri = [Uri]$signedUri
     if ($uri.Scheme -cne 'https' -or $uri.Host -cne $hostName -or -not $uri.IsDefaultPort -or
         $uri.AbsolutePath -cne $path -or $uri.UserInfo -or $uri.Fragment) { throw 'Grant URI rejected.' }
+
+    $phase = 'GRANT RAW SIGV4 QUERY'
     $queryPattern = '^\?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=[0-9a-f]{32}%2F([0-9]{8})%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=([0-9]{8}T[0-9]{6}Z)&X-Amz-Expires=300&X-Amz-SignedHeaders=host&X-Amz-Signature=[0-9a-f]{64}$'
-    $match = [regex]::Match($uri.Query, $queryPattern)
+    $match = [regex]::Match($signedUri.Substring($expectedBase.Length), $queryPattern)
     if (-not $match.Success -or $match.Groups[1].Value -cne $match.Groups[2].Value.Substring(0, 8)) {
         throw 'Unexpected SigV4 scope or expiration.'
     }
+    Write-Host 'R2 WORKER GRANT EXACT R2 URI / SIGV4 SCOPE OK'
+
+    $phase = 'GRANT EXPIRY UTC CONSISTENCY'
     $stamp = [DateTimeOffset]::ParseExact($match.Groups[2].Value, "yyyyMMdd'T'HHmmss'Z'",
         [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AssumeUniversal)
-    if ([DateTimeOffset]$grant.expiresAt -ne $stamp.AddSeconds(300)) { throw 'Inconsistent grant expiry.' }
+    $expiry = if ($grant.expiresAt -is [DateTime] -or $grant.expiresAt -is [DateTimeOffset]) {
+        [DateTimeOffset]$grant.expiresAt
+    } elseif ($grant.expiresAt -is [string]) {
+        [DateTimeOffset]::Parse($grant.expiresAt, [Globalization.CultureInfo]::InvariantCulture,
+            [Globalization.DateTimeStyles]::AssumeUniversal)
+    } else {
+        throw 'Invalid grant expiry type.'
+    }
+    if ($expiry -ne $stamp.AddSeconds(300)) { throw 'Inconsistent grant expiry.' }
     $uri = $match = $reply = $grant = $null
     Write-Host 'R2 WORKER EXACT APPROVED GRANT OK: OccN=370; HTTP 200; TTL=300'
 
