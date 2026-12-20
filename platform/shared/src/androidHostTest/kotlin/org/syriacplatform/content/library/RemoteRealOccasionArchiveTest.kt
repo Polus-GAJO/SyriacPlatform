@@ -117,9 +117,9 @@ class RemoteRealOccasionArchiveTest {
             Files.copy(candidate.archive, output)
             require(Files.size(output) == artifact.downloadSizeBytes &&
                 sha256OfFile(output) == artifact.archiveSha256) { "Retained archive differs from verified bytes." }
-            Files.writeString(retained.resolve("candidate-catalog.json"),
-                Json { prettyPrint = true }.encodeToString(RemoteOccasionCatalog.serializer(), catalog) + "\n",
-                CREATE_NEW, WRITE)
+            val catalogBytes = (Json { prettyPrint = true }
+                .encodeToString(RemoteOccasionCatalog.serializer(), catalog) + "\n").encodeToByteArray()
+            Files.write(retained.resolve("candidate-catalog.json"), catalogBytes, CREATE_NEW, WRITE)
             println("R2 CANDIDATE OCCASION: $id")
             println("R2 CANDIDATE CONTENT VERSION: ${candidate.entry.revision.contentVersion}")
             println("R2 CANDIDATE ARCHIVE SHA256: ${artifact.archiveSha256}")

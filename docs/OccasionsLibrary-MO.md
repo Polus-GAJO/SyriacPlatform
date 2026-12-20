@@ -2089,3 +2089,21 @@ publication, DNS, purchase, merge, device test or original-data changes in
 this preparation checkpoint. Agent reviewed current code but cannot run
 the author's Windows/Android/Gradle build or real export here; actual
 compilation/host verification remains pending.
+
+
+### MO.6.3C first Windows run — build passed, host compile correction pending retest
+
+Author reported at `ac5f558`: the isolated media-aware OccN=370 source
+built successfully in 21s (2 tasks: 1 executed, 1 up-to-date), 39 media
+assets, 1 prayer and 14 liturgical items. The subsequent Android host
+compile failed at RemoteRealOccasionArchiveTest.kt:120 because
+`Files.writeString` was unavailable on the Android compile API surface.
+No candidate validation marker or upload occurred. Correct only catalog
+retention to use explicit UTF-8 bytes (`encodeToByteArray`) with
+`Files.write(..., CREATE_NEW, WRITE)`. Add an explicit
+`-ResumeRunId` option to the author wrapper for a previously generated
+package with no validated directory, skipping its build and rerunning
+the same host verifier and independent PowerShell digest/length check.
+Preserve the successful source build and all existing files. The fix is
+reviewed but not yet compiled/tested on the author's machine. No upload,
+version, DNS, original data or UI changes.
