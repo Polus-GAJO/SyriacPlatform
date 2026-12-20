@@ -6660,3 +6660,43 @@ device-wide backup transfer, hostile whole-pair rollback after process
 death, or real store/paid-content runtime validation. No version changes
 to existing apps, real purchase, Cloudflare changes, DNS, content
 publication, author data or merge. Keep R2 sandbox disabled.
+
+## 2026-12-20 — MO.6.4B.2(b.3) device acceptance; B.2(b.4a) independent ordering contract
+
+At `3b36329` the author reported actual Android build success (3m 35s,
+58/58 tasks executed), exact debug APK identity, no network/billing or
+bundled content, install success, and both Initialize and Reopen PASS
+for the same synthetic run. Actual AndroidKeyStore opening and nonexportable
+key check, duplicate creation refusal, actual AtomicFile slots, revision/
+wrong-or-missing-opener refusal, signed denial/stale refusal, injected
+record-write interruption after real anchor publication, slot corruption
+and fresh restoration all passed. Reopen was a cold launch of a different
+process with the same existing key; owned, durable denial, interrupted
+pair refusal and repaired right were verified without network or
+persisted private authority. Build warnings were nonfatal (including
+manifest removal rules with no other permission declaration).
+Accept the isolated device scope, not actual purchase, full device
+transfer, key deletion, hostile storage rollback or paid runtime.
+
+B.2(b.4a) adds the explicit Independent ordering mode to the shared
+coordinator, with a trusted platform fence port and scoped sequence/verdict
+floor, not read authorization. The previously accepted diagnostic selects
+LegacyDiagnosticOnly explicitly; no real runtime may select that mode.
+Independent mode reads the protected floor before the two signed slots;
+requires exact agreement of all three and fresh local private-key proof.
+Publish and confirm the independent floor before either file, only after
+fresh authenticated authority and (for ownership) actual key proof.
+Same verdict/sequence rechecks do not republish the floor. Missing, wrong
+scope, conflicting, unreadable or mismatched floor blocks offline access;
+signed fresh recovery respects every known floor. An independent floor
+alone cannot authorize. Six new host tests in the existing opt-in group
+simulate rollback of both files after reopen, failure before first file
+write, absent/wrong/unreadable fence, publish/read-back failure, conflict
+and idempotence, and proof/record requirements. No real platform fence
+implementation yet; independent memory fixture is NOT device security.
+If the entire independent store is also restored, or the first attempted
+durable publication never succeeded, this cannot guarantee offline denial
+after process loss. Next: select platform protection/retention strategy,
+then isolated actual device validation; no key deletion or new purchase
+system, authority, external services, Cloudflare, versions, content, DNS,
+UI or merge changes. R2 sandbox remains disabled. Author host tests pending.

@@ -617,3 +617,109 @@ or signing keys printed or required. Device build/test pending.
 Do not claim physical acceptance until both traces arrive; then evaluate
 the independent protected ordering/recovery fence before real store
 adapters and paid runtime integration.
+
+## MO.6.4B.2(b.3) — Author Android device acceptance (2026-12-20)
+
+At `3b36329`, author supplied full Initialize and Reopen traces for the
+same run. BUILD SUCCESSFUL in 3m 35s, 58 actionable tasks, all 58 executed.
+APK ID/debug/no-network/no-billing/no-content check passed; streamed
+install succeeded. Manifest removal-rule warnings indicate there was no
+other declaration of the two permissions; other warnings were nonfatal.
+
+Initialize markers:
+
+- ENTITLEMENT DEVICE ISOLATED / DEBUG / NO BACKUP / NO NETWORK OK
+- ENTITLEMENT DEVICE REAL KEYSTORE OPEN / NONEXPORTABLE / DUPLICATE REFUSED
+- ENTITLEMENT DEVICE REAL STORAGE / FRESH PROOF / REVISION / WRONG OR MISSING KEY OK
+- ENTITLEMENT DEVICE SIGNED DENIAL / STALE RESTORE REFUSED
+- ENTITLEMENT DEVICE REAL ANCHOR / INJECTED RECORD FAILURE / FAIL CLOSED OK
+- ENTITLEMENT DEVICE REAL SLOT CORRUPTION / FRESH DENIAL / RESTORE OK
+- ENTITLEMENT DEVICE INITIAL FIXTURES READY / NO PRIVATE AUTHORITY PERSISTED
+- ENTITLEMENT DEVICE PASS phase=initialize
+
+Reopen markers:
+
+- ENTITLEMENT DEVICE ISOLATED / DEBUG / NO BACKUP / NO NETWORK OK
+- ENTITLEMENT DEVICE NEW PROCESS / SAME EXISTING KEY OK
+- ENTITLEMENT DEVICE REOPEN OWNED / FRESH OFFLINE PROOF OK
+- ENTITLEMENT DEVICE REOPEN DENIAL TOMBSTONE OK
+- ENTITLEMENT DEVICE REOPEN INTERRUPTED PAIR REFUSED
+- ENTITLEMENT DEVICE REOPEN REPAIRED RIGHT / FRESH OFFLINE PROOF OK
+- ENTITLEMENT DEVICE PASS phase=reopen
+
+Accept actual Android isolated KeyStore+AtomicFile and process restart
+scope. Not actual store/production license, real paid content, physical
+key loss or full device backup/migration, hardware rollback counter,
+privileged two-file rollback or power-cut test.
+
+## MO.6.4B.2(b.4a) — Independent ordering contract (host gate)
+
+Add `OccasionDecisionFence` platform port and scoped `OccasionDecisionFloor`
+(sequence and verdict set at that sequence). The existing coordinator
+requires an explicit ordering mode; `LegacyDiagnosticOnly` retains the
+accepted B.2(b.3) benchmark and existing host tests, not a paid runtime
+path. `Independent` requires its separate trusted platform port with
+no fallback, and never treats a public key or independent marker as a
+valid entitlement on its own. No platform adapter is implemented here.
+The host fixture models independence by retaining its floor while the
+two app-file copies are restored or corrupted.
+
+Independent evaluation reads the fence first and both signed slots,
+remembers all observed greatest decisions, requires an exact matching
+scope/sequence/single verdict and exact matching original signed pair,
+then verifies the existing installation key for positive access.
+A retained higher floor rejects stale file copies after process restart.
+A missing fence with otherwise intact signed files, wrong scope, conflicting
+verdicts, IO failure or mismatch never gives offline access. Both slots
+and fence absent on a clean scope still mean UNKNOWN, not ownership.
+Recovery requires an authenticated current reply bound to a fresh nonce,
+at least as new as every readable floor; same-sequence conflict needs a
+higher authoritative sequence. IO/format failures that cannot be read
+must not be silently reset. Positive proof is required before publishing.
+Within the non-cancellable commit section advance and confirm fence,
+then the anchor, then record, then verify all three. If the fence was
+published but the first file write fails, the higher floor blocks a
+stale coherent pair on reopen. A fresh recheck of the identical sequence
+and verdict does not create another fence marker.
+No time expiry, content deletion, or new purchase required; when online
+the future authority must provide the *current* decision, not reissue
+a historical receipt state. No purchase transport, real key mutation
+or actual platform fence creation in this host gate.
+
+Candidate platform strategy for the next gate: per-scope OS-managed
+Keystore/Keychain checkpoint independent of app-file restoration, whose
+stored frontier contains an accepted sequence/verdict, without exporting
+a key. Investigate bounded retention of marker generations (avoiding
+indefinite accumulation), safe creation/read-back and crash recovery;
+do not delete/rotate existing keys or claim hardware rollback resistance.
+AOSP KeyMint distinguishes ordinary key deletion from supported
+rollback-resistant secure-hardware deletion:
+https://source.android.com/docs/security/features/keystore/implementer-ref
+Neither ordinary Keystore aliases nor a static non-exportable key alone
+guarantees protection against a compromised OS restoring both app data
+and independent state. If the very first protected publication fails
+with no durable change, old coherent state is indistinguishable on
+restart. Actual platform store/rollback capabilities, backup behavior,
+bounded capacity and failure recovery must be established separately.
+No promise of instant revocation while offline.
+
+Six new host cases in `OccasionEntitlementCoordinatorTest`:
+
+- whole pair rollback after recreate with independent higher floor;
+- interruption after fence but before first file write;
+- absent, unreadable, wrong-scope fence and fresh recovery;
+- fence write/read-back failure leaves candidate files unpublished;
+- same decision idempotence, conflicting floor needs higher sequence;
+- fence alone cannot authorize without authentic signed pair and local key.
+
+All prior tests retain explicitly selected legacy diagnostic mode.
+The physical diagnostic also explicitly selects that mode, and continues
+to be separate from the ordinary application. Author compilation and
+test execution pending; this is not a device or production acceptance.
+
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+cd platform
+.\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true --console=plain
+```

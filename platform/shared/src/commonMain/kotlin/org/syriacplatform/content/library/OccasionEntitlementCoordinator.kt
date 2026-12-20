@@ -27,8 +27,10 @@ internal class OccasionEntitlementCoordinator(
     private val persistence: OccasionDecisionPersistence,
     private val verifier: EntitlementDecisionSignatureVerifier,
     private val openExistingKey: () -> OccasionInstallationKeySigner?,
-    private val crypto: OccasionInstallationProofCrypto
+    private val crypto: OccasionInstallationProofCrypto,
+    ordering: OccasionDecisionOrdering
 ) {
+    private val fence = (ordering as? OccasionDecisionOrdering.Independent)?.fence
     private val mutex = Mutex()
     private class Outstanding(val nonce: String, val gate: OccasionEntitlementRequest)
     private var outstanding: Outstanding? = null
@@ -40,7 +42,7 @@ internal class OccasionEntitlementCoordinator(
     private var revalidationRequired = false
 
     private data class Slot(val bytes: ByteArray?, val authentic: AuthenticatedOccasionEntitlement?)
-    private data class Slots(val anchor: Slot, val record: Slot)
+    private data class Slots(val anchor: Slot, val record: Slot, val independentFloor: OccasionDecisionFloor?)
 
     private fun remember(decision: ScopedPaidOccasionDecision) {
         if (decision.decisionSequence > highestSequence) {
@@ -70,16 +72,30 @@ internal class OccasionEntitlementCoordinator(
         return Slot(exact, authentic)
     }
 
+    private fun readIndependentFloor(): OccasionDecisionFloor? {
+        val current = fence?.readFloor() ?: return null
+        require(current.scope == expected) { "Independent entitlement floor scope mismatch." }
+        // Snapshot the set rather than trust a mutable adapter-owned instance.
+        val exact = current.copy(verdicts = current.verdicts.toSet())
+        for (verdict in exact.verdicts) {
+            remember(ScopedPaidOccasionDecision(expected, exact.sequence, verdict))
+        }
+        return exact
+    }
+
     private fun readSlots(): Slots {
-        // Remember a valid first slot even if reading the second fails.
+        // Read independent protection before either file. Retain every valid
+        // observed floor even if a subsequent file read fails.
+        val floor = readIndependentFloor()
         val anchor = decodeSlot(persistence.readAnchor())
-        return Slots(anchor, decodeSlot(persistence.readRecord()))
+        return Slots(anchor, decodeSlot(persistence.readRecord()), floor)
     }
 
     private fun coherent(slots: Slots): AuthenticatedOccasionEntitlement? {
         val anchor = slots.anchor.authentic ?: return null
         if (slots.record.authentic == null || slots.anchor.bytes == null || slots.record.bytes == null ||
-            !slots.anchor.bytes.contentEquals(slots.record.bytes) || !respectsFloor(anchor.decision)) return null
+            !slots.anchor.bytes.contentEquals(slots.record.bytes) || !respectsFloor(anchor.decision) ||
+            (fence != null && slots.independentFloor?.matches(anchor.decision) != true)) return null
         return anchor
     }
 
@@ -109,9 +125,13 @@ internal class OccasionEntitlementCoordinator(
      * every valid observed sequence is a floor. Positive decisions also require
      * the actual local key. Confirmed denial is persisted without positive proof.
      *
-     * Anchor-first, then record: a failure after anchor publication creates a
+     * Independent mode publishes its protected floor first, then the
+     * anchor and record. Diagnostic legacy mode starts with the anchor.
+     * A failure after floor publication blocks stale pairs. A failure after
+     * anchor publication creates a
      * mismatch, never a readable stale record. Retry using a fresh online reply
-     * at the same verdict/sequence or newer. A failed first write with no durable
+     * at the same verdict/sequence or newer. A failed initial protected write
+     * (or legacy first file write) with no durable
      * change cannot guarantee denial after the entire process dies; in-process
      * reads remain blocked, and connected revalidation is required.
      */
@@ -148,13 +168,24 @@ internal class OccasionEntitlementCoordinator(
             val encoded = encodeStoredOccasionDecision(candidate)
             currentCoroutineContext().ensureActive()
             withContext(NonCancellable) {
+                if (fence != null) {
+                    // Publish and verify the independent sequence/verdict BEFORE
+                    // either file. Even a first-slot failure now leaves a floor.
+                    if (slots.independentFloor?.matches(candidate.decision) != true) {
+                        fence.publish(candidate)
+                    }
+                    check(readIndependentFloor()?.matches(candidate.decision) == true) {
+                        "Independent entitlement floor publication not confirmed."
+                    }
+                }
                 persistence.writeAnchorAtomically(encoded.copyOf())
                 check(persistence.readAnchor()?.contentEquals(encoded) == true) {
                     "Entitlement anchor publication not confirmed."
                 }
                 persistence.writeRecordAtomically(encoded.copyOf())
                 check(persistence.readAnchor()?.contentEquals(encoded) == true &&
-                    persistence.readRecord()?.contentEquals(encoded) == true) {
+                    persistence.readRecord()?.contentEquals(encoded) == true &&
+                    (fence == null || readIndependentFloor()?.matches(candidate.decision) == true)) {
                     "Entitlement record publication not confirmed."
                 }
                 revalidationRequired = false

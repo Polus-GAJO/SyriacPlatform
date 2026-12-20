@@ -68,7 +68,8 @@ object EntitlementDeviceSandbox {
 
         fun owner(persistence: OccasionDecisionPersistence = storage,
                   opener: () -> OccasionInstallationKeySigner? = { openKey() }) =
-            OccasionEntitlementCoordinator(expected, persistence, verifier, opener, crypto)
+            OccasionEntitlementCoordinator(expected, persistence, verifier, opener, crypto,
+                OccasionDecisionOrdering.LegacyDiagnosticOnly)
 
         suspend fun submit(authority: KeyPair, owner: OccasionEntitlementCoordinator, sequence: Long,
                            denied: Boolean = false) {

@@ -87,7 +87,8 @@ class OccasionEntitlementCoordinatorTest {
 
         fun owner(
             persistence: OccasionDecisionPersistence = storage,
-            expected: PaidOccasionInstallationScope = scope
+            expected: PaidOccasionInstallationScope = scope,
+            ordering: OccasionDecisionOrdering = OccasionDecisionOrdering.LegacyDiagnosticOnly
         ) = OccasionEntitlementCoordinator(expected, persistence, verifier, {
             localKey?.let { pair ->
                 object : OccasionInstallationKeySigner {
@@ -95,7 +96,7 @@ class OccasionEntitlementCoordinatorTest {
                     override fun signInstallationProof(message: ByteArray): ByteArray = sign(pair, message)
                 }
             }
-        }, crypto)
+        }, crypto, ordering)
 
         fun response(nonce: String, seq: Long = 1, denied: Boolean = false,
                      expected: PaidOccasionInstallationScope = scope): Pair<ByteArray, ByteArray> {
@@ -311,4 +312,167 @@ class OccasionEntitlementCoordinatorTest {
         // NOT claimed detectable by these two slots; test covers live floor.
         println("DURABLE ENTITLEMENT CANONICAL ENVELOPE / LIVE WHOLE PAIR ROLLBACK REFUSED")
     }
+    /** Independent in-memory stand-in, NOT a claimed Android protected store. */
+    private class Fence(private val expected: PaidOccasionInstallationScope) : OccasionDecisionFence {
+        var floor: OccasionDecisionFloor? = null
+        var failRead = false
+        var failPublish = false
+        var discardPublish = false
+        var publications = 0
+        override fun readFloor(): OccasionDecisionFloor? {
+            if (failRead) throw IOException("Fixture fence read failure.")
+            return floor
+        }
+
+        override fun publish(statement: AuthenticatedOccasionEntitlement) {
+            if (failPublish) throw IOException("Fixture fence write failure.")
+            val decision = statement.decision
+            require(decision.scope == expected && (floor?.permits(decision) != false))
+            if (discardPublish) return
+            floor = OccasionDecisionFloor(expected, decision.decisionSequence, setOf(decision.check))
+            publications++
+        }
+    }
+
+    @Test
+    fun protectedFenceRefusesBothRolledBackSlotsAfterReopen() = runTest {
+        val storage = Memory()
+        val f = Fixture(storage)
+        val fence = Fence(f.scope)
+        val mode = OccasionDecisionOrdering.Independent(fence)
+        val owner = f.owner(ordering = mode)
+        f.submit(owner, seq = 1)
+        val old = assertNotNull(storage.record).copyOf()
+        f.submit(owner, seq = 2, denied = true)
+        storage.anchor = old.copyOf()
+        storage.record = old.copyOf()
+        val reopened = f.owner(ordering = mode)
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), reopened.evaluateInstalled(f.revision))
+        assertFailsWith<IllegalArgumentException> { f.submit(reopened, seq = 1) }
+        f.submit(reopened, seq = 2, denied = true)
+        assertEquals(expect(StoredOccasionRightStatus.SUSPENDED), f.owner(ordering = mode).evaluateInstalled(f.revision))
+        f.submit(reopened, seq = 3)
+        assertEquals(expect(StoredOccasionRightStatus.OWNED, true), f.owner(ordering = mode).evaluateInstalled(f.revision))
+        println("INDEPENDENT FENCE WHOLE FILE PAIR ROLLBACK / DENIAL / FRESH RESTORE OK")
+    }
+
+    @Test
+    fun fenceBeforeFirstFileWriteSurvivesInterruptedDenial() = runTest {
+        val storage = Memory()
+        val f = Fixture(storage)
+        val fence = Fence(f.scope)
+        val mode = OccasionDecisionOrdering.Independent(fence)
+        val owner = f.owner(ordering = mode)
+        f.submit(owner)
+        val original = assertNotNull(storage.record).copyOf()
+        storage.failAnchor = true
+        assertFailsWith<IOException> { f.submit(owner, seq = 2, denied = true) }
+        assertContentEquals(original, assertNotNull(storage.anchor))
+        assertContentEquals(original, assertNotNull(storage.record))
+        assertEquals(2L, fence.floor?.sequence)
+        val reopened = f.owner(ordering = mode)
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), reopened.evaluateInstalled(f.revision))
+        storage.failAnchor = false
+        f.submit(reopened, seq = 2, denied = true)
+        assertEquals(expect(StoredOccasionRightStatus.SUSPENDED), reopened.evaluateInstalled(f.revision))
+        println("INDEPENDENT FENCE BEFORE FIRST FILE WRITE / INTERRUPTED DENIAL OK")
+    }
+
+    @Test
+    fun noOfflineGrantWithMissingUnreadableOrWrongScopeFence() = runTest {
+        val storage = Memory()
+        val f = Fixture(storage)
+        val fence = Fence(f.scope)
+        val mode = OccasionDecisionOrdering.Independent(fence)
+        val owner = f.owner(ordering = mode)
+        assertEquals(expect(StoredOccasionRightStatus.UNKNOWN), owner.evaluateInstalled(f.revision))
+        f.submit(owner)
+        val good = assertNotNull(fence.floor)
+        val old = assertNotNull(storage.record).copyOf()
+        fence.floor = null
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), f.owner(ordering = mode).evaluateInstalled(f.revision))
+        fence.failRead = true
+        val unreadable = f.owner(ordering = mode)
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), unreadable.evaluateInstalled(f.revision))
+        assertFailsWith<IOException> { f.submit(unreadable, seq = 2) }
+        fence.failRead = false
+        fence.floor = good.copy(scope = scope(keyPair()))
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), f.owner(ordering = mode).evaluateInstalled(f.revision))
+        assertContentEquals(old, assertNotNull(storage.record))
+        fence.floor = null
+        val recovery = f.owner(ordering = mode)
+        f.submit(recovery, seq = 2)
+        assertEquals(expect(StoredOccasionRightStatus.OWNED, true), recovery.evaluateInstalled(f.revision))
+        println("INDEPENDENT FENCE ABSENT / IO / WRONG SCOPE / FRESH RECOVERY OK")
+    }
+
+    @Test
+    fun fencePublicationFailureNeverPublishesCandidateFiles() = runTest {
+        val storage = Memory()
+        val f = Fixture(storage)
+        val fence = Fence(f.scope)
+        val mode = OccasionDecisionOrdering.Independent(fence)
+        val owner = f.owner(ordering = mode)
+        f.submit(owner)
+        val old = assertNotNull(storage.record).copyOf()
+        fence.failPublish = true
+        assertFailsWith<IOException> { f.submit(owner, seq = 2, denied = true) }
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), owner.evaluateInstalled(f.revision))
+        assertContentEquals(old, assertNotNull(storage.anchor))
+        assertContentEquals(old, assertNotNull(storage.record))
+        fence.failPublish = false
+        fence.discardPublish = true
+        assertFailsWith<IllegalStateException> { f.submit(owner, seq = 2, denied = true) }
+        assertContentEquals(old, assertNotNull(storage.record))
+        fence.discardPublish = false
+        f.submit(owner, seq = 2, denied = true)
+        assertEquals(expect(StoredOccasionRightStatus.SUSPENDED), owner.evaluateInstalled(f.revision))
+        // If not a single newer durable write succeeded, no claim that a
+        // restarted process would distinguish the entirely unchanged state.
+        println("INDEPENDENT FENCE WRITE / READ BACK FAILURE REFUSED")
+    }
+
+    @Test
+    fun sameDecisionDoesNotRotateFenceAndConflictingFloorNeedsHigherSequence() = runTest {
+        val f = Fixture()
+        val fence = Fence(f.scope)
+        val mode = OccasionDecisionOrdering.Independent(fence)
+        val owner = f.owner(ordering = mode)
+        f.submit(owner)
+        f.submit(owner) // New signed nonce, but same authoritative verdict/sequence.
+        assertEquals(1, fence.publications)
+        val good = assertNotNull(fence.floor)
+        fence.floor = good.copy(verdicts = setOf(PaidEntitlementCheck.CONFIRMED_OWNED,
+            PaidEntitlementCheck.CONFIRMED_DENIED))
+        val reopened = f.owner(ordering = mode)
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), reopened.evaluateInstalled(f.revision))
+        assertFailsWith<IllegalArgumentException> { f.submit(reopened, seq = 1) }
+        assertFailsWith<IllegalArgumentException> { f.submit(reopened, seq = 1, denied = true) }
+        f.submit(reopened, seq = 2, denied = true)
+        assertEquals(expect(StoredOccasionRightStatus.SUSPENDED), reopened.evaluateInstalled(f.revision))
+        println("INDEPENDENT FENCE IDEMPOTENT RECHECK / CONFLICT / HIGHER DECISION OK")
+    }
+
+    @Test
+    fun fenceAloneCannotGrantOwnershipWithoutSignedSlotsAndActualKey() = runTest {
+        val storage = Memory()
+        val f = Fixture(storage)
+        val fence = Fence(f.scope)
+        val mode = OccasionDecisionOrdering.Independent(fence)
+        val owner = f.owner(ordering = mode)
+        f.submit(owner)
+        val exact = assertNotNull(storage.record).copyOf()
+        storage.anchor = null
+        storage.record = null
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), f.owner(ordering = mode).evaluateInstalled(f.revision))
+        storage.anchor = exact.copyOf()
+        storage.record = exact.copyOf()
+        f.localKey = null
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), f.owner(ordering = mode).evaluateInstalled(f.revision))
+        assertFailsWith<IllegalArgumentException> { f.submit(f.owner(ordering = mode), seq = 2) }
+        assertEquals(1L, fence.floor?.sequence)
+        assertContentEquals(exact, assertNotNull(storage.record))
+        println("INDEPENDENT FENCE NO READ WITHOUT SIGNED PAIR / ACTUAL KEY OK")
+    }
+
 }
