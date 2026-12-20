@@ -787,3 +787,43 @@ stream against these anchored metadata and existing installer, reopen
 and test the phone separately. No claim of actual R2 candidate transfer,
 device installation, purchase entitlements, or production release yet.
 This checkpoint is documentation only.
+
+
+### MO.6.3C private candidate uploaded by author; real HTTP/host verification pending
+
+Author confirmed manual upload of the previously verified OccN=370 ZIP.
+Their dashboard screenshot showed an object beginning occasion-370-3f09fe512c
+at bucket root, 56.62 MB, Standard class, Public Access Disabled, and the
+separate 30-byte probe. The screenshot truncates the full key; the exact
+object identity and length/hash still require authenticated retrieval.
+No unsigned catalog or production content publication is shown. No DNS
+change, new payment, bucket permission change or credential disclosure.
+
+Added an author-only read-only workflow `tools/Test-R2SandboxOccasion370.ps1`.
+The Git-tracked `tools/R2SandboxOccasion370.json` contains only the exact
+approved local candidate metadata already recorded above, not content or
+credentials. Both author scripts share the same previously tested SigV4
+functions and public example self-test through `tools/R2SandboxSigV4.ps1`.
+The real fixture script checks the local catalog against the approved anchor,
+rejects unsigned requests, prompts for sandbox read credentials locally, and
+uses a 300-second single-object GET on the HTTPS S3 API endpoint. No
+redirects, no raw exception or signed URL output. Receive into a new
+Git-ignored `buildtools/build/sandbox-downloads/<run-id>/downloaded.zip.part`
+with bounded exact length (including a trailing-byte check) and SHA-256
+verification. Move to downloaded.zip only on exact match. Source ZIP and
+retained candidate metadata remain unchanged; partial files are retained
+locally for inspection and never passed to the installer.
+
+The explicit `sandboxDownloadedRunId` host test consumes that downloaded
+ZIP, not the original ZIP, rechecks anchor and unsigned local catalog,
+signs a transient SANDBOX catalog, runs the existing exact archive stager,
+guarded install and fresh registry/reopen checks (39 declared media).
+The original source manifest is only used for a post-install comparison.
+The PowerShell transport and host install are separate stages by design;
+only a non-secret local run ID enters Gradle. No S3 credentials or signed
+URL enter the app, Gradle, GitHub or logs. This is not mobile HTTP integration,
+persistent production trust, store entitlement or proof of offline rights.
+Only test-owned temporary installation roots are reclaimed; the downloaded
+file is retained. Actual Windows PowerShell/Android compile and live R2
+transfer/host installation tests are pending the author run. No APK build,
+phone test, real purchase, version increment, merge or source modification.

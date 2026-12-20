@@ -156,6 +156,14 @@ tasks.withType<Test>().configureEach {
         val sandboxCandidateId = providers.gradleProperty("sandboxCandidateId").orNull
         val sandboxCandidateOccasion = providers.gradleProperty("sandboxCandidateOccasion").orNull
         val sandboxCandidateRequested = sandboxCandidateId != null || sandboxCandidateOccasion != null
+        val sandboxDownloadedRunId = providers.gradleProperty("sandboxDownloadedRunId").orNull
+        val sandboxDownloadedRequested = sandboxDownloadedRunId != null
+        require(!sandboxDownloadedRequested || (sandboxDownloadedRunId?.matches(Regex("[0-9a-f]{32}")) == true &&
+            !sandboxCandidateRequested && !libraryRequested && !remoteCatalogRequested && !remoteRealPackageRequested &&
+            auditPackageDir == null && compareOld == null && !developmentContentEnabled && !libraryPreviewEnabled &&
+            !providers.gradleProperty("searchBenchmarkPackage").isPresent)) {
+            "Choose only the downloaded sandbox run ID without other test modes or APK inputs."
+        }
         require(!sandboxCandidateRequested || (sandboxCandidateId?.matches(Regex("[0-9a-f]{32}")) == true &&
             sandboxCandidateOccasion?.toLongOrNull()?.let { it > 0 && it.toString() == sandboxCandidateOccasion } == true &&
             !libraryRequested && !remoteCatalogRequested && !remoteRealPackageRequested &&
@@ -172,7 +180,19 @@ tasks.withType<Test>().configureEach {
             !providers.gradleProperty("searchBenchmarkPackage").isPresent && !developmentContentEnabled)) {
             "Choose remote catalog contract tests without package/preview/audit/benchmark inputs."
         }
-        if (sandboxCandidateRequested) {
+        if (sandboxDownloadedRequested) {
+            val downloadRoot = buildtoolsProject.layout.buildDirectory.dir(
+                "sandbox-downloads/${requireNotNull(sandboxDownloadedRunId)}"
+            ).get().asFile
+            val candidatesRoot = buildtoolsProject.layout.buildDirectory.dir("sandbox-candidates").get().asFile
+            val anchorPath = rootProject.projectDir.parentFile.resolve("tools/R2SandboxOccasion370.json")
+            systemProperty("syriacplatform.sandbox.downloadRoot", downloadRoot.absolutePath)
+            systemProperty("syriacplatform.sandbox.candidatesRoot", candidatesRoot.absolutePath)
+            systemProperty("syriacplatform.sandbox.anchorPath", anchorPath.absolutePath)
+            filter.includeTestsMatching("org.syriacplatform.content.library.RemoteRealOccasionArchiveTest.installDownloadedPrivateR2Candidate")
+            testLogging.showStandardStreams = true
+            outputs.upToDateWhen { false }
+        } else if (sandboxCandidateRequested) {
             val candidateRoot = buildtoolsProject.layout.buildDirectory.dir(
                 "sandbox-candidates/${requireNotNull(sandboxCandidateId)}"
             ).get().asFile

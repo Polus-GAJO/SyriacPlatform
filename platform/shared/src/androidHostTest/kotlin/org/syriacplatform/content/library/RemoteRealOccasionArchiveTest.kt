@@ -136,7 +136,80 @@ class RemoteRealOccasionArchiveTest {
         }
     }
 
-    private suspend fun verifyCandidates(work: Path, candidates: List<Candidate>, ids: List<Long>): RemoteOccasionCatalog {
+
+    /**
+     * Opt-in MO.6.3C host test of the newly downloaded exact R2 artifact.
+     * Transport stays in the local PowerShell harness, so this test receives
+     * neither credentials nor the signed URL. The original upload ZIP is
+     * never opened; the local manifest is used only for a post-install assertion.
+     */
+    @Test
+    fun installDownloadedPrivateR2Candidate() = runTest(timeout = 20.minutes) {
+        val configured = System.getProperty("syriacplatform.sandbox.downloadRoot") ?: return@runTest
+        val downloadRoot = Path.of(configured).toAbsolutePath().normalize()
+        require(Files.isDirectory(downloadRoot, NOFOLLOW_LINKS) && downloadRoot.toRealPath() == downloadRoot)
+        require(downloadRoot.fileName.toString().matches(Regex("[0-9a-f]{32}")) &&
+            downloadRoot.parent.fileName.toString() == "sandbox-downloads")
+        val anchorPath = Path.of(requireNotNull(System.getProperty("syriacplatform.sandbox.anchorPath")))
+        val anchor = Json.parseToJsonElement(readSmallMetadata(anchorPath).decodeToString(throwOnInvalidSequence = true)).jsonObject
+        fun field(name: String) = anchor.getValue(name).jsonPrimitive.content
+        val id = field("occasionId").toLong()
+        val runId = field("candidateRunId")
+        val hash = field("archiveSha256")
+        val contentVersion = field("contentVersion")
+        val archiveBytes = field("downloadSizeBytes").toLong()
+        val expandedBytes = field("installedSizeBytes").toLong()
+        val fileCount = field("fileCount").toInt()
+        val mediaCount = field("mediaCount").toInt()
+        require(id == 370L && runId.matches(Regex("[0-9a-f]{32}")) &&
+            isTraceableRevision(hash) && isTraceableRevision(contentVersion))
+        require(field("objectKey") == "occasion-$id-${hash.removePrefix("sha256:")}.zip")
+
+        val candidateBase = Path.of(requireNotNull(System.getProperty("syriacplatform.sandbox.candidatesRoot"))).toRealPath()
+        val candidateRoot = candidateBase.resolve(runId)
+        require(Files.isDirectory(candidateRoot, NOFOLLOW_LINKS) && candidateRoot.toRealPath() == candidateRoot)
+        val catalogPath = candidateRoot.resolve("validated/candidate-catalog.json")
+        val retainedCatalog = decodeRemoteOccasionCatalog(readSmallMetadata(catalogPath).decodeToString(throwOnInvalidSequence = true))
+        require(retainedCatalog.channel == DistributionChannel.SANDBOX && retainedCatalog.catalogSequence == 1L)
+        val entry = retainedCatalog.entries.single()
+        assertEquals(OccasionPackageRevision(field("packageId"), id, contentVersion), entry.revision)
+        assertEquals(RemoteOccasionArtifact(OccasionArchiveFormat.ZIP, hash, archiveBytes, expandedBytes), entry.artifact)
+        require(entry.accessType == OccasionAccessType.FREE &&
+            entry.availability == RemoteOccasionAvailability.AVAILABLE &&
+            entry.displayOrder == 0L && entry.releaseNumber == 1L &&
+            entry.entitlementId == "sandbox-preview-$id")
+        val downloaded = downloadRoot.resolve("downloaded.zip")
+        require(Files.isRegularFile(downloaded, NOFOLLOW_LINKS) && downloaded.toRealPath() == downloaded)
+        assertEquals(archiveBytes, Files.size(downloaded))
+        val manifest = readSmallMetadata(candidateRoot.resolve("package/manifest.json"))
+        val candidate = Candidate(entry, downloaded, manifest, fileCount, mediaCount)
+        val temp = Files.createTempDirectory("syriac-r2-downloaded-")
+        try {
+            val work = temp.toRealPath()
+            require(!work.startsWith(downloadRoot) && !downloadRoot.startsWith(work) &&
+                !work.startsWith(candidateRoot) && !candidateRoot.startsWith(work))
+            // The existing stager independently verifies the full compressed
+            // SHA-256 and length, ZIP inventory, CRC and expanded data before
+            // the guarded sandbox installation and fresh library reopen.
+            verifyCandidates(work, listOf(candidate), listOf(id), expectedMediaCount = mediaCount)
+            println("R2 DOWNLOADED ARCHIVE / SIGNED TARGET / INSTALL / REOPEN OK: OccN=$id; bytes=$archiveBytes; SHA256=$hash")
+        } finally {
+            Files.walk(temp).use { stream ->
+                stream.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
+            }
+        }
+    }
+
+    private fun readSmallMetadata(path: Path): ByteArray {
+        require(Files.isRegularFile(path, NOFOLLOW_LINKS) && Files.size(path) in 1L..(2L * 1024 * 1024)) {
+            "Missing or oversized local test metadata."
+        }
+        return Files.readAllBytes(path)
+    }
+
+    private suspend fun verifyCandidates(
+        work: Path, candidates: List<Candidate>, ids: List<Long>, expectedMediaCount: Int? = null
+    ): RemoteOccasionCatalog {
         // The source ZIPs already occupy disk. Install the expanded roots
         // plus at most one extra compressed transfer, leaving a margin.
         val requiredSpace = candidates.sumOf { it.entry.artifact.installedSizeBytes } +
@@ -201,6 +274,7 @@ class RemoteRealOccasionArchiveTest {
             assertEquals(record.revision.contentVersion, session.entry.contentVersion)
             val runtime = assertIs<Result.Success<RuntimeContentStore>>(session.repository.loadRuntimeStore()).data
             assertTrue(runtime.content.mediaAssets.isNotEmpty(), "Expected actual packaged media.")
+            expectedMediaCount?.let { assertEquals(it, runtime.content.mediaAssets.size) }
             for (media in runtime.content.mediaAssets) {
                 assertTrue(session.ownsMedia(media))
                 assertTrue(Files.size(requireNotNull(storage.resolveInstalledMedia(record.rootToken, media.path))) > 0)
