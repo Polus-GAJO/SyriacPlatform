@@ -102,7 +102,7 @@ if ($permissions -cnotcontains 'com.android.vending.BILLING' -or
 Write-Host 'PLAY INTERNAL BILLING / NO DIRECT INTERNET / EXPECTED PERMISSIONS OK'
 $manager = New-Object System.Xml.XmlNamespaceManager($doc.NameTable)
 $manager.AddNamespace('android', $android)
-# Report actual merged components before applying the unchanged strict gate.
+# Report actual merged components before enforcing fixture isolation.
 $components = @($doc.SelectNodes('/manifest/application/*[self::activity or self::activity-alias or self::service or self::receiver or self::provider]'))
 Write-Host "PLAY INTERNAL APPLICATION PERMISSION: '$($app.GetAttribute('permission', $android))'"
 foreach ($component in $components) {
@@ -119,6 +119,14 @@ foreach ($component in $components) {
         Write-Host "PLAY INTERNAL COMPONENT FILTER: name='$name'; actions='$($actions -join ',')'; categories='$($categories -join ',')'"
     }
 }
+if (@($components | Where-Object { $_.GetAttribute('name', $android) -ceq 'androidx.profileinstaller.ProfileInstallReceiver' }).Count -ne 0) {
+    throw 'External profiling receiver remains in actual manifest. Stop.'
+}
+Write-Host 'PLAY INTERNAL EXTERNAL PROFILING RECEIVER ABSENT OK'
+# All components must declare their visibility explicitly. Reject unknown defaults.
+if (@($components | Where-Object { $_.GetAttribute('exported', $android) -cnotin @('true', 'false') }).Count -ne 0) {
+    throw 'Missing or invalid explicit exported attribute. Stop.'
+}
 $exported = @($components |
     Where-Object {
         $_.GetAttribute('exported', $android) -ceq 'true' -or
@@ -128,7 +136,7 @@ Write-Host "PLAY INTERNAL EXPORTED CANDIDATES: $($exported.Count)"
 foreach ($candidate in $exported) {
     Write-Host "PLAY INTERNAL EXPORTED CANDIDATE: $($candidate.LocalName) '$($candidate.GetAttribute('name', $android))'"
 }
-if ($exported.Count -ne 1 -or $exported[0].Name -cne 'activity' -or
+if ($exported.Count -ne 1 -or $exported[0].LocalName -cne 'activity' -or
     $exported[0].GetAttribute('name', $android) -cnotin @('org.syriacplatform.commerce.fixture.InternalFixtureActivity','.InternalFixtureActivity') -or
     $exported[0].GetAttribute('exported', $android) -cne 'true' -or
     $null -eq $exported[0].SelectSingleNode('intent-filter[action/@android:name="android.intent.action.MAIN" and category/@android:name="android.intent.category.LAUNCHER"]', $manager)) {

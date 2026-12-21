@@ -1761,3 +1761,27 @@ unchanged gate. Rerun against the exact retained SHA256 above, no rebuild.
 Return markers from PLAY INTERNAL MANIFEST ID onward. No AAB, manifest,
 dependency, ordinary app, signing, publication, Console or R2 changes.
 PowerShell execution remains author-side; further acceptance pending.
+
+### MO.6.4C.3(b.2) — actual external profiling receiver identified; rebuild required (2026-12-21)
+
+Author inspection identified exactly two exported components: the expected
+InternalFixtureActivity with MAIN/LAUNCHER, and
+androidx.profileinstaller.ProfileInstallReceiver protected by DUMP, with
+INSTALL_PROFILE, SKIP_FILE, SAVE_PROFILE, BENCHMARK_OPERATION filters. The
+other reported Billing/Google/AndroidX components explicitly have exported=false.
+AndroidX documents this receiver as intended for external profiling tools,
+not ordinary runtime use (https://developer.android.com/reference/androidx/profileinstaller/ProfileInstallReceiver).
+DUMP is not intended for third-party applications; its presence here is a
+receiver-side required permission, not a requested app permission.
+Exclude only this receiver from the standalone fixture's merged manifest
+using tools:node="remove" (https://developer.android.com/build/manage-manifests).
+No library removal, startup initializer removal, changes to Billing,
+ordinary apps, content or signing. The inspector now requires receiver
+absence and explicit exported values, uses XML LocalName for the activity
+node type (not an ambiguous PowerShell XML-adapted Name property), and
+retains the one-exported-launcher gate. No waiver.
+Rebuild unsigned AAB with Prepare-PlayCommerceInternalBundle.ps1; the
+previous digest is no longer the target. Inspect the new exact SHA256 with
+Inspect-PlayCommerceInternalBundle.ps1 and report successful final markers
+or refusal. Windows/Gradle and device verification are pending; no signing,
+upload, install or Console changes. This is not live Play acceptance.
