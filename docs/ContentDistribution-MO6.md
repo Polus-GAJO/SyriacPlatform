@@ -1968,3 +1968,45 @@ purchase, acknowledgment, consumption or authority changes now.
 
 Preflight documentation only: no Play Console action performed by the
 agent and no code, production app, R2, or Cloudflare changes.
+
+### MO.6.4C.3(b.2) — isolated registration bundle (2026-12-21)
+
+Author reported creating the independent Console app after reviewing its
+declarations; English UK selected. No Console state or export compliance
+classification independently verified. Keep Draft/Internal testing only,
+never open testing or Production.
+
+Code checkpoint 1b0b8ba adds standalone Gradle build
+platform/playStoreFixture, not included in normal settings. Only explicit
+:app:bundleRelease with -PplayStoreFixtureBundle=true; debug variant disabled,
+unsigned nondebuggable release-format AAB, exact fixture package
+org.syriacplatform.commerce.fixture, versionCode 1, version 1.0-internal.
+Inherit SDK versions and Billing 9.1.0 from existing catalog; no :shared,
+author content or production key. Single user-requested foreground Play
+setup/close diagnostic with 12-second bound, retirement on stop,
+no raw callbacks/payloads logged, no direct INTERNET, no backup, no
+inventory/product query, purchase, acknowledgement, consumption,
+entitlement or delivery. The debug-only read-only bridge is unchanged.
+
+Author build:
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+.\tools\Prepare-PlayCommerceInternalBundle.ps1
+```
+Script builds unsigned AAB, checks ZIP structure, rejects unexpected
+modules/assets/native libraries/signature entries, prints SHA256/path.
+Stop here. ZIP check is NOT manifest validation; actual bundletool
+validation and manifest inspection, dependency/export review and dedicated
+local upload-key signing with exact signed-file verification required
+before upload. No production key, secrets in logs or repository. See
+https://developer.android.com/build/building-cmdline and
+https://developer.android.com/tools/bundletool . Debug sideload and
+Play-signed fixture share a package but have different signing identities;
+no automatic uninstall/clear/overwrite. Review license testing and the
+internal tester track before distributing anything. The registration
+artifact is not the later configured price diagnostic.
+
+No Android build/PowerShell execution in agent environment; author build
+pending. No signing, upload, test account/product configuration,
+production app, Cloudflare, R2 or public release action performed.
