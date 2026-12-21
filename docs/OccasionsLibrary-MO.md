@@ -3299,3 +3299,69 @@ device markers, plus both phase PASS/PHASE COMPLETE. Device script
 allows longer polling for the additional genuine Keystore operations.
 No uninstall or app-data clear. This checkpoint has not been compiled
 or run in the current agent environment.
+
+
+## 2026-12-21 — MO.6.4B.2(b.4c) author host and Android retention acceptance
+
+At code checkpoint `65a9ca6`, the author reported all four new host
+retention test markers:
+
+- INDEPENDENT RETENTION EXACT COMMITTED PAIR / BOUNDED / OFFLINE ROLLBACK REFUSED
+- INDEPENDENT RETENTION UNEXPECTED FRONTIER LOSS / FAIL CLOSED / FRESH REPAIR OK
+- INDEPENDENT RETENTION FAILED PUBLICATION / UNVERIFIED REPLY / NO RETIREMENT OK
+- INDEPENDENT RETENTION PARTIAL FAILURE / COHERENT STATE / FRESH RETRY OK
+
+The submitted output also shows prior durable entitlement and independent
+fence regressions passing. Device build: BUILD SUCCESSFUL in 1m 26s,
+58 actionable tasks (24 executed, 34 up-to-date); configuration cache
+reused. APK ID/debug/no network/no billing/no content verified, streamed
+install successful. Both launches COLD. The Initialize and Reopen traces
+match the same synthetic run ID and report PASS and PHASE COMPLETE.
+
+New actual device Initialize markers:
+
+- ENTITLEMENT DEVICE REAL RETENTION EXACT LOWER MARKER / OLD PAIR REFUSED
+- ENTITLEMENT DEVICE REAL RETENTION INTERRUPTED PUBLICATION KEEPS BOTH
+- ENTITLEMENT DEVICE REAL RETENTION OPTIONAL FAILURE / FRESH RETRY OK
+- ENTITLEMENT DEVICE REAL RETENTION BOUNDED / OTHER SCOPES / IDENTITY OK
+
+New actual device Reopen markers:
+
+- ENTITLEMENT DEVICE REOPEN REAL RETENTION OLD PAIR REFUSED
+- ENTITLEMENT DEVICE REOPEN REAL RETENTION INTERRUPTED PAIR REFUSED
+- ENTITLEMENT DEVICE REOPEN REAL RETENTION OWNED / BOUNDED / OFFLINE PROOF OK
+
+All prior device fence/installation proof regressions reported PASS;
+same existing key in a new process, no persisted private authority. Accept
+the isolated host and real Android synthetic diagnostic gates for bounded
+checkpoint retention. The failure tests are deliberate injections, not
+real power cuts. The diagnostic APK lacks INTERNET/BILLING, so offline
+proof is exercised regardless of the physical connectivity setting.
+
+The actual retirement permission was limited to strictly lower keys
+created within this new synthetic run. It does not authorize deletion
+of any prior run, ordinary app or production key. The adapter's
+process-local allowlist intentionally does not permit later deletion
+of markers from past processes. The current eight-marker cap and
+production cleanup/capacity recovery, enrollment and revalidation,
+combined or privileged rollback, real-store proof, backend decision
+issuance and paid runtime remain unresolved at production scope.
+No claim of absolute DRM or immediate offline revocation.
+
+Proposed next gate for author agreement: MO.6.4C.1 — isolated Google Play
+purchase/restore adapter contract and deterministic synthetic test
+flows, without real products, transactions, backend deployment or
+runtime paid access. Distinguish cancellation, pending, unverified,
+ambiguous/unavailable and store-reported purchased candidates from
+verified durable ownership; map only the exact stable app/store/product
+scope; treat restore as reconciliation, not a second purchase. Keep
+download, install, ownership and acknowledgment separate; require
+trusted server verification and durable entitlement delivery before
+acknowledgment/paid grant. Verify current official store documentation
+before actual adapter integration. C.1 is a proposal, not implemented
+or accepted at this checkpoint. Real capacity recovery and production
+B.2 runtime integration still need their own gate before enabling
+paid content. No account, offline expiration, actual payment, release
+version, UI, source database, media, cloud, store or DNS changes.
+R2 sandbox remains disabled; no additional phone test needed for
+this documentation-only acceptance.
