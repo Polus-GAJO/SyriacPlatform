@@ -1854,3 +1854,52 @@ actions were performed.
 Next gate: isolated Play Console application registration and Internal
 Testing setup using the exact accepted signed AAB.
 Live Billing acceptance remains pending.
+
+### MO.6.4C.3(b.2) - Play Internal release and device setup/close acceptance (2026-12-21)
+
+Author Console screenshots: version code 1 (1.0-internal), exact fixture
+package org.syriacplatform.commerce.fixture, Internal testing track Active,
+Available to internal testers, released 21 Dec 22:48; Not reviewed and
+temporary package-based app name. No production/open/closed rollout.
+Console accepted the signed artifact documented at checkpoint 2148082.
+The no-testers warning was addressed by selecting the dedicated one-member
+test list; missing deobfuscation mapping was an expected warning because
+the fixture's release build sets isMinifyEnabled=false. Licence testing
+was saved with that same one-member list and RESPOND_NORMALLY; account
+identifiers are not recorded here. The initial opt-in download showed
+Item not found, then became available and installed successfully.
+
+Author device evidence: pm list packages -i returned the exact fixture
+package with installer=com.android.vending; dumpsys reported versionCode=1,
+versionName=1.0-internal, targetSdk=36, minSdk=32. The accepted AAB manifest
+and Console report minSdk 26. The installed APK minSdk difference may be
+from device-targeted APK generation (bundletool supports variant-level
+minSdk injection; https://github.com/google/bundletool/releases/tag/1.18.2).
+Exact cause for this Play-generated APK not independently verified; this
+is not a change to the source/declared AAB minSdk or acceptance of all
+supported device variants.
+
+Author screenshot after pressing Check Google Play connection displayed
+"Play setup OK. Not a purchase or ownership check. Connection closed."
+Reviewed InternalFixtureActivity.java: this status requires accepted
+BillingResponseCode.OK and local endConnection without a reported
+exception. This accepts release distribution and the foreground
+setup/close diagnostic on the author's phone only. No configured product,
+price lookup, purchase, server verification, entitlement or content
+delivery was tested; successful setup alone does not establish those.
+Do not promote the fixture beyond Internal testing.
+
+Next gate: create a dedicated one-time test-only product in this exact
+isolated Play app. The existing PlayReadOnlyDeviceDiagnostic.kt binding is
+SANDBOX / GOOGLE_PLAY / org.syriacplatform.commerce.fixture /
+fixture_occasion_370 / NON_CONSUMABLE; it is not a production product or
+real right. Use this exact product ID, one ordinary Buy purchase option,
+no offers/rental/subscription/discount/preorder, a positive test price,
+and restricted availability. Review Console tax/compliance and any
+merchant/payment profile prerequisites truthfully; do not change account
+payment settings or other apps without separate review. Product ID is
+immutable after creation. User must confirm displayed configuration and
+activation before coding the configured price test. Next test reads
+actual localized price only, with no purchase launch, acknowledge,
+consume, entitlement or delivery. No app code, R2/Cloudflare or ordinary
+app change in this documentation checkpoint.
