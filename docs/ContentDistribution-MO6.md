@@ -2010,3 +2010,33 @@ artifact is not the later configured price diagnostic.
 No Android build/PowerShell execution in agent environment; author build
 pending. No signing, upload, test account/product configuration,
 production app, Cloudflare, R2 or public release action performed.
+
+### MO.6.4C.3(b.2) — unsigned AAB build passed; inspection pending (2026-12-21)
+
+Author Windows result: BUILD SUCCESSFUL in 2m32s, 46/46 tasks executed;
+PLAY INTERNAL FIXTURE UNSIGNED BUNDLE STRUCTURE OK / NO ASSETS / NO NATIVE LIBS;
+exact retained app-release.aab SHA256
+2661c432053b74b176bbe0a1e7c022663738af756791714086efc9830a12b450.
+Not signed, installed, or uploaded. This accepts only build and ZIP structure,
+not the actual manifest, live setup, full legal compliance or Play acceptance.
+Code checkpoint 1196f57 adds Inspect-PlayCommerceInternalBundle.ps1:
+recheck exact author digest, fetch official bundletool-all 1.18.3 from
+https://github.com/google/bundletool/releases/tag/1.18.3 if not cached,
+require SHA256 a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
+(corroborated by ScoopInstaller/Main bucket/bundletool.json and MixinNetwork
+verify-mixin-apk.sh, not claimed as an independently retrieved vendor digest).
+Reject changed cached binary, validate bundle, dump actual base manifest,
+verify exact app ID, version 1, min/target 26/36, nondebug/no backup,
+expected BILLING permission/no direct INTERNET, reviewed permission list,
+only the expected exported launcher, and unchanged retained SHA256. Unknown
+permissions or components fail for explicit review. No signature or upload.
+Author test:
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+.\tools\Inspect-PlayCommerceInternalBundle.ps1 -ExpectedSha256 "2661c432053b74b176bbe0a1e7c022663738af756791714086efc9830a12b450"
+```
+Do not rebuild the retained unsigned AAB. PowerShell/device-side execution
+not available in agent environment. Stop after inspection, report markers
+or refusal; decide signing after review. Never use a production key or
+upload to production/open testing. No changes to ordinary apps or Console.
