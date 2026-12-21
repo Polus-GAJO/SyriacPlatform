@@ -46,3 +46,18 @@ providers.gradleProperty("entitlementDeviceSandbox").orNull?.let { flag ->
     }
     include(":entitlementSandbox")
 }
+
+// Compile/test-only Play adapter. Never permit a combined APK or publish task.
+providers.gradleProperty("playBillingReadOnlyHostTest").orNull?.let { flag ->
+    require(flag == "true" &&
+        gradle.startParameter.taskNames.map { it.trimStart(':') } == listOf("shared:testAndroidHostTest") &&
+        providers.gradleProperty("remoteCatalogContractTest").orNull == "true" &&
+        listOf("occasionId", "libraryPreviewOccasionIds", "libraryDurablePreview", "libraryManagementPreview",
+            "remoteSandboxDevicePreview", "remoteSandboxCandidateRunId", "entitlementDeviceSandbox",
+            "remoteRealPackageTest", "libraryPackageA", "libraryPackageB", "libraryOccasionA", "libraryOccasionB",
+            "auditPackageDir", "compareOldPackageDir", "compareNewPackageDir", "sandboxCandidateId",
+            "sandboxCandidateOccasion", "sandboxDownloadedRunId", "searchBenchmarkPackage")
+            .none { providers.gradleProperty(it).isPresent }) {
+        "Play read-only adapter requires only explicit :shared:testAndroidHostTest and -PremoteCatalogContractTest=true."
+    }
+}

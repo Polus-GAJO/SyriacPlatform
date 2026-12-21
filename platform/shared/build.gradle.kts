@@ -31,7 +31,14 @@ kotlin {
         if (providers.gradleProperty("entitlementDeviceSandbox").orNull == "true") {
             getByName("androidMain").kotlin.srcDir("src/entitlementDeviceSandbox/kotlin")
         }
+        if (providers.gradleProperty("playBillingReadOnlyHostTest").orNull == "true") {
+            getByName("androidMain").kotlin.srcDir("src/playBillingReadOnly/kotlin")
+            getByName("androidHostTest").kotlin.srcDir("src/playBillingReadOnlyHostTest/kotlin")
+        }
         androidMain.dependencies {
+            if (providers.gradleProperty("playBillingReadOnlyHostTest").orNull == "true") {
+                implementation(libs.play.billing)
+            }
             implementation(libs.compose.uiToolingPreview)
         }
         commonMain.dependencies {
@@ -210,6 +217,9 @@ tasks.withType<Test>().configureEach {
             filter.includeTestsMatching("org.syriacplatform.content.library.OccasionCommerceContractTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.GooglePlayOccasionPurchaseContractTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.GooglePlayOccasionPurchaseLifecycleTest")
+            if (providers.gradleProperty("playBillingReadOnlyHostTest").orNull == "true") {
+                filter.includeTestsMatching("org.syriacplatform.content.library.AndroidPlayReadOnlyBridgeTest")
+            }
             filter.includeTestsMatching("org.syriacplatform.content.library.AuthenticatedOccasionEntitlementTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.OccasionInstallationProofTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.OccasionEntitlementCoordinatorTest")

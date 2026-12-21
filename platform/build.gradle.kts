@@ -26,3 +26,8 @@ if (providers.gradleProperty("entitlementDeviceSandbox").orNull == "true") {
         project(":$module").layout.buildDirectory.set(sandboxBuildRoot.map { it.dir(module) })
     }
 }
+
+// Keep the opt-in Billing dependency/classes and host-test outputs separate.
+if (providers.gradleProperty("playBillingReadOnlyHostTest").orNull == "true") {
+    project(":shared").layout.buildDirectory.set(layout.buildDirectory.dir("play-read-only-host/shared"))
+}

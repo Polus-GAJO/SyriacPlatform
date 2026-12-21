@@ -1338,3 +1338,95 @@ download/read. No production account enrollment, new store products,
 charges, real credentials, UI/versions, content, DB, media, Cloudflare
 or deployment changes approved by this acceptance. R2 remains disabled.
 C.3(a) is proposed, not implemented.
+
+## 2026-12-21 — MO.6.4C.3(a) opt-in Android Play read-only boundary
+
+Author approved the next isolated gate. Reviewed the official Play Billing
+integration guide, version 9 migration, release notes and SDK method
+references, including multiple one-time offers, pending purchases,
+asynchronous product/inventory query and global purchase update semantics.
+Pin `com.android.billingclient:billing:9.1.0` (official release June 18,
+2026). No KTX or other new dependencies. Existing AGP 9.0.1, Kotlin 2.4.0,
+compile/target SDK 36, min SDK 26 unchanged; actual dependency resolution
+and compilation on the author host remain required.
+
+- The dependency and Android-only adapter source/test directories are
+  enabled exclusively by `-PplayBillingReadOnlyHostTest=true` with the
+  exact :shared:testAndroidHostTest task and existing remote contract
+  selector. Refuse other requested tasks or content/sandbox/test inputs.
+  Shared build outputs isolated under platform/build/play-read-only-host.
+  No SDK or adapter added to ordinary builds, no test APK or Activity
+  created, no manifest/account/store configuration or version change.
+- Real SDK factory is compile-only here, no call site. Checks Android
+  application context exact package org.syriacplatform.commerce.fixture,
+  debug flag and SANDBOX Google non-consumable scope. A package/debug
+  check is only a fixture safeguard, not proof of Play account/app/channel.
+  No ordinary app or R2 sandbox ID accepted. No factory call from tests.
+- Android main Looper serialization; all callbacks posted, not reentrant.
+  Per-session client, explicit connection/reconnection, typed response
+  categories without debug messages, pending one-time support, manual
+  close and exact native session/inventory ticket checks. Failed
+  submissions retire the owner connection per C.2. Global updates ignore
+  raw rows/status and requery current INAPP inventory; stale sessions,
+  canceled or replaced query results cannot be applied. No automatic
+  service reconnection enabled. No purchase, acknowledgement, consumption,
+  authorization, local entitlement write, download or raw SDK logging.
+- SDK projections bound rows/IDs/tokens and do not inspect failed results.
+  Existing C.1 classifier interprets observations; it is not an
+  ownership authority. Pending and PURCHASED rows remain only observations
+  or unverified candidates.
+- Explicit price query for exactly offered selected binding after successful
+  empty inventory. QueryProductDetailsAsync maps exact INAPP product and
+  unfetched response; no ProductDetails object or offer token retained.
+  Display only the store's localized formatted price, currency and micros.
+  Conservative fixture rule: one ordinary paid base option with a valid
+  purchase-option ID; reject ambiguous multiple offers, wrong product/type,
+  discount offer ID/discount info, rental, preorder, limited time/quantity,
+  free/malformed price or ambiguous response. Unfetched exact product =
+  unavailable for display, never entitlement denial. No invented price;
+  no inference of production eligibility from empty inventory or a price.
+  Invalidate display and in-flight price ticket on update, new inventory,
+  selection, cancellation, disconnect or close. No UI shown.
+- Native port has only connect, query inventory, query products and close;
+  no launch method. The read-only owner facade does not expose C.2
+  purchase/host-end actions; the gateway explicitly throws if a Launch
+  is ever submitted. No actual BillingClient session is run. The later
+  native launch/recovery mapping, current store eligibility/offer rules,
+  real app/store test account, authenticated server reconciliation and
+  durable delivery remain separate gates. This gate does not establish
+  actual SDK behavior on a phone or store operation.
+
+References (reviewed for this gate):
+- https://developer.android.com/google/play/billing/integrate
+- https://developer.android.com/google/play/billing/release-notes
+- https://developer.android.com/google/play/billing/migrate-gpblv9
+- https://developer.android.com/reference/com/android/billingclient/api/QueryProductDetailsResult
+- https://developer.android.com/reference/com/android/billingclient/api/ProductDetails.OneTimePurchaseOfferDetails
+- https://developer.android.com/reference/com/android/billingclient/api/BillingClient.BillingResponseCode
+
+Eight Android host boundary fixture tests: protected app/channel/scope
+and SDK response categories; posted synchronous/background events;
+exact current offer/localized display; ambiguous/rental/preorder/
+discount/limited offer refusal; global update and switched target;
+pending/purchased unverified candidate only; disconnect/new connection/
+terminal close; failure/cancellation/late result. Fake client only,
+no real Play calls or credentials. Include all C.1/C.2 and earlier opt-in
+host regressions.
+
+Author gate (two separate invocations; first verifies the normal source
+path with existing test selector, second compiles/tests the opt-in path):
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+cd platform
+.\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true --console=plain
+.\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true -PplayBillingReadOnlyHostTest=true --console=plain
+```
+Require BUILD SUCCESSFUL for both and all eight PLAY NATIVE READ ONLY
+markers in the second. Gradle may download the pinned SDK on the first
+opt-in run. No need to connect a phone or create a Play product/account
+configuration. No Kotlin/Android toolchain in agent environment; SDK
+resolution/compile/test execution pending author host. Approve only
+host/compile boundary if it passes. No production purchase, credentials,
+payment, R2/Worker setup, content, database, UI or application version
+changes; R2 sandbox remains disabled.
