@@ -1747,3 +1747,17 @@ Do not rebuild the retained unsigned AAB. PowerShell/device-side execution
 not available in agent environment. Stop after inspection, report markers
 or refusal; decide signing after review. Never use a production key or
 upload to production/open testing. No changes to ordinary apps or Console.
+
+### MO.6.4C.3(b.2) — real manifest inspection stopped at exported-component gate (2026-12-21)
+
+Author result: retained AAB and pinned bundletool digest accepted; bundletool
+validate passed; actual manifest ID/version/target/nondebug/no-backup passed;
+BILLING, ACCESS_NETWORK_STATE and fixture-specific non-exported receiver
+permission only, no direct INTERNET. Strict exported launcher check refused.
+Cause not yet established; do not accept or sign the artifact. Diagnostic-only
+inspector change reports actual component types/names, exported and permission
+attributes and intent-filter action/category names, then applies the original
+unchanged gate. Rerun against the exact retained SHA256 above, no rebuild.
+Return markers from PLAY INTERNAL MANIFEST ID onward. No AAB, manifest,
+dependency, ordinary app, signing, publication, Console or R2 changes.
+PowerShell execution remains author-side; further acceptance pending.

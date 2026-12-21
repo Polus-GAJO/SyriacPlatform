@@ -102,11 +102,32 @@ if ($permissions -cnotcontains 'com.android.vending.BILLING' -or
 Write-Host 'PLAY INTERNAL BILLING / NO DIRECT INTERNET / EXPECTED PERMISSIONS OK'
 $manager = New-Object System.Xml.XmlNamespaceManager($doc.NameTable)
 $manager.AddNamespace('android', $android)
-$exported = @($doc.SelectNodes('/manifest/application/*[self::activity or self::activity-alias or self::service or self::receiver or self::provider]') |
+# Report actual merged components before applying the unchanged strict gate.
+$components = @($doc.SelectNodes('/manifest/application/*[self::activity or self::activity-alias or self::service or self::receiver or self::provider]'))
+Write-Host "PLAY INTERNAL APPLICATION PERMISSION: '$($app.GetAttribute('permission', $android))'"
+foreach ($component in $components) {
+    $name = $component.GetAttribute('name', $android)
+    $declaredExport = $component.GetAttribute('exported', $android)
+    $componentPermission = $component.GetAttribute('permission', $android)
+    $readPermission = $component.GetAttribute('readPermission', $android)
+    $writePermission = $component.GetAttribute('writePermission', $android)
+    $targetActivity = $component.GetAttribute('targetActivity', $android)
+    Write-Host "PLAY INTERNAL COMPONENT: type=$($component.LocalName); name='$name'; exported='$declaredExport'; permission='$componentPermission'; readPermission='$readPermission'; writePermission='$writePermission'; targetActivity='$targetActivity'"
+    foreach ($filter in $component.SelectNodes('intent-filter')) {
+        $actions = @($filter.SelectNodes('action') | ForEach-Object { $_.GetAttribute('name', $android) })
+        $categories = @($filter.SelectNodes('category') | ForEach-Object { $_.GetAttribute('name', $android) })
+        Write-Host "PLAY INTERNAL COMPONENT FILTER: name='$name'; actions='$($actions -join ',')'; categories='$($categories -join ',')'"
+    }
+}
+$exported = @($components |
     Where-Object {
         $_.GetAttribute('exported', $android) -ceq 'true' -or
         ($_.GetAttribute('exported', $android) -ceq '' -and $null -ne $_.SelectSingleNode('intent-filter'))
     })
+Write-Host "PLAY INTERNAL EXPORTED CANDIDATES: $($exported.Count)"
+foreach ($candidate in $exported) {
+    Write-Host "PLAY INTERNAL EXPORTED CANDIDATE: $($candidate.LocalName) '$($candidate.GetAttribute('name', $android))'"
+}
 if ($exported.Count -ne 1 -or $exported[0].Name -cne 'activity' -or
     $exported[0].GetAttribute('name', $android) -cnotin @('org.syriacplatform.commerce.fixture.InternalFixtureActivity','.InternalFixtureActivity') -or
     $exported[0].GetAttribute('exported', $android) -cne 'true' -or
