@@ -1817,3 +1817,40 @@ PowerShell/Windows execution remains author-side.
 
 An ephemeral Linux keytool smoke test confirmed RSA generation, DER export
 and SHA256 certificate fingerprint equality; it did not create the owner's key.
+
+
+### MO.6.4C.3 - Exact retained fixture AAB signed and verified (2026-12-21)
+
+Author Windows acceptance: dedicated local upload key generated successfully.
+The exact previously accepted unsigned AAB was signed without rebuilding.
+
+Unsigned AAB SHA256:
+68dea3a2b908a23fe643ed5a3e15dfd01b24b2033007484116427ea9551b98b4
+
+Signed AAB SHA256:
+48454b0150e77e0a9d29c885c97d4205ba81c2b28fa24340a2c2653ab5b9d590
+
+Dedicated public upload certificate SHA256:
+b3c193051c7e9ed441e5007a455fd95a96c93b3f08949b3753679979cc0500cc
+
+Sign-PlayCommerceInternalBundle.ps1 passed on the author's Windows machine.
+The existing unsigned inspection gates passed again.
+JAR signature verification, exact signer certificate verification,
+single-signer enforcement, payload entry equality, signed bundletool
+validation and retained unsigned SHA256 verification all passed.
+
+Synthetic verifier tests rejected modified, added unsigned, missing
+and duplicate payload entries, and additional signing metadata.
+
+Expected self-signed certificate and timestamp warnings were observed.
+Final marker: PLAY INTERNAL SIGNED AND VERIFIED / NOT UPLOADED.
+
+The signed artifact is app-release-signed.aab in the isolated fixture
+release output directory. Build artifacts are excluded from Git.
+No credentials or private keys are stored in the repository.
+No regular application changes, upload, installation or Play Console
+actions were performed.
+
+Next gate: isolated Play Console application registration and Internal
+Testing setup using the exact accepted signed AAB.
+Live Billing acceptance remains pending.
