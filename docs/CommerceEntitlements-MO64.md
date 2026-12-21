@@ -1785,3 +1785,35 @@ previous digest is no longer the target. Inspect the new exact SHA256 with
 Inspect-PlayCommerceInternalBundle.ps1 and report successful final markers
 or refusal. Windows/Gradle and device verification are pending; no signing,
 upload, install or Console changes. This is not live Play acceptance.
+
+### MO.6.4C.3(b.2) — actual isolated unsigned AAB inspection passed; upload-key preparation (2026-12-21)
+
+Author result: exact retained unsigned SHA256
+68dea3a2b908a23fe643ed5a3e15dfd01b24b2033007484116427ea9551b98b4;
+bundletool validation, actual ID/version/min/target/nondebug/no backup,
+expected permissions/no direct INTERNET, profiling receiver absent and
+exactly one exported component (InternalFixtureActivity MAIN/LAUNCHER)
+all passed. This supersedes the rejected prior artifact. Retain the exact
+new unsigned file, do not rebuild. No Play account or live Billing
+acceptance yet, no signature/upload/install performed.
+
+Next, dedicate an upload key strictly to org.syriacplatform.commerce.fixture,
+never reuse Tahra, ordinary app, production, debug or authority keys. Use
+Play App Signing with Google-generated app-signing key for this fixture
+(https://developer.android.com/studio/publish/app-signing). The local key
+is PKCS12, RSA 3072, SHA256withRSA, validity 10000 days, alias
+commercefixtureupload, generic test-only certificate subject. Store outside
+repo under %LOCALAPPDATA%\SyriacPlatform\PlayCommerceFixtureUpload. New
+Initialize-PlayCommerceInternalUploadKey.ps1 prompts via keytool, does not
+accept password arguments or write credentials, refuses existing key/cert
+overwrite, exports public DER certificate and displays public SHA256 only.
+If public export fails after key creation, keep the key and, once reviewed,
+use -ResumePublicCertificate to export without regenerating it.
+Backup encrypted private keystore safely outside repo and store password
+separately; no private file/password in chat, commits, or Console. Only
+public cert SHA256 and final marker should be reported. No signing/upload
+in this step; exact signed artifact verification is a separate gate.
+PowerShell/Windows execution remains author-side.
+
+An ephemeral Linux keytool smoke test confirmed RSA generation, DER export
+and SHA256 certificate fingerprint equality; it did not create the owner's key.
