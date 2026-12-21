@@ -7416,3 +7416,47 @@ host and device author verification pending. Actual Play test account/
 app/product setup, offer/launch mapping, backend verification and
 durable delivery remain separate approvals. No production app, Cloudflare,
 R2 disabled state, DB or content changes.
+
+### MO.6.4C.3(b.1) — author device diagnostic acceptance (2026-12-21)
+
+Author logs for Online, Offline and Recovery each show a successful build
+(2m11s, 3s and 2s respectively), verified isolated APK identity/debug/BILLING/
+no direct INTERNET/no content, successful installation and two independent
+client attempts. All six attempts returned SETUP_REPLY OK, both initial and
+explicit refresh INVENTORY_REPLY OK, NO_MATCHING_FIXTURE_ITEM, CLOSE_RETURNED,
+LOCAL_OWNER_TERMINAL and OUTCOME INVENTORY_OBSERVED. All three phases
+completed with READ ONLY / NO PURCHASE / NO ENTITLEMENT. Aggregate: 6/6
+setup replies, 12/12 inventory replies, 6/6 local client closures.
+Accept the real-device read-only diagnostic scope only. Network conditions
+were operator-declared, not measured by the harness; offline responses may
+come from local/cache state and do not establish fresh server contact.
+No spontaneous service-disconnected callback or negative SDK result
+occurred in these observations. Empty fixture inventory does not establish
+account-wide absence of purchases. No real configured SKU, localized price,
+purchase launch, acknowledgement, backend verification, ownership or
+production-store readiness was tested.
+
+The eight earlier C.3(a) host markers were previously reported successful.
+Confirmation of the additional C.3(b.1) host trace regression marker
+(PLAY NATIVE READ ONLY SAFE TRACE / STALE CALLBACK / CLOSE FAILURE OK)
+and BUILD SUCCESSFUL is still pending; absence of this report is not a
+test failure. Request the marker or run the documented host command if
+not yet performed.
+
+### Proposed MO.6.4C.3(b.2) — configured test-store readiness (approval pending)
+
+First establish a reviewed, isolated Play Console test-only setup for
+org.syriacplatform.commerce.fixture: verify current official prerequisites,
+exact application identity, test account/license testing, appropriate
+restricted testing distribution and a dedicated test-only one-time
+product. If Play requires an uploaded signed release-format artifact,
+prepare a separately reviewed restricted fixture artifact instead of
+publishing the existing debug diagnostic APK. No production release,
+production products or commercial pricing decisions. Do not use the
+existing Tahra, Occasions or Shhimo applications as the fixture. Then,
+under a separate test gate, query the configured product and its actual
+localized display price read-only; no purchase launch, acknowledgement,
+consumption, entitlement publication or delivery. Subsequent transaction
+tests and authenticated server authority remain separately reviewed
+steps. No Play Console changes, production app changes, R2/Cloudflare
+changes or Kotlin changes were made by this documentation checkpoint.
