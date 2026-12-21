@@ -3513,3 +3513,80 @@ delivery. Production B.2 enrollment, capacity recovery and integration
 must be resolved before paid runtime. C.2 is a proposal, not implemented.
 No app UI, versions, content, DB, media, R2/Worker, DNS, store product,
 credentials or actual payment changes. R2 sandbox remains disabled.
+
+## 2026-12-21 — MO.6.4C.2 synthetic execution lifecycle implementation
+
+Author approved C.2 after the C.1 host acceptance. Add the commonMain
+`GooglePlayOccasionPurchaseLifecycle` and a replaceable command gateway,
+with deterministic common tests and the existing host regression selector.
+This is an isolated serialized owner, not a native BillingClient adapter,
+UI, production purchase service or entitlement authority.
+
+- Per-owner trusted app/channel/store/installation scope; opaque process-local
+  session and request identities, reference-matched. Explicit connect and
+  reconnect query inventory; disconnect retires the old session and callbacks.
+  Target changes retire the old query and start a fresh one if connected.
+- Require an explicit selection, exact current offered binding, successful
+  matching empty inventory, no unresolved launch or outstanding/queued query
+  and no review marker. One launch guard spans products, disconnection and
+  reconnection. There is no automatic purchase retry.
+- Global purchase-update notifications schedule a fresh inventory query,
+  never correlate a transaction to the current local UI interaction. Coalesce
+  signals observed while a query or launch submission reply is pending; never
+  release the guard or expose verification candidates from a superseded query.
+  Preserve positive pending/purchased hints from such queries as review blocks.
+- A correlated submission result is not purchase completion. In this
+  synthetic port only, exact canceled/unavailable/already-owned submission
+  replies mean no active host interaction. Otherwise the fake host must
+  confirm the exact interaction ended; this may arrive after reconnect.
+  This is explicitly NOT a callback guaranteed by Play. Never infer host end
+  from global updates, query results, Activity resume, user cancellation of
+  a local wait or elapsed time. A fresh usable post-end query is also required.
+- Already-owned schedules inventory, never relaunches. Pending/purchased or
+  already-owned hints require later authority review even if the next query
+  is empty; block same-product launches and preserve review across selections
+  and reconnect. Bound markers to 256 products; on overflow block launches
+  rather than evict markers. No authority-based marker clearing in C.2.
+- Failed submission may have been enqueued; retain launch guard, retire
+  session, best-effort close; no automatic resubmission or raw diagnostics.
+  Canceling a query wait ignores the retired ticket, not the payment.
+  Close is terminal. This owner assumes all events/reads are serialized
+  and gateway submissions enqueue without synchronous reentry.
+- Empty client inventory is not authoritative denial, a purchased candidate
+  is not ownership, and repeated observations require future server
+  idempotency. No entitlement evidence, consumption, acknowledgment,
+  download, persistence or payment API. The guard is process-local; it
+  makes no cross-process, cross-device or actual duplicate-charge guarantee.
+  The native bridge must prove safe lifecycle, threading, account/context,
+  eligibility/offer selection and closure correlation before any paid launch.
+  A fresh inventory query alone is not a production eligibility decision.
+  Native Play integration, server token verification/aggregation and durable
+  delivery, B.2 production enrollment/recovery and paid runtime remain gated.
+
+Official guidance for the separation of global purchase updates from
+fresh inventory reconciliation: https://developer.android.com/google/play/billing/integrate
+and https://developer.android.com/reference/com/android/billingclient/api/PurchasesUpdatedListener .
+No claim of an exact per-launch callback correlation in that API.
+
+Ten new synthetic lifecycle tests: exact offer/single launch/pending review;
+explicit retry following exact cancellation/unavailable; already-owned review
+retained across selection; disconnect/stale session/unknown launch guard;
+stale query/target switch/cancel wait/wrong context; coalesced updates/stale
+snapshot; uncertain submission failure; exact host end/fresh query failure;
+terminal close; bounded review without eviction. All tests use fake gateway
+commands and synthetic tokens, not Play, a phone, or payment. C.1 and prior
+host tests remain in the selector.
+
+Author host gate (no phone or Cloudflare changes):
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+cd platform
+.\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true --console=plain
+```
+Require all ten PLAY LIFECYCLE markers and BUILD SUCCESSFUL. Code review
+performed; build/test execution unavailable in agent environment (no
+Kotlin/Android toolchain). Author host acceptance pending; do not enable
+real BillingClient, actual payment, production runtime, store products,
+credentials, server resources or change the R2 disabled state. No app UI,
+version, content, DB, media or existing commerce/entitlement changes.
