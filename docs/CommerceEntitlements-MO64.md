@@ -829,3 +829,106 @@ git pull --ff-only origin feature/occasions-library
 Observe the new REAL FENCE markers in both phases and exact phase PASS.
 No uninstall, app-data clear, credentials, token or key output needed.
 Do not claim device acceptance until both actual traces arrive.
+
+## MO.6.4B.2(b.4b) — Author Android independent-checkpoint acceptance (2026-12-21)
+
+At `c1867d3`, author supplied both phase traces for the same run.
+BUILD SUCCESSFUL in 2m 8s; 58 actionable tasks, 24 executed, 34
+up-to-date. Isolated APK ID/debug/no network/no billing/no content
+verified; streamed install succeeded. Other compiler warnings nonfatal.
+
+New Initialize markers:
+
+- ENTITLEMENT DEVICE REAL FENCE KEY / FRESH PROOF / SAME DECISION NO ROTATION OK
+- ENTITLEMENT DEVICE REAL FENCE WHOLE FILE PAIR ROLLBACK REFUSED
+- ENTITLEMENT DEVICE REAL FENCE BEFORE FIRST FILE FAILURE OK
+- ENTITLEMENT DEVICE REAL FENCE MISSING / FRESH RECOVERY / RESTORE / KEY REQUIRED OK
+- ENTITLEMENT DEVICE REAL FENCE DENIAL / SEPARATE SCOPE OK
+
+New Reopen markers:
+
+- ENTITLEMENT DEVICE REOPEN REAL FENCE WHOLE FILE PAIR ROLLBACK REFUSED
+- ENTITLEMENT DEVICE REOPEN REAL FENCE FIRST FILE FAILURE REFUSED
+- ENTITLEMENT DEVICE REOPEN REAL FENCE RESTORED OWNED / OFFLINE KEY PROOF OK
+- ENTITLEMENT DEVICE REOPEN REAL FENCE DENIAL / SEPARATE SCOPE OK
+
+Both phases reported PASS and PHASE COMPLETE. Legacy fixture tests and
+actual existing installation-key proof passed again. Reopen reported
+COLD launch and new process. The diagnostic cannot access the network;
+no authority private key persisted. Accept actual diagnostic Android
+Keystore independent frontier against restoration of both app-private
+signed files while the newer Keystore markers survive. First-file
+interruption was injected after marker publication, not a power-cut.
+This is not privileged rollback of both stores, cross-OS transfer,
+hardware rollback-resistant deletion, destructive key loss, or actual
+paid-store runtime validation. No user data/production keys deleted.
+
+## Proposed MO.6.4B.2(b.4c) — Bounded checkpoint retention and recovery
+
+**Proposal for author approval, not implementation or accepted policy.**
+
+The append-only diagnostic is now proven on the phone, but production
+cannot grow a key for every change forever. Prefer an exact-scope
+latest frontier in steady state, with a transient new marker alongside
+the previous marker(s) during a decision transition. Keep the stable
+nonexportable installation-signing key separate from the disposable
+marker-key namespace. No new marker on an unchanged authenticated
+sequence/verdict. Catalog/content revision changes do not rotate either.
+
+1. Under the same serialized per-scope owner, verify fresh authority
+   statement and nonce; for ownership, existing installation-key proof.
+   Observe current protected frontier; reject stale/conflicting response.
+2. Create and reopen/verify the newer marker first, then write and
+   read back both signed app-file slots. Before any retirement, prove
+   all three agree with the same fresh authoritative decision. If any
+   step fails, leave every marker untouched (the new marker, if created,
+   blocks old pairs). Never retire a marker solely because an older
+   stored file or unauthenticated metadata says to do so.
+3. After successful publication/reconciliation, only exact aliases
+   already verified to belong to the same scope and with strictly lower
+   sequence can become retirement candidates. Never delete an alias
+   at the greatest sequence (including both verdicts on conflict), any
+   installation proof key, other scope, earlier diagnostic run,
+   production key, unrelated app key, or content. A conflict is not
+   resolved by deleting a member; require a higher authenticated
+   decision.
+4. Re-enumerate and verify the frontier and exact expected pair before
+   each deletion and read back the remaining frontier after it. Stop
+   on unexpected state or error. An optional retirement failure does
+   not lower the accepted floor; the existing newer marker is
+   retained. Retry retirement only on fresh authenticated
+   reconciliation, not on offline launch. If the highest key or
+   files are unreadable, missing or incoherent, fail closed and
+   require recovery. Do not silently reset or create a new identity.
+5. Temporary accumulation from interrupted or failed retirement is
+   acceptable within bounded capacity. Never delete a highest marker
+   merely to free storage for a new decision. At capacity, do not
+   admit a transition unless a safe retirement path using verified
+   current state is available; no claim of cold-restart revocation
+   if not a single new durable marker could be published. Surface
+   failure and revalidate when connected. Production capacity and
+   recovery need separate validation.
+
+Online recovery: with intact installation key but absent/corrupt
+local license state, use a fresh current signed authority decision
+respecting every readable floor, not cached receipt or self-repair.
+If the installation key itself is lost, explicit trusted enrollment
+of a new installation requires store restoration and a newly bound
+decision: never regenerate into the old scope automatically, never
+force a legitimate owner to buy again merely because of reinstall.
+No account requirement or time expiry introduced. Same-store
+ownership and device transfer policy unchanged; cross-store
+restoration remains outside initial scope. Offline cannot create
+ownership or learn an as-yet-unreceived denial.
+
+Android Java KeyStore provides exact-alias `deleteEntry`; ordinary
+deletion is not an independently verified hardware monotonic counter.
+See https://developer.android.com/reference/java/security/KeyStore.html
+and prior documented AOSP KeyMint limitations. A compromised OS can
+affect both stores. No production adapter, deletion, cleanup command,
+new entitlement or version change authorized/implemented in this
+checkpoint. The recommended next step is a narrowly scoped host and
+physical diagnostic of retirement **only of superseded marker keys
+created inside that new synthetic run**, after explicit author approval.
+Prior diagnostic runs, installation key, ordinary app and source DB
+remain untouched. No Cloudflare/R2 or store operations.

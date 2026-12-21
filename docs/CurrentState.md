@@ -6736,3 +6736,38 @@ files while the independent store survives; no hardware monotonic
 counter, hostile OS or full device rollback guarantee. Production
 retention/cleanup and recovery must be decided before paid runtime;
 do not silently promote the diagnostic implementation.
+
+## 2026-12-21 — MO.6.4B.2(b.4b) real-device acceptance; proposed B.2(b.4c) retention gate
+
+At `c1867d3` author supplied BUILD SUCCESSFUL in 2m 8s (58 tasks:
+24 executed, 34 up-to-date), exact isolated APK ID/debug/no network/no
+billing/no content check, successful install, and both Initialize and
+Reopen PASS for the same synthetic run. All five new real-fence
+Initialize markers and four Reopen markers passed. A different cold
+process with the same existing installation key refused both old signed
+files after denied sequence 2 and after injected first-file failure
+despite the coherent old pair; verified restored ownership and isolated
+denial offline. Legacy diagnostics also passed. Accept actual Android
+file-only rollback protection with surviving OS-managed checkpoint;
+not hardware rollback resistance, full device backup, destructive key
+loss, real purchase or paid runtime.
+
+Next proposed gate B.2(b.4c), subject to explicit author approval:
+bounded checkpoint retention with creation and durable verification
+before retiring only strictly older markers for the same exact
+synthetic scope. Preserve all current highest markers, including any
+conflict, and installation key. Prefer one latest decision marker in
+steady state; create new before cleanup; never prune on offline reads,
+unknown/unreadable state, stale or unauthenticated replies or failed
+durable write. Recheck exact highest/slot state and verify after each
+retirement; if optional cleanup fails, stop retrying destructive
+operations, preserve the new frontier and retry only on a later fresh
+verified reconciliation. A missing fence/installation key requires
+trusted online recovery, not repurchase or silent key substitution.
+Device capacity exhaustion/first publication failure remains an
+explicit limitation, not a guarantee of revocation after complete
+process loss. Test only new fixture-scoped diagnostic markers if
+approved; retain all prior run markers and the actual installation
+key; no existing file/key removal or production/store/cloud changes
+approved by this documentation update. No implementation of cleanup
+yet. R2 sandbox remains disabled.
