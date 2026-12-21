@@ -14,6 +14,33 @@ $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
 if (-not (Test-Path -LiteralPath $sdk -PathType Container)) {
     throw 'Default Android SDK missing. No bundle built.'
 }
+# Preserve accepted version-1 artifacts before a new build can replace its output.
+# The archive is ignored build output, not a substitute for an external backup.
+$releaseDir = Split-Path -Parent $bundle
+if (Test-Path -LiteralPath (Join-Path $releaseDir 'app-release-v2-signed.aab')) {
+    throw 'Signed version-2 output already exists. Retain it; do not rebuild.'
+}
+$archive = Join-Path $fixture 'app\build\accepted-v1'
+$accepted = @(
+    @{ Path = $bundle; Name = 'app-release.aab'; Sha = '68dea3a2b908a23fe643ed5a3e15dfd01b24b2033007484116427ea9551b98b4' },
+    @{ Path = $unsignedBundle; Name = 'app-release.aab'; Sha = '68dea3a2b908a23fe643ed5a3e15dfd01b24b2033007484116427ea9551b98b4' },
+    @{ Path = (Join-Path $releaseDir 'app-release-signed.aab'); Name = 'app-release-signed.aab'; Sha = '48454b0150e77e0a9d29c885c97d4205ba81c2b28fa24340a2c2653ab5b9d590' }
+)
+foreach ($item in $accepted) {
+    if (-not (Test-Path -LiteralPath $item.Path -PathType Leaf)) { continue }
+    $digest = (Get-FileHash -LiteralPath $item.Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($digest -cne $item.Sha) {
+        if ($item.Name -ceq 'app-release-signed.aab') { throw 'Unexpected previous signed output. Preserve it and inspect before rebuilding.' }
+        continue
+    }
+    New-Item -ItemType Directory -Path $archive -Force | Out-Null
+    $saved = Join-Path $archive $item.Name
+    if (-not (Test-Path -LiteralPath $saved)) { [IO.File]::Copy($item.Path, $saved, $false) }
+    if ((Get-FileHash -LiteralPath $saved -Algorithm SHA256).Hash.ToLowerInvariant() -cne $item.Sha) {
+        throw 'Accepted v1 archive digest mismatch. Stop before build.'
+    }
+    Write-Host "PLAY INTERNAL ACCEPTED V1 PRESERVED: $saved"
+}
 $previousSdk = $env:ANDROID_HOME
 try {
     $env:ANDROID_HOME = $sdk

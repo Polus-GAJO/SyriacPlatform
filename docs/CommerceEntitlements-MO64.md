@@ -1903,3 +1903,76 @@ activation before coding the configured price test. Next test reads
 actual localized price only, with no purchase launch, acknowledge,
 consume, entitlement or delivery. No app code, R2/Cloudflare or ordinary
 app change in this documentation checkpoint.
+
+### MO.6.4C.3(b.2) - Configured test product active; isolated price diagnostic v2 (2026-12-22)
+
+Author Console screenshot confirms product fixture_occasion_370, name
+Commerce Test Item, the test-only description, Digital app sales,
+purchase option fixture-buy / Buy / Backwards compatible, Switzerland
+as its sole displayed region, and Active status (last updated 21 Dec).
+The proposed CHF 1.00 price is not visible on that screenshot; it is
+not independently verified or asserted as a returned store price.
+No other option or offer is shown. The author performed these Console
+actions; the agent has not changed Console settings or account data.
+
+The next isolated release-format bundle retains the same fixture package,
+SDK versions, standalone gated Gradle build, no backup, no direct INTERNET,
+no shared/content dependency and pinned Billing 9.1.0. Version code 2,
+version name 1.1-internal. Retain the existing setup-only button and add
+an explicit foreground Read test product and price button. Require Play
+installer attribution for the product query (not proof of ownership).
+Connect and query with separate 12-second bounds, ignore stale/duplicate
+callbacks and purchase updates, close on completion/disconnect/stop;
+reported close failure blocks further attempts in this activity.
+No automatic reconnect or query, no purchase flow, purchase inventory,
+acknowledgment, consumption, account information, token extraction,
+persistence, entitlement or content delivery.
+
+Use queryProductDetailsAsync for exactly INAPP / fixture_occasion_370.
+Require successful response, one exact product, no unfetched siblings,
+one exact fixture-buy ordinary option (same checks for a single
+backwards-compatible response), no rental/preorder/discount/time window
+or distinct offer ID. Require a nonempty bounded product name, store
+formatted price, currency code and positive price micros. Report only
+these display values and fixed diagnostics/response codes; do not log
+raw SDK objects or debug messages. No local expected-price fallback;
+a successful read is not ownership or a real transaction.
+Relevant SDK references:
+- https://developer.android.com/reference/com/android/billingclient/api/QueryProductDetailsResult
+- https://developer.android.com/reference/com/android/billingclient/api/ProductDetails
+- https://developer.android.com/reference/com/android/billingclient/api/ProductDetails.OneTimePurchaseOfferDetails
+- https://developer.android.com/google/play/billing/one-time-product-multi-purchase-options-offers
+
+Synthetic Java checks against fake SDK result objects passed for actual
+returned price/currency, single-option fallback, wrong product/option,
+extra/discount/rental/preorder options, missing/zero price, invalid
+currency/name, non-OK and unfetched/mixed results. A separate synthetic
+activity with fake Android/Billing interfaces passed setup-only,
+one-product query, close, stale reply after close/stop and close-failure
+checks. These are smoke checks, not Android SDK compilation, real
+Billing 9.1.0 execution or device acceptance. Windows build, PowerShell
+and real Play execution remain author-side.
+
+The existing preparation script copies retained exact accepted v1
+artifacts (if present) into ignored app/build/accepted-v1 before
+rebuilding, checks digests, refuses unexpected old signed output
+and refuses rebuild when signed v2 already exists. Keep an independent
+backup if desired; clean can remove build output. The inspector now
+requires versionCode 2 / versionName 1.1-internal, preserving all other
+actual merged manifest, component, permission and bundle gates.
+Signing retains the dedicated existing upload key and exact digest
+checks; output is app-release-v2-signed.aab, never overwrite a signed
+output. No new key or certificate required.
+
+Author next step:
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+.\tools\Prepare-PlayCommerceInternalBundle.ps1
+```
+Stop after build/ZIP structure; report actual new unsigned SHA256 and
+final markers (or failure). Inspect with the new SHA256 separately
+before author-side signing and Internal testing update. Do not rebuild
+the inspected artifact, sign/upload now, create another app, promote
+any release or modify ordinary apps/Cloudflare/R2. Test the Play-
+installed version 2 and actual returned price later.
