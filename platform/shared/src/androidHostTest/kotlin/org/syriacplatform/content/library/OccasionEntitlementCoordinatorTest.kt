@@ -475,4 +475,156 @@ class OccasionEntitlementCoordinatorTest {
         println("INDEPENDENT FENCE NO READ WITHOUT SIGNED PAIR / ACTUAL KEY OK")
     }
 
+
+    /** Host model of an independent frontier with optional exact retirement. */
+    private class RetiringFence(private val expected: PaidOccasionInstallationScope) : OccasionRetiringDecisionFence {
+        val markers = mutableListOf<ScopedPaidOccasionDecision>()
+        var calls = 0
+        var failPublish = false
+        var failRetirement = false
+        var loseFrontier = false
+        var failAfterOne = false
+        var beforeRetire: () -> Unit = {}
+        override fun readFloor(): OccasionDecisionFloor? {
+            val seq = markers.maxOfOrNull { it.decisionSequence } ?: return null
+            return OccasionDecisionFloor(expected, seq,
+                markers.filter { it.decisionSequence == seq }.map { it.check }.toSet())
+        }
+        override fun publish(statement: AuthenticatedOccasionEntitlement) {
+            if (failPublish) throw IOException("Fixture checkpoint write failure.")
+            val decision = statement.decision
+            require(decision.scope == expected && readFloor()?.permits(decision) != false)
+            if (decision !in markers) markers.add(decision)
+        }
+        override fun retireSuperseded(statement: AuthenticatedOccasionEntitlement, verifyCurrent: () -> Unit) {
+            calls++
+            val decision = statement.decision
+            verifyCurrent()
+            beforeRetire()
+            if (failRetirement) throw IOException("Fixture retirement interrupted.")
+            if (loseFrontier) {
+                // Adversarial adapter fault, not an authorized retirement.
+                markers.remove(decision)
+                throw IOException("Fixture lost frontier.")
+            }
+            for (old in markers.filter { it.decisionSequence < decision.decisionSequence }) {
+                verifyCurrent()
+                check(readFloor()?.matches(decision) == true)
+                markers.remove(old)
+                verifyCurrent()
+                if (failAfterOne) throw IOException("Fixture retirement interrupted after one lower key.")
+            }
+        }
+    }
+
+    @Test
+    fun retireOnlyAfterExactNewPairAndFrontierAndNeverOffline() = runTest {
+        val storage = Memory()
+        val f = Fixture(storage)
+        val fence = RetiringFence(f.scope)
+        val mode = OccasionDecisionOrdering.Independent(fence)
+        val owner = f.owner(ordering = mode)
+        fence.beforeRetire = {
+            val anchor = assertNotNull(storage.anchor)
+            assertContentEquals(anchor, assertNotNull(storage.record))
+            val decision = decodeStoredOccasionDecision(f.scope, anchor, f.verifier).decision
+            assertEquals(true, fence.readFloor()?.matches(decision))
+        }
+        f.submit(owner)
+        val old = assertNotNull(storage.record).copyOf()
+        for (seq in 2L..10L) {
+            f.submit(owner, seq = seq, denied = seq % 2L == 0L)
+            assertEquals(listOf(seq), fence.markers.map { it.decisionSequence })
+        }
+        val calls = fence.calls
+        assertEquals(expect(StoredOccasionRightStatus.SUSPENDED), f.owner(ordering = mode).evaluateInstalled(f.revision))
+        storage.anchor = old.copyOf()
+        storage.record = old.copyOf()
+        val restarted = f.owner(ordering = mode)
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), restarted.evaluateInstalled(f.revision))
+        assertFailsWith<IllegalArgumentException> { f.submit(restarted) }
+        assertEquals(calls, fence.calls)
+        assertEquals(listOf(10L), fence.markers.map { it.decisionSequence })
+        f.submit(restarted, seq = 10, denied = true)
+        assertEquals(expect(StoredOccasionRightStatus.SUSPENDED), restarted.evaluateInstalled(f.revision))
+        println("INDEPENDENT RETENTION EXACT COMMITTED PAIR / BOUNDED / OFFLINE ROLLBACK REFUSED")
+    }
+
+    @Test
+    fun interruptedPublicationAndUnverifiedRequestsNeverRetire() = runTest {
+        val storage = Memory()
+        val f = Fixture(storage)
+        val fence = RetiringFence(f.scope)
+        val mode = OccasionDecisionOrdering.Independent(fence)
+        val owner = f.owner(ordering = mode)
+        f.submit(owner)
+        val calls = fence.calls
+        fence.failPublish = true
+        assertFailsWith<IOException> { f.submit(owner, seq = 2, denied = true) }
+        fence.failPublish = false
+        storage.failAnchor = true
+        assertFailsWith<IOException> { f.submit(owner, seq = 2, denied = true) }
+        storage.failAnchor = false
+        storage.failRecord = true
+        assertFailsWith<IOException> { f.submit(owner, seq = 2, denied = true) }
+        storage.failRecord = false
+        storage.discardRecordWrite = true
+        assertFailsWith<IllegalStateException> { f.submit(owner, seq = 2, denied = true) }
+        storage.discardRecordWrite = false
+        val nonce = owner.beginOnlineVerification()
+        owner.cancelOnlineVerification(nonce)
+        assertFailsWith<IllegalArgumentException> { f.submit(owner, seq = 1) }
+        val invalidNonce = owner.beginOnlineVerification()
+        val (payload, _) = f.response(invalidNonce, seq = 3)
+        assertFails { owner.acceptOnlineDecision(invalidNonce, "authority-a", payload, byteArrayOf(1)) }
+        assertEquals(calls, fence.calls)
+        assertEquals(listOf(1L, 2L), fence.markers.map { it.decisionSequence })
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), f.owner(ordering = mode).evaluateInstalled(f.revision))
+        f.submit(owner, seq = 2, denied = true)
+        assertEquals(listOf(2L), fence.markers.map { it.decisionSequence })
+        println("INDEPENDENT RETENTION FAILED PUBLICATION / UNVERIFIED REPLY / NO RETIREMENT OK")
+    }
+
+    @Test
+    fun optionalPartialRetirementStopsAndRetriesOnFreshReconciliation() = runTest {
+        val f = Fixture()
+        val fence = RetiringFence(f.scope)
+        val mode = OccasionDecisionOrdering.Independent(fence)
+        val owner = f.owner(ordering = mode)
+        f.submit(owner)
+        fence.failRetirement = true
+        f.submit(owner, seq = 2, denied = true)
+        assertEquals(expect(StoredOccasionRightStatus.SUSPENDED), owner.evaluateInstalled(f.revision))
+        assertEquals(listOf(1L, 2L), fence.markers.map { it.decisionSequence })
+        fence.failRetirement = false
+        fence.failAfterOne = true
+        f.submit(owner, seq = 3)
+        assertEquals(listOf(2L, 3L), fence.markers.map { it.decisionSequence })
+        val calls = fence.calls
+        fence.failAfterOne = false
+        assertEquals(expect(StoredOccasionRightStatus.OWNED, true), f.owner(ordering = mode).evaluateInstalled(f.revision))
+        assertEquals(calls, fence.calls)
+        f.submit(owner, seq = 3)
+        assertEquals(listOf(3L), fence.markers.map { it.decisionSequence })
+        assertEquals(expect(StoredOccasionRightStatus.OWNED, true), owner.evaluateInstalled(f.revision))
+        println("INDEPENDENT RETENTION PARTIAL FAILURE / COHERENT STATE / FRESH RETRY OK")
+    }
+
+    @Test
+    fun unexpectedFrontierLossDuringRetirementFailsClosed() = runTest {
+        val f = Fixture()
+        val fence = RetiringFence(f.scope)
+        val mode = OccasionDecisionOrdering.Independent(fence)
+        val owner = f.owner(ordering = mode)
+        f.submit(owner)
+        fence.loseFrontier = true
+        assertFailsWith<IllegalStateException> { f.submit(owner, seq = 2) }
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), owner.evaluateInstalled(f.revision))
+        assertEquals(expect(StoredOccasionRightStatus.REVALIDATION_REQUIRED), f.owner(ordering = mode).evaluateInstalled(f.revision))
+        fence.loseFrontier = false
+        f.submit(owner, seq = 2)
+        assertEquals(listOf(2L), fence.markers.map { it.decisionSequence })
+        assertEquals(expect(StoredOccasionRightStatus.OWNED, true), owner.evaluateInstalled(f.revision))
+        println("INDEPENDENT RETENTION UNEXPECTED FRONTIER LOSS / FAIL CLOSED / FRESH REPAIR OK")
+    }
 }

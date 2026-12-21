@@ -46,6 +46,19 @@ internal interface OccasionDecisionFence {
     fun publish(statement: AuthenticatedOccasionEntitlement)
 }
 
+/**
+ * Optional, explicitly opted-in retirement capability. Only the serialized
+ * coordinator invokes it after fresh authenticated publication of both slots
+ * and the independent floor. The platform must restrict deletion to exact,
+ * verified superseded markers in its authorized scope; never the frontier,
+ * installation identity, or unrelated keys. Recheck the supplied invariant
+ * before each deletion and re-open/verify the frontier after each deletion.
+ * A failed optional retirement is not a new entitlement decision.
+ */
+internal interface OccasionRetiringDecisionFence : OccasionDecisionFence {
+    fun retireSuperseded(statement: AuthenticatedOccasionEntitlement, verifyCurrent: () -> Unit)
+}
+
 /** Explicit modes: the accepted old diagnostic baseline is never the
  * protected path. Real paid runtime must use Independent when integrated. */
 internal sealed interface OccasionDecisionOrdering {

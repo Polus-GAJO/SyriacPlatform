@@ -1225,3 +1225,74 @@ approved; retain all prior run markers and the actual installation
 key; no existing file/key removal or production/store/cloud changes
 approved by this documentation update. No implementation of cleanup
 yet. R2 sandbox remains disabled.
+
+## 2026-12-21 — MO.6.4B.2(b.4c) approved policy and isolated bounded-retention diagnostic
+
+Author approved the proposed latest-frontier and online recovery policy
+and confirmed the previous Initialize screen (PASS); both previous
+phase traces were already accepted. Implement only the host contract
+and opt-in synthetic Android diagnostic, pending actual build and tests.
+
+- An optional retirement fence port is invoked by the serialized
+  coordinator only after the fresh authenticated decision, existing
+  positive key proof if needed, and confirmed publication of the
+  independent frontier and both exact signed files. The supplied
+  verification callback reauthenticates and checks the current exact
+  bytes and independent floor. No offline or failed-publication cleanup.
+- After optional cleanup failure, stop that attempt; retain the decision
+  only if a fresh read confirms the same exact pair and floor. Otherwise
+  fail closed. A fresh signed reconciliation can retry. No rotation for
+  an unchanged sequence/verdict.
+- Android deliberately restricts deletion to strictly lower, canonical
+  exact aliases in new synthetic scopes 900009–900012 and the current
+  adapter instance's process-local created-key allowlist. Scope must
+  match the run ID, product, package, right, channel and store. Verify
+  before each exact deleteEntry and reopen/verify after it. Never
+  delete a highest marker, installation key, another scope, prior
+  run, or pre-existing key. Existing 900005–900008 tests remain
+  append-only. Fresh Initialize requires empty new-run scopes; Reopen
+  performs reads only. Retrying real retirement is demonstrated within
+  the same Initialize process; the allowlist intentionally does not
+  permit retirement of keys from an earlier process. No general
+  production cleanup or cross-process recovery algorithm is claimed.
+- Host tests cover exact publication, bounded transitions, rollback,
+  failed initial/second slot and fence writes, invalid/stale responses,
+  optional partial cleanup and fresh retry, and fail-closed response
+  to a simulated lost frontier. Actual device fixtures exercise lower
+  marker retirement with old pair rollback, interrupted first-file
+  publication keeping both keys, optional retirement interruption and
+  same-decision retry, nine transitions with one remaining marker,
+  neighboring scope counts and unchanged identity. Cold Reopen tests
+  old-pair refusal and offline proof; no authority secret persisted.
+- Eight markers remain the per-scope diagnostic cap. At capacity no
+  marker is removed merely to admit a new decision. A failed first
+  durable change, compromised OS or combined rollback remains outside
+  the guarantee. Real capacity recovery and paid runtime are pending.
+  The previously proposed legitimate same-store recovery/no repurchase
+  principle is accepted; no account or offline expiry introduced.
+
+No destructive action has been executed by this code checkpoint.
+On the author's next isolated diagnostic Initialize, only superseded
+keys created during that run may be deleted. Preserve all existing
+apps and previous run/identity keys. No cloud, store, UI, version,
+content, media or production changes. R2 sandbox stays disabled.
+
+Windows author verification (first host tests; stop on failure):
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+cd platform
+.\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true --console=plain
+```
+After host success, from repository root:
+```powershell
+cd D:\SyriacPlatform
+.\tools\Test-OccasionEntitlementDeviceSandbox.ps1 -Phase Initialize
+# After Initialize PASS, optionally disconnect phone from the internet.
+.\tools\Test-OccasionEntitlementDeviceSandbox.ps1 -Phase Reopen
+```
+Require all INDEPENDENT RETENTION host markers and REAL RETENTION
+device markers, plus both phase PASS/PHASE COMPLETE. Device script
+allows longer polling for the additional genuine Keystore operations.
+No uninstall or app-data clear. This checkpoint has not been compiled
+or run in the current agent environment.

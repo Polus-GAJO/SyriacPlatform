@@ -65,7 +65,7 @@ if ($Phase -eq 'Initialize') {
 } else {
     $previous = Read-Trace
     $match = [regex]::Match($previous, '(?m)^ENTITLEMENT DEVICE PASS phase=initialize run=([0-9a-f]{32})\r?$')
-    if (-not $match.Success -or $previous -cnotmatch '(?m)^ENTITLEMENT DEVICE REAL FENCE DENIAL / SEPARATE SCOPE OK\r?$') { throw 'First complete the current Initialize successfully. Reopen does not create or replace any key.' }
+    if (-not $match.Success -or $previous -cnotmatch '(?m)^ENTITLEMENT DEVICE REAL RETENTION BOUNDED / OTHER SCOPES / IDENTITY OK\r?$') { throw 'First complete the current Initialize successfully. Reopen does not create or replace any key.' }
     $runId = $match.Groups[1].Value
     $phaseName = 'reopen'
 }
@@ -83,14 +83,21 @@ $requiredFenceMarkers = if ($phaseName -eq 'initialize') {
       'ENTITLEMENT DEVICE REAL FENCE WHOLE FILE PAIR ROLLBACK REFUSED',
       'ENTITLEMENT DEVICE REAL FENCE BEFORE FIRST FILE FAILURE OK',
       'ENTITLEMENT DEVICE REAL FENCE MISSING / FRESH RECOVERY / RESTORE / KEY REQUIRED OK',
-      'ENTITLEMENT DEVICE REAL FENCE DENIAL / SEPARATE SCOPE OK')
+      'ENTITLEMENT DEVICE REAL FENCE DENIAL / SEPARATE SCOPE OK',
+      'ENTITLEMENT DEVICE REAL RETENTION EXACT LOWER MARKER / OLD PAIR REFUSED',
+      'ENTITLEMENT DEVICE REAL RETENTION INTERRUPTED PUBLICATION KEEPS BOTH',
+      'ENTITLEMENT DEVICE REAL RETENTION OPTIONAL FAILURE / FRESH RETRY OK',
+      'ENTITLEMENT DEVICE REAL RETENTION BOUNDED / OTHER SCOPES / IDENTITY OK')
 } else {
     @('ENTITLEMENT DEVICE REOPEN REAL FENCE WHOLE FILE PAIR ROLLBACK REFUSED',
       'ENTITLEMENT DEVICE REOPEN REAL FENCE FIRST FILE FAILURE REFUSED',
       'ENTITLEMENT DEVICE REOPEN REAL FENCE RESTORED OWNED / OFFLINE KEY PROOF OK',
-      'ENTITLEMENT DEVICE REOPEN REAL FENCE DENIAL / SEPARATE SCOPE OK')
+      'ENTITLEMENT DEVICE REOPEN REAL FENCE DENIAL / SEPARATE SCOPE OK',
+      'ENTITLEMENT DEVICE REOPEN REAL RETENTION OLD PAIR REFUSED',
+      'ENTITLEMENT DEVICE REOPEN REAL RETENTION INTERRUPTED PAIR REFUSED',
+      'ENTITLEMENT DEVICE REOPEN REAL RETENTION OWNED / BOUNDED / OFFLINE PROOF OK')
 }
-for ($i = 0; $i -lt 90; $i++) {
+for ($i = 0; $i -lt 180; $i++) {
     $trace = Read-Trace
     $lines = @($trace -split '\r?\n')
     if (($lines -ccontains $start) -and (($lines -ccontains $pass) -or ($lines -ccontains $fail))) {

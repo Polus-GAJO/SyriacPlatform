@@ -183,10 +183,27 @@ internal class OccasionEntitlementCoordinator(
                     "Entitlement anchor publication not confirmed."
                 }
                 persistence.writeRecordAtomically(encoded.copyOf())
-                check(persistence.readAnchor()?.contentEquals(encoded) == true &&
-                    persistence.readRecord()?.contentEquals(encoded) == true &&
-                    (fence == null || readIndependentFloor()?.matches(candidate.decision) == true)) {
-                    "Entitlement record publication not confirmed."
+                fun verifyCurrent() {
+                    val committed = readSlots()
+                    check(coherent(committed)?.decision == candidate.decision &&
+                        committed.anchor.bytes?.contentEquals(encoded) == true &&
+                        committed.record.bytes?.contentEquals(encoded) == true) {
+                        "Entitlement record publication not confirmed."
+                    }
+                }
+                verifyCurrent()
+                // Only a freshly authenticated, durably confirmed decision can
+                // retire superseded markers. Never run cleanup on offline read.
+                if (fence is OccasionRetiringDecisionFence) {
+                    try {
+                        fence.retireSuperseded(candidate, ::verifyCurrent)
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (_: Exception) {
+                        // Optional cleanup stopped. Keep the accepted decision
+                        // only if its exact signed pair and frontier still agree.
+                    }
+                    verifyCurrent()
                 }
                 revalidationRequired = false
             }
