@@ -3157,3 +3157,39 @@ after process loss. Next: select platform protection/retention strategy,
 then isolated actual device validation; no key deletion or new purchase
 system, authority, external services, Cloudflare, versions, content, DNS,
 UI or merge changes. R2 sandbox remains disabled. Author host tests pending.
+
+## 2026-12-21 — MO.6.4B.2(b.4a) host acceptance; B.2(b.4b) Android independent checkpoint diagnostic
+
+At `9ead9e5` author reported BUILD SUCCESSFUL in 4m 42s (33 tasks,
+23 executed, 10 up-to-date). All six independent-fence and eight prior
+durable coordinator markers, installation proof, archives, catalog,
+HTTPS/Worker grant and transport and installer/management regressions
+reported passed. Accept shared independent ordering host contract only.
+
+B.2(b.4b) adds `AndroidSandboxOccasionDecisionFence` only to the existing
+opt-in device diagnostic source set, never regular APKs. Distinct
+sandbox-only scope-derived SHA-256 alias namespace; positive canonical
+sequence and owned/denied verdict suffix. Real OS-managed HMAC-SHA256
+nonexportable marker keys; verify usable key and fresh MAC, enumerate
+canonical scoped markers to find greatest sequence and verdict set.
+Exact same decision makes no new marker. No replacement or deletion,
+eight markers maximum per synthetic scope, no production retention
+or capacity promise. Create only after authentic fresh decision and
+positive key proof where applicable, confirm by reopening and reading
+the actual Keystore. Markers alone grant no ownership. Existing
+LegacyDiagnosticOnly cases remain as previously accepted; four new
+synthetic scopes use Independent mode. Initialize rehearses both-file
+rollback, first-file failure after checkpoint, missing checkpoint and
+fresh restoration, separate denied scope, no rotation and missing
+installation key refusal. Reopen checks unchanged genuine higher
+checkpoint rejects both old signed files and interrupted first write;
+restored ownership and denial remain independent and verified offline.
+Eight new marker keys expected per successful run, retained within only
+this diagnostic app UID. No key deletion, no authority secret persisted,
+no content/receipt/network/backend/production purchase, versions, DNS,
+Cloudflare or existing-app modification. Keep R2 sandbox disabled.
+Actual Android build/test pending. The fence resists rollback of app
+files while the independent store survives; no hardware monotonic
+counter, hostile OS or full device rollback guarantee. Production
+retention/cleanup and recovery must be decided before paid runtime;
+do not silently promote the diagnostic implementation.

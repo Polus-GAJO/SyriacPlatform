@@ -723,3 +723,109 @@ git pull --ff-only origin feature/occasions-library
 cd platform
 .\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true --console=plain
 ```
+
+## MO.6.4B.2(b.4a) — Author host acceptance (2026-12-21)
+
+At `9ead9e5`, BUILD SUCCESSFUL in 4m 42s; 33 actionable tasks, 23
+executed, 10 up-to-date. All six explicit independent-fence markers:
+
+- INDEPENDENT FENCE BEFORE FIRST FILE WRITE / INTERRUPTED DENIAL OK
+- INDEPENDENT FENCE NO READ WITHOUT SIGNED PAIR / ACTUAL KEY OK
+- INDEPENDENT FENCE WHOLE FILE PAIR ROLLBACK / DENIAL / FRESH RESTORE OK
+- INDEPENDENT FENCE ABSENT / IO / WRONG SCOPE / FRESH RECOVERY OK
+- INDEPENDENT FENCE IDEMPOTENT RECHECK / CONFLICT / HIGHER DECISION OK
+- INDEPENDENT FENCE WRITE / READ BACK FAILURE REFUSED
+
+All eight legacy durable coordinator markers and reported installation
+proof, archive, catalog, HTTPS grant, installer/management, Worker grant
+and transport regressions also passed. Accept shared host contract;
+the fence fixture itself was independent memory, not AndroidKeyStore.
+
+## MO.6.4B.2(b.4b) — Actual Android independent checkpoint diagnostic submitted
+
+Extend the previously accepted isolated APK, not normal Android/iOS
+apps. `AndroidSandboxOccasionDecisionFence` resides exclusively in
+`src/entitlementDeviceSandbox`. It requires that debug APK's package ID
+and sandbox fixture scope (900005..900008). Neither production nor any
+real Occasion can select this adapter. No Android permissions added.
+
+Use AndroidKeyStore entries as independently OS-managed checkpoint
+metadata. The alias prefix is a separate versioned domain plus SHA-256
+of the canonical scope, including installation key fingerprint, channel,
+store, app/product, Occasion/package and logical right. Only canonical
+positive decimal sequence and verdict o/d suffixes. Enumerate matching
+entries, strictly parse, reject malformed, duplicate or excessive
+markers and unusable keys; never substitute a file-based checkpoint.
+Each marker is a real HMAC-SHA256 key of 256 bits generated only by the
+trusted isolated coordinator after fresh signed authority decision and,
+for a positive decision, installation proof. On each read, open key,
+require nonexportable HMAC key, exercise with a fresh random challenge.
+The MAC output is not persisted, exported or authorization evidence.
+The greatest observed sequence retains all verdicts there; the shared
+coordinator is responsible for authentic signed files and real proof.
+Same sequence/verdict is idempotent; older or conflicting decision is
+refused; higher decision adds marker, confirms exact frontier and prior
+marker preservation by reopening the KeyStore. Single diagnostic process,
+shared lock; no cross-process or compromised-OS guarantee.
+
+This is append-only **diagnostic** retention, at most eight markers per
+synthetic scope, no key overwrite or deletion. No production enrollment,
+no migration, no replacement of the existing installation key. Each
+successful run creates eight new synthetic marker keys over four
+run-specific scope namespaces; prior runs are kept. Capacity exhaustion
+or failed first durable publication must be handled before production:
+if no durable change succeeded, a cold restart may see unchanged old
+state. A missing/invalid marker with restored app files never grants
+access through the shared independent path. The model protects file-only
+rollback while the OS-managed checkpoint is retained. It is **not**
+hardware rollback-resistant storage, a secure monotonic counter, proof
+of actual purchase or absolute DRM. No claim of resistance to a rooted
+OS or rollback/deletion/recreation of both stores. Production retention
+and recovery policy remains pending; avoid indefinite alias growth and
+do not delete any existing keys without an approved strategy.
+References:
+https://developer.android.com/reference/android/security/keystore/KeyGenParameterSpec
+https://developer.android.com/privacy-and-security/keystore
+https://source.android.com/docs/security/features/keystore/implementer-ref
+
+The original four fixtures remain, with explicit LegacyDiagnosticOnly.
+New actual independent scopes are initialized from a fresh run ID:
+
+- 900005: owned sequence 1, repeated fresh same-sequence reply does not
+  create marker, denied sequence 2, restore *both* old signed files
+  within this new synthetic scope; refuse read, refuse stale reply,
+  keep both old files and higher real marker for process restart.
+- 900006: owned sequence 1, accept signed denial sequence 2, real
+  Keystore checkpoint publish succeeds, inject first AtomicFile write
+  failure before touching either old file; retain old pair and new
+  checkpoint, require recovery. This is injection, not power-cut.
+- 900007: existing coherent signed pair without checkpoint is refused;
+  freshly signed same decision creates real marker, signed denial then
+  higher signed ownership restore; null key opener still fails, other
+  scope markers unchanged.
+- 900008: independent signed denial without positive ownership;
+  retained separate scope descriptor and marker.
+
+Reopen: different process and actual existing installation key; verify
+both stale signed file copies still agree with each other but older
+than real marker in 900005/900006, both refused; 900007 owned with fresh
+key proof, 900008 suspended. No fresh authority response on reopen.
+Only synthetic files belonging to the current run are deliberately
+rewritten for fault testing, no deletion of any files/keys and no
+ordinary app data. Real source DB, R2, Worker, DNS, products, versions,
+UI, permissions and publications unchanged. Keep R2 sandbox disabled.
+Actual build and both new phases pending.
+
+From Windows with one authorized Android device:
+
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+.\tools\Test-OccasionEntitlementDeviceSandbox.ps1 -Phase Initialize
+# After successful Initialize, optionally switch the phone offline.
+.\tools\Test-OccasionEntitlementDeviceSandbox.ps1 -Phase Reopen
+```
+
+Observe the new REAL FENCE markers in both phases and exact phase PASS.
+No uninstall, app-data clear, credentials, token or key output needed.
+Do not claim device acceptance until both actual traces arrive.

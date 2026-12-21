@@ -65,7 +65,7 @@ if ($Phase -eq 'Initialize') {
 } else {
     $previous = Read-Trace
     $match = [regex]::Match($previous, '(?m)^ENTITLEMENT DEVICE PASS phase=initialize run=([0-9a-f]{32})\r?$')
-    if (-not $match.Success) { throw 'First complete Initialize successfully. Reopen does not create or replace any key.' }
+    if (-not $match.Success -or $previous -cnotmatch '(?m)^ENTITLEMENT DEVICE REAL FENCE DENIAL / SEPARATE SCOPE OK\r?$') { throw 'First complete the current Initialize successfully. Reopen does not create or replace any key.' }
     $runId = $match.Groups[1].Value
     $phaseName = 'reopen'
 }
@@ -78,12 +78,27 @@ if ($LASTEXITCODE -ne 0) { throw 'Diagnostic activity could not start.' }
 $start = "ENTITLEMENT DEVICE START phase=$phaseName run=$runId"
 $pass = "ENTITLEMENT DEVICE PASS phase=$phaseName run=$runId"
 $fail = "ENTITLEMENT DEVICE FAIL phase=$phaseName run=$runId"
+$requiredFenceMarkers = if ($phaseName -eq 'initialize') {
+    @('ENTITLEMENT DEVICE REAL FENCE KEY / FRESH PROOF / SAME DECISION NO ROTATION OK',
+      'ENTITLEMENT DEVICE REAL FENCE WHOLE FILE PAIR ROLLBACK REFUSED',
+      'ENTITLEMENT DEVICE REAL FENCE BEFORE FIRST FILE FAILURE OK',
+      'ENTITLEMENT DEVICE REAL FENCE MISSING / FRESH RECOVERY / RESTORE / KEY REQUIRED OK',
+      'ENTITLEMENT DEVICE REAL FENCE DENIAL / SEPARATE SCOPE OK')
+} else {
+    @('ENTITLEMENT DEVICE REOPEN REAL FENCE WHOLE FILE PAIR ROLLBACK REFUSED',
+      'ENTITLEMENT DEVICE REOPEN REAL FENCE FIRST FILE FAILURE REFUSED',
+      'ENTITLEMENT DEVICE REOPEN REAL FENCE RESTORED OWNED / OFFLINE KEY PROOF OK',
+      'ENTITLEMENT DEVICE REOPEN REAL FENCE DENIAL / SEPARATE SCOPE OK')
+}
 for ($i = 0; $i -lt 90; $i++) {
     $trace = Read-Trace
     $lines = @($trace -split '\r?\n')
     if (($lines -ccontains $start) -and (($lines -ccontains $pass) -or ($lines -ccontains $fail))) {
         $lines | Where-Object { $_ -cmatch '^ENTITLEMENT DEVICE [A-Z0-9 /=-]+(?: phase=(?:initialize|reopen) run=[0-9a-f]{32})?$' }
         if ($lines -ccontains $fail) { throw 'Entitlement device diagnostic refused. See safe markers above.' }
+        foreach ($required in $requiredFenceMarkers) {
+            if ($lines -cnotcontains $required) { throw 'Current independent checkpoint marker missing.' }
+        }
         Write-Host 'ENTITLEMENT DEVICE PHASE COMPLETE'
         return
     }

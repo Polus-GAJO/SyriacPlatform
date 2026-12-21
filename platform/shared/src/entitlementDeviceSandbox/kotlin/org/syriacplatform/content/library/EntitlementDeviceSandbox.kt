@@ -66,10 +66,15 @@ object EntitlementDeviceSandbox {
         val verifier = AndroidEntitlementDecisionSignatureVerifier(mapOf(PIN to pin))
         val revision = OccasionPackageRevision(expected.binding.packageId, id, "sha256:" + "a".repeat(64))
 
+        private val deviceContext = context
+        fun fence() = AndroidSandboxOccasionDecisionFence(deviceContext, expected)
+
         fun owner(persistence: OccasionDecisionPersistence = storage,
-                  opener: () -> OccasionInstallationKeySigner? = { openKey() }) =
+                  opener: () -> OccasionInstallationKeySigner? = { openKey() },
+                  independent: Boolean = false) =
             OccasionEntitlementCoordinator(expected, persistence, verifier, opener, crypto,
-                OccasionDecisionOrdering.LegacyDiagnosticOnly)
+                if (independent) OccasionDecisionOrdering.Independent(fence())
+                else OccasionDecisionOrdering.LegacyDiagnosticOnly)
 
         suspend fun submit(authority: KeyPair, owner: OccasionEntitlementCoordinator, sequence: Long,
                            denied: Boolean = false) {
@@ -171,6 +176,79 @@ object EntitlementDeviceSandbox {
         d.assertStatus(d.owner(), StoredOccasionRightStatus.OWNED, true)
         trace("ENTITLEMENT DEVICE REAL SLOT CORRUPTION / FRESH DENIAL / RESTORE OK")
 
+
+        // These newly scoped synthetic fixtures use the REAL independent
+        // OS-managed keys. Only their own app-private decision slots are
+        // deliberately replaced with previously authenticated fixture bytes.
+        val e = fixture(900005)
+        val eOwner = e.owner(independent = true)
+        e.assertStatus(eOwner, StoredOccasionRightStatus.UNKNOWN)
+        check(e.fence().markerCount() == 0)
+        e.submit(authority, eOwner, 1)
+        e.assertStatus(eOwner, StoredOccasionRightStatus.OWNED, true)
+        val first = requireNotNull(e.storage.readRecord())
+        e.submit(authority, eOwner, 1)
+        check(e.fence().markerCount() == 1)
+        trace("ENTITLEMENT DEVICE REAL FENCE KEY / FRESH PROOF / SAME DECISION NO ROTATION OK")
+        e.submit(authority, eOwner, 2, denied = true)
+        e.assertStatus(eOwner, StoredOccasionRightStatus.SUSPENDED)
+        check(e.fence().markerCount() == 2 && e.fence().readFloor()?.sequence == 2L)
+        e.storage.writeAnchorAtomically(first.copyOf())
+        e.storage.writeRecordAtomically(first.copyOf())
+        val rolledBack = e.owner(independent = true)
+        e.assertStatus(rolledBack, StoredOccasionRightStatus.REVALIDATION_REQUIRED)
+        try {
+            e.submit(authority, rolledBack, 1)
+            error("Stale decision accepted against real checkpoint.")
+        } catch (_: IllegalArgumentException) { /* Expected refusal. */ }
+        check(e.storage.readAnchor()?.contentEquals(first) == true &&
+            e.storage.readRecord()?.contentEquals(first) == true)
+        trace("ENTITLEMENT DEVICE REAL FENCE WHOLE FILE PAIR ROLLBACK REFUSED")
+
+        val f = fixture(900006)
+        f.submit(authority, f.owner(independent = true), 1)
+        val oldPair = requireNotNull(f.storage.readRecord())
+        val noAnchor = object : OccasionDecisionPersistence by f.storage {
+            override fun writeAnchorAtomically(bytes: ByteArray) {
+                throw IOException("Fixture interruption before first file publication.")
+            }
+        }
+        val beforeFiles = f.owner(persistence = noAnchor, independent = true)
+        try {
+            f.submit(authority, beforeFiles, 2, denied = true)
+            error("Interrupted first write unexpectedly committed.")
+        } catch (_: IOException) { /* Expected injected error. */ }
+        check(f.fence().readFloor()?.matches(
+            ScopedPaidOccasionDecision(f.expected, 2, PaidEntitlementCheck.CONFIRMED_DENIED)) == true)
+        check(f.storage.readAnchor()?.contentEquals(oldPair) == true &&
+            f.storage.readRecord()?.contentEquals(oldPair) == true)
+        f.assertStatus(f.owner(independent = true), StoredOccasionRightStatus.REVALIDATION_REQUIRED)
+        trace("ENTITLEMENT DEVICE REAL FENCE BEFORE FIRST FILE FAILURE OK")
+
+        val g = fixture(900007)
+        g.submit(authority, g.owner(), 1) // Exact coherent signed pair, deliberately no fence.
+        check(g.fence().readFloor() == null)
+        val recovered = g.owner(independent = true)
+        g.assertStatus(recovered, StoredOccasionRightStatus.REVALIDATION_REQUIRED)
+        g.submit(authority, recovered, 1)
+        g.assertStatus(recovered, StoredOccasionRightStatus.OWNED, true)
+        g.submit(authority, recovered, 2, denied = true)
+        g.assertStatus(recovered, StoredOccasionRightStatus.SUSPENDED)
+        g.submit(authority, recovered, 3)
+        g.assertStatus(recovered, StoredOccasionRightStatus.OWNED, true)
+        g.assertStatus(g.owner(opener = { null }, independent = true),
+            StoredOccasionRightStatus.REVALIDATION_REQUIRED)
+        check(g.fence().markerCount() == 3)
+        // A different independent scope has its own floor and key namespace.
+        check(e.fence().readFloor()?.sequence == 2L && f.fence().readFloor()?.sequence == 2L)
+        trace("ENTITLEMENT DEVICE REAL FENCE MISSING / FRESH RECOVERY / RESTORE / KEY REQUIRED OK")
+
+        val h = fixture(900008)
+        h.submit(authority, h.owner(independent = true), 1, denied = true)
+        h.assertStatus(h.owner(independent = true), StoredOccasionRightStatus.SUSPENDED)
+        check(h.fence().markerCount() == 1)
+        trace("ENTITLEMENT DEVICE REAL FENCE DENIAL / SEPARATE SCOPE OK")
+
         // Only public metadata; new run directory, no old files overwritten.
         File(directory, "public.der").writeBytes(pin)
         File(directory, "fingerprint.txt").writeText(fingerprint)
@@ -202,5 +280,32 @@ object EntitlementDeviceSandbox {
         val d = fixture(900004)
         d.assertStatus(d.owner(), StoredOccasionRightStatus.OWNED, true)
         trace("ENTITLEMENT DEVICE REOPEN REPAIRED RIGHT / FRESH OFFLINE PROOF OK")
+
+        val e = fixture(900005)
+        check(e.fence().markerCount() == 2)
+        val oldE = decodeStoredOccasionDecision(e.expected, requireNotNull(e.storage.readRecord()), e.verifier)
+        check(oldE.decision.decisionSequence == 1L && oldE.decision.check == PaidEntitlementCheck.CONFIRMED_OWNED)
+        check(e.storage.readAnchor()?.contentEquals(requireNotNull(e.storage.readRecord())) == true)
+        check(e.fence().readFloor()?.matches(
+            ScopedPaidOccasionDecision(e.expected, 2, PaidEntitlementCheck.CONFIRMED_DENIED)) == true)
+        e.assertStatus(e.owner(independent = true), StoredOccasionRightStatus.REVALIDATION_REQUIRED)
+        trace("ENTITLEMENT DEVICE REOPEN REAL FENCE WHOLE FILE PAIR ROLLBACK REFUSED")
+        val f = fixture(900006)
+        check(f.fence().markerCount() == 2)
+        val oldF = decodeStoredOccasionDecision(f.expected, requireNotNull(f.storage.readRecord()), f.verifier)
+        check(oldF.decision.decisionSequence == 1L && oldF.decision.check == PaidEntitlementCheck.CONFIRMED_OWNED)
+        check(f.storage.readAnchor()?.contentEquals(requireNotNull(f.storage.readRecord())) == true)
+        check(f.fence().readFloor()?.matches(
+            ScopedPaidOccasionDecision(f.expected, 2, PaidEntitlementCheck.CONFIRMED_DENIED)) == true)
+        f.assertStatus(f.owner(independent = true), StoredOccasionRightStatus.REVALIDATION_REQUIRED)
+        trace("ENTITLEMENT DEVICE REOPEN REAL FENCE FIRST FILE FAILURE REFUSED")
+        val g = fixture(900007)
+        check(g.fence().markerCount() == 3 && g.fence().readFloor()?.sequence == 3L)
+        g.assertStatus(g.owner(independent = true), StoredOccasionRightStatus.OWNED, true)
+        trace("ENTITLEMENT DEVICE REOPEN REAL FENCE RESTORED OWNED / OFFLINE KEY PROOF OK")
+        val h = fixture(900008)
+        check(h.fence().markerCount() == 1)
+        h.assertStatus(h.owner(independent = true), StoredOccasionRightStatus.SUSPENDED)
+        trace("ENTITLEMENT DEVICE REOPEN REAL FENCE DENIAL / SEPARATE SCOPE OK")
     }
 }
