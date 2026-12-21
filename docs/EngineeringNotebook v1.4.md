@@ -6575,3 +6575,49 @@ available here); author host verification pending. Next gate to be
 selected after acceptance; do not enable real BillingClient, real
 payments, API credentials, server resources or paid-content access
 without separate review. R2 sandbox remains disabled.
+
+
+## 2026-12-21 — MO.6.4C.1 author host acceptance
+
+At code checkpoint `4baff3e`, author reported BUILD SUCCESSFUL in
+1m 20s, 33 actionable tasks (20 executed, 3 from cache, 10 up-to-date),
+configuration cache entry stored. All seven new common tests and the
+new Android-host integration test explicitly reported their markers:
+
+- PLAY CONTRACT INVENTORY ABSENCE / OTHER PRODUCT / NEW INSTALLATION REVERIFY OK
+- PLAY CONTRACT DUPLICATE / MULTIPLE CANDIDATES / TOKEN CONFLICT REFUSED
+- PLAY CONTRACT PENDING / PURCHASED CANDIDATE / ACK HINT NOT OWNERSHIP OK
+- PLAY CONTRACT EXACT OFFER / WITHDRAWN RESTORE QUERY / NO REPURCHASE OK
+- PLAY CONTRACT LAUNCH ONLY / ALREADY OWNED REQUERY / CANCEL OK
+- PLAY CONTRACT BOUNDED INPUT / OPAQUE TOKEN / REDACTED COPIES OK
+- PLAY CONTRACT NETWORK / FAILED QUERY / WRONG CONTEXT REFUSED
+- PLAY CONTRACT SYNTHETIC DURABLE OWNERSHIP / INDETERMINATE / DENIAL / FRESH RESTORE OK
+
+Accept C.1 at the synthetic contract and real host cryptographic
+fixture integration scope. No native Play SDK, real token verification,
+charge/refund, server delivery, production entitlement integration or
+device/store acceptance is implied. No extra phone test is required.
+The successful host task includes the configured regression selector;
+the author provided the eight requested markers rather than every
+other individual test line.
+
+Proposed next gate, subject to author agreement: MO.6.4C.2 —
+isolated purchase/restore execution lifecycle with a replaceable
+Google Play gateway. Build/test the asynchronous boundary between
+the C.1 purchase/query plans and store observations: one active
+purchase launch, reconnection/inventory refresh, correlation of a
+query with its current request, delayed or duplicate purchase updates,
+cancellation, stale callbacks after disconnection/replacement, pending
+to purchased, already-owned requery rather than relaunch, and
+bounded safe failure reporting. Use deterministic fake gateway tests
+without a real billing session or purchase. Keep lifecycle and
+untrusted purchase evidence separate from ownership, acknowledgment,
+consumption and download; no automatic purchase retry. Native SDK
+wiring, current product/offer handling and store test setup need
+separate review against current official API before enabling them.
+D still requires independent server verification, token idempotency,
+authoritative rights aggregation/decision issuance and acknowledgment
+delivery. Production B.2 enrollment, capacity recovery and integration
+must be resolved before paid runtime. C.2 is a proposal, not implemented.
+No app UI, versions, content, DB, media, R2/Worker, DNS, store product,
+credentials or actual payment changes. R2 sandbox remains disabled.
