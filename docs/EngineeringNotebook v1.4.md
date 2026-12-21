@@ -7025,3 +7025,57 @@ consumption, entitlement publication or delivery. Subsequent transaction
 tests and authenticated server authority remain separately reviewed
 steps. No Play Console changes, production app changes, R2/Cloudflare
 changes or Kotlin changes were made by this documentation checkpoint.
+
+## MO.6.4C.3(b.2) — approved test-store preflight (2026-12-21)
+
+Author located and reported the C.3(b.1) missing host test marker:
+`AndroidPlayReadOnlyBridgeTest > traceOnlyReportsAcceptedSdkCategoriesAndActualCloseOutcome`,
+`PLAY NATIVE READ ONLY SAFE TRACE / STALE CALLBACK / CLOSE FAILURE OK`.
+This confirms that individual test's successful marker; the final build
+status of that specific host invocation was not separately supplied.
+The prior device diagnostic acceptance stands. Author approved starting
+C.3(b.2).
+
+Review current official Google documentation before console changes:
+- https://developer.android.com/google/play/billing/test — license testers
+  can use sideloaded debug versions when package identity matches the
+  Play-configured application; not proof that a new package can be
+  configured without an initial upload.
+- https://support.google.com/googleplay/android-developer/answer/9859152
+  — create a separate app draft; current UI may ask for package name.
+- https://support.google.com/googleplay/android-developer/answer/6062777
+  — license tester list, matching active tester account/package, published
+  test-track app and test product prerequisites; internal track recommended.
+- https://support.google.com/googleplay/android-developer/answer/9845334
+  — internal-track tester access and license testing are distinct; avoid
+  real charges and unrestricted access.
+- https://support.google.com/googleplay/android-developer/answer/1153481
+  — unique, immutable one-time product identifier and BILLING permission.
+
+Stage 1 operator action: create only the isolated Play Console app draft,
+proposed display name `SyriacPlatform Commerce Test`, package
+`org.syriacplatform.commerce.fixture` (if requested), English default,
+App, Free base app. This is a fixture, not a customer offering. Verify
+declarations truthfully; do not change existing Tahra/Occasions/Shhimo,
+start production/open release, create a product yet, upload any current
+debug artifact, or share keys/accounts. Stop at the new app dashboard
+and report its state, with private account data excluded from screenshots.
+If Console offers a suitable test-specific route, review before upload.
+License tester setup is account-scoped: prefer a dedicated controlled
+test Google account on the phone, preserve existing lists and settings,
+and separately restrict internal-track testers. No merchant/payment
+profile changes without specific review.
+
+The existing source is opt-in debug-only; release variant is disabled.
+If initial upload/internal-track setup is required, prepare a separate
+reviewed, explicitly gated signed test artifact with exact fixture ID
+and no real content/direct Internet/purchase launch/entitlement. Do not
+enable an unrestricted release of the current diagnostic or sign using
+a production app's key. Report the Console prerequisites first, then
+prepare and validate the isolated artifact. Select a dedicated immutable
+test product ID matching the reviewed fixture mapping only after app
+identity is established; localized display price read-only next. No
+purchase, acknowledgment, consumption or authority changes now.
+
+Preflight documentation only: no Play Console action performed by the
+agent and no code, production app, R2, or Cloudflare changes.
