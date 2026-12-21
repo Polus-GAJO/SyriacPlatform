@@ -208,6 +208,7 @@ tasks.withType<Test>().configureEach {
         } else if (remoteCatalogRequested) {
             filter.includeTestsMatching("org.syriacplatform.content.library.RemoteOccasionCatalogContractTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.OccasionCommerceContractTest")
+            filter.includeTestsMatching("org.syriacplatform.content.library.GooglePlayOccasionPurchaseContractTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.AuthenticatedOccasionEntitlementTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.OccasionInstallationProofTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.OccasionEntitlementCoordinatorTest")

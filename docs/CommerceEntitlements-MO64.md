@@ -1069,3 +1069,105 @@ paid content. No account, offline expiration, actual payment, release
 version, UI, source database, media, cloud, store or DNS changes.
 R2 sandbox remains disabled; no additional phone test needed for
 this documentation-only acceptance.
+
+
+## 2026-12-21 — MO.6.4C.1 Google Play purchase/restore contract, host gate
+
+The author approved moving from accepted isolated B.2 diagnostics to the
+synthetic C.1 purchase/restore adapter contract. Only code and tests are
+submitted; no real store product, BillingClient dependency, transaction,
+external account, acknowledgment, consume, server, user interface or
+runtime integration. The existing independent entitlement coordinator
+is unchanged, as are ordinary apps, R2, versions, content and visuals.
+
+`GooglePlayOccasionPurchaseContract` is pure commonMain per-right logic.
+Trusted caller chooses an exact installation scope (store, channel,
+app, product, logical rite binding and installation key fingerprint).
+The supplied current offer must match that entire stable binding and
+be offered by the authenticated catalog before any launch plan exists.
+An absent or withdrawn offer cannot be a new purchase; restore is a
+query plan for current one-time INAPP purchases, including for a retained
+withdrawn right, never a launch/second payment. No pricing or product
+availability is invented. The store may independently refuse the offer.
+
+Separate launch status from an actual purchase-update callback and an
+inventory-query response. OK launch merely waits for an observation;
+ITEM_ALREADY_OWNED from launch/update requests inventory, not ownership
+or another purchase. Cancel/unavailable/errors and null/ambiguous
+responses do not change rights. Failed query rows are ignored. A
+successful empty or unrelated inventory is NoMatchingInventory, not
+authoritative non-ownership; an empty callback is indeterminate.
+Pending purchases cannot become verification candidates until PURCHASED.
+Even an already-acknowledged PURCHASED observation is unverified.
+
+Only exact single-product matching rows become
+`GooglePlayOccasionVerificationCandidate` values, carrying requested
+scope for routing, opaque token and an untrusted acknowledgment hint.
+They never produce signed decisions, ownership evidence, install,
+download or acknowledgment permission. The native adapter must obtain
+app/environment context from trusted configuration, not infer a store
+account identifier or trust a field of the raw purchase. Duplicate
+identical rows in one response are coalesced; conflicting rows with
+the same token, malformed inputs and unsupported multi-item matches
+are refused as indeterminate. Distinct valid tokens are retained as
+separate candidates (aggregate rights decided by future authority).
+A pending alternative does not become a candidate. Repeated callbacks
+and restores can rediscover the same token; durable idempotency and
+cross-request ordering are server/native gates, not claimed here.
+
+Synthetic bounds: 256 rows, 16 distinct canonical identifiers per row,
+1–4096 visible ASCII token characters. This is a conservative fixture
+classifier, not Google's token-format or full SDK-response specification;
+verify against actual SDK in a later gate. No normalization of token.
+Token and observation string representations are redacted; expose exact
+token only for future trusted authority transport, never print/persist it
+here. Native callback correlation, resource/connection lifecycle,
+threading and runtime context validation remain to implement. The
+contract is not a network parser and does not trust client observations.
+
+Official Play guidance reviewed for this gate:
+- https://developer.android.com/google/play/billing/security
+- https://developer.android.com/google/play/billing/integrate
+- https://developer.android.com/google/play/billing/lifecycle/one-time
+- https://developer.android.com/google/play/developer-api/
+
+A future secure server must verify each token with Play, use exact
+app/product scope, idempotently reconcile all applicable valid purchases,
+and durably deliver the right before acknowledging the **verified
+transaction**, not an arbitrary token that shares an already owned
+logical right. Never consume these non-consumables. Acknowledgment of
+a pending or unverified token is forbidden. A mere cancellation,
+disappearance from client inventory or refund without revocation is
+not by itself an authoritative revocation. Actual notification/voided
+purchase and aggregate decision verification, deadlines, safe logging,
+retry/idempotency and durable acknowledgment delivery remain pending.
+
+Seven new common contract tests: exact offer/withdrawn restore,
+launch vs completion and already-owned query, pending/purchased/ack
+hint, unrelated inventory/new installation, failure and context,
+duplicate/conflicting/multi-product tokens, bounded/redacted inputs.
+One Android host-only test uses the existing coordinator, ephemeral
+real signing/proof fixture and modeled independent fence. It shows
+mere observed purchase cannot create ownership; an independent fresh
+signed decision can grant it; unavailable/empty inventory leaves the
+coherent previous decision; a synthetic signed denial suspends it;
+the same reported token and old signed response cannot restore it;
+fresh higher signed authority can. This is a synthetic authority
+decision test, NOT Play token validation or actual refund/restore.
+No production B.2 capacity/recovery, enrollment or paid runtime claim.
+
+Host gate (no phone or Cloudflare action required):
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+cd platform
+.\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true --console=plain
+```
+Require all eight PLAY CONTRACT markers and BUILD SUCCESSFUL. The
+test selector includes the new common contract test and retains the
+prior commerce, entitlement, archive, Worker and management regressions.
+Build/tests not executed by the agent (no Kotlin/Android build environment
+available here); author host verification pending. Next gate to be
+selected after acceptance; do not enable real BillingClient, real
+payments, API credentials, server resources or paid-content access
+without separate review. R2 sandbox remains disabled.

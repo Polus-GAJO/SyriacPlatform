@@ -627,4 +627,64 @@ class OccasionEntitlementCoordinatorTest {
         assertEquals(expect(StoredOccasionRightStatus.OWNED, true), owner.evaluateInstalled(f.revision))
         println("INDEPENDENT RETENTION UNEXPECTED FRONTIER LOSS / FAIL CLOSED / FRESH REPAIR OK")
     }
+
+    @Test
+    fun syntheticPlayObservationsNeverReplaceAuthenticatedDurableAuthority() = runTest {
+        val storage = Memory()
+        val f = Fixture(storage)
+        val fence = Fence(f.scope)
+        val mode = OccasionDecisionOrdering.Independent(fence)
+        val owner = f.owner(ordering = mode)
+        val ctx = GooglePlayOccasionContext(f.scope.binding.product.channel, f.scope.binding.product.storeAppId)
+        val play = GooglePlayOccasionPurchaseContract(ctx, f.scope)
+        val source = GooglePlayOccasionObservationSource.INVENTORY_QUERY
+        val productId = f.scope.binding.product.productId
+        fun report(state: GooglePlayOccasionPurchaseState, acknowledged: Boolean = false) =
+            GooglePlayOccasionReportedPurchase(listOf(productId), "synthetic-not-a-real-token", state, acknowledged)
+        fun observe(rows: List<GooglePlayOccasionReportedPurchase>?, code: GooglePlayOccasionResponseCode =
+            GooglePlayOccasionResponseCode.OK) = play.observe(source, ctx, code, rows)
+
+        assertEquals(GooglePlayOccasionObservation.Pending,
+            observe(listOf(report(GooglePlayOccasionPurchaseState.PENDING))))
+        val purchased = listOf(report(GooglePlayOccasionPurchaseState.PURCHASED, acknowledged = true))
+        assertEquals(f.scope, (observe(purchased) as GooglePlayOccasionObservation.NeedsAuthorityVerification)
+            .candidates.single().requestedScope)
+        assertEquals(expect(StoredOccasionRightStatus.UNKNOWN), owner.evaluateInstalled(f.revision))
+        assertEquals(0, fence.publications)
+        assertEquals(null, storage.anchor)
+        assertEquals(null, storage.record)
+
+        // The test's independent ephemeral signing authority simulates the
+        // future server decision. This is NOT verification of a Play token.
+        f.submit(owner, seq = 1)
+        val ownedPair = assertNotNull(storage.record).copyOf()
+        assertEquals(expect(StoredOccasionRightStatus.OWNED, true), owner.evaluateInstalled(f.revision))
+        assertEquals(GooglePlayOccasionObservation.NoMatchingInventory, observe(emptyList()))
+        assertEquals(GooglePlayOccasionObservation.Indeterminate,
+            observe(purchased, GooglePlayOccasionResponseCode.NETWORK_ERROR))
+        val interruptedNonce = owner.beginOnlineVerification()
+        owner.cancelOnlineVerification(interruptedNonce)
+        assertContentEquals(ownedPair, assertNotNull(storage.anchor))
+        assertContentEquals(ownedPair, assertNotNull(storage.record))
+        assertEquals(expect(StoredOccasionRightStatus.OWNED, true), owner.evaluateInstalled(f.revision))
+
+        // A simulated authoritative revocation, NOT a missing inventory item
+        // or client cancellation, durably suspends the right.
+        f.submit(owner, seq = 2, denied = true)
+        val deniedPair = assertNotNull(storage.record).copyOf()
+        val reopened = f.owner(ordering = mode)
+        assertEquals(expect(StoredOccasionRightStatus.SUSPENDED), reopened.evaluateInstalled(f.revision))
+        assertEquals(f.scope, (observe(purchased) as GooglePlayOccasionObservation.NeedsAuthorityVerification)
+            .candidates.single().requestedScope)
+        assertContentEquals(deniedPair, assertNotNull(storage.anchor))
+        assertContentEquals(deniedPair, assertNotNull(storage.record))
+        assertEquals(expect(StoredOccasionRightStatus.SUSPENDED), reopened.evaluateInstalled(f.revision))
+        assertFailsWith<IllegalArgumentException> { f.submit(reopened, seq = 1) }
+
+        // Fresh current authority restoration, without a new purchase.
+        f.submit(reopened, seq = 3)
+        assertEquals(expect(StoredOccasionRightStatus.OWNED, true), reopened.evaluateInstalled(f.revision))
+        assertEquals(3, fence.publications)
+        println("PLAY CONTRACT SYNTHETIC DURABLE OWNERSHIP / INDETERMINATE / DENIAL / FRESH RESTORE OK")
+    }
 }
