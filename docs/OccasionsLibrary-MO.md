@@ -3590,3 +3590,47 @@ Kotlin/Android toolchain). Author host acceptance pending; do not enable
 real BillingClient, actual payment, production runtime, store products,
 credentials, server resources or change the R2 disabled state. No app UI,
 version, content, DB, media or existing commerce/entitlement changes.
+
+## 2026-12-21 — MO.6.4C.2 author host acceptance
+
+At checkpoint `4fe71c0`, author reported BUILD SUCCESSFUL in 1m 46s,
+33 actionable tasks (7 executed, 26 up-to-date), configuration cache
+entry stored. All ten new lifecycle tests explicitly passed:
+
+- PLAY LIFECYCLE TERMINAL CLOSE / LATE CALLBACKS REFUSED
+- PLAY LIFECYCLE EXACT HOST END / PRE-END QUERY / NETWORK FAILURE / RECOVERY OK
+- PLAY LIFECYCLE CANCEL / UNAVAILABLE / FRESH QUERY / EXPLICIT RETRY ONLY OK
+- PLAY LIFECYCLE COALESCED UPDATES / STALE SNAPSHOT / CONSERVATIVE REVIEW OK
+- PLAY LIFECYCLE FRESH OFFER / SINGLE LAUNCH / GLOBAL UPDATE / PENDING REVIEW OK
+- PLAY LIFECYCLE STALE QUERY / TARGET SWITCH / CANCEL WAIT / WRONG CONTEXT OK
+- PLAY LIFECYCLE RECONNECT / STALE SESSION / UNKNOWN LAUNCH GUARD OK
+- PLAY LIFECYCLE ALREADY OWNED / REVIEW RETAINED ACROSS SELECTIONS OK
+- PLAY LIFECYCLE ENQUEUE FAILURE / QUERY FAILURE / NEVER AUTOMATIC RETRY OK
+- PLAY LIFECYCLE BOUNDED REVIEW / NO EVICTION / FAIL CLOSED OK
+
+Accept C.2 at the deterministic fake-gateway and host build/test scope.
+The configured regression task succeeded; individual prior-test markers
+were not supplied again. This does not establish native store behavior,
+per-launch callback correlation, cross-process protection, actual payment
+or server-verified ownership. No additional phone test required for C.2.
+The process-local guard and conservative review markers are not a
+production eligibility or durable transaction policy.
+
+Proposed next gate, subject to author agreement: MO.6.4C.3(a) —
+design and isolate the Android/Google Play SDK boundary without opening
+a purchase flow. First review the current official SDK/API, compatible
+dependency/toolchain and test prerequisites. Specify the native serialized
+connection/query bridge, exact application/environment and request
+correlation, callback lifecycle, safe error/cleanup behavior and how to
+obtain actual store product/offer information without granting a right.
+Then implement/test a read-only adapter in an isolated non-production
+configuration, with deterministic native-boundary fixtures before any
+real store session. Reject Launch by default in this gate. Do not
+synthesize exact host closure from a global notification, lifecycle resume,
+timeout, or empty query. Decide safe native launch recovery separately,
+and coordinate with D (server-side verification, durable idempotent
+reconciliation and delivery) before real test purchases or any paid
+download/read. No production account enrollment, new store products,
+charges, real credentials, UI/versions, content, DB, media, Cloudflare
+or deployment changes approved by this acceptance. R2 remains disabled.
+C.3(a) is proposed, not implemented.
