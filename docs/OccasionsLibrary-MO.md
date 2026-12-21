@@ -3726,3 +3726,55 @@ resolution/compile/test execution pending author host. Approve only
 host/compile boundary if it passes. No production purchase, credentials,
 payment, R2/Worker setup, content, database, UI or application version
 changes; R2 sandbox remains disabled.
+
+## 2026-12-21 — MO.6.4C.3(a) author host acceptance
+
+At checkpoint `bd21670`, author supplied both successful host invocations:
+opt-in build/test in 48s, 33 actionable tasks (21 executed, 12 up-to-date);
+ordinary regression build/test in 11s, 33 actionable tasks (16 executed,
+5 from cache, 12 up-to-date). Both stored configuration cache entries.
+All eight new opt-in fixture tests reported their markers:
+
+- PLAY NATIVE READ ONLY GLOBAL UPDATE / TARGET SWITCH / STALE PRICE AND QUERY OK
+- PLAY NATIVE READ ONLY FIXTURE HOST / SDK CATEGORY MAPPING OK
+- PLAY NATIVE READ ONLY EXACT LOCALIZED DISPLAY / FRESH INVENTORY / NO PURCHASE OK
+- PLAY NATIVE READ ONLY DISCONNECT / RECONNECT / RETIRED CLIENT / TERMINAL CLOSE OK
+- PLAY NATIVE READ ONLY SUBMISSION ERROR / CANCEL WAIT / LATE RESULT REFUSED
+- PLAY NATIVE READ ONLY PENDING / PURCHASE CANDIDATE / NO AUTHORITY OK
+- PLAY NATIVE READ ONLY AMBIGUOUS / WRONG / RENTAL / PREORDER / LIMITED PRICE REFUSED
+- PLAY NATIVE READ ONLY SERIAL QUEUE / INLINE AND BACKGROUND CALLBACK OK
+
+Ordinary regression output included the explicit R2 WORKER REDIRECT /
+UNAUTHORIZED / DISABLED RESPONSE REFUSED marker. Both tasks succeeded;
+not every prior individual marker was resupplied. Accept C.3(a) at
+SDK dependency resolution, Android compilation and fake-boundary host
+test scope. No actual Play session, store account/product, price read
+from a live store, real native phone callback or paid entitlement
+acceptance implied. No APK installation or release during this gate.
+
+Proposed next gate, subject to author approval: MO.6.4C.3(b.1) —
+isolated Android real-SDK read-only diagnostic. Keep the existing
+host-only gate; add a separately opt-in debug-only fixture under the
+already reserved application ID org.syriacplatform.commerce.fixture,
+with no ordinary app, content, entitlement, R2, purchase UI, launch,
+acknowledgement, consume or payment code. Inspect the produced APK
+and verify the exact app ID/debug isolation before installation.
+Begin with controlled device diagnostics of real SDK connection,
+typed responses, callback threading, time-bounded explicit inventory
+query if ready, disconnection/recovery/cleanup; do not log raw tokens,
+purchase rows, account data, SDK debug messages or raw exceptions.
+An unconfigured fixture may be refused by Play; record the refusal as
+a negative diagnostic, not successful live inventory or offer validation.
+No store price/offer result is expected without a matching configured
+product. Real store readiness has a distinct later gate: review exact
+test app/package, license-tester setup and product/offer requirements
+before any approved console configuration. Official test guidance:
+https://developer.android.com/google/play/billing/test .
+A license tester can sideload an eligible debug build when the package
+matches the configured app; the tester account must be added to the
+developer's license-testing configuration. Do not assume this fixture
+is registered or licensed. No publishing, production enrollment,
+products/prices, purchase launch or real payment authorized now.
+Server-side authoritative verification and durable delivery (D) remain
+required before any paid access. No changes to regular apps, existing
+content, Cloudflare or R2 disabled state. C.3(b.1) proposed, not implemented.
