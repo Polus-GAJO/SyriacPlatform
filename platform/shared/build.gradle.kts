@@ -31,12 +31,19 @@ kotlin {
         if (providers.gradleProperty("entitlementDeviceSandbox").orNull == "true") {
             getByName("androidMain").kotlin.srcDir("src/entitlementDeviceSandbox/kotlin")
         }
-        if (providers.gradleProperty("playBillingReadOnlyHostTest").orNull == "true") {
+        val playHost = providers.gradleProperty("playBillingReadOnlyHostTest").orNull == "true"
+        val playDevice = providers.gradleProperty("playBillingReadOnlyDevice").orNull == "true"
+        if (playHost || playDevice) {
             getByName("androidMain").kotlin.srcDir("src/playBillingReadOnly/kotlin")
+        }
+        if (playHost) {
             getByName("androidHostTest").kotlin.srcDir("src/playBillingReadOnlyHostTest/kotlin")
         }
+        if (playDevice) {
+            getByName("androidMain").kotlin.srcDir("src/playBillingReadOnlyDevice/kotlin")
+        }
         androidMain.dependencies {
-            if (providers.gradleProperty("playBillingReadOnlyHostTest").orNull == "true") {
+            if (playHost || playDevice) {
                 implementation(libs.play.billing)
             }
             implementation(libs.compose.uiToolingPreview)

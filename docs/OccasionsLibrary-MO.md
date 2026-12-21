@@ -3778,3 +3778,98 @@ products/prices, purchase launch or real payment authorized now.
 Server-side authoritative verification and durable delivery (D) remain
 required before any paid access. No changes to regular apps, existing
 content, Cloudflare or R2 disabled state. C.3(b.1) proposed, not implemented.
+
+## 2026-12-21 — MO.6.4C.3(b.1) isolated real-SDK device diagnostic
+
+Author approved a separate debug-only fixture, not Play Console setup.
+Preserve C.3(a)'s host-only gate; add separately gated
+`playBillingReadOnlyDevice=true` only for
+`:playReadOnlySandbox:assembleDebug`, no combined flags/tasks, release
+variant disabled, outputs isolated under platform/build/play-read-only-device.
+Module ID/namespace `org.syriacplatform.commerce.fixture` (previously
+reserved), not an ordinary app or prior sandbox. Existing pinned Billing
+9.1.0 and default app versions/builds unchanged. Enable the shared read-only
+source/SDK only for the two explicit fixture modes; device runner only
+in the device mode. No new actual product, account, signing credential,
+app registration or price configuration.
+
+- APK inspection before install: exact package ID, debuggable, billing
+  permission declared, no direct INTERNET permission, no author content
+  package assets (existing Compose/UI resources not claimed absent).
+  Manifest no backup and runtime package/debug/no-backup/permission checks.
+  Device fixture connects to Play via its service; does not directly
+  request network content or contact R2. SDK itself contains billing
+  APIs, but the fixture has no app purchase invocation, no offer/price
+  query, no acknowledge/consume path, no entitlement creation/storage,
+  no production UI or actual liturgical content. No unlink/delete/clear
+  existing apps/data. APK install -r only the exact debug fixture.
+- Optional typed trace hook on the already tested read-only bridge,
+  serialized on the main Looper; record connect call return/failure,
+  accepted setup response, accepted exact inventory request/response,
+  service-disconnect callback and actual SDK endConnection return/failure.
+  Ignore stale/retired replies; observer does not control lifecycle or
+  propagate raw SDK strings. Returned SDK close is not proof that a
+  remote server disconnected. New host regression verifies synchronous
+  setup posted, exact current reply, stale callback suppression and real
+  close failure category for a fake client.
+- Device runner performs two bounded attempts, each with a new owner and
+  separate client. Wait up to 12 seconds for connect; if ready, C.2's
+  initial INAPP inventory query, then an explicit fresh query, each
+  bounded to 12 seconds locally. Record only the accepted observation
+  category (no matching fixture item / unverified pending or purchase
+  candidate / indeterminate). Discard obsolete replies, close terminal
+  owner, then repeat after a short delay. No automatic SDK reconnection,
+  no attempt to force a service-disconnected callback; explicit close/
+  new client is distinct from spontaneous service disconnection. A
+  timeout retires the local wait, not proof of remote cancellation.
+  Never infer live success from a setup OK alone or negative empty state;
+  outcome INVENTORY_OBSERVED only when both initial and explicit refresh
+  returned usable observations. Not ownership; an empty fixture item
+  result is not proof that the store account has no purchases.
+- Unavailable, refused or timed-out SDK paths are useful negative
+  diagnostics. COMPLETE means both bounded runs reached local terminal
+  state with SDK close return (or failed creation/submission without an
+  outstanding active client) and isolation checks, not live Play
+  inventory acceptance. Actual close failure/trace failure/foreground
+  interruption fails or aborts. Trace bounded, private no_backup,
+  exact fresh run ID/phase; only fixed markers and typed response
+  categories, no purchase records, tokens, account, raw SDK diagnostic,
+  raw exception, or system logcat. The diagnostic displays only its
+  phase/status. No persistence of ownership.
+- The script supports operator-declared Online, Offline and Recovery
+  trials. Network state is not measured, changed or forced by the
+  script; author manually switches phone connectivity and keeps USB.
+  An offline attempt may still reach the local Play service or report
+  cached inventory; no assumption of a specific status. Report all safe
+  markers, not a blanket claim of server revalidation. First run Online,
+  review before Offline and Recovery. No phone or store account data
+  collected. With an unregistered fixture the Play service may refuse;
+  require separate licensed/configured exact-package diagnostic for real
+  test-store readiness. Google test prerequisites:
+  https://developer.android.com/google/play/billing/test and lifecycle:
+  https://developer.android.com/reference/com/android/billingclient/api/BillingClient .
+
+Author host regression (nine PLAY NATIVE READ ONLY markers, including
+SAFE TRACE / STALE CALLBACK / CLOSE FAILURE, and BUILD SUCCESSFUL):
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+cd platform
+.\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true -PplayBillingReadOnlyHostTest=true --console=plain
+cd ..
+```
+Then with phone online and connected by USB:
+```powershell
+.\tools\Test-PlayReadOnlyDeviceSandbox.ps1 -Phase Online
+```
+Only after reviewing the first run, manually disconnect phone Internet
+(Wi-Fi and mobile data) and run -Phase Offline; restore Internet and
+run -Phase Recovery. Each invocation independently verifies/builds and
+installs the fixture and runs an isolated process. Do NOT interpret
+COMPLETE alone as live acceptance; review per-attempt SETUP_REPLY,
+INVENTORY_REPLY, OUTCOME and LOCAL_OWNER_TERMINAL plus APK marker.
+No Kotlin/Android/PowerShell device execution in agent environment;
+host and device author verification pending. Actual Play test account/
+app/product setup, offer/launch mapping, backend verification and
+durable delivery remain separate approvals. No production app, Cloudflare,
+R2 disabled state, DB or content changes.

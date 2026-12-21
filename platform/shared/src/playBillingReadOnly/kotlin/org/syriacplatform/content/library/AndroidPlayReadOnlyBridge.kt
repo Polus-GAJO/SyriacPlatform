@@ -22,6 +22,16 @@ internal fun interface PlayReadOnlyClientFactory {
     fun create(update: () -> Unit): PlayReadOnlyClient
 }
 
+/** Optional typed instrumentation; no native objects, tokens or messages. */
+internal enum class PlayReadOnlyTraceKind {
+    CONNECT_RETURNED, CONNECT_FAILED, SETUP_REPLY, INVENTORY_RETURNED, INVENTORY_FAILED,
+    INVENTORY_REPLY, SERVICE_DISCONNECTED, CLOSE_RETURNED, CLOSE_FAILED
+}
+internal data class PlayReadOnlyTrace(
+    val kind: PlayReadOnlyTraceKind,
+    val code: GooglePlayOccasionResponseCode? = null
+)
+
 /** Safe projections; no BillingClient object, purchase option token or raw JSON. */
 internal data class PlayReadOnlyRawOffer(
     val formattedPrice: String,
@@ -96,7 +106,8 @@ internal fun projectPlayReadOnlyPrice(
 internal class AndroidPlayReadOnlyBridge(
     initialScope: PaidOccasionInstallationScope,
     private val queue: PlayReadOnlyEventQueue,
-    private val factory: PlayReadOnlyClientFactory
+    private val factory: PlayReadOnlyClientFactory,
+    private val trace: (PlayReadOnlyTrace) -> Unit = {}
 ) {
     private val context = PLAY_READ_ONLY_FIXTURE_CONTEXT
     private class Active(val session: GooglePlayOccasionGatewaySession, val client: PlayReadOnlyClient)
@@ -114,6 +125,10 @@ internal class AndroidPlayReadOnlyBridge(
         queue.checkOwner()
         return lifecycle.connectionState
     }
+    val inventoryInFlight: Boolean get() {
+        queue.checkOwner()
+        return lifecycle.inventoryInFlight
+    }
     val inventory: GooglePlayOccasionObservation get() {
         queue.checkOwner()
         return lifecycle.lastInventoryObservation
@@ -125,6 +140,11 @@ internal class AndroidPlayReadOnlyBridge(
     val selectedScope: PaidOccasionInstallationScope get() {
         queue.checkOwner()
         return lifecycle.selectedScope
+    }
+
+    /** Trace is an observer only; no reentry, raw error or change in owner behavior. */
+    private fun emit(kind: PlayReadOnlyTraceKind, code: GooglePlayOccasionResponseCode? = null) {
+        try { trace(PlayReadOnlyTrace(kind, code)) } catch (_: Exception) { /* diagnostic only */ }
     }
 
     private fun clearQuote() {
@@ -146,38 +166,58 @@ internal class AndroidPlayReadOnlyBridge(
             is GooglePlayOccasionGatewayCommand.Connect -> {
                 check(active == null)
                 val session = command.session
-                val client = factory.create {
-                    event(session) {
-                        clearQuote()
-                        lifecycle.onPurchaseUpdate(session, context)
-                    }
-                }
-                active = Active(session, client)
-                client.connect(
-                    setup = { code ->
+                try {
+                    val client = factory.create {
                         event(session) {
-                            if (lifecycle.connectionState == GooglePlayOccasionConnectionState.CONNECTING)
-                                lifecycle.onConnected(session, context, code)
+                            clearQuote()
+                            lifecycle.onPurchaseUpdate(session, context)
                         }
-                    },
-                    disconnected = { event(session) { lifecycle.onDisconnected(session) } }
-                )
+                    }
+                    active = Active(session, client)
+                    client.connect(
+                        setup = { code ->
+                            event(session) {
+                                if (lifecycle.connectionState == GooglePlayOccasionConnectionState.CONNECTING) {
+                                    emit(PlayReadOnlyTraceKind.SETUP_REPLY, code)
+                                    lifecycle.onConnected(session, context, code)
+                                }
+                            }
+                        },
+                        disconnected = {
+                            event(session) {
+                                emit(PlayReadOnlyTraceKind.SERVICE_DISCONNECTED)
+                                lifecycle.onDisconnected(session)
+                            }
+                        }
+                    )
+                    emit(PlayReadOnlyTraceKind.CONNECT_RETURNED)
+                } catch (failure: Exception) {
+                    emit(PlayReadOnlyTraceKind.CONNECT_FAILED)
+                    throw failure
+                }
             }
             is GooglePlayOccasionGatewayCommand.Query -> {
                 clearQuote()
                 val current = checkNotNull(active)
                 check(current.session === command.session)
                 inventoryTicket = command.request
-                current.client.inventory { code, rows ->
-                    event(command.session) {
-                        if (inventoryTicket !== command.request) return@event
-                        inventoryTicket = null
-                        if (code == GooglePlayOccasionResponseCode.SERVICE_DISCONNECTED) {
-                            lifecycle.onDisconnected(command.session)
-                        } else {
-                            lifecycle.onInventoryResult(command.request, context, code, rows)
+                try {
+                    current.client.inventory { code, rows ->
+                        event(command.session) {
+                            if (inventoryTicket !== command.request) return@event
+                            inventoryTicket = null
+                            emit(PlayReadOnlyTraceKind.INVENTORY_REPLY, code)
+                            if (code == GooglePlayOccasionResponseCode.SERVICE_DISCONNECTED) {
+                                lifecycle.onDisconnected(command.session)
+                            } else {
+                                lifecycle.onInventoryResult(command.request, context, code, rows)
+                            }
                         }
                     }
+                    emit(PlayReadOnlyTraceKind.INVENTORY_RETURNED)
+                } catch (failure: Exception) {
+                    emit(PlayReadOnlyTraceKind.INVENTORY_FAILED)
+                    throw failure
                 }
             }
             is GooglePlayOccasionGatewayCommand.Close -> {
@@ -186,7 +226,13 @@ internal class AndroidPlayReadOnlyBridge(
                     active = null // Retire before calling SDK; late events cannot revive it.
                     inventoryTicket = null
                     clearQuote()
-                    current.client.close()
+                    try {
+                        current.client.close()
+                        emit(PlayReadOnlyTraceKind.CLOSE_RETURNED)
+                    } catch (failure: Exception) {
+                        emit(PlayReadOnlyTraceKind.CLOSE_FAILED)
+                        throw failure
+                    }
                 }
             }
             is GooglePlayOccasionGatewayCommand.Launch ->

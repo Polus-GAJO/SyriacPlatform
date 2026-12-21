@@ -38,6 +38,7 @@ class AndroidPlayReadOnlyBridgeTest {
         var closes = 0
         var failInventory = false
         var failPrice = false
+        var failClose = false
         var synchronousSetup = false
         override fun connect(setup: (GooglePlayOccasionResponseCode) -> Unit, disconnected: () -> Unit) {
             this.setup = setup
@@ -52,14 +53,15 @@ class AndroidPlayReadOnlyBridgeTest {
             prices += productId to result
             if (failPrice) error("synthetic product failure")
         }
-        override fun close() { closes++ }
+        override fun close() { closes++; if (failClose) error("synthetic close failure") }
     }
     private inner class Fixture(sync: Boolean = false) {
         val events = Events()
         val clients = mutableListOf<Client>()
+        val traces = mutableListOf<PlayReadOnlyTrace>()
         val bridge = AndroidPlayReadOnlyBridge(scope(), events, PlayReadOnlyClientFactory { update ->
             Client(update).also { it.synchronousSetup = sync; clients += it }
-        })
+        }, { traces += it })
         val client get() = clients.last()
         fun connect() {
             assertTrue(bridge.connect())
@@ -287,4 +289,38 @@ class AndroidPlayReadOnlyBridgeTest {
         assertEquals(GooglePlayOccasionObservation.Indeterminate, f.bridge.inventory)
         println("PLAY NATIVE READ ONLY SUBMISSION ERROR / CANCEL WAIT / LATE RESULT REFUSED")
     }
+
+    @Test
+    fun traceOnlyReportsAcceptedSdkCategoriesAndActualCloseOutcome() {
+        val f = Fixture(sync = true)
+        assertTrue(f.bridge.connect())
+        assertEquals(listOf(PlayReadOnlyTrace(PlayReadOnlyTraceKind.CONNECT_RETURNED)), f.traces)
+        f.events.drain()
+        assertEquals(listOf(
+            PlayReadOnlyTrace(PlayReadOnlyTraceKind.CONNECT_RETURNED),
+            PlayReadOnlyTrace(PlayReadOnlyTraceKind.SETUP_REPLY, GooglePlayOccasionResponseCode.OK),
+            PlayReadOnlyTrace(PlayReadOnlyTraceKind.INVENTORY_RETURNED)), f.traces)
+        assertTrue(f.bridge.inventoryInFlight)
+        val old = f.client
+        f.empty()
+        assertFalse(f.bridge.inventoryInFlight)
+        assertEquals(PlayReadOnlyTrace(PlayReadOnlyTraceKind.INVENTORY_REPLY,
+            GooglePlayOccasionResponseCode.OK), f.traces.last())
+        old.disconnected()
+        f.events.drain()
+        assertEquals(PlayReadOnlyTrace(PlayReadOnlyTraceKind.CLOSE_RETURNED), f.traces.last())
+        val count = f.traces.size
+        old.setup(GooglePlayOccasionResponseCode.OK)
+        old.queries.single()(GooglePlayOccasionResponseCode.OK, listOf(row(scope(), GooglePlayOccasionPurchaseState.PURCHASED)))
+        old.disconnected()
+        f.events.drain()
+        assertEquals(count, f.traces.size)
+        f.ready()
+        f.client.failClose = true
+        f.bridge.close()
+        assertEquals(PlayReadOnlyTrace(PlayReadOnlyTraceKind.CLOSE_FAILED), f.traces.last())
+        assertEquals(GooglePlayOccasionConnectionState.CLOSED, f.bridge.connectionState)
+        println("PLAY NATIVE READ ONLY SAFE TRACE / STALE CALLBACK / CLOSE FAILURE OK")
+    }
+
 }

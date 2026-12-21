@@ -61,3 +61,19 @@ providers.gradleProperty("playBillingReadOnlyHostTest").orNull?.let { flag ->
         "Play read-only adapter requires only explicit :shared:testAndroidHostTest and -PremoteCatalogContractTest=true."
     }
 }
+
+// Separate real-SDK read-only debug diagnostic; never a normal or release task.
+providers.gradleProperty("playBillingReadOnlyDevice").orNull?.let { flag ->
+    require(flag == "true" &&
+        gradle.startParameter.taskNames.map { it.trimStart(':') } == listOf("playReadOnlySandbox:assembleDebug") &&
+        listOf("playBillingReadOnlyHostTest", "remoteCatalogContractTest", "occasionId",
+            "libraryPreviewOccasionIds", "libraryDurablePreview", "libraryManagementPreview",
+            "remoteSandboxDevicePreview", "remoteSandboxCandidateRunId", "entitlementDeviceSandbox",
+            "remoteRealPackageTest", "libraryPackageA", "libraryPackageB", "libraryOccasionA", "libraryOccasionB",
+            "auditPackageDir", "compareOldPackageDir", "compareNewPackageDir", "sandboxCandidateId",
+            "sandboxCandidateOccasion", "sandboxDownloadedRunId", "searchBenchmarkPackage")
+            .none { providers.gradleProperty(it).isPresent }) {
+        "Play device diagnostic requires only explicit :playReadOnlySandbox:assembleDebug."
+    }
+    include(":playReadOnlySandbox")
+}

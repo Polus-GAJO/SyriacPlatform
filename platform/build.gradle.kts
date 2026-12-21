@@ -31,3 +31,10 @@ if (providers.gradleProperty("entitlementDeviceSandbox").orNull == "true") {
 if (providers.gradleProperty("playBillingReadOnlyHostTest").orNull == "true") {
     project(":shared").layout.buildDirectory.set(layout.buildDirectory.dir("play-read-only-host/shared"))
 }
+
+if (providers.gradleProperty("playBillingReadOnlyDevice").orNull == "true") {
+    val diagnosticRoot = layout.buildDirectory.dir("play-read-only-device")
+    for (module in listOf("shared", "playReadOnlySandbox")) {
+        project(":$module").layout.buildDirectory.set(diagnosticRoot.map { it.dir(module) })
+    }
+}

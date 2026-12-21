@@ -46,13 +46,14 @@ internal fun isPlayReadOnlyFixtureHost(packageName: String, debuggable: Boolean,
 }
 
 /**
- * Compile-only opt-in boundary. No Activity, APK, service account or runtime
- * caller in this gate. Build the SDK client only on an explicit connect.
+ * Opt-in read-only boundary. Build the SDK client only on explicit connect.
+ * The separate device fixture is the only runtime caller.
  * A debug/package check is an isolation safeguard, NOT store authentication.
  */
 internal fun createAndroidPlayReadOnlyBridge(
     context: Context,
-    initialScope: PaidOccasionInstallationScope
+    initialScope: PaidOccasionInstallationScope,
+    trace: (PlayReadOnlyTrace) -> Unit = {}
 ): AndroidPlayReadOnlyBridge {
     val app = requireNotNull(context.applicationContext)
     require(isPlayReadOnlyFixtureHost(app.packageName,
@@ -63,7 +64,7 @@ internal fun createAndroidPlayReadOnlyBridge(
     queue.checkOwner()
     return AndroidPlayReadOnlyBridge(initialScope, queue, PlayReadOnlyClientFactory { update ->
         SdkPlayReadOnlyClient(app, update)
-    })
+    }, trace)
 }
 
 /** Copy only bounded SDK projections; no raw response, SDK objects or offer tokens retained. */
