@@ -3399,3 +3399,39 @@ operator signature or a Play purchase token by itself as proof of the
 requesting user's identity. Avoid manual proof copy in the automated
 path. No new deployment or expanded privilege authorized by this
 acceptance record.
+
+### MO.6.4D.5 — private keyless runtime (implementation ready; live acceptance pending)
+
+Author approved preparing a private Google Cloud Run test service, subject
+to billing and scoped permissions verification. Keep D1/R2 in Cloudflare.
+Selected region europe-west1; no new app, store order, Play permission or
+production deployment. Billing must be checked before any cloud changes; no
+automatic billing linkage. Build and runtime use separate dedicated accounts,
+the runtime gets token creation ONLY on the existing fixture verifier.
+Cloud Run IAM invoker checking remains enabled, no unauthenticated access.
+One maximum instance configured, zero minimum; this is not a spending cap.
+Build/image storage can incur charges. The service is a new read-only
+adapter, not a client-facing API and not an entitlement authority.
+
+`tools/play-commerce-proof/cloud-run-fixture/` contains the actual HTTP
+server, metadata-to-scoped-IAM credential adapter, container, guarded deploy
+script, authenticated readiness check, tests and operational notes. Uses the
+existing read-only classifier, exact fixed scope; no credential files,
+operator gcloud invocation at runtime, app keys, D1 change or Play write.
+The private readiness endpoint checks runtime IAM credentials without
+querying Play purchases. The private verify endpoint accepts one opaque token
+only, returns redacted evidence with rights/write/download flags false.
+The service depends on Cloud Run IAM, not client self-assertions; must never
+be publicly exposed. Production identity between service, app and D1 and
+purchase/install binding still need explicit implementation. No public
+restore risk decision or production permission expansion is assumed.
+
+Agent ran local Node v24.24.0: 147 passed, zero failed (139 accepted
+previous tests plus eight runtime/HTTP tests using injected API responses).
+Shell syntax and Python parse checked. Container build, IAM setup, billing
+and live service invocation not executed by agent. Author can fetch the
+committed source from the public repository by exact commit and run the
+guarded script in Cloud Shell. No ZIP or manual proof copying. Details in
+`tools/play-commerce-proof/cloud-run-fixture/README.md`. The next acceptance
+is anonymous access blocked and authenticated keyless scoped runtime ready;
+do not create another purchase for deployment readiness.

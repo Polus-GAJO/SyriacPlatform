@@ -1,0 +1,80 @@
+# Private read-only commerce fixture service (MO.6.4D.5)
+
+This service is a runtime identity and read-only adapter checkpoint, not a
+public app API. It replaces the operator's gcloud access token with the
+dedicated Cloud Run runtime account's metadata credential. IAM Credentials
+mints a 600-second Android Publisher-scoped token for the already existing
+fixture verifier account. The verified classifier remains package/product/
+purchase-option/test-card scoped. No new actual store order is necessary
+for deploying or checking readiness.
+
+Only deploy in the existing Google Cloud test project
+`syriacplatform-commerce-test` (region europe-west1). Keep Google Play
+Manage orders and subscriptions disabled. No Google service-account JSON
+keys, no Cloudflare API credentials, no D1 or R2 writes, no public invoker,
+no real entitlement or downloads. Cloud Run IAM is the external access
+boundary; this Node HTTP server itself does not authenticate callers.
+Never expose it on a public port outside IAM or disable the invoker check.
+The Google Cloud test project is separate from production apps. The build
+identity is separate from the runtime identity. The runtime account only
+gets token creation on the existing test verifier, not a project-wide role.
+The test builder uses Google's documented project-scoped Cloud Run Builder
+role. No operator account identifier or credential is checked into git.
+
+## Preparation and deployment
+
+Billing may cost money (Cloud Build, Artifact Registry, Cloud Run even
+with zero minimum instances). Do not link/enable billing automatically.
+Check billing independently in Cloud Shell:
+
+    gcloud billing projects describe syriacplatform-commerce-test --format='value(billingEnabled)'
+
+If true, run the script from a checked-out immutable repository commit:
+
+    bash tools/play-commerce-proof/cloud-run-fixture/deploy-private-fixture.sh
+
+The script rechecks the test project and billing, requires explicit
+confirmation, creates only the named identities and service in this test
+project, enables needed APIs, grants narrowly scoped roles, stages exactly
+four source files for the build, enforces private IAM and checks that
+anonymous invocation is rejected. The authenticated smoke then gets a new
+read-only scoped runtime credential without contacting the Play Purchases
+API, returns only the readiness result and discards all credentials.
+It does not repeat a purchase, create a new D1 record or require copied
+JSON. Deploy only once; if there is an error or partial deployment,
+inspect existing resources before retrying. Do not overwrite.
+
+Expected:
+- ANONYMOUS INVOCATION BLOCKED HTTP 401 or 403
+- AUTHENTICATED KEYLESS SCOPED RUNTIME OK
+- PRIVATE CLOUD RUN FIXTURE DEPLOYED / NO PURCHASE OR PLAY WRITE
+
+The `POST /verify` operation accepts only a purchaseToken in a bounded
+JSON request, through IAM-authenticated service invocation. It returns a
+sanitized read-only classification. An IAM operator may later run a
+single actual read against the existing already-acknowledged fixture;
+this is not a public device restoration service and is not part of
+deployment readiness. In particular, never give ordinary app users or
+the Android app Cloud Run IAM credentials or this private URL as an
+authorization solution. Do not attach authority to the classification
+alone. Next wire an authenticated app-facing request protocol with
+installation proof, store purchase binding and a separately approved
+service-to-service authentication design for D1, then durable rights,
+acknowledgement and isolated grant/download. No production restore or
+cross-store identity policy changes; residual bearer-token risk must be
+explicitly reviewed before public restore.
+
+The base image tag is a test-only Node 24 image; production must review
+image digest/updates, logging, cost controls, IAM, abuse/rate limits and
+retention. Scale-to-zero is not a hard spending limit; the built image
+may remain in Artifact Registry and incur storage costs. Do not expose
+purchase tokens in URL, CLI arguments, logs, git or chat.
+
+Local test:
+    node --test tools/play-commerce-proof/*.test.mjs tools/play-commerce-proof/cloud-run-fixture/*.test.mjs
+
+References:
+- https://cloud.google.com/run/docs/securing/service-identity
+- https://cloud.google.com/run/docs/authenticating/service-to-service
+- https://cloud.google.com/run/docs/configuring/services/build-service-account
+- https://cloud.google.com/iam/docs/reference/credentials/rest/v1/projects.serviceAccounts/generateAccessToken
