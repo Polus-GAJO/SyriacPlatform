@@ -2929,3 +2929,95 @@ References:
 - https://developers.cloudflare.com/workers/local-development/
 - https://developers.cloudflare.com/d1/cli-commands/
 - https://developers.cloudflare.com/d1/configuration/data-location/
+
+
+### MO.6.4D.2(c) — actual remote D1 diagnostic accepted (2026-12-22)
+
+Author created the dedicated syriacplatform-commerce-sandbox database
+and started the Windows PowerShell 5.1 launcher with Wrangler 4.177.0.
+Output confirmed the SANDBOX_DB binding is remote (not local), exact
+name/ID match, local loopback address and no public Worker deployment.
+POST /run returned PASS for all nine fixed synthetic scenarios:
+INITIALIZE, PENDING_NO_RIGHT, FIRST_DURABLE_SIMULATED_DECISION,
+DUPLICATE_CONFLICT_AND_BINDING, LATE_CANCEL_NOT_MASKED_BY_UNCERTAINTY,
+INDEPENDENT_SOURCE_RESTORE_AND_AGGREGATE, COMPETING_BATCHES_ONE_BINDING,
+ATOMIC_CONSTRAINT_ROLLBACK, DURABLE_READ. All three actual authorization
+flags false. An independent wrangler d1 execute --remote query of the
+same synthetic run returned exactly subject suffix a / SIMULATED_DENIED /
+sequence 4 and c / SIMULATED_OWNED / sequence 1. Accept actual remote
+D1 batch compatibility, the tested competing binding, constraint-
+rollback and persistence scenarios (not exhaustive distributed or
+production security acceptance). No database UUID, operator identity,
+order ID, purchase token, credentials or private data retained.
+Use npx.cmd in Windows PowerShell if npx.ps1 is blocked by the system's
+execution policy; do not weaken that policy. The remote database remains
+synthetic only; no need for further repetition of this matrix.
+
+### MO.6.4D.3(a) — synthetic signed request and provider-intent binding (2026-12-22)
+
+Added isolated simulated-fixture-proof-binding.mjs and unit tests.
+Real ephemeral P-256 cryptography, local Node SQLite, fake provider
+transport only. The fixture token input must match an explicitly
+synthetic format; real store tokens cannot be accepted by this module.
+Internal harness creates an opaque random 64-hex intent associated
+with canonical 91-byte DER SPKI / SHA-256 installation fingerprint.
+A server-generated random 64-hex short-lived (300 seconds, trusted
+test clock) nonce binds that exact intent and key. Exact request
+signing input is ASCII LF-separated (no final newline):
+SyriacPlatform/Commerce/FixtureProofRequest/v1, SANDBOX,
+CLAIM_OR_RECHECK, fixture app ID, fixture product ID, fixture purchase
+option ID, intent ID, nonce, installation fingerprint, SHA-256 of
+the synthetic token. Verify canonical P-256 SPKI, DER ECDSA/SHA-256,
+stored challenge expiry and single-use nonce; a correctly signed
+attempt atomically consumes the challenge before fake provider lookup.
+Network failure/pending requires a new challenge, not a new purchase.
+No raw token/secret or provider error output. Use the prior strict
+fixture classifier and compare the authoritative fake response's
+obfuscatedExternalAccountId with the stored intent. This field is
+only an equality-test model: actual Google obfuscated account/profile
+ID semantics and appropriate stable anonymous purchase correlation
+must be reviewed before adapting the live Billing flow; an intent is
+not an identity or Google account ID.
+
+A positive unacknowledged simulated proof records unique source-
+to-intent/key association in one local transaction, protected
+HMAC-SHA256 source identifier using an injected synthetic 32-byte key;
+no raw purchase token stored. Idempotent same binding, reject other
+source for intent or other intent/key for source. Already acknowledged
+only for prior matching association reconciliation, not new binding.
+Cancelled/pending/indeterminate never record association. Association
+is not ownership or current purchase state; the earlier transactional
+decision ledger, fresh serialized provider reads, server proof ordering
+and durable authorized fulfillment/acknowledgement still need to be
+integrated. Existing binding is not removed on refund, to preserve
+uniqueness; the rights ledger handles confirmed denial separately.
+Nonce consumption and binding insertion survive local SQLite restart;
+test-key marker refuses mismatched key on reopen. No approved actual
+secret storage/rotation scheme, D1 schema/API, rate limits, enrollment,
+attestation, public service, automatic restore/new-device binding,
+real ownership, licenses, acknowledgement or R2 access. This does not
+alter the author's no-independent-account policy; further production
+restore risk review remains necessary. No Google Cloud or Cloudflare
+change made by this implementation.
+
+Independent Node v24.24.0: all 108 tests passed (95 prior plus 13 new).
+New cases include canonical signing input, copied/wrong key, tampered
+token/nonce/signature, concurrent reuse, expiry, missing/wrong provider
+intent, wrong SKU/non-test, pending/cancelled/transport failure,
+source and intent uniqueness/idempotency, acknowledged evidence,
+malformed key and non-synthetic token, persistent nonce and association,
+and refusal of changed test key. Windows author test pending:
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+node --test tools/play-commerce-proof/*.test.mjs
+```
+Next: trusted orchestration of scoped source lookup / current decision /
+acknowledgement readiness, with simulated durable lifecycle/outbox and
+secret/replay policy before any real test acknowledgement. No need to
+repeat the completed Google Play read-only or D1 matrix.
+
+References:
+- https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2
+- https://developer.android.com/google/play/billing/developer-payload
+- https://developer.android.com/google/play/billing/security
