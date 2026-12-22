@@ -2328,3 +2328,56 @@ subsequent empty inventory with no grant, including restart check.
 No acknowledgement, consume, refund action, purchase retry, code
 change, production app or backend change in this checkpoint.
 Reference: https://developer.android.com/google/play/billing/test/one-time .
+
+
+### MO.6.4C.3(b.3) — test order reconciled; delayed decline remains open (2026-12-22)
+
+Author explicitly confirms selection of Slow test card, declines after
+a few minutes. Supplied Play Console order details identify the
+product as Test: Commerce Test Item, package
+org.syriacplatform.commerce.fixture, one-time product
+fixture_occasion_370, fixture-buy, quantity 1, billing country CH,
+list CHF 1.00, tax/total/estimated revenue each CHF 0.00.
+Final order status Refunded; refund button disabled.
+Console history (UTC, 22 Dec 2026):
+  11:08:28 Pending / order received
+  11:09:30 Processed
+  11:14:30 Refunded
+Elapsed 62 seconds to processing, 5 minutes from processing to refund.
+The author previously reported empty device inventory after a few
+minutes. No order ID, purchase token or account identifier retained
+in these notes. No agent-side Console action.
+
+Accept the observed test-only transaction, client PURCHASED with
+Acknowledged: no and blocked checkout, absence of content grant, actual
+Console refund and author-reported subsequent empty inventory.
+The order's Pending history establishes a store-side pending interval,
+not that the app observed PENDING while pending or after restart.
+The actual sequence is processing then refund, not the documented
+expected direct delayed decline. Cause unresolved; no assertion that
+the author selected the wrong instrument or that Google malfunctioned.
+Timing is consistent in broad terms with an unacknowledged mock
+purchase refund but Console does not establish its cause and observed
+5-minute interval differs from the documented approximately 3 minutes.
+No durable ownership/acknowledgement, backend verification or
+entitlement proven. Source review of current InternalFixtureActivity.java
+confirmed describePurchases uses getPurchaseState() and named SDK
+PENDING/PURCHASED constants independently, with no mapping from one
+to the other. No code change.
+
+Reconciliation permits one controlled repeat of the delayed-decline
+scenario only, with fresh explicit empty inventory, correct mock
+instrument and official no-charge test notice. Capture the checkout
+instrument/notice before submission; capture app callback and manual
+inventory immediately upon return. If pending, close/reopen and
+manually re-read promptly, then poll manually after the delayed
+outcome, and review the new order history. If callback arrives only
+after processing, record that limitation; do not invent PENDING.
+If unexpected PURCHASED recurs, stop new attempts and reconcile the
+exact test order again, then investigate before adding acknowledgment
+or backend code. No successful-payment retry, live instrument,
+manual refund action, consume, grant or production/backend change
+authorized in this checkpoint.
+References:
+- https://developer.android.com/google/play/billing/test/one-time
+- https://developer.android.com/reference/com/android/billingclient/api/Purchase.PurchaseState
