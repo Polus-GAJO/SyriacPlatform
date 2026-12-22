@@ -3185,3 +3185,43 @@ References:
 - https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2
 - https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.products/acknowledge
 - https://developer.android.com/google/play/billing/test
+
+
+### MO.6.4D.4(a) — actual controlled fixture acknowledgement accepted (2026-12-22)
+
+The author uploaded the four-file bundle to Cloud Shell. Windows ZIP
+contained CRLF in the shell wrapper; after running
+`sed -i 's/\r$//' run-live-fixture-operator.sh`, preparation returned
+READY_FOR_ONE_FIXTURE_TEST, SCOPED_TOKEN_OBTAINED, durablePrivateStorage
+true, grantsRealEntitlement false, and playWriteAttempted false.
+The author then performed the explicitly approved single actual test
+and reported ACKNOWLEDGEMENT_CONFIRMED, fixtureReceiptState FULFILLED,
+acknowledgementOutbox CONFIRMED, acknowledgementAttempts 1,
+acknowledgementHttpStatus 204, grantsRealEntitlement false, and
+permitsOccasionDownload false. This is direct author-reported
+evidence of successful scoped write AND authoritative post-write read,
+with durable operator-local diagnostic receipt and one attempted
+acknowledgement. Do not record the receipt identifier, provider
+order ID, token, credentials or private storage contents here.
+Accept this actual test acknowledgement gate at author-report scope.
+No claim of actual content fulfillment, production ownership,
+installation binding, public service, D1 integration or device
+restore. No further checkout or ack-test invocation is needed.
+The temporary Play Manage orders and subscriptions permission must
+now be removed for the test application service account (preserve
+the existing read/financial permissions). Perform one independent
+read-only reconciliation of the same Console order using
+`bash run-live-fixture-operator.sh read-only` in the existing
+Cloud Shell work directory. Expected same fixture receipt ID,
+FULFILLED and CONFIRMED, attempts unchanged at one and
+acknowledgementHttpStatus null. This invocation has no Play
+acknowledgement callback; it must not initiate another purchase.
+Confirm permission removal and report the sanitized result.
+If read-only reconciliation is blocked, stop without regranting
+write access or initiating another checkout.
+
+Next: integrate a scoped trusted server/installation claim and D1
+durable fulfilment/acknowledgement reconciliation, preserving the
+no-independent-account and indefinite-offline verified-license
+policy. The operator receipt is not a migration input or proof of
+end-user identity. Never import actual tokens into synthetic D1.
