@@ -3021,3 +3021,74 @@ References:
 - https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2
 - https://developer.android.com/google/play/billing/developer-payload
 - https://developer.android.com/google/play/billing/security
+
+
+### MO.6.4D.3(a) — author host acceptance (2026-12-22)
+
+Author reported 108 tests passed, zero failed/skipped, 263.0572 ms,
+at checkpoint dbfcbfa. Accept synthetic signed request/binding unit
+coverage. No additional phone, authentication, remote D1 or store
+state matrix repetition required.
+
+### MO.6.4D.3(b) — integrated synthetic proof lifecycle and durable outbox (2026-12-22)
+
+Added simulated-fixture-lifecycle.mjs and tests and an explicitly
+separate openSimulatedFixtureLifecycle factory in the previously
+accepted proof-binding module. Keep binding-only mode and its 13
+previous cases unchanged. Require a fresh lifecycle DB; do not
+reinterpret previous association-only data as fulfillment. The
+existing fake-token restriction, strict classifier, HMAC source
+deduplication and signed one-time challenge remain in force.
+
+Within one local SQLite transaction, associate the validated source
+and record the synthetic decision and acknowledgement outbox.
+No actual entitlement, acknowledgement, license or download granted.
+Invalid/pending/uncertain evidence cannot create an association;
+after a positive it retains the decision but blocks unconfirmed
+outbox dispatch. A matched cancellation is terminal for that
+intent/source, including when delayed past uncertainty; unbound
+cancellation keeps a tombstone, not a new association. A durable
+server-start sequence fences old positive results and suppresses
+dispatch while a newer lookup is outstanding. This is conservative
+simulation ordering, not real provider event ordering or a deployed
+distributed queue. Already-acknowledged evidence requires an
+existing durable simulated positive association. A contradiction
+cannot reopen a confirmed outbox. The operator-only synthetic
+recordSimulatedDispatchAttempt changes READY to AWAITING_CONFIRMATION
+atomically, only when the latest applied lookup matches the started
+sequence and its read is less than 30 seconds old. It records a
+counter only, never invokes a provider or issues a request. Only
+fresh verified acknowledged evidence marks CONFIRMED; after an
+uncertain response, fresh unacknowledged evidence permits simulated
+retry without incrementing the decision sequence. The 30-second
+window is a conservative test choice, not a production SLA or
+guarantee about provider state between read and write.
+
+Independent Node v24.24.0: 121 tests passed, zero failed (108 previous,
+13 new), including rollback after attempted binding, re-opening
+storage, loss/uncertainty, dispatch replay and expiry, out-of-order
+responses, wrong source/installation, cancellation and refusal of
+wrong DB mode/key. Only protected synthetic source IDs persisted;
+no real tokens or secret storage. The local integrated model is per
+single source/intent, not a replacement of the earlier aggregate D1
+ledger; no production multi-device restore, outbox network worker,
+real acknowledgement endpoint, actual D1 integration, deployed
+authentication or app change. Real acknowledgement cannot be
+made atomic with external Play API; it must use durable fulfillment,
+fresh read, retry and authoritative reconciliation. Google endpoint
+reference: https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.products/acknowledge
+
+Author gate:
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+node --test tools/play-commerce-proof/*.test.mjs
+```
+After host acceptance, focus on the controlled actual fixture path
+rather than more standalone synthetic matrices: establish actual
+request correlation (review appropriate stable obfuscated identifier
+semantics or operator-controlled binding), isolated durable server
+storage/fulfillment and a scoped keyless server identity; then obtain
+explicit approval for a single actual test acknowledgement. Continue
+to refuse real purchases, public grants, token logging and automatic
+cross-device restore until those separate trust gates are satisfied.
