@@ -2597,3 +2597,73 @@ the fixture and a controlled read-only live Google API lookup.
 No Google Cloud, Console, Worker, D1, R2, production app or product
 configuration changes, no live purchase, token capture or actual
 entitlement/acknowledgement in this implementation.
+
+
+### MO.6.4D.1(b) — keyless service identity and live cancelled proof (2026-12-22)
+
+Author Windows Node v26.15.1: all 50 simulated classifier tests passed.
+Author created dedicated Google Cloud project syriacplatform-commerce-test,
+enabled androidpublisher.googleapis.com and created service account
+syriac-commerce-verifier in that project. Author Play Console screenshots
+and report show app-scoped read-only app information, automatic app
+quality read-only access and financial data for the fixture only;
+no account-wide grants. Following repeated HTTP 401, advised adding
+Manage orders and subscriptions exclusively for that fixture (the general
+Google Billing API setup lists financial data and order management).
+The author subsequently reports a successful request and keyboard
+language change; whether the additional permission was actually saved
+and which change resolved the 401 are not independently confirmed.
+The extra role, if present, can permit write operations; this diagnostic
+does not perform them. No service account private key created as directed.
+
+Cloud Shell operator enabled iamcredentials.googleapis.com and
+reported IAM policy update granting Service Account Token Creator
+only on the dedicated service account to the author. Use IAM Credentials
+generateAccessToken with androidpublisher scope and 600s lifetime.
+Credentials and purchase tokens are not captured in this repository
+or chat. The operator grant remains in place until this diagnostic
+is complete; remove it when no longer needed.
+
+Author's actual read-only Python Cloud Shell probe on the previously
+reconciled cancelled test order returned:
+  GOOGLE PLAY API CONNECTION OK
+  Purchase state: CANCELLED
+  Test instrument: TEST
+  Acknowledgement: ACKNOWLEDGEMENT_STATE_PENDING
+  Product matches fixture: True
+  Option matches fixture: True
+  Quantity: 1
+  Refundable quantity: 0
+  READ ONLY / NO ENTITLEMENT / NO ACKNOWLEDGEMENT
+Accept live Google service-account authentication and scoped read of
+this specific negative test order. No transaction identifier, account
+email or token retained. This is a genuine API observation per author
+report, not durable verified ownership or independent agent access.
+
+Added operator-only live-fixture-purchase.mjs integrating the prior
+classifier with the fixed Cloud Shell project/service account and
+keyless, scoped IAM credentials. Only the IAM token POST and exact
+fixture Play purchase GET exist; no order write operations. Use TLS,
+timeout, redirect refusal, bounded response bodies, encoded opaque
+purchase token and sanitized status output. Reuse classifier and
+distinguish completed API observations from actual entitlement;
+no acknowledgement, consumption, durable ledger or content grants.
+For controlled Cloud Shell sessions only, use a hidden input pipe
+(no token file, argument, environment variable, echo or history).
+No deployment, public endpoint, real purchases, application changes,
+R2 access or credential material. Test dependencies are injected;
+the unit tests make no live calls. Host Node v24.24.0: 68 tests
+passed (50 prior and 18 new), 0 failed. Windows and Cloud Shell
+new CLI not yet exercised by author. Next: pull, run the tests,
+upload two code-only modules to Cloud Shell, read the same cancelled
+order with the actual Node CLI and require CANCELLED. Then read a
+previous refunded test order. Only after this acceptance consider a
+controlled approving mock test, still no acknowledgement or grants.
+Remaining gates: operator-bound evidence, replay and token binding,
+durable isolated ledger, acknowledgement design, reconciliation, no
+actual rights before the full security architecture.
+
+References:
+- https://docs.cloud.google.com/iam/docs/reference/credentials/rest/v1/projects.serviceAccounts/generateAccessToken
+- https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2/getproductpurchasev2
+- https://developers.google.com/android-publisher/getting_started
