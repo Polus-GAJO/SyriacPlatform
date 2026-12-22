@@ -11,7 +11,8 @@ for deploying or checking readiness.
 Only deploy in the existing Google Cloud test project
 `syriacplatform-commerce-test` (region europe-west1). Keep Google Play
 Manage orders and subscriptions disabled. No Google service-account JSON
-keys, no Cloudflare API credentials, no D1 or R2 writes, no public invoker,
+keys, no Cloudflare API credentials, no D1 writes in the original read-only
+checkpoint, no R2 writes, no public invoker,
 no real entitlement or downloads. Cloud Run IAM is the external access
 boundary; this Node HTTP server itself does not authenticate callers.
 Never expose it on a public port outside IAM or disable the invoker check.
@@ -35,8 +36,8 @@ If true, run the script from a checked-out immutable repository commit:
 
 The script rechecks the test project and billing, requires explicit
 confirmation, creates only the named identities and service in this test
-project, enables needed APIs, grants narrowly scoped roles, stages exactly
-four source files for the build, enforces private IAM and checks that
+project, enables needed APIs, grants narrowly scoped roles, stages only the explicitly listed
+source files for the build, enforces private IAM and checks that
 anonymous invocation is rejected. The authenticated smoke then gets a new
 read-only scoped runtime credential without contacting the Play Purchases
 API, returns only the readiness result and discards all credentials.
@@ -112,3 +113,55 @@ tests the HTTPS endpoint before invoking authenticated readiness. The
 deployed container is unchanged. This is live scoped credential issuance,
 not yet an actual Play purchase lookup from Cloud Run or an automated D1
 bridge.
+
+
+## MO.6.4D.6 — automated isolated runtime evidence bridge
+
+After author approval, deploy the dedicated Google-authenticated Worker in
+the existing live-proof D1 sandbox. Never deploy this as a public app API.
+The URL is network-reachable, but every valid write requires a Google-signed
+ID token from the pinned numeric runtime account with an audience containing
+the exact destination and SHA-256 of the canonical evidence. No static
+shared secret or service-account key. The original read-only verifier role
+and private Cloud Run IAM boundary remain unchanged.
+
+1. In Cloud Shell obtain the public numeric identity (not a token):
+   `gcloud iam service-accounts describe syriac-commerce-runtime@syriacplatform-commerce-test.iam.gserviceaccount.com --project=syriacplatform-commerce-test --format='value(uniqueId)'`
+2. From the updated Windows repository run
+   `.\tools\Deploy-RuntimeD1Fixture.ps1` and provide the numeric identity.
+   This checks the known live-proof D1 name and UUID before deploying only
+   `syriac-commerce-runtime-proof`. Expect anonymous HTTP 401 and a
+   WORKER_ENDPOINT line; do not rerun deployment if the URL parsing fails.
+3. From the same updated repository in Cloud Shell, run
+   `bash tools/play-commerce-proof/cloud-run-fixture/deploy-runtime-bridge.sh`
+   and paste the Worker endpoint. The script checks existing private IAM,
+   deploys a new revision only of the named test service, and checks the
+   new revision's keyless runtime readiness.
+4. Once the new revision is ready, copy the purchase token of the previously
+   acknowledged test transaction (not a new order). Run
+   `bash tools/play-commerce-proof/cloud-run-fixture/run-runtime-bridge.sh`
+   in Cloud Shell and paste the token into the hidden prompt. A successful
+   result is RUNTIME_TEST_EVIDENCE_RECORDED with ACKNOWLEDGED_TEST,
+   playHttpStatus 200 and all three rights flags false. No manually copied
+   proof JSON or persistent purchase/access token.
+5. Independently query the two new diagnostic tables in the known D1; do
+   not alter previous tables or production entitlements. Use
+   `SELECT state,evidence_count FROM runtime_d1_fixture_observation WHERE id=1;`
+
+The new route only forwards acknowledged or cancelled verified test evidence.
+It pins one source using a domain-separated SHA-256 of the high entropy store
+token, a test-only pseudonym (not an app account binding). One atomic D1
+batch records/checks the isolated metadata and observation; exact replay is
+idempotent, stale/conflicting sources rejected, cancellation terminal.
+Uncertain, pending or unacknowledged reads do not write D1. No authorization,
+Play write or R2 grant. Google-signed token audience includes the digest of
+the proof to prevent substitution. Runtime and identity credentials never
+appear in D1. Worker logging disabled in this deployment; production rate
+limits, operational costs, account/install binding, retention and support
+for multiple sources are separate design gates. Workers.dev and Cloud Run
+may incur usage charges. Do not change billing or Play permissions here.
+
+Local tests use actual RSA signature verification with a local test key and
+SQLite transactional statements with mocked D1 and Google network endpoints,
+including an HTTP route round trip. Live deployment and platform behavior
+must be independently confirmed; not a production release.

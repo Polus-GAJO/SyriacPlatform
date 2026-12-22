@@ -67,10 +67,11 @@ done
 # test data or user files to Cloud Build.
 STAGE="$(mktemp -d)"
 trap 'rm -rf -- "$STAGE"' EXIT
-mkdir "$STAGE/cloud-run-fixture"
+mkdir "$STAGE/cloud-run-fixture" "$STAGE/runtime-d1-fixture"
 cp "$SOURCE/verify-fixture-purchase.mjs" "$SOURCE/live-fixture-purchase.mjs" "$STAGE/"
 cp "$HERE/server.mjs" "$STAGE/cloud-run-fixture/"
 cp "$HERE/Dockerfile" "$STAGE/Dockerfile"
+cp "$SOURCE/runtime-d1-fixture/wire.mjs" "$SOURCE/runtime-d1-fixture/send.mjs" "$STAGE/runtime-d1-fixture/"
 gcloud run deploy "$SERVICE" --project="$PROJECT" --region="$REGION" \
   --source="$STAGE" --service-account="$RUNTIME" \
   --build-service-account="projects/$PROJECT/serviceAccounts/$BUILDER" \

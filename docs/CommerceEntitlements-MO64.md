@@ -3487,3 +3487,34 @@ service, fail closed, and must never authorize real rights; any new
 resource/deployment needs author review. Initial/restore app installation
 binding and paid grants remain separate. Official keyless identity
 reference: https://cloud.google.com/docs/authentication/get-id-token
+
+
+### MO.6.4D.6 — automatic runtime → D1 evidence bridge candidate (2026-12-23)
+
+Author approved a new Google-authenticated diagnostic Worker and one
+private test Cloud Run revision. Existing read-only Play permissions and
+runtime IAM remain unchanged. Pin the public numeric runtime service account
+ID, Google's fixed JWKS, issuer, exact body-digest audience and freshness.
+Use the existing dedicated live-proof D1 database and two separate
+runtime_d1_fixture_* tables; no change to prior operator or simulation
+evidence. Worker is network reachable but authentication required before
+any D1 operation. Proof contains no raw store token, order ID or Google
+credential. The hashed source is restricted to a single test fixture, not
+a production user/account entitlement key. No acknowledgement, download,
+real entitlement, service-account key, or broader IAM permission.
+The Cloud Run route verifies Google Play directly and forwards only
+acknowledged/cancelled verified test observations. D1 transaction handles
+duplicate evidence and refuses source conflicts; cancellation is terminal.
+
+Local 154 Node tests passed (147 existing + 7 new integration/security tests
+with local RSA, mocked Google transport and SQLite batch). Bash syntax and
+Python compilation passed. The Windows deploy script has not been executed
+locally because PowerShell is unavailable. No actual service deployment or
+live bridge result by agent. Author can perform deployment from the updated
+repository per cloud-run-fixture/README.md, then read the same previously
+acknowledged fixture order using one hidden purchase-token prompt. No new
+purchase and no manual proof JSON transfer. Verify anonymous HTTP 401 for
+Worker, private Cloud Run and scoped readiness, then direct live read and
+durable D1 result. Build, registry and service costs remain possible.
+Production app protocol, installation/account binding, rights and paid
+downloads are deliberately outside this candidate.

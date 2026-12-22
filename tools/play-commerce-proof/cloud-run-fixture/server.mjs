@@ -1,9 +1,11 @@
 // Private IAM-gated Cloud Run service; not an Android/public API.
-// No mutable Google calls, durable rights, D1 writes or downloads.
+// No mutable Google Play calls, durable rights or downloads. Optional isolated D1 observation only.
 // Deployment MUST keep Cloud Run Invoker IAM checking enabled and private.
 import {createServer} from 'node:http';
 import {pathToFileURL} from 'node:url';
 import {readLiveFixturePurchase} from '../live-fixture-purchase.mjs';
+import {sendRuntimeObservation} from '../runtime-d1-fixture/send.mjs';
+import {validEndpoint} from '../runtime-d1-fixture/wire.mjs';
 
 export const RUNTIME_ACCOUNT =
   'syriac-commerce-runtime@syriacplatform-commerce-test.iam.gserviceaccount.com';
@@ -113,7 +115,7 @@ async function readToken(req) {
   if (!allowedToken(value.purchaseToken)) throw new Error('invalid token');
   return value.purchaseToken;
 }
-export function createFixtureServer({fetchImpl = globalThis.fetch} = {}) {
+export function createFixtureServer({fetchImpl = globalThis.fetch, bridgeEndpoint = null} = {}) {
   const server = createServer({maxHeaderSize: 16384, requestTimeout: 15000,
     headersTimeout: 10000, keepAliveTimeout: 5000}, async (req,res) => {
     const reject = (code = 400) => json(res, code, {status:'REJECTED_REQUEST'});
@@ -129,7 +131,8 @@ export function createFixtureServer({fetchImpl = globalThis.fetch} = {}) {
         await checkScopedReadiness(fetchImpl);
         return json(res,200,{status:'KEYLESS_SCOPED_RUNTIME_READY'});
       }
-      if (req.method !== 'POST' || req.url !== '/verify') {
+      const bridge = req.url === '/verify-and-record';
+      if (req.method !== 'POST' || (req.url !== '/verify' && !bridge)) {
         req.resume(); return reject(404);
       }
       if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type'] ?? '') ||
@@ -138,11 +141,24 @@ export function createFixtureServer({fetchImpl = globalThis.fetch} = {}) {
           Number(req.headers['content-length']) > MAX_BODY))) {
         req.resume(); return reject();
       }
+      if (bridge && !validEndpoint(bridgeEndpoint)) {
+        req.resume(); return json(res,503,{status:'BRIDGE_NOT_CONFIGURED'});
+      }
       let token;
       try { token = await readToken(req); } catch { return reject(); }
       const proof = await readLiveFixturePurchase(token, {
         fetchImpl, getOperatorAccessToken: () => runtimeAccessToken(fetchImpl),
       });
+      if (bridge) {
+        const recorded = await sendRuntimeObservation({
+          endpoint:bridgeEndpoint,purchaseToken:token,receipt:proof,fetchImpl,
+          metadataIdentity:async audience => metadataText(fetchImpl,'identity?audience='+encodeURIComponent(audience)),
+        });
+        return json(res,recorded.status==='RUNTIME_TEST_EVIDENCE_RECORDED'?200:409,{
+          ...recorded,playHttpStatus:status(proof.playHttpStatus),
+          classification:classifications.has(proof.classification)?proof.classification:'INDETERMINATE_RESPONSE',
+        });
+      }
       const classification = classifications.has(proof.classification) ?
         proof.classification : 'INDETERMINATE_RESPONSE';
       return json(res, 200, {
@@ -164,5 +180,5 @@ export function createFixtureServer({fetchImpl = globalThis.fetch} = {}) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT ?? '8080');
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('invalid port');
-  createFixtureServer().listen(port, '0.0.0.0');
+  createFixtureServer({bridgeEndpoint:process.env.FIXTURE_BRIDGE_ENDPOINT??null}).listen(port, '0.0.0.0');
 }
