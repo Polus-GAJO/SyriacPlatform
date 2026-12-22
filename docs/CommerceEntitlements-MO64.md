@@ -2477,3 +2477,71 @@ acknowledgement, consume, manual refund, code or production changes.
 After diagnostic acceptance, separately review controlled server-side
 Play proof and durable test acknowledgement design; no real content
 entitlement based on client observation alone.
+
+
+### MO.6.4C.3(b.3) — final delayed-decline author report (2026-12-22)
+
+Author explicitly reports that the selected mock instrument was
+Slow test card. Declines after a few minutes, the fixture remained
+PENDING and subsequently returned no purchase after a few minutes.
+Accept the delayed-decline client scenario at author-report scope.
+The accompanying Console screenshot is the earlier 11:08:28 UTC
+order already reconciled above, not evidence for the newest attempt.
+No new order history or independent final store cancellation evidence
+was supplied. Ask author to confirm that no new pending/processed order
+remains in the order-management list; if the new attempt produced no
+order entry, record that. Do not claim the screenshot matches it, or
+repeat an already accepted mock transaction just to obtain a screenshot.
+The v3 diagnostic matrix now has author-side observations for all
+planned core client scenarios. Keep latest declined-order reconciliation
+as a distinct evidence limitation; no new checkout while unresolved.
+No actual entitlement, acknowledgement, backend or grant demonstrated.
+
+### Proposed MO.6.4D.1(a) — isolated server-side Play proof contract
+
+Proceed to design/local simulated verification independently of
+the last order reconciliation; real Google API requests and explicit
+credential/permission setup are separate gates. Preserve accepted v3,
+current ordinary apps, shared entitlement architecture and existing
+private R2 sandbox. No Console, Google Cloud, Worker, D1 or R2 resource
+creation or deployment in this checkpoint.
+
+Start with a read-only local verifier contract using the official
+purchases.productsv2.getproductpurchasev2 response model and a strict
+fixture-only allowlist (org.syriacplatform.commerce.fixture /
+fixture_occasion_370 / fixture-buy / quantity 1 / SANDBOX). The package
+is bound by the actual authenticated API request scope, not a client
+assertion or fabricated response field. A testPurchaseContext expected
+from the genuine API is mandatory; do not accept production, unknown
+purchase states, wrong product/option, ambiguous line items, unsupported
+offer types or consumed items. Require PURCHASED before eligibility;
+PENDING/CANCELLED and indeterminate or malformed transport results
+cannot establish rights. Distinguish already-acknowledged evidence
+for reconciliation from initial unacknowledged proof; neither generates
+an entitlement in this read-only substage. Use synthetic responses and
+an injected transport; no live token or API credentials yet. Validate
+schema against official documentation before implementation.
+
+Later live proof must remain operator-controlled with a dedicated
+least-privilege service identity scoped to the isolated fixture,
+protected token handling, TLS, redaction, bounded retries, and no
+credentials or raw tokens in client logs, chat, Git or URLs recorded
+in infrastructure logs. Before exposed device proof endpoints or
+acknowledgement, separately design authentication, installation
+proof/challenge, token binding, duplicate/replay/race handling,
+durable D1 ledger, authority signatures, reconciliation and explicit
+test-only right issuance. A verified token alone is not a secure
+installation identity. Reconcile legitimate same-store restoration
+and multiple installation rights with transaction uniqueness; avoid
+creating a second financial transaction or duplicate logical grant.
+Never consume a non-consumable. Acknowledgement will be tested only
+after a verified and durably recorded synthetic right, not a real
+content grant. No actual purchase or backend write is authorized by
+this proposal. No code changes yet; next implementation gate is a
+local fake API test suite, with author approval before live setup.
+
+References:
+- https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2/getproductpurchasev2
+- https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2
+- https://developer.android.com/google/play/billing/security
+- https://developer.android.com/google/play/billing/test/one-time
