@@ -25,9 +25,16 @@ if d.get("spec",{}).get("template",{}).get("spec",{}).get("serviceAccountName") 
     sys.exit("STOP: deployed runtime identity mismatch")
 if str(d.get("metadata",{}).get("annotations",{}).get("run.googleapis.com/invoker-iam-disabled","false")).lower() != "false":
     sys.exit("STOP: Cloud Run invoker IAM check disabled or unknown")
-if d.get("status",{}).get("url") != sys.argv[2]:
-    sys.exit("STOP: unexpected regional service URL")
-print(sys.argv[2])' "$RUNTIME" "$EXPECTED_URL")"
+# The named service was queried with explicit project and region. Google
+# may return a different valid hash-based canonical URL in status.url.
+# Do not forward credentials to that returned URL: use the deterministic
+# service/project/region URL independently computed above and verified
+# through the anonymous and authenticated HTTPS probes below.
+if d.get("metadata",{}).get("name") != sys.argv[3]:
+    sys.exit("STOP: deployed service name mismatch")
+if not any(c.get("type")=="Ready" and c.get("status")=="True" for c in d.get("status",{}).get("conditions",[])):
+    sys.exit("STOP: service not Ready")
+print(sys.argv[2])' "$RUNTIME" "$EXPECTED_URL" "$SERVICE")"
 echo 'EXISTING PRIVATE FIXTURE IDENTITY AND REGIONAL URL VERIFIED'
 CODE="$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' "$URL/health")"
 if [[ "$CODE" != 401 && "$CODE" != 403 ]]; then

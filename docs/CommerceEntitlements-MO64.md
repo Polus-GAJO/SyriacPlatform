@@ -3454,3 +3454,36 @@ no new purchase, no token copied or D1 write. Do not rerun deployment.
 Local 147 Node tests still pass; nine direct URL validation checks and
 bash syntax also pass. Actual anonymous and authenticated checks pending.
 If failure, inspect sanitized status only rather than grant more roles.
+
+### MO.6.4D.5 — live private keyless runtime readiness ACCEPTED (2026-12-23)
+
+The author directly invoked the deployed deterministic regional URL after
+an overly restrictive equality check on status.url stopped. Reported
+ANONYMOUS HTTP 403 and AUTHENTICATED KEYLESS SCOPED RUNTIME OK. Accept
+actual Cloud Run IAM rejection of anonymous access and successful
+attached runtime account -> existing scoped verifier credential issuance.
+No Play purchase lookup from the runtime has yet been observed; no new
+order, entitlement, D1 change, acknowledgement, or content download.
+The permanent resume script now derives the deterministic URL from the
+explicit named project/service/region rather than comparing with an
+alternative provider status URL. It still checks the named service is
+Ready, runtime identity, project/service public IAM and invoker check,
+then probes anonymous and authenticated requests. Local shell syntax,
+147 Node tests and three mocked shell cases (alternative URL, public
+IAM, anonymous 200 rejection) passed. No actual new deploy or check by
+agent; do not ask author to repeat the successful readiness check.
+
+Next meaningful implementation: connect the verified keyless runtime to
+a separately scoped D1 test evidence endpoint automatically. Investigate
+Google-signed runtime ID tokens with exact audience, issuer, pinned
+service-account subject, short freshness, request-body binding and
+idempotent D1 challenge; never expose Google credentials, purchase tokens
+or public write permission. Keep original operator evidence and synthetic
+records untouched. An actual read of the same existing fixture order
+through Cloud Run and automatic durable D1 recording is the next combined
+gate, not another purchase or manual signed JSON transfer. A Worker
+endpoint reachable by the service must cryptographically authenticate the
+service, fail closed, and must never authorize real rights; any new
+resource/deployment needs author review. Initial/restore app installation
+binding and paid grants remain separate. Official keyless identity
+reference: https://cloud.google.com/docs/authentication/get-id-token

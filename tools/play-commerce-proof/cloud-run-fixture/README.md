@@ -87,8 +87,9 @@ do not rerun deployment or change IAM. Use:
     bash tools/play-commerce-proof/cloud-run-fixture/check-private-fixture.sh
 
 The script verifies the exact deterministic service URL
-`https://SERVICE-PROJECT_NUMBER.REGION.run.app` against service description
-and project number, checks runtime identity and public IAM bindings, refuses
+`https://SERVICE-PROJECT_NUMBER.REGION.run.app` from the authenticated project number, service name and region (the
+status.url may be a hash-based alias), checks service readiness, runtime
+identity and public IAM bindings, refuses
 disabled invoker IAM checks, probes unauthenticated access, and uses the
 existing operator identity for the read-only readiness request. No deploy,
 IAM edit, purchase token or database write. If anonymous invocation is not
@@ -99,3 +100,15 @@ On 2026-12-23 the author reported the first build failed with a source-object
 permission error; the second build completed successfully with the same
 scoped builder role. The subsequent old URL guard incorrectly rejected the
 valid regional URL; use the resume script above instead of rebuilding.
+
+On 2026-12-23 the author ran the anonymous and authenticated readiness
+probes against the deterministic deployment URL after the old equality
+guard stopped. Reported ANONYMOUS HTTP 403 and AUTHENTICATED KEYLESS SCOPED
+RUNTIME OK. Accept private runtime readiness; no repeat deployment or
+purchase. The permanent check now derives the deterministic URL instead
+of requiring Google's alternative status.url to be identical. It still
+checks exact named service, runtime identity, Ready status and IAM, then
+tests the HTTPS endpoint before invoking authenticated readiness. The
+deployed container is unchanged. This is live scoped credential issuance,
+not yet an actual Play purchase lookup from Cloud Run or an automated D1
+bridge.
