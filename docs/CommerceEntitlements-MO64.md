@@ -2849,3 +2849,83 @@ References:
 - https://developer.android.com/google/play/billing/security
 - https://developer.android.com/google/play/billing/developer-payload
 - https://developer.android.com/google/play/integrity/standard
+
+
+### MO.6.4D.2(b) — author host acceptance (2026-12-22)
+
+Author reported 91 tests passed, 0 failed/skipped, duration 263.8112 ms
+at checkpoint 9be9127. Accept the D1-shaped local batch contract and
+reference parity. No live D1 resource, provider write or actual right
+is proven by this gate.
+
+### MO.6.4D.2(c) — isolated remote D1 diagnostic prepared (2026-12-22)
+
+Added a fixed synthetic-only Worker diagnostic, local host tests and
+tools/Start-D1CommerceSandboxProbe.ps1. Use a new database named exactly
+syriacplatform-commerce-sandbox, distinct from any existing resources.
+Use Wrangler local development with the D1 binding remote:true,
+not wrangler dev --remote or deploy. The launcher resolves the exact
+database name / UUID against the currently authenticated account,
+copies only diagnostic code into a fresh temporary directory and
+generates a temporary Wrangler config with workers_dev and preview_urls
+false, no routes, a single D1 binding, loopback 127.0.0.1:8791.
+The local Worker has no store, R2, signing, user, purchase-token,
+credential or entitlement interface. Reject non-loopback host,
+non-POST, Origin header, request bodies and unexpected query paths.
+POST /run uses server-created random synthetic run ID, exclusively
+fixed scenarios; POST /check?run=... reads a strictly shaped existing
+synthetic run. No actual rights, acknowledgement or download permitted.
+
+Nine fixed live diagnostic groups: initialize/blank new synthetic
+subject, pending, durable synthetic decision, duplicate/conflict/binding,
+late refund despite uncertainty, independent source restore/aggregate,
+competing atomic batches, real constraint failure rollback, durable
+read. Preserve prior run rows rather than deleting/resetting data.
+A failed test must not be interpreted as successful; possible storage
+failure or lost remote response requires review rather than a new
+store purchase. After success, independently read that synthetic
+run in the actual remote D1 via wrangler d1 execute --remote (not
+the local simulator); optionally restart local development and read
+the same synthetic run. Only then accept actual remote compatibility.
+The genuine D1 database and any resource usage remain under author
+control. No public Worker deployment, R2 modifications or payment.
+
+Local Node v24.24.0: all 95 tests passed, 0 failed (91 prior plus four
+fixed-probe host cases). The probe used the D1-shaped local SQLite
+binding; neither Windows PowerShell launch nor actual Wrangler/D1
+remote binding was executed in the agent environment. The launcher
+requires the author's Node/npm and Wrangler authentication and a
+separate sandbox UUID from the author-created database. Azure/Google
+Cloud Shell is not needed. No API keys pasted into chat.
+
+Author instructions (run after pulling this checkpoint):
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+Set-Location $env:TEMP
+npx --yes wrangler@4 login
+npx --yes wrangler@4 d1 create syriacplatform-commerce-sandbox --location=weur
+```
+Use the dedicated returned database UUID for the launcher; no other
+database ID. If already authenticated login is optional, and if the
+dedicated database already exists, verify its identity rather than
+creating another. Use --location=weur as location hint, not an
+absolute data residency guarantee. Then:
+```powershell
+cd D:\SyriacPlatform
+.\tools\Start-D1CommerceSandboxProbe.ps1
+```
+At DatabaseId prompt supply just the UUID from the create result.
+Once ready, keep that terminal open and execute from a second terminal:
+```powershell
+curl.exe -sS -X POST http://127.0.0.1:8791/run
+```
+Report only diagnostic result, not account IDs or credentials.
+Next verify actual D1 storage for that run and then stop the loopback
+session. No new live purchase required.
+
+References:
+- https://developers.cloudflare.com/d1/best-practices/local-development/
+- https://developers.cloudflare.com/workers/local-development/
+- https://developers.cloudflare.com/d1/cli-commands/
+- https://developers.cloudflare.com/d1/configuration/data-location/
