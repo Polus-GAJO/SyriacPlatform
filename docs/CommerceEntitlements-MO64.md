@@ -2294,3 +2294,37 @@ configuration change authorized in this step.
 References:
 - https://developer.android.com/reference/com/android/billingclient/api/BillingClient.BillingResponseCode
 - https://developer.android.com/google/play/billing/test/one-time
+
+
+### MO.6.4C.3(b.3) — unexpected PURCHASED observation; reconcile before continuing (2026-12-22)
+
+During the intended delayed-decline test the author supplied a fixture
+screenshot showing:
+  Play inventory: PURCHASED (client observation only).
+  Acknowledged: no
+  No content granted or acknowledgement performed. Not verified ownership.
+  Connection closed.
+Checkout was disabled. The author reports that after a few minutes
+the inventory again returned no purchase. The selected instrument,
+official test notice for this particular attempt, any preceding
+PENDING callback/inventory, restart behavior, final empty screenshot
+and exact order status have not been independently supplied.
+Do not mark delayed decline or refund accepted. The observed
+PURCHASED state is consistent with an approved transaction, and a
+license-tester unacknowledged purchase can be automatically refunded
+after approximately three minutes, but empty inventory alone does
+not distinguish refund, decline or other explanations. The screenshot
+does establish the diagnostic's observed unacknowledged purchased
+state and checkout blocking; no real entitlement is established.
+
+Pause new transactions. Ask author to confirm chosen test instrument
+and check exact fixture order in Play Console Orders/Play apps order
+management for test designation and final status (read-only). Do not
+share order identifiers, account email, tokens or other private
+details in chat. If the order is not demonstrably a mock order, stop
+and review actual payment/refund separately. Once reconciled, repeat
+delayed-decline test only if needed; require observed PENDING and
+subsequent empty inventory with no grant, including restart check.
+No acknowledgement, consume, refund action, purchase retry, code
+change, production app or backend change in this checkpoint.
+Reference: https://developer.android.com/google/play/billing/test/one-time .
