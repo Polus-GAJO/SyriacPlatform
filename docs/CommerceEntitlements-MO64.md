@@ -1976,3 +1976,81 @@ before author-side signing and Internal testing update. Do not rebuild
 the inspected artifact, sign/upload now, create another app, promote
 any release or modify ordinary apps/Cloudflare/R2. Test the Play-
 installed version 2 and actual returned price later.
+
+### MO.6.4C.3(b.2) — live configured product/price diagnostic accepted (2026-12-22)
+
+Author built checkpoint faecb631d10bede9350d7b4d28ab115d5a98e889 on
+Windows: BUILD SUCCESSFUL in 54s, 46 actionable tasks (19 executed,
+27 up-to-date), actual Java compilation succeeded; both exact v1
+artifacts were preserved. The reported v2 unsigned AAB SHA256 is
+a9526d0cfcbfa34be4cf98ff864dd1c8cbae8b29b6b7c2bc24a1e8e15061863c.
+Exact digest and bundletool 1.18.3 validation passed; actual fixture
+manifest ID/version 2/target 36/nondebug/no backup, expected
+permissions and no direct INTERNET, external profiling receiver absent,
+only expected exported launcher all passed. Author reported
+PLAY INTERNAL SIGNED AND VERIFIED / NOT UPLOADED; the v2 signed
+app-release-v2-signed.aab SHA256 is
+5d50eafdf9b25823224c983c441d7df49ab44ed7cfc3d59d0ad3952896dff480.
+Dedicated previously accepted public upload certificate:
+b3c193051c7e9ed441e5007a455fd95a96c93b3f08949b3753679979cc0500cc.
+
+Author Play Console preview showed new bundle 2 (1.1-internal),
+API 26+, target 36, no device support changes in displayed rows,
+2.42 MB new install and 625 KB update estimates; old v1 not included.
+One warning was collapsed in the screenshot, so its actual text was
+not supplied for independent confirmation. Author subsequently
+showed the v2 UI running on the phone; exact new device dumpsys
+version/installer output not separately supplied. Successful product
+query from the reviewed v2 code also requires installer attribution
+to com.android.vending; this is not cryptographic proof of source.
+Internal testing only, no public release requested or authorized.
+
+First real device query returned:
+  Test product unavailable (status code 4).
+  No price accepted.
+  Connection closed.
+This is UnfetchedProduct.StatusCode.NO_ELIGIBLE_OFFER, not
+BillingResponseCode.ITEM_UNAVAILABLE. Google documents that the product
+is found but an eligible offer/purchase option is not available:
+https://developer.android.com/reference/com/android/billingclient/api/UnfetchedProduct.StatusCode .
+The author screenshots showed the active Google Play country Lebanon,
+and the exact fixture purchase option available only in Switzerland
+with CHF 1.00. Country mismatch explained the observed refusal.
+No account identifier is stored here. The author installed the official
+Play Billing Lab and was instructed to apply a temporary Swiss Play
+Country override as the existing license tester, without real payment
+methods, out-of-app purchase test, or permanent Play country change.
+https://developer.android.com/google/play/billing/test supports regional
+test overrides with a two-hour expiry. Exact override setup screen
+and permanent account country after the test were not separately
+provided; no permanent change is claimed.
+
+Author screenshot of the subsequent positive result:
+  Product details OK (read-only).
+  Product ID: fixture_occasion_370
+  Purchase option: fixture-buy
+  Name: Commerce Test Item
+  Play price: CHF 1.00
+  Currency: CHF
+  Price micros: 1000000
+  No purchase or ownership check.
+  Connection closed.
+
+Accept actual read-only product ID, eligible purchase option, name,
+formatted localized price, currency, price micros and local connection
+close on this author's device. The observed unavailable-option path
+did not display a fallback/cached price. This validates the configured
+synthetic fixture only; it does not validate a transaction or a
+purchase/ownership state, refund, acknowledgement, pending purchase,
+server verification, authenticated ownership or content delivery.
+No purchase flow, real payment or entitlement has been tested or enabled
+by the v2 app. Other apps and R2/Cloudflare remain unchanged.
+
+Next separately reviewed gate: plan an isolated license-tester purchase
+flow using only the test payment instruments, no live payment methods
+or production products. Explicitly review cancellation, pending and
+successful test transaction handling; never grant a real content right
+from client-side purchase data alone, and design the test acknowledgement,
+refund/revocation/reset and authority boundary before executing a
+successful purchase. Keep current v2 as accepted read-only baseline.
+No code or Console changes in this documentation checkpoint.
