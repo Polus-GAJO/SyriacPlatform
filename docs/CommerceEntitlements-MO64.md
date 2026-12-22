@@ -2381,3 +2381,40 @@ authorized in this checkpoint.
 References:
 - https://developer.android.com/google/play/billing/test/one-time
 - https://developer.android.com/reference/com/android/billingclient/api/Purchase.PurchaseState
+
+
+### MO.6.4C.3(b.3) — live PENDING observations accepted; current test uses delayed approval (2026-12-22)
+
+Author supplied five device screenshots for the repeat. Empty inventory
+with enabled checkout, official Play checkout for Commerce Test Item
+at CHF 1.00 with no-charge test notice, and specifically the selected
+instrument "Slow test card. Approves after a few minutes" (approval,
+not decline). The fixture displays:
+  Play checkout callback: PENDING (payment not completed).
+  No content granted or acknowledgement performed. Not verified ownership.
+  Read test purchase state before another checkout.
+  Connection closed.
+Two screenshots of explicit inventory show:
+  Play inventory: PENDING (payment not completed).
+  No content granted or acknowledgement performed. Not verified ownership.
+  Connection closed.
+Checkout disabled in all pending screenshots. Accept actual pending
+callback and pending inventory display/gate/no-grant/no-ack behavior.
+Author explains delayed return on previous attempt; this accounts
+for missing the early pending interval, but selected instrument in
+the earlier attempt was not independently captured. This repeat's
+screenshot does establish delayed approval rather than decline.
+Restart between the two pending reads is not explicitly confirmed.
+The supplied empty inventory screenshot is not confirmed as a
+post-settlement result (it appears to precede checkout).
+Do not mark direct delayed decline, post-restart observation, or
+this new order's final refund as accepted yet.
+
+No new checkout. Ask author to confirm whether the app was closed
+and reopened between pending reads, read current inventory and inspect
+this latest test order history in Console, without identifiers/tokens.
+For an approving test instrument, PURCHASED then refund if unacknowledged
+is expected; do not grant/acknowledge/consume or infer refund solely
+from empty inventory. Once reconciled, one distinct delayed-decline
+test can be reviewed if still needed. No code, backend, production
+or Console configuration changes.
