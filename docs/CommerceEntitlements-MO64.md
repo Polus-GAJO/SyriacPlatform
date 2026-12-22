@@ -3092,3 +3092,96 @@ storage/fulfillment and a scoped keyless server identity; then obtain
 explicit approval for a single actual test acknowledgement. Continue
 to refuse real purchases, public grants, token logging and automatic
 cross-device restore until those separate trust gates are satisfied.
+
+
+### MO.6.4D.3(b) — author host acceptance (2026-12-22)
+
+Author reported 121 tests passed, zero failed/skipped, 296.8263 ms
+at checkpoint 01730fc. Accept integrated synthetic lifecycle/outbox
+host gate; no more standalone synthetic matrices required.
+
+### MO.6.4D.4(a) — controlled actual test receipt and acknowledgement prepared
+
+Author explicitly approved one actual test acknowledgement and
+temporarily granting Manage orders and subscriptions ONLY on the
+existing SyriacPlatform Commerce Test application to the dedicated
+service account. Never grant account-wide or unrelated-app permissions.
+Remove the added permission once the controlled test is concluded.
+
+New tools/play-commerce-proof/live-fixture-fulfillment.mjs,
+live-fixture-operator.mjs and run-live-fixture-operator.sh, with
+10 additional local tests (131 passed, zero failed). No actual
+credentials, Google request, test checkout or acknowledgement executed
+by the agent. Cloud Shell operator-only mode is NOT a production server,
+public API, automatic installation proof, or D1 integration. It
+fulfills the diagnostic item as an isolated, durable, operator-readable
+test receipt, not a license for an Occasion or production content.
+The operator explicitly supplies the corresponding order ID and
+purchase token copied from the very same Console order, by hidden
+input. Require authoritative Google ProductPurchaseV2 orderId equality
+and the existing strict fixed package/product/option/TEST context,
+one quantity, complete unconsumed unrefunded purchase. No guessing
+Google account identity. No raw tokens or order IDs stored; local
+HMAC-deduplication uses a generated private key in a 0700 directory,
+0600 key/DB, independent of earlier sandbox and D1. No persistent
+service-account key; short-lived scoped impersonation as previously
+accepted. Shell uses exclusive flock, Node synchronously commits
+SQLite receipt/ack attempt, pins at most one test source before its
+first actual write, rechecks authoritative state immediately before
+dispatch, and reads back afterwards. HTTP success alone is never
+confirmation. Pending, revoked, mismatched, non-test, unbound
+acknowledged or indeterminate evidence never permits a write. No
+automatic retries; an operator may retry the same pair after fresh
+checks, but never start another checkout or delete the ledger just to
+bypass the one-order fence. Read-only invocation has no ack callback.
+No consume/refund/revoke API calls. Raw tokens, OAuth tokens and
+provider responses are never printed. ACK TEST typed at prompt is
+an explicit confirmation; do not proceed for real payment instruments.
+Do not reuse the private data directory for subsequent projects.
+
+Local tests cover actual operator flow with injected fake transport,
+direct durable read before acknowledgement, cancellation between
+reads, unbound ACK, wrong data, unknown/lost response, retry, pin and
+binding conflict, rollback and reopen, exact scoped GET/POST path.
+No claim of live acceptance, real entitlement, automatic restore,
+production secure token retention/rotation, app eligibility/attestation,
+or remotely deployed D1 proof lifecycle. The operator-only local
+Cloud Shell receipt is a deliberate narrow gate before actual D1
+integration. Actual acknowledgement permission may take time to
+propagate; if the operation is not confirmed, report sanitized
+output and stop, do not create a second order.
+
+Prepare the four-file upload bundle on Windows from the repository:
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+node --test tools/play-commerce-proof/*.test.mjs
+$files = @('verify-fixture-purchase.mjs','live-fixture-fulfillment.mjs','live-fixture-operator.mjs','run-live-fixture-operator.sh') | ForEach-Object { Join-Path 'tools\play-commerce-proof' $_ }
+Compress-Archive -LiteralPath $files -DestinationPath "$env:TEMP\play-fixture-operator.zip" -Force
+```
+Upload that zip to Cloud Shell home, not the private receipt directory.
+Before a new checkout, run:
+```bash
+WORK="$(mktemp -d "$HOME/play-fixture-operator.XXXXXX")"
+unzip -q "$HOME/play-fixture-operator.zip" -d "$WORK"
+cd "$WORK"
+bash run-live-fixture-operator.sh prepare
+```
+Only if READY_FOR_ONE_FIXTURE_TEST and correctly scoped Play permission
+are in place, run bash run-live-fixture-operator.sh ack-test; type ACK TEST
+to authorize, then create one test-card-always-approves order in the
+existing V3 app (must show test/no charge). Copy same order ID and
+purchase token from Console once into the two hidden prompts. Do not
+paste into ChatGPT, command history or screenshots. Google test
+orders may refund automatically quickly when unacknowledged; prepare
+everything first. Primary acceptance: ACKNOWLEDGEMENT_CONFIRMED with
+FULFILLED diagnostic receipt, CONFIRMED outbox, one attempt, and
+no real entitlement or download. If not confirmed, stop and report
+status only. Independently reconcile same order and remove temporary
+write privilege after observation. No new APK or D1 sandbox changes.
+
+References:
+- https://developers.google.com/android-publisher/getting_started
+- https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2
+- https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.products/acknowledge
+- https://developer.android.com/google/play/billing/test
