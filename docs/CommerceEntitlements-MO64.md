@@ -2436,3 +2436,44 @@ Request the latest exact test order's final Console status and history
 until reconciled. Direct delayed-decline outcome remains unverified.
 No code, acknowledgement, consumption, live payment, entitlement,
 backend, or production changes in this checkpoint.
+
+
+### MO.6.4C.3(b.3) — delayed approval and subsequent refund reconciled (2026-12-22)
+
+Author supplied current order management screenshots. The latest order
+is marked Test: Commerce Test Item for
+org.syriacplatform.commerce.fixture, fixture_occasion_370, fixture-buy,
+one-time product, quantity 1, country CH, list price CHF 1.00,
+tax/total/estimated revenue CHF 0.00, final status Refunded.
+History (22 Dec 2026 UTC):
+  11:34:59 Pending / order received
+  11:36:01 Processed
+  11:41:01 Refunded
+Processing after 62 seconds; refund 5 minutes after processing.
+This corresponds to the previous delayed-approval checkout screenshot
+and pending callback/inventory evidence, author-confirmed app reopen
+while pending, subsequent reported empty inventory and enabled
+checkout. Accept delayed-approval path in isolated v3 with no grant
+or acknowledgement and a confirmed Console refund. No independently
+captured PURCHASED screen for this exact order; earlier separate
+test order established that client state. Refund cause is not shown
+in Console; timing consistent with unacknowledged test purchase
+handling, not proof of the reason. No order ID, account identifier,
+or purchase token recorded here.
+
+The only remaining v3 live scenario from this diagnostic matrix is
+the direct delayed decline. One test permitted: explicitly read empty
+inventory; choose mock instrument with wording Declines after a few
+minutes (not Approves), check the official test/no-charge notice,
+capture selection and submit the mock test only. Read PENDING promptly
+if returned. After settlement read fresh inventory and verify empty
+with no grant/ack; check latest exact order final history in Console
+if available. If a cancelled attempt has no order entry, report that
+rather than substituting another order. If PURCHASED unexpectedly
+appears, stop new attempts and reconcile the mock order, then review
+rather than looping. No need to repeat already accepted pending
+restart or delayed approval scenarios. No real payment instrument,
+acknowledgement, consume, manual refund, code or production changes.
+After diagnostic acceptance, separately review controlled server-side
+Play proof and durable test acknowledgement design; no real content
+entitlement based on client observation alone.
