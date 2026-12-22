@@ -2418,3 +2418,21 @@ is expected; do not grant/acknowledge/consume or infer refund solely
 from empty inventory. Once reconciled, one distinct delayed-decline
 test can be reviewed if still needed. No code, backend, production
 or Console configuration changes.
+
+
+### MO.6.4C.3(b.3) — pending survives restart; empty inventory after settlement (2026-12-22)
+
+Author confirms closing and reopening the fixture between the two
+previous PENDING inventory screenshots. Author further reports that
+inventory subsequently returned "no purchase returned" and checkout
+became enabled. Accept the pending state read after app reopen and
+the later reported empty inventory/checkout re-enable behavior.
+The author described the final result as being in Play Console but
+quoted the fixture inventory message, not an order-management status;
+do not claim an independently confirmed final refund for this latest
+order. Prior separate test order is already confirmed Refunded.
+Request the latest exact test order's final Console status and history
+(read-only, no identifiers/tokens), and do not start another checkout
+until reconciled. Direct delayed-decline outcome remains unverified.
+No code, acknowledgement, consumption, live payment, entitlement,
+backend, or production changes in this checkpoint.
