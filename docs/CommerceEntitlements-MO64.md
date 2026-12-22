@@ -3340,3 +3340,35 @@ public endpoint, new APK, or real content grants. Cloud Shell signing
 key stays private. Need actual scope verified before further production
 work. Reference D1 transactional batch semantics:
 https://developers.cloudflare.com/d1/worker-api/d1-database/
+
+
+### MO.6.4D.4(b) — actual signed evidence accepted by remote-bound Worker (2026-12-22)
+
+Author created the dedicated live-proof D1 and prepared the operator
+issuer in Cloud Shell. After initial clipboard/line-wrap and proof
+freshness rejections (zero recorded evidence, correctly fail closed),
+the author reported TEST_EVIDENCE_RECORDED, ACKNOWLEDGED_TEST,
+evidenceCount 1, grantsRealEntitlement false, permitsAcknowledgement
+false and permitsOccasionDownload false. Accept the actual operator
+bridge at author-report scope: a fresh scoped Play read was exported,
+verified against the pinned issuer/challenge and recorded by the
+remote-bound local Worker. No additional test purchase or Google
+write permission was needed. No identifiers, raw tokens, order IDs,
+signed envelopes or private key material retained here. Independent
+D1 query of the dedicated remote database (state and evidence_count
+only) remains the final corroboration before local Worker shutdown.
+Do not repeat the Cloud Shell export or create a new challenge merely
+to obtain that corroboration.
+
+The rejected copy attempts demonstrated no grant or record. For manual
+transfer preserve the complete JSON object from opening brace through
+closing brace, including the complete 128-character hexadecimal
+signature, but exclude the Cloud Shell prompt. Fresh evidence age
+must be within five minutes and the challenge within its fifteen-minute
+TTL. Future operator tooling should transfer a file/structured value
+rather than ask the author to manually reconstruct a terminal line.
+Actual evidence is not an entitlement or installation claim; the
+bridge has no public deployment, production identity, automated
+restore, real license issuance or paid archive download. Next work
+must address the production trust architecture/installation and
+server proof boundary, not repeat the accepted operator matrix.
