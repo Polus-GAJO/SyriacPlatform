@@ -4,6 +4,7 @@
 // acknowledgement, actual entitlement or download authorization.
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, createHmac, createPublicKey, randomBytes, verify } from 'node:crypto';
+import { simulatedFixtureLifecycle } from './simulated-fixture-lifecycle.mjs';
 import { FIXTURE_PACKAGE, FIXTURE_PRODUCT, FIXTURE_OPTION, verifyFixturePurchase } from './verify-fixture-purchase.mjs';
 
 const hex64 = /^[a-f0-9]{64}$/;
@@ -40,12 +41,23 @@ export function fixtureRequestBytes({intentId,nonce,fingerprint,token}) {
   ].join('\n'),'ascii');
 }
 
-export function openSimulatedFixtureProofBinding(path = ':memory:', {key, lookup, now = Date.now} = {}) {
+export function openSimulatedFixtureProofBinding(path = ':memory:', options = {}) {
+  return openBinding(path,options,false);
+}
+
+// Separate fresh database: do not reinterpret an accepted binding-only
+// database as a fulfilled simulated right. Neither mode is live.
+export function openSimulatedFixtureLifecycle(path = ':memory:', options = {}) {
+  return openBinding(path,options,true);
+}
+
+function openBinding(path, {key, lookup, now = Date.now}, lifecycleMode) {
   const secret = bytes(key);
   if (!secret || secret.length !== 32 || typeof lookup !== 'function' || typeof now !== 'function') {
     throw new Error('synthetic boundary requires test key and fake provider');
   }
   const db = new DatabaseSync(path);
+  let lifecycle;
   try {
     db.exec(`
       CREATE TABLE IF NOT EXISTS simulated_proof_meta (id INTEGER PRIMARY KEY CHECK(id=1), key_check TEXT NOT NULL) STRICT;
@@ -67,6 +79,17 @@ export function openSimulatedFixtureProofBinding(path = ':memory:', {key, lookup
     if (db.prepare('SELECT key_check FROM simulated_proof_meta WHERE id=1').get()?.key_check !== marker) {
       throw new Error('wrong test key for persistent ledger');
     }
+    db.exec('CREATE TABLE IF NOT EXISTS simulated_proof_mode (id INTEGER PRIMARY KEY CHECK(id=1), mode TEXT NOT NULL) STRICT');
+    const mode=lifecycleMode?'LIFECYCLE':'BINDING_ONLY';
+    // Existing proof-binding files predate this marker. They cannot migrate
+    // into lifecycle mode: association alone is not durable fulfillment.
+    const existingMode=db.prepare('SELECT mode FROM simulated_proof_mode WHERE id=1').get();
+    if (!existingMode && lifecycleMode && db.prepare('SELECT EXISTS(SELECT 1 FROM simulated_proof_intents) AS present').get().present)
+      throw new Error('fresh lifecycle database required');
+    db.prepare('INSERT OR IGNORE INTO simulated_proof_mode VALUES(1,?)').run(mode);
+    if (db.prepare('SELECT mode FROM simulated_proof_mode WHERE id=1').get()?.mode!==mode)
+      throw new Error('wrong simulated storage mode');
+    if (lifecycleMode) lifecycle=simulatedFixtureLifecycle(db);
   } catch (e) {db.close();secret.fill(0);throw e;}
   const getIntent = db.prepare('SELECT * FROM simulated_proof_intents WHERE intent_id=?');
   const createIntent = db.prepare('INSERT INTO simulated_proof_intents VALUES (?,?,?)');
@@ -107,7 +130,7 @@ export function openSimulatedFixtureProofBinding(path = ':memory:', {key, lookup
     const {nonce,token} = request;
     const signature = bytes(request.signature);
     if (!signature || signature.length<8 || signature.length>72) return result('REJECTED_SIGNATURE');
-    let record, sourceId;
+    let record, sourceId, sequence;
     try {
       record = getNonce.get(nonce);
       if (!record || record.consumed) return result('REJECTED_NONCE');
@@ -121,6 +144,13 @@ export function openSimulatedFixtureProofBinding(path = ':memory:', {key, lookup
       // consumes the nonce even if the provider later fails or says PENDING.
       if (consume.run(nonce,stamp).changes !== 1) return result('REJECTED_NONCE');
       sourceId = hmac(secret,'SyriacPlatform/FixtureProofSource/v1\n'+FIXTURE_PACKAGE+'\n'+token);
+      if (lifecycle) {
+        const prior=getBinding.get(record.intent_id);
+        if (prior && prior.source_hmac!==sourceId) return result('REJECTED_INTENT_REUSE');
+        const owner=getSource.get(sourceId);
+        if (owner && owner.intent_id!==record.intent_id) return result('REJECTED_SOURCE_BINDING');
+        sequence=lifecycle.reserve(record.intent_id,sourceId);
+      }
     } catch { return result('INDETERMINATE'); }
 
     let providerIntentMatches = false;
@@ -133,6 +163,32 @@ export function openSimulatedFixtureProofBinding(path = ':memory:', {key, lookup
       }
       return response;
     });
+    if (lifecycle) {
+      // One transaction for evidence application, binding, decision and
+      // outbox. No asynchronous operation inside the transaction.
+      let began=false;
+      try {
+        db.exec('BEGIN IMMEDIATE');began=true;
+        const source=getSource.get(sourceId), existing=getBinding.get(record.intent_id);
+        const same=source?.intent_id===record.intent_id && source.fingerprint===record.fingerprint;
+        let status;
+        if (source && !same) status='REJECTED_SOURCE_BINDING';
+        else if (existing && existing.source_hmac!==sourceId) status='REJECTED_INTENT_REUSE';
+        else {
+          const classified=['SIMULATED_PURCHASED_UNACKNOWLEDGED','SIMULATED_PURCHASED_ALREADY_ACKNOWLEDGED',
+            'PENDING','CANCELLED'].includes(evidence.status);
+          const state=!classified?'INDETERMINATE':!providerIntentMatches?'REJECTED_PROVIDER_INTENT':evidence.status;
+          status=lifecycle.settle(record.intent_id,sourceId,sequence,state,{
+            isBound:same,bind:()=>insert.run(sourceId,record.intent_id,record.fingerprint),stamp:now(),
+          });
+        }
+        db.exec('COMMIT');began=false;
+        return result(status);
+      } catch {
+        if(began) try{db.exec('ROLLBACK');}catch{}
+        return result('INDETERMINATE');
+      }
+    }
     if (!['SIMULATED_PURCHASED_UNACKNOWLEDGED','SIMULATED_PURCHASED_ALREADY_ACKNOWLEDGED',
           'PENDING','CANCELLED'].includes(evidence.status)) return result('PROVIDER_REJECTED_OR_INDETERMINATE');
     if (!providerIntentMatches) return result('REJECTED_PROVIDER_INTENT');
@@ -163,5 +219,11 @@ export function openSimulatedFixtureProofBinding(path = ':memory:', {key, lookup
       return result('INDETERMINATE');
     }
   }
-  return Object.freeze({issueIntent,issueChallenge,submit,close(){db.close();secret.fill(0);}});
+  return Object.freeze({issueIntent,issueChallenge,submit,
+    ...(lifecycle?{
+      inspectLifecycle(intent){return lifecycle.inspect(intent);},
+      recordSimulatedDispatchAttempt(intent){try{return lifecycle.recordAttempt(intent,now());}catch{return false;}},
+    }:{}),
+    close(){db.close();secret.fill(0);}});
+
 }
