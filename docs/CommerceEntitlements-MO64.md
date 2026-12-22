@@ -3225,3 +3225,118 @@ durable fulfilment/acknowledgement reconciliation, preserving the
 no-independent-account and indefinite-offline verified-license
 policy. The operator receipt is not a migration input or proof of
 end-user identity. Never import actual tokens into synthetic D1.
+
+
+### MO.6.4D.4(a) — read-only reconciliation and privilege removal accepted
+
+Author confirmed removal of app-scoped Manage orders and subscriptions
+and ran the existing operator CLI in read-only mode on the same order.
+Reported ACKNOWLEDGEMENT_CONFIRMED, same diagnostic receipt ID,
+FULFILLED, CONFIRMED outbox, one acknowledgement attempt unchanged,
+acknowledgementHttpStatus null, grantsRealEntitlement false and
+permitsOccasionDownload false. The write gate is closed; do not
+restore the temporary permission, repeat checkout, acknowledge,
+consume or refund as part of the following proof gate. Accept
+persistence and independent authoritative reconciliation at author
+report scope. Receipt identifier deliberately not retained here.
+
+### MO.6.4D.4(b) — signed fresh actual test evidence to isolated remote D1
+
+Prepared d1-live-fixture-evidence.mjs, d1-live-fixture-export.mjs,
+run-d1-live-fixture-export.sh, d1-live-fixture-worker.mjs,
+d1-live-fixture-evidence.test.mjs and Start-D1LiveFixtureProof.ps1.
+Independent Node v24.24.0: 139 passed, zero failed (131 previous plus
+eight crypto/SQL/transport-boundary cases); no actual D1 or Play
+request executed by agent. This is an operator-controlled bridge,
+NOT production trusted service identity or automated installation
+binding, nor a new license, entitlement, download, or ack worker.
+
+Create a separate database called exactly
+syriacplatform-commerce-live-proof; never use the existing synthetic
+sandbox or production data. Temporary Wrangler config verifies exact
+name/UUID in the authenticated account and binds only that remote D1,
+local loopback port 8792, no routes, no public deployment, no Play
+credentials in Cloudflare. Generate dedicated local P-256 diagnostic
+signing key in existing protected Cloud Shell operator fixture
+directory, mode 0600; this is NOT a Google service account key or
+production signer. Only public canonical SPKI crosses to the Windows
+launcher; the operator must copy it from their own Cloud Shell, not
+from untrusted input. D1 pins issuer fingerprint and target UUID.
+Challenge is random, target-scoped, 15-minute TTL. Export uses same
+previously acknowledged one-test Console order (original durable
+receipt/HMAC/key marker/pin only constrain eligibility) and a fresh
+authoritative read-only Google GET. No raw purchase token/order ID,
+local receipt ID, Google credential, original HMAC or signing key in
+the envelope. Source/order HMACs are separate target-specific domains.
+Envelope binds fixture scope, issuer, target, challenge, observation
+time, test-only flag and acknowledged/cancelled state via canonical
+P-256 IEEE P1363 signature. Refuse pending, unknown, wrong order,
+wrong product, non-test, unacknowledged or missing prior one-order
+fixture. Copy envelope directly between the user's terminals, not
+ChatGPT or Git. Worker checks strict schema/signature and freshness
+(5-minute age / 60-second future skew), challenge issuer/target and
+expiry. Atomic D1 batch conditionally records at most one source/order
+and consumes challenge, rejects new binding/stale positive, accepts
+terminal cancellation, same accepted envelope is idempotent, same
+nonce with different signed body refused. No grant, acknowledgement
+or download permission even for a positive actual observation.
+Evidence is historical diagnostic, not a current signed license;
+later status read does not freshly query Google. Manual transfer
+does not establish app/installation ownership or automatic
+reconciliation, and operator signer/HMAC key retention/rotation
+is not a production solution.
+
+Windows preparation:
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+node --test tools/play-commerce-proof/*.test.mjs
+$files = @('verify-fixture-purchase.mjs','live-fixture-fulfillment.mjs','live-fixture-operator.mjs','d1-live-fixture-evidence.mjs','d1-live-fixture-export.mjs','run-d1-live-fixture-export.sh') | ForEach-Object { Join-Path 'tools\play-commerce-proof' $_ }
+Compress-Archive -LiteralPath $files -DestinationPath "$env:TEMP\play-d1-live-proof.zip" -Force
+Set-Location $env:TEMP
+npx.cmd --yes wrangler@4 d1 create syriacplatform-commerce-live-proof --location=weur
+```
+If database already exists verify its name and ID, do not create or
+delete again. Upload the zip to Cloud Shell home. In Cloud Shell:
+```bash
+WORK="$(mktemp -d "$HOME/play-d1-live-proof.XXXXXX")"
+unzip -q "$HOME/play-d1-live-proof.zip" -d "$WORK"
+cd "$WORK"
+sed -i 's/\r$//' run-d1-live-fixture-export.sh
+bash run-d1-live-fixture-export.sh prepare
+```
+Copy only hexadecimal characters following ISSUER_PUBLIC_SPKI=.
+On Windows run from D:\SyriacPlatform:
+```powershell
+.\tools\Start-D1LiveFixtureProof.ps1
+```
+Supply exact new DatabaseId and own public IssuerSpki when prompted.
+Keep Worker open; in second PowerShell:
+```powershell
+(Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8792/challenge').challenge
+```
+Paste challenge in Cloud Shell when running:
+```bash
+bash run-d1-live-fixture-export.sh export
+```
+Then same order ID and token from Play Console, hidden input.
+If STOPPED report only status, do not retry checkout or modify
+privileges. On success transfer one complete JSON line directly to
+Windows second PowerShell, as response to:
+```powershell
+$proof = Read-Host 'Paste signed evidence JSON'
+Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8792/accept' -ContentType 'application/json' -Body $proof
+Remove-Variable proof
+```
+Expected TEST_EVIDENCE_RECORDED, ACKNOWLEDGED_TEST, evidenceCount 1,
+all authorization flags false. If actual cancellation observed report
+CANCELLED_TEST, not successful current purchase. Independent check:
+```powershell
+Set-Location $env:TEMP
+npx.cmd --yes wrangler@4 d1 execute syriacplatform-commerce-live-proof --remote --command "SELECT state,evidence_count FROM operator_d1_evidence WHERE id=1;"
+```
+After verification stop local Worker. No other DB, Google write,
+public endpoint, new APK, or real content grants. Cloud Shell signing
+key stays private. Need actual scope verified before further production
+work. Reference D1 transactional batch semantics:
+https://developers.cloudflare.com/d1/worker-api/d1-database/
