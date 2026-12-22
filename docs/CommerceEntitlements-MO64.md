@@ -2216,3 +2216,45 @@ closed-track release, no production app, R2, database or pricing
 changes. Install/update through Play with the controlled license tester
 account after reviewed internal rollout. First checkout test is cancel
 only; do not buy. No live v3 checkout or inventory evidence yet.
+
+
+### MO.6.4C.3(b.3) — live v3 empty inventory and checkout cancellation accepted (2026-12-22)
+
+Author Play Console preview screenshot showed Internal testing release
+3 (1.2-internal), API 26+, target 36; new install estimate 2.43 MB
+(5 KB above previous release), update estimate 625 KB. Warning text
+and final rollout page were not supplied separately. The author's
+phone then showed four-button v3 fixture and live inventory result:
+  Play inventory: no purchase returned.
+  No content granted or acknowledgement performed. Not verified ownership.
+  Connection closed.
+The checkout button was enabled following the explicit empty read.
+Actual v3 device dumpsys/installer report not separately supplied;
+reviewed code requires Play installer attribution for inventory and
+checkout, which is not cryptographic source proof.
+
+Author supplied official Google Play checkout screenshot for
+Commerce Test Item, CHF 1.00, org.syriacplatform.commerce.fixture
+(unreviewed), Test card, always approves, and visible no-charge test
+order notice. No account identifier or order token captured. Author
+canceled without completing purchase. Subsequent fixture screenshot:
+  Play checkout canceled (USER_CANCELED).
+  No content granted or acknowledgement performed. Not verified ownership.
+  Read test purchase state before another checkout.
+  Connection closed.
+Checkout disabled as intended. Author confirmed matching results;
+a separate post-cancel empty inventory screenshot was not supplied.
+Accept actual empty pre-checkout inventory, official mock checkout
+launch, explicit cancellation callback and close/recheck gate.
+No approved or pending transaction, acknowledgement, verified
+ownership, refund, revocation, or content grant established.
+
+Next operator test only: read inventory again and require empty;
+open checkout, select the mock Test card, always declines (not
+the default approving card), verify the no-charge test notice and
+controlled tester account, then submit the test attempt. Observe
+Play refusal and fixture response, read inventory again and verify
+empty before further tests. If test card or notice is absent, cancel.
+Do not use a real payment method, approving card, or change Console
+product/track. No code/backend/production changes in this checkpoint.
+Reference: https://developer.android.com/google/play/billing/test/one-time .
