@@ -78,3 +78,24 @@ References:
 - https://cloud.google.com/run/docs/authenticating/service-to-service
 - https://cloud.google.com/run/docs/configuring/services/build-service-account
 - https://cloud.google.com/iam/docs/reference/credentials/rest/v1/projects.serviceAccounts/generateAccessToken
+
+## Resume existing deployed fixture after a readiness interruption
+
+If Cloud Run reported deployment success but the readiness step stopped,
+do not rerun deployment or change IAM. Use:
+
+    bash tools/play-commerce-proof/cloud-run-fixture/check-private-fixture.sh
+
+The script verifies the exact deterministic service URL
+`https://SERVICE-PROJECT_NUMBER.REGION.run.app` against service description
+and project number, checks runtime identity and public IAM bindings, refuses
+disabled invoker IAM checks, probes unauthenticated access, and uses the
+existing operator identity for the read-only readiness request. No deploy,
+IAM edit, purchase token or database write. If anonymous invocation is not
+blocked, stop and restrict service ingress before proceeding. If authenticated
+readiness fails, report only its sanitized status.
+
+On 2026-12-23 the author reported the first build failed with a source-object
+permission error; the second build completed successfully with the same
+scoped builder role. The subsequent old URL guard incorrectly rejected the
+valid regional URL; use the resume script above instead of rebuilding.

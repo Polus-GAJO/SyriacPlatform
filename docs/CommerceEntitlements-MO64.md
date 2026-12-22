@@ -3435,3 +3435,22 @@ guarded script in Cloud Shell. No ZIP or manual proof copying. Details in
 `tools/play-commerce-proof/cloud-run-fixture/README.md`. The next acceptance
 is anonymous access blocked and authenticated keyless scoped runtime ready;
 do not create another purchase for deployment readiness.
+
+### MO.6.4D.5 — private fixture deployed; resume readiness (2026-12-23)
+
+Author enabled the free trial and verified project billing. First build
+failed on source-object read permissions; unchanged scoped builder IAM
+succeeded on the second build, consistent with IAM propagation. Author
+reported Cloud Run revision deployed and serving 100% traffic, with only
+the operator listed as service IAM invoker. The previous URL guard failed
+on Google's valid deterministic regional service URL before readiness.
+This is a deployed private-fixture candidate, not completed live acceptance.
+Correct both URL checks to accept only the exact deterministic URL for the
+named service, verified numeric project number, and europe-west1 region.
+New check-private-fixture.sh confirms project/service policies, runtime
+identity, invoker IAM enabled, exact URL and anonymous rejection, then
+runs the authenticated scoped readiness check. No deployment/IAM edit,
+no new purchase, no token copied or D1 write. Do not rerun deployment.
+Local 147 Node tests still pass; nine direct URL validation checks and
+bash syntax also pass. Actual anonymous and authenticated checks pending.
+If failure, inspect sanitized status only rather than grant more roles.

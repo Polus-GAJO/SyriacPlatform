@@ -79,20 +79,6 @@ gcloud run deploy "$SERVICE" --project="$PROJECT" --region="$REGION" \
   --concurrency=4 --timeout=70 --port=8080 --quiet
 gcloud run services add-iam-policy-binding "$SERVICE" --project="$PROJECT" --region="$REGION" \
   --member="user:$OPERATOR" --role=roles/run.invoker --condition=None --quiet
-gcloud run services get-iam-policy "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json | private_policy
-[[ "$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format='value(spec.template.spec.serviceAccountName)')" == "$RUNTIME" ]] ||
-  { echo 'STOP: deployed runtime identity mismatch.'; exit 2; }
-URL="$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format='value(status.url)')"
-[[ "$URL" =~ ^https://[a-z0-9-]+\.run\.app$ ]] || { echo 'STOP: unexpected service URL'; exit 2; }
-# Anonymous must be blocked by Cloud Run (not by application code). Do not follow redirects.
-CODE="$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' "$URL/health")"
-if [[ "$CODE" != 401 && "$CODE" != 403 ]]; then
-  echo "STOP: unexpected anonymous HTTP $CODE; restricting service ingress."
-  gcloud run services update "$SERVICE" --project="$PROJECT" --region="$REGION" \
-    --ingress=internal --invoker-iam-check --quiet
-  exit 2
-fi
-echo "ANONYMOUS INVOCATION BLOCKED HTTP $CODE"
-# Use stdin for credentials, not a process argument, shell history or logs.
-gcloud auth print-identity-token | python3 "$HERE/smoke-private-fixture.py" "$URL"
-echo 'PRIVATE CLOUD RUN FIXTURE DEPLOYED / NO PURCHASE OR PLAY WRITE'
+# Verify the existing service without rebuilding. The deterministic service
+# URL includes the project number and region; require the exact expected URL.
+bash "$HERE/check-private-fixture.sh"
