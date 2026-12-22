@@ -2752,3 +2752,100 @@ fixture and private R2 sandbox unchanged.
 References:
 - https://developer.android.com/google/play/billing/security
 - https://developers.cloudflare.com/d1/sql-api/sql-statements/
+
+
+### MO.6.4D.2(a) — author host acceptance (2026-12-22)
+
+Author reported 81 tests, 81 passed, 0 failed/skipped, duration 291.1611 ms
+after pulling checkpoint 7907c5b. Accept the isolated local simulated
+ledger and earlier diagnostic unit suites. No new actual store checkout,
+D1 deployment or entitlement issuance implied.
+
+### MO.6.4D.2(b) — D1-shaped atomic ledger adapter, local test gate (2026-12-22)
+
+Added simulated-d1-fixture-ledger.mjs and its test file under
+tools/play-commerce-proof. Keep the tested local SQLite model as the
+reference; new adapter uses an injected D1Database-shaped binding and
+only prepared SQL / bind / batch, with conditional UPSERTs. No SQL
+transaction control in the adapter (D1 manages transactions). Source
+binding/ordering and aggregate decision updates are in one batch
+together with before/after reads; no client-side read then later write.
+Late cancellation, uncertainty, same-sequence conflict, terminal
+cancellation, source uniqueness and aggregate sequence semantics match
+the reference. The adapter returns only simulated outcomes with all
+actual authorization flags false. On storage error, including a lost
+reply after commit, retry identical trusted synthetic input, not a new
+purchase or a new observation sequence. A mock runs the exact SQL in
+local SQLite transactions, including injected rollback and committed-
+response-loss scenarios. Local multi-caller test shares a synchronous
+SQLite batch emulator; it does not establish real distributed D1
+concurrency, replica/session consistency, D1 quotas or deployment.
+
+Ten added test cases, including deterministic 300-observation parity
+against the prior SQLite reference, complete rollback, restart,
+indeterminate/pending, terminal refund, cross-binding and competing
+calls. Independent Node v24.24.0: 91 test cases passed, zero failed
+(81 previous + 10 D1-shaped adapter tests). Windows author gate:
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+node --test tools/play-commerce-proof/*.test.mjs
+```
+No Cloudflare resources or application wiring changed. Actual D1
+migration/transaction tests in a separate sandbox are a subsequent
+gate, with synthetic identifiers only and no publicly accessible
+endpoint or real payment. Need actual D1 compatibility and concurrency
+verification before claiming deployment-ready.
+
+### MO.6.4D — next trusted-proof boundary (design constraints)
+
+Keep the author's approved no-independent-user-account approach and
+indefinite offline use of an already-verified local license. A
+synthetic subject in the ledger is NOT an account or device identifier.
+For actual store data, associate unique provider purchase evidence
+with an internal entitlement/source identity, distinct from the
+installation(s) authorized for that right. Store a protected
+server-derived token identifier for deduplication; retain raw token
+only where necessary for server revalidation in protected storage,
+never logs, URLs exposed to clients, Git, or local license. Define
+secret rotation and retention before using actual records. Each
+installation must prove possession of its protected key, with a
+single-use server nonce and exact scope; the purchase-intent binding,
+authenticated provider read and ledger write must be orchestrated by
+a trusted server, not claimed in client fields. An optional opaque
+purchase-intent identifier passed through the official Billing API
+and checked against the provider response can correlate initial
+checkout, but must not be presented as a Google account ID.
+
+For eventual Android app/device eligibility, evaluate Play Integrity
+standard verdict with server-verified request hash bound to the exact
+operation, challenge, installation key fingerprint and relevant
+purchase proof digest; the Integrity app licensing verdict concerns
+app access and is NOT independent proof that the specific purchasing
+Google account belongs to that device or user. Purchase token alone
+is not a secure installation identity. With no account system, the
+same-store restore path cannot infer a stable Google account ID from
+Billing or pretend attestation proves per-product ownership. Before
+automated paid restoration, explicitly validate and decide the
+remaining bearer-token/relay risk or stronger recovery/binding policy
+consistent with the original user-facing goal. Do not silently
+introduce logins, device limits, or a real entitlement from a client
+inventory report. Controlled fixture-only operator binding can be
+tested separately without solving public production restore.
+
+Use trusted serialized provider lookups/reconciliation for the real
+source; synthetic input sequences are not a provider clock. Future
+reconciliation/notification delivery, replay/idempotent operation
+identifiers, safe retry, signed scope-bound decision issuance and
+a durable acknowledgement outbox must be designed and tested before
+enabling store write access or paid content grants. Acknowledge only
+after verified durable right fulfillment; never consume this
+non-consumable. No real acknowledgment or public endpoint authorized
+by the current test implementation.
+
+References:
+- https://developers.cloudflare.com/d1/worker-api/d1-database/
+- https://developers.cloudflare.com/d1/sql-api/sql-statements/
+- https://developer.android.com/google/play/billing/security
+- https://developer.android.com/google/play/billing/developer-payload
+- https://developer.android.com/google/play/integrity/standard
