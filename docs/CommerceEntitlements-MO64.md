@@ -3372,3 +3372,30 @@ bridge has no public deployment, production identity, automated
 restore, real license issuance or paid archive download. Next work
 must address the production trust architecture/installation and
 server proof boundary, not repeat the accepted operator matrix.
+
+### MO.6.4D.4(b) — independent remote D1 corroboration accepted (2026-12-22)
+
+The author ran the independent remote Wrangler SELECT against the
+separate syriacplatform-commerce-live-proof database. The result
+contained one row: state ACKNOWLEDGED_TEST, evidence_count 1.
+Accept the independent persisted-state corroboration and close the
+manual operator-to-D1 bridge gate. No further checkout, proof export,
+challenge, Google write privilege, D1 query or repeated manual test
+is required for this gate. Stop the local loopback Worker if still
+running. Preserve the test evidence and keep the synthetic sandbox
+separate. This is author-reported actual remote persistence, not
+production authority or independently verified end-user identity.
+No real entitlement, download or production service was enabled.
+
+Next: design the automated app/server trust boundary and keyless
+service authentication, then integrate purchase verification,
+installation binding, durable entitlement/acknowledgement and
+licensed download in an isolated end-to-end test before production.
+The previously accepted no-independent-account, verified indefinite
+offline access and online reconciliation policy remains unchanged.
+Public cross-device restore requires explicit review of bearer-token
+risk and account/installation binding limits; do not treat the manual
+operator signature or a Play purchase token by itself as proof of the
+requesting user's identity. Avoid manual proof copy in the automated
+path. No new deployment or expanded privilege authorized by this
+acceptance record.
