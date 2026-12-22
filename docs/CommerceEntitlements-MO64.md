@@ -2545,3 +2545,55 @@ References:
 - https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2
 - https://developer.android.com/google/play/billing/security
 - https://developer.android.com/google/play/billing/test/one-time
+
+
+### MO.6.4C.3(b.3) — final delayed decline reconciled; v3 diagnostic accepted (2026-12-22)
+
+Author confirmed the earlier screenshot was for a previous order.
+The replacement Console screenshot shows the latest fixture
+one-time product fixture_occasion_370, quantity 1, CHF 1.00 list
+price, final status Cancelled (order created 12:53:07 UTC).
+Together with the author's report of the selected delayed-decline
+mock instrument, PENDING followed by no purchase returned and
+checkout availability, this closes the planned v3 client diagnostic
+matrix. The new screenshot itself does not identify the payment
+instrument or show order history/test designation. Evidence is
+limited to author-side measurements and screenshots; no independent
+server proof, ownership, acknowledgement or real content grant.
+No order IDs or purchase tokens retained here. No further checkout
+is needed for this client-stage acceptance.
+
+### MO.6.4D.1(a) — simulated server proof contract implemented (2026-12-22)
+
+Author approved proceeding to server verification. Added isolated
+tools/play-commerce-proof/verify-fixture-purchase.mjs and its Node
+built-in test suite. No external dependencies or Android/native app
+changes. Uses a fixed fixture package, product, purchase option and
+unit quantity; all results remain simulated and read-only. The
+injected lookup boundary models the GET by package and token, but
+does not make any network requests. ProductPurchaseV2 test context
+must indicate TEST; pending and cancelled results are distinct and
+non-authorizing. Completed proof requires unconsumed quantity 1,
+refundableQuantity 1 (no quantity refunded), Google's normalized
+completion timestamp, and known acknowledgement state. Separate
+outcomes for unacknowledged and already acknowledged evidence;
+neither authorizes acknowledgement or grants entitlement. Unknown,
+malformed, wrong-scope, non-test and transport failures fail closed.
+Token and provider error/body contents never appear in the result.
+The fake lookup accepts JSON from a trusted internal boundary only;
+it is not an HTTP endpoint or a parser for untrusted client-supplied
+proof. No duplicate-key/streaming parser, timeout, retry, credentials,
+authentication, durable ledger, token binding or replay protection
+is implemented here; these are separate live integration gates.
+Strict fields may need confirmation against actual Google API data;
+missing evidence remains non-authorizing.
+
+Independent host run using Node v24.24.0:
+  node --test tools/play-commerce-proof/verify-fixture-purchase.test.mjs
+  50 tests passed, 0 failed.
+Next: author runs the same test after a fast-forward checkout.
+Then separately configure a dedicated Google service identity for
+the fixture and a controlled read-only live Google API lookup.
+No Google Cloud, Console, Worker, D1, R2, production app or product
+configuration changes, no live purchase, token capture or actual
+entitlement/acknowledgement in this implementation.
