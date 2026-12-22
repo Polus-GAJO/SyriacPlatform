@@ -3518,3 +3518,22 @@ Worker, private Cloud Run and scoped readiness, then direct live read and
 durable D1 result. Build, registry and service costs remain possible.
 Production app protocol, installation/account binding, rights and paid
 downloads are deliberately outside this candidate.
+
+
+### MO.6.4D.6 — live runtime bridge verified (2026-12-23)
+
+Author deployed the dedicated Worker against syriacplatform-commerce-live-proof
+with the correct pinned Google runtime subject; anonymous Worker POST
+returned HTTP 401. Private Cloud Run revision syriac-commerce-read-fixture-00002-zc6
+deployed successfully, serving 100% traffic; anonymous invocation HTTP 403,
+authenticated keyless scoped runtime readiness OK. Author then performed
+one live read of the previously acknowledged fixture purchase via the new
+route. Returned RUNTIME_TEST_EVIDENCE_RECORDED, Cloud Run HTTP 200, Play HTTP
+200, API_OBSERVED_PURCHASED_ALREADY_ACKNOWLEDGED, ACKNOWLEDGED_TEST,
+evidenceCount 1; grantsRealEntitlement, permitsAcknowledgement, and
+permitsOccasionDownload all false. No new purchase, Play write, manual JSON
+transfer, or actual entitlement. Automatic authenticated runtime-to-D1
+recording reported successful. Independent read-only remote D1 query of
+runtime_d1_fixture_observation remains the final durable-storage check;
+do not repeat the purchase or deployment. This is still an isolated fixture,
+not a production authorization path.
