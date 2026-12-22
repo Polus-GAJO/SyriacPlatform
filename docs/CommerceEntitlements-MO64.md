@@ -3537,3 +3537,34 @@ recording reported successful. Independent read-only remote D1 query of
 runtime_d1_fixture_observation remains the final durable-storage check;
 do not repeat the purchase or deployment. This is still an isolated fixture,
 not a production authorization path.
+
+
+### MO.6.4D.6 — independent D1 corroboration ACCEPTED (2026-12-23)
+
+Author executed the read-only SQL query against remote
+syriacplatform-commerce-live-proof (2083ca21-04db-4217-829c-f32769724817).
+Returned exactly one row: ACKNOWLEDGED_TEST, evidence_count 1.
+Accept the automatic authenticated Google Play -> private Cloud Run ->
+Google-authenticated Worker -> durable D1 diagnostic path. The previously
+verified operator and synthetic tables were not repurposed. No need to
+repeat the purchase, deployment, remote queries or existing 154-test matrix.
+No production rights, acknowledgement, license or R2 authorization follows
+from this observation.
+
+Next gate: bind a verified purchase to an authenticated installation before
+issuing any device-bound right or download grant. Existing observation is
+operator-associated and predates an actual purchase correlation to a device
+key; neither the token nor a new device signature alone establishes that
+binding. For a genuine initial-acquisition end-to-end diagnostic, use
+the isolated Play fixture, a protected Android installation key, a bounded
+single-use server challenge, and a server-verified obfuscated purchase
+correlation provided at checkout. Google returns developer-provided
+obfuscated identifiers via its purchase API; these are app identifiers,
+not Google account identity. Exact provider scope and matched receipt,
+durable fulfillment before any acknowledgement, and signed test-only
+rights must remain separate from production. A new test transaction and/or
+test SKU, external publication or permissions require author approval.
+No independent end-user account is introduced; new-device restore protocol
+and copied-token risk are separately gated. Reuse previously accepted
+request signing, durable decision model and private R2 pipeline rather than
+repeat standalone experiments.
