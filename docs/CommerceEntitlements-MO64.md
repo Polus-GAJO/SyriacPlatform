@@ -2258,3 +2258,39 @@ empty before further tests. If test card or notice is absent, cancel.
 Do not use a real payment method, approving card, or change Console
 product/track. No code/backend/production changes in this checkpoint.
 Reference: https://developer.android.com/google/play/billing/test/one-time .
+
+
+### MO.6.4C.3(b.3) — live v3 immediate mock decline accepted (2026-12-22)
+
+The author supplied the Google Play error screenshot, "Declined by
+always denied test instrument", confirming intentional mock refusal.
+The fixture returned:
+  Play checkout callback: not confirmed. (response code 3)
+  No content granted or acknowledgement performed. Not verified ownership.
+  Read test purchase state before another checkout.
+  Connection closed.
+Checkout was disabled, as intended. BillingResponseCode 3 is
+BILLING_UNAVAILABLE (a broad billing failure), not a unique decline
+code; the official Play error in this particular test establishes the
+mock payment refusal. Accept non-success handling, no entitlement or
+acknowledgement and the fresh inventory gate. A separate post-decline
+inventory screenshot was not supplied; do not assert it was empty.
+
+Next isolated operator test: explicitly read inventory and require
+an empty result, then open checkout. Select only the mock Slow test
+card, declines after a few minutes, verify the controlled tester and
+official no-charge notice before submitting the mock attempt. Cancel
+if either is uncertain or the correct instrument is missing. Capture
+the callback and manually read inventory promptly; observe PENDING if
+returned, checkout disabled, no acknowledgement/content grant. Close
+and reopen the fixture (no uninstall or clearing data) and manually
+read inventory while pending and again after the delayed decline.
+If still pending, wait and query again; if PURCHASED or unexpected
+results appear, stop for review. Do not infer a refund or verified
+ownership from empty inventory. No approving card, real instrument,
+successful purchase, code change, backend, ordinary app or Console
+configuration change authorized in this step.
+
+References:
+- https://developer.android.com/reference/com/android/billingclient/api/BillingClient.BillingResponseCode
+- https://developer.android.com/google/play/billing/test/one-time
