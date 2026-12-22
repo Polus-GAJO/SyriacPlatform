@@ -17,8 +17,8 @@ if (-not (Test-Path -LiteralPath $sdk -PathType Container)) {
 # Preserve accepted version-1 artifacts before a new build can replace its output.
 # The archive is ignored build output, not a substitute for an external backup.
 $releaseDir = Split-Path -Parent $bundle
-if (Test-Path -LiteralPath (Join-Path $releaseDir 'app-release-v2-signed.aab')) {
-    throw 'Signed version-2 output already exists. Retain it; do not rebuild.'
+if (Test-Path -LiteralPath (Join-Path $releaseDir 'app-release-v3-signed.aab')) {
+    throw 'Signed version-3 output already exists. Retain it; do not rebuild.'
 }
 $archive = Join-Path $fixture 'app\build\accepted-v1'
 $accepted = @(
@@ -41,6 +41,49 @@ foreach ($item in $accepted) {
     }
     Write-Host "PLAY INTERNAL ACCEPTED V1 PRESERVED: $saved"
 }
+
+# Preserve the exact accepted V2 unsigned and signed artifacts before removing
+# old build outputs. Never overwrite or accept a different signed artifact.
+$v2Dir = Join-Path $fixture 'app\build\accepted-v2'
+$v2Signed = Join-Path $releaseDir 'app-release-v2-signed.aab'
+$v2UnsignedSha = 'a9526d0cfcbfa34be4cf98ff864dd1c8cbae8b29b6b7c2bc24a1e8e15061863c'
+$v2SignedSha = '5d50eafdf9b25823224c983c441d7df49ab44ed7cfc3d59d0ad3952896dff480'
+$acceptedV2 = @(
+    @{ Sources = @($bundle, $unsignedBundle); Name = 'app-release.aab'; Sha = $v2UnsignedSha },
+    @{ Sources = @($v2Signed); Name = 'app-release-v2-signed.aab'; Sha = $v2SignedSha }
+)
+$v2Present = (Test-Path -LiteralPath $v2Signed) -or (Test-Path -LiteralPath $v2Dir)
+foreach ($item in $acceptedV2) {
+    $saved = Join-Path $v2Dir $item.Name
+    foreach ($source in $item.Sources) {
+        if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { continue }
+        $digest = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($digest -cne $item.Sha) {
+            if ($item.Name -ceq 'app-release-v2-signed.aab') {
+                throw 'Unexpected signed v2 output. Preserve it; stop before build.'
+            }
+            continue
+        }
+        $v2Present = $true
+        New-Item -ItemType Directory -Path $v2Dir -Force | Out-Null
+        if (-not (Test-Path -LiteralPath $saved)) { [IO.File]::Copy($source, $saved, $false) }
+    }
+    if (Test-Path -LiteralPath $saved -PathType Leaf) {
+        if ((Get-FileHash -LiteralPath $saved -Algorithm SHA256).Hash.ToLowerInvariant() -cne $item.Sha) {
+            throw 'Accepted v2 archive digest mismatch. Stop before build.'
+        }
+        Write-Host "PLAY INTERNAL ACCEPTED V2 PRESERVED: $saved"
+    }
+}
+if ($v2Present) {
+    foreach ($item in $acceptedV2) {
+        $saved = Join-Path $v2Dir $item.Name
+        if (-not (Test-Path -LiteralPath $saved -PathType Leaf)) {
+            throw 'Accepted v2 archive incomplete. Restore the exact previous artifacts before building.'
+        }
+    }
+}
+
 $previousSdk = $env:ANDROID_HOME
 try {
     $env:ANDROID_HOME = $sdk

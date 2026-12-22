@@ -2054,3 +2054,133 @@ from client-side purchase data alone, and design the test acknowledgement,
 refund/revocation/reset and authority boundary before executing a
 successful purchase. Keep current v2 as accepted read-only baseline.
 No code or Console changes in this documentation checkpoint.
+
+
+### MO.6.4C.3(b.3) — isolated checkout and purchase-state diagnostic v3 (2026-12-22)
+
+Author approved continuing after the live v2 read-only acceptance.
+Keep the exact same isolated registration, product ID, one-time ordinary
+buy option, restricted Internal testing track and dedicated upload key.
+The v3 package is org.syriacplatform.commerce.fixture, versionCode 3,
+versionName 1.2-internal. No shared module, content assets, direct INTERNET,
+backup, debug variant, production product, R2 or authority dependency;
+Billing 9.1.0 remains unchanged. No release promotion.
+
+Scope and operator safety:
+- Google Play Internal testing alone does not make transactions free.
+  Only the controlled license-tester account, matching Play-installed
+  fixture, and the official Play checkout visibly identifying a test
+  purchase with a mock test instrument are permitted. Installer
+  attribution and an in-app confirmation are not proof of test mode.
+  Never choose a real card, balance or payment instrument. Cancel if
+  account/test status is uncertain; if Swiss availability is absent,
+  use the authorized temporary Play Billing Lab country test setting
+  (not a permanent account change). No other offer, price or region
+  is needed.
+- First live v3 test is **cancel only**: confirm the account and mock
+  instrument notice in the official Play checkout, cancel without
+  approving a payment, return to fixture, report USER_CANCELED and
+  query inventory again. Stop before a successful or pending payment.
+- Retain v2 product-read and connection buttons. Add explicit Read test
+  purchase state (INAPP inventory) and Open test checkout. No checkout
+  until an explicit successful empty inventory read; repeat a fresh
+  preflight inventory and exact product/option query for each launch.
+  Existing, unknown, pending, extra or malformed purchase records and
+  failed inventory refuse checkout. The store still enforces ownership
+  and availability; empty client inventory is not authoritative proof.
+- Checkout additionally requires the actual Swiss currency CHF and
+  1000000 micros (CHF 1.00) accepted for this synthetic fixture, a
+  nonempty offer token and an explicit confirmation with the returned
+  formatted price. This restriction applies to checkout only; the
+  read-only diagnostic still shows actual valid localized prices.
+  No cached product details, fallback price or automatic launch.
+- Launch BillingFlowParams with exact returned ProductDetails and exact
+  offer token, on the main thread while resumed. Setup OK, launch OK,
+  and a purchase callback are distinct. Handle USER_CANCELED separately;
+  report other response codes without raw debug strings. Read-only state
+  checks require exactly one purchase from the fixture package for the
+  configured product and quantity 1. Only display PENDING or PURCHASED
+  plus the latter's acknowledgement flag; unknown states refuse.
+  Any callback may be unrelated/ambiguous; never interpret as verified
+  payment or entitlement. No getPurchaseToken, order IDs, account
+  identifiers, raw JSON, signatures, logs, local state persistence,
+  acknowledgement, consumption or content privileges.
+- Connection, inventory and product queries each have 12s bounds;
+  confirmation has 30s; checkout has 180s (waiting for a callback,
+  not a payment settlement deadline). Preserve the bounded connection
+  across onStop only while Play checkout covers the fixture. No auto
+  restart or retry on resume; close on terminal result/timeout/
+  disconnection/destroy; stale callbacks retired; close failure blocks
+  buttons. After any checkout launch attempt, require a fresh explicit
+  empty inventory read before another checkout. If result is missing,
+  treat as unknown and reconcile manually. Recreated Activity also
+  requires a new explicit empty read.
+
+Further test plan, separate live approval after cancel acceptance:
+1. Verify explicit mock decline, then a slow mock decline/PENDING and
+   later manual state query (including reopening fixture). No right.
+2. Only after that review, an approved mock test purchase can be
+   observed in v3 without acknowledgement. This is deliberately a
+   diagnostic of the unacknowledged path; Google documents automatic
+   refund after about three minutes for unacknowledged license-tester
+   purchases. Check the Orders view and verify no current purchase
+   returned before repeating; if still owned, stop and review refund
+   AND revoke of the exact test order in Console. No consume/reset
+   of production or other orders; no assertion of refund from an
+   empty client query alone. If a real instrument is ever used
+   accidentally, stop and review the actual order/refund separately.
+3. Implement a separate controlled backend proof gate before testing
+   durable acknowledgement. Use Play Developer API productsv2 GET
+   scoped to the fixture package; require official testPurchaseContext,
+   correct product/purchase option/quantity, PURCHASED, appropriate
+   unconsumed/acknowledgement state and unique token binding. Never
+   export purchase tokens in chats/screenshots/logs, put credentials in
+   the app, or issue a real Occasion right from test evidence. Keep test
+   proof and simulated durable delivery separate from real entitlements;
+   acknowledge only after verified durable delivery, idempotently, via
+   the official acknowledgement API. Pending, unknown or wrong-scope
+   evidence never acknowledges. Later verify restored acknowledged
+   state and exact test-order refund/revocation with server reconciliation.
+   API credentials, protected token transport, ledger and authorization
+   remain a separate design/implementation gate, not in v3.
+
+Official references (reviewed):
+- https://developer.android.com/google/play/billing/test
+- https://developer.android.com/google/play/billing/test/one-time
+- https://developer.android.com/google/play/billing/integrate
+- https://developer.android.com/google/play/billing/one-time-product-multi-purchase-options-offers
+- https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2/getproductpurchasev2
+- https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2
+- https://developer.android.com/google/play/billing/security
+
+Synthetic Java compilation against fake Android/Billing interfaces
+(source/target 11 on host JDK 21) and smoke execution passed: connection/
+product display, explicit inventory gate, local and Play cancellation,
+checkout across onStop, stale callback refusal, pending/purchased
+observations, wrong product/quantity/price and error refusal, timeout,
+failed launch and close failure. These fake interfaces do NOT validate
+the actual Android SDK/Billing 9.1.0, real checkout lifecycle or store.
+No actual Windows Gradle/PowerShell, payment or device action performed.
+
+Preparation script preserves exact accepted v2 unsigned and signed
+artifacts under ignored app/build/accepted-v2 (with SHA256 checks and
+no overwrite), retains the v1 gates and refuses rebuild when signed v3
+already exists. Keep independent copies outside build if desired.
+Inspector requires actual version 3 / 1.2-internal, retains SDK,
+permission, exported component and manifest verification; signing
+destination is app-release-v3-signed.aab with existing dedicated key
+and signer/payload checks. No new key, signing or upload yet.
+
+Author next step (unsigned build only):
+
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+.\tools\Prepare-PlayCommerceInternalBundle.ps1
+```
+
+Stop after unsigned build, report final markers and SHA256 (or refusal).
+Actual manifest verification, exact retained signing and Internal testing
+update are separate gates. Do not initiate any purchase on v2 or change
+the Console configuration at this stage. No regular app, production
+signing, Cloudflare/R2 or author database changes.

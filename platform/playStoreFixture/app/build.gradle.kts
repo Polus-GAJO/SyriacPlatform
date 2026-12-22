@@ -7,8 +7,8 @@ android {
         applicationId = "org.syriacplatform.commerce.fixture"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 2
-        versionName = "1.1-internal"
+        versionCode = 3
+        versionName = "1.2-internal"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

@@ -1,5 +1,5 @@
 #Requires -Version 5.1
-# Verify the retained unsigned registration artifact. No rebuild/sign/install/upload.
+# Verify the retained unsigned isolated fixture artifact. No rebuild/sign/install/upload.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)]
@@ -77,8 +77,8 @@ $app = $doc.SelectSingleNode('/manifest/application')
 $sdk = $doc.SelectSingleNode('/manifest/uses-sdk')
 if ($null -eq $app -or $null -eq $sdk -or $manifest.Name -cne 'manifest') { throw 'Missing actual manifest application or SDK.' }
 if ($manifest.GetAttribute('package') -cne 'org.syriacplatform.commerce.fixture' -or
-    $manifest.GetAttribute('versionCode', $android) -cne '2' -or
-    $manifest.GetAttribute('versionName', $android) -cne '1.1-internal' -or
+    $manifest.GetAttribute('versionCode', $android) -cne '3' -or
+    $manifest.GetAttribute('versionName', $android) -cne '1.2-internal' -or
     $sdk.GetAttribute('minSdkVersion', $android) -cne '26' -or
     $sdk.GetAttribute('targetSdkVersion', $android) -cne '36' -or
     $manifest.GetAttribute('sharedUserId', $android) -ne '') {
@@ -89,7 +89,7 @@ if ($app.GetAttribute('allowBackup', $android) -cne 'false' -or
     $app.GetAttribute('testOnly', $android) -cnotin @('', 'false')) {
     throw 'Actual manifest is not the expected non-debug/no-backup installable release.'
 }
-Write-Host 'PLAY INTERNAL MANIFEST ID / VERSION 2 / TARGET 36 / NONDEBUG / NO BACKUP OK'
+Write-Host 'PLAY INTERNAL MANIFEST ID / VERSION 3 / TARGET 36 / NONDEBUG / NO BACKUP OK'
 $permissions = @($doc.SelectNodes('/manifest/*[starts-with(local-name(), "uses-permission")]') |
     ForEach-Object { $_.GetAttribute('name', $android) } | Sort-Object -Unique)
 foreach ($permission in $permissions) { Write-Host "PLAY INTERNAL PERMISSION: $permission" }
