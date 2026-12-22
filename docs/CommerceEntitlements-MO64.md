@@ -2667,3 +2667,88 @@ References:
 - https://docs.cloud.google.com/iam/docs/reference/credentials/rest/v1/projects.serviceAccounts/generateAccessToken
 - https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2/getproductpurchasev2
 - https://developers.google.com/android-publisher/getting_started
+
+
+### MO.6.4D.1(b) — actual Node read-only API acceptance (2026-12-22)
+
+Author uploaded the two code-only modules to Cloud Shell and executed
+the operator diagnostic with a hidden token prompt. Reported four
+observations, each SCOPED_TOKEN_OBTAINED, IAM HTTP 200, Play HTTP 200,
+grantsEntitlement false, permitsAcknowledgement false:
+- Previous cancelled test order: CANCELLED.
+- New immediate approving mock test: API_OBSERVED_PURCHASED_UNACKNOWLEDGED.
+- The same approving test order after reported refund: CANCELLED.
+- A new delayed-decline mock test during payment: PENDING.
+
+Accept the live read-only fixture diagnostic at author-report scope.
+No raw token, order ID, account identifier or credentials recorded.
+The most recent pending order's final settlement has not yet been
+reported; do not start a further checkout solely to repeat coverage.
+No automatic acknowledgement, content grant, deployment or durable
+ownership is demonstrated. Cloud Shell operator impersonation remains
+for possible controlled follow-up; remove when no longer needed.
+No further read-only purchase-state matrix repetition is necessary.
+
+### MO.6.4D.2(a) — local simulated durable transaction ledger (2026-12-22)
+
+To progress without additional live store experiments, implement a
+standalone Node SQLite simulation in the two new
+tools/play-commerce-proof/simulated-fixture-ledger*.mjs files.
+No real Google token, API observation, Android code, cloud resource,
+credentials, signatures, acknowledgement, download or actual right
+is used. This tests transactional semantics only, before any exposed
+endpoint or D1 deployment. The fixture logical product is fixed by the
+isolated module. Synthetic source IDs and synthetic subject IDs model
+already trusted bindings, not a decision to require user accounts.
+Real source identity (protected token uniqueness), installation proof,
+request/nonce binding, legitimate restore authorization without a
+separate end-user account, multi-installation issuance and additional
+eligibility checks still need explicit trusted evidence. A purchase
+token alone does not bind a person or installation. Do not wire the
+read-only CLI directly into this ledger.
+
+The model persists each source's unique subject, latest trusted
+observation sequence, last authoritative sequence and source verdict.
+Uncertain/pending data retains the last authoritative verdict and
+cannot create one. An older positive cannot establish a decision
+after a newer observation. An out-of-order cancellation newer than
+the last authoritative state is not masked by later uncertainty.
+Identical retries are idempotent, conflicting or older observations
+and cross-subject source reuse are refused. A source confirmed cancelled
+cannot be made positive again by that same source in this conservative
+simulation; independently verified replacement/restoration can restore
+aggregate access. Aggregate state changes increment a persistent
+sequence, and cancellation of one source does not negate another
+independent active source. Source and aggregate changes are atomic
+within one local SQLite transaction. All returns explicitly deny actual
+entitlement, acknowledgement and download, including simulated positive
+states. Observation sequences are trusted synthetic ordering inputs,
+NOT provider event sequencing; actual serialized lookup/reconciliation
+and stale-response handling remain a distinct design requirement.
+
+Local Node v24.24.0 run: 81 tests passed, 0 failed (68 existing plus
+13 new). New tests cover pending/indeterminate, malformed and non-fake
+input, idempotency, cross-binding, late authoritative cancellation,
+stale/conflicting evidence, terminal denial and new-source restore,
+multiple sources, restart, and injected transaction/storage failure.
+The new test suite is independent of the Windows Android build and uses
+temporary local SQLite files only. Windows author test pending:
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+node --test tools/play-commerce-proof/verify-fixture-purchase.test.mjs tools/play-commerce-proof/live-fixture-purchase.test.mjs tools/play-commerce-proof/simulated-fixture-ledger.test.mjs
+```
+
+Limitations: local SQLite transaction control is deliberately not D1
+Worker code; an eventual D1 adapter must use atomic conditional writes
+and batch semantics with concurrency tests, not transfer BEGIN/COMMIT
+calls. No schema migration, production trust, protection against
+database restoration/tampering, installation binding, authority signer,
+reconciliation worker or acknowledgement outbox yet. Next gate: establish
+the trusted boundary for source/installation binding and a D1-compatible
+transactional proof/reconciliation design with no public endpoint or
+live acknowledgement before review. Keep the already accepted Android
+fixture and private R2 sandbox unchanged.
+References:
+- https://developer.android.com/google/play/billing/security
+- https://developers.cloudflare.com/d1/sql-api/sql-statements/
