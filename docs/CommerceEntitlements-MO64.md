@@ -2184,3 +2184,35 @@ Actual manifest verification, exact retained signing and Internal testing
 update are separate gates. Do not initiate any purchase on v2 or change
 the Console configuration at this stage. No regular app, production
 signing, Cloudflare/R2 or author database changes.
+
+### MO.6.4C.3(b.3) — v3 unsigned build, manifest inspection and signing accepted (2026-12-22)
+
+Author Windows execution of code checkpoint
+dad803bb8ade040575949433bd19531860147649:
+BUILD SUCCESSFUL in 49s, 46 tasks (19 executed, 27 up-to-date);
+actual Java compilation and unsigned structure checks passed, no
+assets/native libraries. V1 signed and both V2 artifacts reported
+preserved. Retained unsigned v3 SHA256:
+d7140de445a4742dc2c82ceb6152d230795fcc6898501ce6f0dbd5ff1f7c9ab7
+Author reported final inspector acceptance, external profiling receiver
+absent and exactly one expected exported launcher. Signing script
+then reported signed bundletool validation OK and SIGNED AND VERIFIED /
+NOT UPLOADED, identical retained unsigned digest and expected dedicated
+public upload certificate SHA256:
+b3c193051c7e9ed441e5007a455fd95a96c93b3f08949b3753679979cc0500cc
+Exact signed v3 SHA256:
+cfd10ea3b935daab79fab21c83d1034de6466f961125c8b5bac59a561c766e1a
+Artifact: platform/playStoreFixture/app/build/outputs/bundle/release/
+app-release-v3-signed.aab. No rebuild, signing key change or new
+product needed. Acceptance is based on the author's reported script
+markers, not independent access to the binary or device.
+
+Next: upload only this exact retained signed v3 AAB to existing
+org.syriacplatform.commerce.fixture Internal testing track; verify
+version 3 (1.2-internal), exact test track, restricted tester list,
+no unexpected blockers, and old release superseded. At preview,
+stop for review of warnings before publishing. No public/open/
+closed-track release, no production app, R2, database or pricing
+changes. Install/update through Play with the controlled license tester
+account after reviewed internal rollout. First checkout test is cancel
+only; do not buy. No live v3 checkout or inventory evidence yet.
