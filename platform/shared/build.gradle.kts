@@ -227,6 +227,7 @@ tasks.withType<Test>().configureEach {
             filter.includeTestsMatching("org.syriacplatform.content.library.OccasionCommerceContractTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.GooglePlayOccasionPurchaseContractTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.GooglePlayOccasionPurchaseLifecycleTest")
+            filter.includeTestsMatching("org.syriacplatform.content.library.AndroidOccasionCheckoutGuardTest")
             if (providers.gradleProperty("playBillingReadOnlyHostTest").orNull == "true") {
                 filter.includeTestsMatching("org.syriacplatform.content.library.AndroidPlayReadOnlyBridgeTest")
             }

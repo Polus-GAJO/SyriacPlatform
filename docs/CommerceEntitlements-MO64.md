@@ -4061,3 +4061,39 @@ using existing explicit confirmation. No need for Cloud Shell or Play Console.
 Next: approved native checkout and authority binding, not another paid
 fixture deployment merely to repeat the previously accepted bound flow.
 
+
+## MO.6.4D.8(h) — offline acceptance and checkout reservation (2026-12-23)
+
+- Operator reported offline APK build and isolated installation successful
+  (58 tasks, 57 executed, 1 cached; verified APK identity, DEBUG, no network,
+  no billing and synthetic content). All requested phone checks passed,
+  including free download/reopen, locked paid row and explicit free removal.
+  Operator noticed management opened automatically on every app restart.
+- Fixed the startup assignment in the OFFLINE fixture: restoring its runtime
+  no longer opens management. Initial composition shows the home/readable
+  library, with management opened only by explicit button action. No change
+  to signed catalog, registry, installed data, access policy or ordinary apps.
+  This corrected startup has not yet been run on the device.
+- Prepared the next checkout boundary: exact installation-scoped correlation
+  compatible with server scope.mjs (independent Node vector), exact reviewed
+  base-option price/scope/catalog/access and no-matching-inventory checks,
+  and an app-wide one-attempt reservation committed before SDK invocation.
+  Android marker uses atomic exclusive file creation, sync of file and
+  parent directory, private no-backup storage, fixed debug network fixture
+  package, and no reset/release path. Failure, SDK ambiguity and restarts
+  never permit a second attempt through this gate. The local guard is not
+  a hardware rollback defense, nor does it survive app-data clearing or
+  reinstall. It is a deliberately one-shot integration-test constraint, not
+  a production retry/cancellation policy.
+- No BillingClient checkout caller, UI purchase action, store product
+  mapping, new Play permission, deployment or real entitlement is enabled.
+  Native bridge must provide complete fresh product/offer and inventory
+  observations, authenticated latest metadata, explicit tester confirmation
+  and serialized main-thread invocation. Actual Android marker and SDK
+  path still require device testing. Paid ownership, acknowledgement and
+  archive admission remain independent server decisions.
+- Five new Android host tests registered in existing remote contract suite.
+  Node authority/archive/offline-fixture tests passed 18/18; host Kotlin
+  compile/test and revised Android screen not executable in this workspace.
+  Combine verification with the next native checkout checkpoint rather than
+  asking the operator to repeat the entire successful offline test.

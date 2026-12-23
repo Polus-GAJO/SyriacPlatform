@@ -149,7 +149,7 @@ fun OfflineCommerceSandbox(context: Context, onClose: () -> Unit) {
         busy = true
         try {
             runtime = OfflineCommerceOwner.open(app, enroll)
-            management = runtime != null
+            // Startup restores the library, not the management dialog.
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
