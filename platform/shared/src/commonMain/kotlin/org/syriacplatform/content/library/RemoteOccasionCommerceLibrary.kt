@@ -20,7 +20,8 @@ internal data class RemoteOccasionCommerceRow(
  * ordered management rows, search and favorites. Only validated registered
  * content enters the guarded library. The trusted platform supplies
  * freeStage (fresh server-authorized target, private archive and exact stager).
- * Paid acquisition deliberately remains disabled until its own grant protocol.
+ * Paid acquisition requires an optional trusted adapter that obtains a fresh
+ * grant, then verifies/stages the exact archive. It remains disabled by default.
  *
  * One owner per registry and rights store. The application must retain this
  * owner, restore authenticated catalog history on cold start, and withdraw
@@ -32,6 +33,7 @@ internal class RemoteOccasionCommerceLibrary(
     private val installer: LocalOccasionInstaller,
     private val rights: RemoteOccasionLibraryRights,
     private val openSnapshot: suspend (String) -> LocalOccasionSnapshot,
+    private val paidStage: PaidOccasionArchiveAcquirer? = null,
     private val freeStage: suspend (RemoteOccasionArchiveSelection) -> StagedOccasionSnapshot
 ) {
     val library = LocalOccasionLibrary(rights)
@@ -82,10 +84,10 @@ internal class RemoteOccasionCommerceLibrary(
         }
 
     suspend fun add(target: RemoteOccasionDownloadTarget): Result<InstalledOccasionRecord> =
-        operations.withLock { withCurrentFree(target) { manager -> manager.add(target.revision) } }
+        operations.withLock { withCurrentTarget(target) { manager -> manager.add(target.revision) } }
 
     suspend fun replace(previous: InstalledOccasionRecord, target: RemoteOccasionDownloadTarget): Result<InstalledOccasionRecord> =
-        operations.withLock { withCurrentFree(target) { manager -> manager.replace(previous, target.revision) } }
+        operations.withLock { withCurrentTarget(target) { manager -> manager.replace(previous, target.revision) } }
 
     suspend fun remove(previous: InstalledOccasionRecord): Result<InstalledOccasionRecord> =
         operations.withLock {
@@ -93,30 +95,43 @@ internal class RemoteOccasionCommerceLibrary(
             library.removeInstalled(installer, previous)
         }
 
-    private suspend fun withCurrentFree(
+    private suspend fun withCurrentTarget(
         target: RemoteOccasionDownloadTarget,
         execute: suspend (OccasionLibraryManager) -> Result<InstalledOccasionRecord>
     ): Result<InstalledOccasionRecord> = try {
-        val selection = rights.freeSelection(target)
         val catalog = requireNotNull(rights.current())
         require(catalog.downloadTarget(target.revision) == target) { "Selected target changed." }
+        val paid = catalog.entries.single { it.revision == target.revision }.accessType == OccasionAccessType.PAID
+        val paidAdapter = if (paid) requireNotNull(paidStage) else null
+        val paidSelection = if (paid) rights.paidSelection(target) else null
+        val selection = paidSelection?.first ?: rights.freeSelection(target)
+        val scope = paidSelection?.second
         suspend fun stage(): StagedOccasionSnapshot {
-            rights.freeSelection(target) // A refresh during staging must also pass the commit guard.
+            if (scope != null) {
+                val (current, expected) = rights.paidSelection(target)
+                require(current.artifact == selection.artifact && expected == scope)
+                return requireNotNull(paidAdapter).stage(selection, scope)
+            }
+            rights.freeSelection(target)
             return freeStage(selection)
+        }
+        suspend fun commit(publish: suspend () -> Unit) {
+            if (scope == null) rights.commitFree(selection, publish)
+            else rights.commitPaid(selection, scope, publish)
         }
         val manager = OccasionLibraryManager(registry, installer, library,
             catalog.orderedAvailableEntries().map { it.toLocalCatalogEntry() }, openSnapshot,
             { entry ->
                 require(entry.revision == target.revision)
                 installer.installGuarded(target.revision, { stage() }, openSnapshot) { publish ->
-                    rights.commitFree(selection, publish)
+                    commit(publish)
                 }
             },
             { previous, entry ->
                 require(entry.revision == target.revision)
                 library.replaceInstalledWith(previous, target.revision) {
                     installer.replaceGuarded(previous, target.revision, { stage() }, openSnapshot) { publish ->
-                        rights.commitFree(selection, publish)
+                        commit(publish)
                     }
                 }
             })

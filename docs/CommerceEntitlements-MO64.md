@@ -3852,3 +3852,52 @@ Occasions startup and retire active reader/search/audio on access change.
 Legitimate new-install restore, ongoing refund notification reconciliation,
 and acknowledgement recovery remain explicit later gates. Keep the accepted
 synthetic purchase/offline proof and existing production apps unchanged.
+
+
+### MO.6.4D.8(d) — exact paid archive grant candidate (2026-12-23)
+
+- The new internal paid-download gate uses a distinct P-256 proof domain and
+  D1 challenge table, with a 120-second single-use challenge, atomic consume,
+  exact target (including catalog sequence, revision, release and archive
+  hash), installation scope, nonce and token hash. A request cannot choose a
+  bucket, object key, product or verdict. Current authenticated catalog and
+  reviewed store mapping must agree, paid and available, before and after
+  a fresh Google read. Decimal strings preserve exact target integers.
+- Only a fresh PURCHASED_ACKNOWLEDGED Google observation and the particular
+  already committed, non-revoked acknowledged source plus owned aggregate
+  (read together from the primary) can receive a grant. No initial binding or
+  acknowledgement from the download path. Pending, unacknowledged, refunded,
+  cancelled, unbound, uncertain, wrong-installation and wrong-target requests
+  fail closed. Confirmed terminal observations update the ledger; a refunded
+  source cannot borrow another source's aggregate ownership. No Play write.
+- Exact content-addressed private R2 GET URL with 120-second expiry, no
+  caller-selected URL/path and no signing secrets in responses. Configuration
+  must be channel-isolated using bucket-scoped read-only R2 credentials and
+  trusted server catalog/history. A presigned URL is a short-lived bearer
+  capability, NOT installation-bound after issuance; immediate revocation of
+  previously issued URLs is not guaranteed. Do not log/persist it, redirect,
+  or share it. Failed downloads need a fresh grant. No remote upload.
+- Shared Kotlin proof/framing and grant response validator enforce exact
+  catalog target, installation fingerprint, nonce, configured HTTPS R2 host,
+  bucket, immutable path, signature-query shape and expiry. Pinned native
+  HTTPS endpoint and archive stager adapters are still required. The optional
+  PaidOccasionArchiveAcquirer queries a matching scoped store candidate,
+  requests fresh grant, then passes the exact selection and URL to the
+  platform stager. The commerce library checks locally verified ownership
+  and selected artifact before stage and under the current-catalog commit
+  guard. Default remains paid acquisition disabled; cached offline ownership
+  alone cannot request or authorize a new download.
+- Node 24: 14/14 tests pass (real local SQLite with D1-shaped batch, mocked
+  provider, real P-256 signatures, concurrent replay prevention, exact source
+  and target, expiry, catalog change, revoked source and cross-check against
+  the existing sandbox SigV4 signer). Two shared Kotlin proof/URL contract
+  tests added but not compiled/run in this environment (no Kotlin/Gradle/SDK).
+  No actual Google/Cloudflare calls, remote schema changes, production
+  credentials, real purchases, real archive delivery or app startup changes.
+
+Next: implement the native pinned HTTPS and Billing adapters, persist
+authenticated catalog history, wire the application owner and active-session
+revocation, then exercise the whole flow in isolation. Before any production
+enablement: review provider-token retention and refund/RTDN reconciliation,
+acknowledgement recovery, restore across installations, real catalog/store
+mapping and operational controls. Existing fixtures and apps are unchanged.

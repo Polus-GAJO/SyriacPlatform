@@ -10,7 +10,7 @@ const operationValid=v=>v==='CLAIM'||v==='RECHECK';
 const tokenValid=v=>typeof v==='string'&&/^[\x21-\x7e]{1,4096}$/.test(v)&&!['.','..'].includes(v)&&!v.startsWith('GPA.');
 const derHex=(value,min,max)=>typeof value==='string'&&value.length%2===0&&
   value.length>=min*2&&value.length<=max*2&&/^[a-f0-9]+$/.test(value);
-function keyInfo(spki) {
+export function keyInfo(spki) {
   if(!derHex(spki,91,91))throw Error('Invalid key');
   const bytes=Buffer.from(spki,'hex'),key=createPublicKey({key:bytes,format:'der',type:'spki'});
   if(key.asymmetricKeyType!=='ec'||key.asymmetricKeyDetails?.namedCurve!=='prime256v1'||

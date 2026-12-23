@@ -257,3 +257,83 @@ test('combined reconciliation signs only fresh confirmed evidence; durable recei
     assert.equal(writes,2);
   }finally{db.close();}
 });
+
+test('paid download: fresh exact source, independent single-use proof, private content-addressed GET',async()=>{
+  const {createPaidDownloadGate,downloadRequestInput}=await import('./paid-download.mjs');
+  const db=sqliteBinding();
+  try {
+    const pair=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+    const publicKeySpki=pair.publicKey.export({format:'der',type:'spki'}).toString('hex');
+    const hash=s=>createHash('sha256').update(s).digest('hex');
+    const fp='sha256:'+hash(Buffer.from(publicKeySpki,'hex'));
+    const artifact={format:'ZIP',archiveSha256:'sha256:'+'3'.repeat(64),downloadSizeBytes:500,installedSizeBytes:1000};
+    const paid=entry({releaseNumber:1,artifact}),initial=cat([paid]);let current=initial,time=1798010000;
+    const resolver=createGooglePlayOccasionResolver(config(initial)),scope=resolver.resolve(selection(fp)).scope;
+    const target={channel:'SANDBOX',catalogSequence:'1',revision:{...paid.revision,occasionId:'370'},
+      entitlementId:paid.entitlementId,releaseNumber:'1',archiveSha256:artifact.archiveSha256};
+    let state='PURCHASED_UNACKNOWLEDGED',afterRead=null,bodyRoute=resolver.resolve(selection(fp));
+    const f=fixture({resolver,fetchImpl:async(url,opts)=>{
+      assert.equal(opts.method,'GET');afterRead?.();
+      return new Response(JSON.stringify(mockBody(bodyRoute,state)));
+    }});
+    const ledger=createOccasionLedger({db,channel:'SANDBOX'});await ledger.initialize();
+    const r2={accountId:'a'.repeat(32),bucket:'unit-test-private',accessKeyId:'b'.repeat(32),secretAccessKey:'c'.repeat(64)};
+    const gate=createPaidDownloadGate({channel:'SANDBOX',db,resolver,currentCatalog:()=>current,reader:f.reader,ledger,r2,now:()=>time});
+    await gate.initialize();
+    const token='mock-bound-token',requestNonce='d'.repeat(64);
+    const issue={target,publicKeySpki,requestNonce,tokenHash:hash(token)};
+    const make=async(tokenValue=token,which=target)=>{
+      const c=await gate.issue({...issue,target:which,tokenHash:hash(tokenValue)});assert(c);
+      const input=downloadRequestInput(scope,which,c.challenge,requestNonce,hash(tokenValue));
+      assert.equal(input.toString(),['SyriacPlatform/Occasions/DownloadRequest/v1','SANDBOX','GOOGLE_PLAY',
+        scope.storeAppId,scope.productId,'NON_CONSUMABLE',scope.packageId,'370',scope.entitlementId,fp,
+        'SANDBOX','1',scope.packageId,'370',target.revision.contentVersion,scope.entitlementId,'1',target.archiveSha256,
+        c.challenge,requestNonce,hash(tokenValue)].join('\n'));
+      return {target:which,publicKeySpki,requestNonce,challenge:c.challenge,token:tokenValue,
+        signature:sign('sha256',input,pair.privateKey).toString('hex')};
+    };
+    const refuse=async r=>assert.deepEqual(await gate.submit(r),{status:'DOWNLOAD_REFUSED',grant:null});
+    const observed=async()=> (await f.reader.read(request(token,fp,'RECHECK'))).evidence;
+    // No durable source or locally cached entitlement can authorize.
+    state='PURCHASED_ACKNOWLEDGED';await refuse(await make());
+    state='PURCHASED_UNACKNOWLEDGED';const unack=await observed();await ledger.record(unack);
+    await refuse(await make());assert(await ledger.reserveAcknowledgement(unack));
+    state='PURCHASED_ACKNOWLEDGED';await ledger.record(await observed());
+    const valid=await make();
+    for(const mutation of [{target:{...target,archiveSha256:'sha256:'+'4'.repeat(64)}},{token:'different'},
+      {requestNonce:'e'.repeat(64)},{signature:'00'.repeat(8)},{extra:true}])await refuse({...valid,...mutation});
+    const badPurchaseSignature=sign('sha256',installationRequestInput(scope,'RECHECK',valid.challenge,requestNonce,hash(token)),pair.privateKey).toString('hex');
+    await refuse({...valid,signature:badPurchaseSignature});
+    const parallel=await Promise.all([gate.submit(valid),gate.submit(valid)]);
+    assert.deepEqual(parallel.map(x=>x.status).sort(),['DOWNLOAD_GRANTED','DOWNLOAD_REFUSED']);
+    const grant=parallel.find(x=>x.grant).grant;
+    assert.deepEqual(grant.target,target);assert.equal(grant.installationKeyFingerprint,fp);
+    assert.equal(grant.requestNonce,requestNonce);assert.equal(grant.expiresInSeconds,120);
+    assert.equal(Date.parse(grant.expiresAt),(time+120)*1000);
+    const url=new URL(grant.url);
+    assert.equal(url.hostname,r2.accountId+'.r2.cloudflarestorage.com');
+    assert.equal(url.pathname,'/'+r2.bucket+'/occasion-370-'+'3'.repeat(64)+'.zip');
+    assert.equal(url.searchParams.get('X-Amz-Expires'),'120');
+    assert.equal(url.searchParams.get('X-Amz-Signature'),'ec71caae59ca974e08a71dc35180270f03cca87b2134abda58b7c203347a6e08');
+    assert(!JSON.stringify(grant).includes(token));assert(!JSON.stringify(grant).includes(r2.secretAccessKey));
+    await refuse(await make('unbound-other-source'));
+    const stale=await make();time+=120;await refuse(stale);
+    for(const t of [{...target,catalogSequence:'2'},{...target,releaseNumber:'2'},
+      {...target,revision:{...target.revision,occasionId:'379'}},{...target,archiveSha256:'sha256:'+'4'.repeat(64)},
+      {...target,catalogSequence:1}])assert.equal(await gate.issue({...issue,target:t}),null);
+    // Catalog changes between the proof and grant. No signing stale bytes.
+    const delayed=await make();afterRead=()=>{current={...initial,catalogSequence:2};};
+    await refuse(delayed);afterRead=null;current=initial;
+    for(const e of [{...paid,availability:'WITHDRAWN'},{...paid,accessType:'FREE'},{...paid,androidProductId:'different'}]){
+      current=cat([e]);assert.equal(await gate.issue(issue),null);
+    }
+    current=initial;
+    state='PENDING';await refuse(await make());
+    state='PURCHASED_ACKNOWLEDGED';bodyRoute=resolver.resolve(selection(other));await refuse(await make());
+    bodyRoute=resolver.resolve(selection(fp));
+    state='REFUNDED';await refuse(await make());
+    assert.equal((await ledger.readCommittedDecision(scope)).check,'CONFIRMED_DENIED');
+    state='PURCHASED_ACKNOWLEDGED';await refuse(await make()); // no resurrection from stale observation
+    assert.equal(db.db.prepare('SELECT ack_attempts FROM occasion_commerce_v1_sources').get().ack_attempts,1);
+  } finally {db.close();}
+});

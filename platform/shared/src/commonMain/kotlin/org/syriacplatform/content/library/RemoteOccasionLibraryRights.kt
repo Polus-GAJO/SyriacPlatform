@@ -99,11 +99,7 @@ internal class RemoteOccasionLibraryRights(
     override suspend fun permits(revision: OccasionPackageRevision): Boolean =
         evaluate(revision) in setOf(RemoteOccasionReadAccess.FREE, RemoteOccasionReadAccess.OWNED)
 
-    /**
-     * Until the separate paid grant transport is implemented, even a locally
-     * owned paid right cannot authorize a new download. Free targets still
-     * require the existing server-authorized staging adapter.
-     */
+    /** Free and paid acquisition are intentionally separate. */
     private fun selectFree(target: RemoteOccasionDownloadTarget): RemoteOccasionArchiveSelection {
         val selection = RemoteOccasionArchiveSelection.select(catalog, target)
         val entry = requireNotNull(catalog.current()).entries.single { it.revision == target.revision }
@@ -113,6 +109,27 @@ internal class RemoteOccasionLibraryRights(
 
     suspend fun freeSelection(target: RemoteOccasionDownloadTarget): RemoteOccasionArchiveSelection =
         catalogMutex.withLock { selectFree(target) }
+
+    private suspend fun selectPaid(target: RemoteOccasionDownloadTarget): Pair<RemoteOccasionArchiveSelection, PaidOccasionInstallationScope> {
+        val selection = RemoteOccasionArchiveSelection.select(catalog, target)
+        val entry = requireNotNull(catalog.current()).entries.single { it.revision == target.revision }
+        val expected = requireNotNull(scope(entry))
+        val owner = requireNotNull(coordinatorFor(expected)?.takeIf { it.scope == expected })
+        val result = owner.evaluateInstalled(target.revision)
+        require(result.status == StoredOccasionRightStatus.OWNED && result.canReadInstalled)
+        return selection to expected
+    }
+
+    /** Local ownership is necessary, never sufficient for a paid archive. */
+    suspend fun paidSelection(target: RemoteOccasionDownloadTarget): Pair<RemoteOccasionArchiveSelection, PaidOccasionInstallationScope> =
+        catalogMutex.withLock { selectPaid(target) }
+
+    suspend fun commitPaid(selection: RemoteOccasionArchiveSelection, expected: PaidOccasionInstallationScope,
+                           publish: suspend () -> Unit) = catalogMutex.withLock {
+        val (current, scope) = selectPaid(selection.target)
+        check(current.artifact == selection.artifact && scope == expected)
+        publish()
+    }
 
     suspend fun commitFree(selection: RemoteOccasionArchiveSelection, publish: suspend () -> Unit) =
         catalogMutex.withLock {

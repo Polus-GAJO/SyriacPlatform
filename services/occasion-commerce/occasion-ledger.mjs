@@ -89,6 +89,17 @@ export function createOccasionLedger({db,channel}) {
         return rows[0].meta?.changes===1;
       }catch{return false;}
     },
+    // Read the particular source AND aggregate on the primary in one batch.
+    // An owned aggregate for a different source is insufficient for a grant.
+    async readDownloadDecision(evidence) {
+      const {scope,id}=accepted(evidence);
+      if(evidence.state!=='PURCHASED_ACKNOWLEDGED')return null;
+      const rows=await db.batch([q(sourceRead,evidence.sourceId),q(decisionRead,id)]);
+      if(rows.length!==2)throw Error('Ledger batch invalid');
+      const source=one(rows[0]),decision=toDecision(one(rows[1]),scope,id);
+      return source?.source_id===evidence.sourceId&&source.scope_id===id&&source.state==='ACKNOWLEDGED'&&
+        decision?.check==='CONFIRMED_OWNED'?decision:null;
+    },
     // Server signing adapter, not a public grant endpoint. On uncertain
     // provider refresh the orchestrator must retain the previous local
     // decision without sending a new positive signed response/download.
