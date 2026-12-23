@@ -123,3 +123,19 @@ Official references:
 https://developer.android.com/google/play/billing/developer-payload
 https://developer.android.com/reference/com/android/billingclient/api/BillingFlowParams.Builder
 https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2
+
+
+## Live acceptance — 2026-12-23
+
+Author reported v4 one mock acquisition successfully verified, Play
+acknowledged, private synthetic R2 object downloaded and signed local test
+receipt saved. After app close, network disconnection and reopen, offline
+receipt/key proof and the fixed text were verified. Temporary app-scoped
+Manage orders and subscriptions permission was removed. D.7 is accepted;
+do not perform another checkout or redeploy. Swiss Play Billing Lab country
+settings needed renewal (two-hour lifetime); an expired or mismatched
+pairing was cleared by renewing only the Cloud Run pairing variables.
+Preserve the proof. Close public invocation of this specific bound test
+service before further integration; do not delete other services or D1.
+The test authority and synthetic receipts must not be used as real rights.
+See docs/CommerceEntitlements-MO64.md for the next integration boundary.

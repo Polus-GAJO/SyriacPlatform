@@ -3663,3 +3663,73 @@ traversable modes for non-root node; secret injection, private key, IAM,
 ports and previous service are unchanged. Local source-mode check confirmed
 600 -> 444 for module and 700 -> 555 for directory; actual container and
 cloud startup still require author's redeploy. No new purchase or Play write.
+
+
+### MO.6.4D.7 — bound initial-acquisition and offline lifecycle ACCEPTED (2026-12-23)
+
+Author reported Cloud Run syriac-commerce-bound-fixture revision 00003-czm
+healthy and anonymous unmatched pairing HTTP 401. The v4 product query
+initially returned unfetched status 3 before activation and then status 4.
+The CHF 1.00 Swiss option was correctly configured; renewing the Play
+Billing Lab country session resolved the latter (temporary country
+configuration expires after two hours). Exact second SKU and purchase
+option, CHF currency and 1000000 micros were observed. A later checkout
+was refused before purchase at the pairing/server gate. Renewing only
+the Cloud Run pairing hash/expiry resolved it, with no AAB rebuild.
+
+Author's single mock purchase then returned all five success markers:
+BOUND TEST RIGHT VERIFIED; PLAY ACKNOWLEDGEMENT CONFIRMED; PRIVATE R2 TEST
+OBJECT DOWNLOADED; SIGNED LOCAL TEST RECEIPT SAVED; NO REAL ENTITLEMENT.
+The author closed the app, disconnected network, reopened it and reported
+OFFLINE TEST RECEIPT VERIFIED; INSTALLATION KEY PROOF OK; exact synthetic
+text (SyriacPlatform bound commerce fixture v1); NO REAL ENTITLEMENT.
+Author also confirmed removal of temporary Manage orders and subscriptions
+permission. Accept the actual live initial purchase, verified correlated
+device binding, durable test fulfillment/acknowledgement, private synthetic
+R2 delivery, signed local receipt and restart/offline key possession evidence.
+These are author-reported observations; no independent new remote D1
+SELECT performed, and no need to repeat checkout or fixture tests. The
+fixture's one-installation limit and synthetic file are intentional and
+not production proof of cross-device restore, multi-source rights, refund
+reconciliation, real Occasion download or general customer identity.
+Preserve this evidence and all existing records. Close public invocation
+of only the new bound test Cloud Run service (pending operator action);
+leave former private service, D1, R2, keys and established evidence intact.
+No production deployment, real payment or entitlement authorized.
+
+### MO.6.4D.8 — real Occasion protocol integration begins (2026-12-23)
+
+Do not expand the hard-coded fixture into production or give a synthetic
+receipt access to real archives. Original app/library uses a different
+scope and the existing shared AuthenticatedOccasionEntitlement v1 protocol,
+OccasionEntitlementCoordinator and exact-target archive staging path.
+The first integration component, services/occasion-commerce/entitlement-decision.mjs,
+implements the actual shared 13-line canonical ASCII signed decision
+protocol with P-256/SHA-256 DER and the existing dedicated signing domain.
+The transport-independent issuer reads a committed aggregate via a trusted
+injected ledger reader, matches every scope field, refuses unknown or
+indeterminate outcomes (null emits no statement), invalid Long values,
+wrong channel, invalid scope or extra request fields, and cannot sign a
+client-chosen sequence/verdict. Response is keyId plus hex payload and
+signature; transport must decode these to exact bytes for the existing
+shared coordinator. This is a signing component, not a complete trusted
+runtime: callers must authenticate installation/challenge, resolve scope
+from server-owned catalog history, ensure durable aggregate ordering and
+current source state, and keep keys and test/production stores separate.
+No new HTTP endpoint, real store mapping, signing key, deployment, grant,
+authority configuration, UI or runtime behavior changed. Local five Node
+tests passed (canonical independent Kotlin wire vector, actual ECDSA,
+scope/nonce/range/denial/uncertainty and request refusal). No new Android
+build or manual test requested for this step.
+
+Next integration: bind the production-shaped server resolver to stable
+catalog identity and exact verified store evidence, aggregate ledger,
+then connect the existing protected shared decision coordinator and
+manual archive acquisition. Maintain free-library behavior; do not admit
+paid registry records into search/favorites/reading/media without current
+local verified right. New download/update always needs a fresh exact
+authorized target; cached offline ownership alone is not a download grant.
+Retain installed files on suspension. Account-free legitimate restore on
+another installation, ongoing provider cancellation/refund reconciliation,
+and production app/SKU/key/permission/publication approval remain explicit
+requirements. Do not repeat accepted isolated fixture infrastructure tests.
