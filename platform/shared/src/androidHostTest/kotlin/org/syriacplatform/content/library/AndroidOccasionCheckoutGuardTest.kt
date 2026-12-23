@@ -96,4 +96,16 @@ class AndroidOccasionCheckoutGuardTest {
                 error("must not launch")
             })
     }
+
+    @Test
+    fun reviewedRulePinsExactOptionCurrencyAndMicros() {
+        val rule = OccasionCheckoutRule(scope.binding, price.optionId, price.currency, price.micros)
+        assertEquals(true, rule.matches(price))
+        assertEquals(false, rule.matches(price.copy(optionId = "wrong-option")))
+        assertEquals(false, rule.matches(price.copy(currency = "USD")))
+        assertEquals(false, rule.matches(price.copy(micros = 1000001L)))
+        // Formatted label is provided afresh by Play; the confirmation guard
+        // separately requires the exact label displayed to the user.
+        assertEquals(true, rule.matches(price.copy(formattedPrice = "1.00 CHF")))
+    }
 }

@@ -95,3 +95,19 @@ providers.gradleProperty("occasionCommerceOfflineSandbox").orNull?.let { flag ->
     }
     include(":commerceOfflineSandbox")
 }
+
+// Compile/test the separate native checkout bridge, never an APK or publishing task.
+providers.gradleProperty("occasionCommerceCheckoutHostTest").orNull?.let { flag ->
+    require(flag == "true" &&
+        gradle.startParameter.taskNames.map { it.trimStart(':') } == listOf("shared:testAndroidHostTest") &&
+        providers.gradleProperty("remoteCatalogContractTest").orNull == "true" &&
+        listOf("playBillingReadOnlyHostTest", "playBillingReadOnlyDevice", "occasionCommerceOfflineSandbox",
+            "occasionId", "libraryPreviewOccasionIds", "libraryDurablePreview", "libraryManagementPreview",
+            "remoteSandboxDevicePreview", "remoteSandboxCandidateRunId", "entitlementDeviceSandbox",
+            "remoteRealPackageTest", "libraryPackageA", "libraryPackageB", "libraryOccasionA", "libraryOccasionB",
+            "auditPackageDir", "compareOldPackageDir", "compareNewPackageDir", "sandboxCandidateId",
+            "sandboxCandidateOccasion", "sandboxDownloadedRunId", "searchBenchmarkPackage")
+            .none { providers.gradleProperty(it).isPresent }) {
+        "Checkout bridge requires only explicit :shared:testAndroidHostTest and -PremoteCatalogContractTest=true."
+    }
+}

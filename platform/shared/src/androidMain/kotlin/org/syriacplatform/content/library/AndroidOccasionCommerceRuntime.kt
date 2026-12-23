@@ -22,7 +22,8 @@ internal data class AndroidOccasionCommerceNetwork(
     val r2Host: String,
     val bucket: String,
     val fenceFor: (PaidOccasionInstallationScope) -> OccasionDecisionFence,
-    val inventory: suspend (PaidOccasionInstallationScope) -> GooglePlayOccasionVerificationCandidate?
+    val inventory: suspend (PaidOccasionInstallationScope) -> GooglePlayOccasionVerificationCandidate?,
+    val checkout: AndroidOccasionCheckoutPort? = null
 )
 
 /**
@@ -30,7 +31,7 @@ internal data class AndroidOccasionCommerceNetwork(
  * App startup/UI must retain ONE instance and provide the reviewed independent
  * decision fence, store inventory port, publisher pins, authority host and
  * private R2 configuration. No default credentials, new key enrollment,
- * checkout or automatic app startup. Never use LegacyDiagnosticOnly here.
+ * default checkout port or automatic app startup. Never use LegacyDiagnosticOnly here.
  */
 internal class AndroidOccasionCommerceRuntime(
     context: Context,
@@ -47,6 +48,7 @@ internal class AndroidOccasionCommerceRuntime(
     private val lock = Mutex()
     private var started = false
     private var poisoned = false
+    private var pendingCheckout: OccasionCommerceCheckoutQuote? = null
     private var envelopes: List<OccasionCatalogEnvelope> = emptyList()
     private val history = OccasionCatalogHistory(channel, publisher, initialCatalogSequence, minimumCurrentSequence)
     private val historyStore = AndroidOccasionCatalogHistoryStore(app, channel)
@@ -193,7 +195,7 @@ internal class AndroidOccasionCommerceRuntime(
     /** Read current native inventory; no local purchase hint can directly
      * grant or revoke a right. Empty inventory preserves prior local access.
      * The app must retire active reader/audio/search UI after this completes,
-     * before showing further content. No checkout in this owner. */
+     * before showing further content. Reconciliation is separate from checkout. */
     suspend fun reconcile(revision: OccasionPackageRevision, operation: OccasionAuthorityOperation): OccasionAuthorityOutcome =
         withContext(Dispatchers.IO) {
             lock.withLock {
@@ -218,18 +220,69 @@ internal class AndroidOccasionCommerceRuntime(
         val admitted = runtime.library.entries().map {
             OccasionPackageRevision(it.packageId, it.occasion.id.value, it.contentVersion)
         }.toSet()
-        return OccasionCommerceManagementSnapshot(rows, admitted)
+        val checkout = network?.checkout
+        val checkoutTargets = if (checkout == null) emptySet() else rows.mapNotNull { row ->
+            commerceCheckoutTarget(row.source)?.takeIf {
+                row.source.purchaseMetadata?.binding?.let(checkout::supports) == true
+            }
+        }.toSet()
+        return OccasionCommerceManagementSnapshot(rows, admitted, checkoutTargets)
     }
 
     suspend fun managementSnapshot(): OccasionCommerceManagementSnapshot =
         withContext(Dispatchers.IO) { lock.withLock { requireReady(); managementSnapshotLocked() } }
 
-    /** UI must first retire active reader/audio/search leases. No automatic
-     * retry or native checkout; the action must still be available NOW. */
+    /** Both quote and launch recheck actual current signed catalog, unknown
+     * right and exact scoped binding under the owner lock. Native quote and
+     * checkout are deliberately separate explicit gestures; no SDK objects
+     * or offer tokens leave the port. */
+    private suspend fun checkoutRowLocked(target: RemoteOccasionDownloadTarget): OccasionCommerceManagementRow? {
+        val snapshot = managementSnapshotLocked()
+        return snapshot.rows.singleOrNull {
+            target in snapshot.checkoutTargets && commerceCheckoutTarget(it.source) == target
+        }
+    }
+
+    suspend fun quoteCheckout(target: RemoteOccasionDownloadTarget): OccasionCommerceCheckoutQuote? =
+        withContext(Dispatchers.IO) {
+            lock.withLock {
+                requireReady()
+                pendingCheckout = null
+                val port = network?.checkout ?: return@withLock null
+                val row = checkoutRowLocked(target) ?: return@withLock null
+                val metadata = row.source.purchaseMetadata ?: return@withLock null
+                val scope = rights.coordinator(target.revision)?.scope ?: return@withLock null
+                if (scope.binding != metadata.binding) return@withLock null
+                val price = port.quote(scope) ?: return@withLock null
+                OccasionCommerceCheckoutQuote(target, OccasionCheckoutApproval(scope, price)).also {
+                    pendingCheckout = it
+                }
+            }
+        }
+
+    suspend fun launchCheckout(quote: OccasionCommerceCheckoutQuote): OccasionCheckoutLaunchOutcome =
+        withContext(Dispatchers.IO) {
+            lock.withLock {
+                requireReady()
+                if (pendingCheckout !== quote) return@withLock OccasionCheckoutLaunchOutcome.REFUSED
+                pendingCheckout = null
+                val port = network?.checkout ?: return@withLock OccasionCheckoutLaunchOutcome.REFUSED
+                val row = checkoutRowLocked(quote.target) ?: return@withLock OccasionCheckoutLaunchOutcome.REFUSED
+                val metadata = row.source.purchaseMetadata ?: return@withLock OccasionCheckoutLaunchOutcome.REFUSED
+                val scope = rights.coordinator(quote.target.revision)?.scope ?: return@withLock OccasionCheckoutLaunchOutcome.REFUSED
+                if (scope != quote.approval.scope || scope.binding != metadata.binding)
+                    return@withLock OccasionCheckoutLaunchOutcome.REFUSED
+                port.launch(quote.approval, metadata, row.source.access)
+            }
+        }
+
+    /** UI must first retire active reader/audio/search leases. This action path
+     * never opens checkout or retries; the action must still be available NOW. */
     suspend fun performManagementAction(action: OccasionCommerceManagementAction): OccasionCommerceManagementOutcome =
         withContext(Dispatchers.IO) {
             lock.withLock {
                 requireReady()
+                pendingCheckout = null
                 if (!managementSnapshotLocked().permits(action))
                     return@withLock OccasionCommerceManagementOutcome.REFUSED
                 when (action) {

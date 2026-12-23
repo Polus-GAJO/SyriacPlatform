@@ -46,3 +46,8 @@ if (providers.gradleProperty("occasionCommerceOfflineSandbox").orNull == "true")
         project(":$module").layout.buildDirectory.set(sandboxBuildRoot.map { it.dir(module) })
     }
 }
+
+// Checkout SDK classes must not leak into ordinary, offline or read-only outputs.
+if (providers.gradleProperty("occasionCommerceCheckoutHostTest").orNull == "true") {
+    project(":shared").layout.buildDirectory.set(layout.buildDirectory.dir("commerce-checkout-host/shared"))
+}

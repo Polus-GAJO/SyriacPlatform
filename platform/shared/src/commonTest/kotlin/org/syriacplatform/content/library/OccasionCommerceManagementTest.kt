@@ -85,4 +85,25 @@ class OccasionCommerceManagementTest {
         assertNull(conflict.verify)
         assertNull(conflict.remove)
     }
+
+    @Test
+    fun checkoutCandidatesAreExactUnknownCurrentUninstalledPaidTargetsOnly() {
+        val unknown = available(RemoteOccasionReadAccess.UNKNOWN).source
+        assertEquals(target, commerceCheckoutTarget(unknown))
+        for (status in RemoteOccasionReadAccess.entries.filter { it != RemoteOccasionReadAccess.UNKNOWN }) {
+            assertNull(commerceCheckoutTarget(available(status).source))
+        }
+        assertNull(commerceCheckoutTarget(unknown.copy(availableAccess = RemoteOccasionReadAccess.OWNED)))
+        assertNull(commerceCheckoutTarget(unknown.copy(purchaseMetadata = null)))
+        assertNull(commerceCheckoutTarget(unknown.copy(purchaseMetadata = metadata.copy(offeredByCatalog = false))))
+        assertNull(commerceCheckoutTarget(unknown.copy(target = target.copy(revision = previousRevision))))
+        assertNull(commerceCheckoutTarget(unknown.copy(target = target.copy(entitlementId = "wrong-right"))))
+        assertNull(commerceCheckoutTarget(unknown.copy(reconciliationRevision = null)))
+        assertNull(commerceCheckoutTarget(unknown.copy(row = OccasionCatalogRow(entry, old, OccasionCatalogStatus.DifferentRevision))))
+        assertNull(commerceCheckoutTarget(unknown.copy(row = OccasionCatalogRow(entry, null, OccasionCatalogStatus.IdentityConflict, listOf(old)))))
+        // Metadata and an eligible target by themselves do not turn on checkout.
+        assertTrue(OccasionCommerceManagementSnapshot(listOf(commerceManagementRow(unknown)), emptySet())
+            .checkoutTargets.isEmpty())
+        assertNull(commerceManagementRow(unknown).acquisition)
+    }
 }

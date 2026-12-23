@@ -21,7 +21,8 @@ internal data class OccasionCommerceManagementRow(
 
 internal data class OccasionCommerceManagementSnapshot(
     val rows: List<OccasionCommerceManagementRow>,
-    val admitted: Set<OccasionPackageRevision>
+    val admitted: Set<OccasionPackageRevision>,
+    val checkoutTargets: Set<RemoteOccasionDownloadTarget> = emptySet()
 ) {
     /** A download/update from a preceding catalog generation or removal of
      * a changed record fails even if the logical Occasion ID remains the same.
@@ -60,4 +61,24 @@ internal fun commerceManagementRow(source: RemoteOccasionCommerceRow): OccasionC
     }
     return OccasionCommerceManagementRow(source, acquisition,
         row.installed?.let { OccasionCommerceManagementAction.Remove(it) }, verify)
+}
+
+/** Only an uninstalled, currently offered and unverified paid right is a
+ * checkout candidate. The runtime must additionally have an explicitly
+ * reviewed native port, and recheck the generation and installation scope. */
+internal fun commerceCheckoutTarget(source: RemoteOccasionCommerceRow): RemoteOccasionDownloadTarget? {
+    val target = source.target ?: return null
+    val metadata = source.purchaseMetadata ?: return null
+    val binding = metadata.binding
+    val product = binding.product
+    return target.takeIf {
+        source.row.status == OccasionCatalogStatus.Available && source.row.installed == null &&
+            source.row.available?.revision == target.revision &&
+            source.access == RemoteOccasionReadAccess.UNKNOWN &&
+            source.availableAccess == RemoteOccasionReadAccess.UNKNOWN &&
+            source.reconciliationRevision == target.revision && metadata.offeredByCatalog &&
+            binding.packageId == target.revision.packageId && binding.occasionId == target.revision.occasionId &&
+            binding.entitlementId == target.entitlementId && product.channel == target.channel &&
+            product.store == CommerceStore.GOOGLE_PLAY && product.kind == StorePurchaseKind.NON_CONSUMABLE
+    }
 }

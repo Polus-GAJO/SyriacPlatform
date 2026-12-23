@@ -36,17 +36,21 @@ kotlin {
         }
         val playHost = providers.gradleProperty("playBillingReadOnlyHostTest").orNull == "true"
         val playDevice = providers.gradleProperty("playBillingReadOnlyDevice").orNull == "true"
-        if (playHost || playDevice) {
+        val checkoutHost = providers.gradleProperty("occasionCommerceCheckoutHostTest").orNull == "true"
+        if (playHost || playDevice || checkoutHost) {
             getByName("androidMain").kotlin.srcDir("src/playBillingReadOnly/kotlin")
         }
-        if (playHost) {
+        if (playHost || checkoutHost) {
             getByName("androidHostTest").kotlin.srcDir("src/playBillingReadOnlyHostTest/kotlin")
+        }
+        if (checkoutHost) {
+            getByName("androidMain").kotlin.srcDir("src/occasionCommerceCheckout/kotlin")
         }
         if (playDevice) {
             getByName("androidMain").kotlin.srcDir("src/playBillingReadOnlyDevice/kotlin")
         }
         androidMain.dependencies {
-            if (playHost || playDevice) {
+            if (playHost || playDevice || checkoutHost) {
                 implementation(libs.play.billing)
             }
             implementation(libs.compose.uiToolingPreview)
@@ -228,7 +232,8 @@ tasks.withType<Test>().configureEach {
             filter.includeTestsMatching("org.syriacplatform.content.library.GooglePlayOccasionPurchaseContractTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.GooglePlayOccasionPurchaseLifecycleTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.AndroidOccasionCheckoutGuardTest")
-            if (providers.gradleProperty("playBillingReadOnlyHostTest").orNull == "true") {
+            if (providers.gradleProperty("playBillingReadOnlyHostTest").orNull == "true" ||
+                providers.gradleProperty("occasionCommerceCheckoutHostTest").orNull == "true") {
                 filter.includeTestsMatching("org.syriacplatform.content.library.AndroidPlayReadOnlyBridgeTest")
             }
             filter.includeTestsMatching("org.syriacplatform.content.library.AuthenticatedOccasionEntitlementTest")

@@ -68,7 +68,7 @@ internal fun createAndroidPlayReadOnlyBridge(
 }
 
 /** Copy only bounded SDK projections; no raw response, SDK objects or offer tokens retained. */
-private fun projectSdkInventory(rows: List<Purchase>): List<GooglePlayOccasionReportedPurchase>? {
+internal fun projectSdkInventory(rows: List<Purchase>): List<GooglePlayOccasionReportedPurchase>? {
     if (rows.size > 256) return null
     return try {
         val result = ArrayList<GooglePlayOccasionReportedPurchase>(rows.size)

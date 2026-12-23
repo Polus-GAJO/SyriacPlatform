@@ -115,6 +115,9 @@ internal class AndroidOccasionCheckoutReservation(context: Context) : OccasionCh
             app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0)
     }
 
+    // Presentation hint only; reserveOneAttempt remains the atomic gate.
+    fun available(): Boolean = root.isDirectory && !marker.exists()
+
     override fun reserveOneAttempt(): Boolean = try {
         if (!root.isDirectory || !marker.createNewFile()) false
         else {
@@ -124,4 +127,43 @@ internal class AndroidOccasionCheckoutReservation(context: Context) : OccasionCh
             true
         }
     } catch (_: Exception) { false }
+}
+
+/** Host-provided reviewed store mapping, never derived from UI input or an
+ * untrusted Play response. Price is constrained for the one mock-payment test;
+ * even the vendor-formatted label must be freshly read before confirmation. */
+internal data class OccasionCheckoutRule(
+    val binding: OccasionPurchaseBinding,
+    val optionId: String,
+    val currency: String,
+    val micros: Long
+) {
+    init {
+        val product = binding.product
+        require(product.channel == DistributionChannel.SANDBOX &&
+            product.store == CommerceStore.GOOGLE_PLAY && product.kind == StorePurchaseKind.NON_CONSUMABLE &&
+            product.storeAppId == OCCASION_COMMERCE_NETWORK_TEST_APP &&
+            isDistributionIdentifier(optionId) && currency.length == 3 &&
+            currency.all { it in 'A'..'Z' } && micros > 0)
+    }
+    fun matches(price: OccasionCheckoutPrice): Boolean =
+        price.optionId == optionId && price.currency == currency && price.micros == micros
+}
+
+/** Only an explicitly supplied native test adapter may implement checkout.
+ * Ordinary app builds have no implementation. No acknowledgement or consume. */
+internal interface AndroidOccasionCheckoutPort {
+    fun supports(binding: OccasionPurchaseBinding): Boolean
+    suspend fun quote(scope: PaidOccasionInstallationScope): OccasionCheckoutPrice?
+    suspend fun launch(approval: OccasionCheckoutApproval, metadata: OccasionPurchaseMetadata,
+                       access: RemoteOccasionReadAccess): OccasionCheckoutLaunchOutcome
+}
+
+/** Process-local, one confirmation. Never persisted. Target includes exact
+ * authenticated catalog generation, and the approval includes priced scope. */
+internal class OccasionCommerceCheckoutQuote(
+    val target: RemoteOccasionDownloadTarget,
+    val approval: OccasionCheckoutApproval
+) {
+    override fun toString(): String = "OccasionCommerceCheckoutQuote(REDACTED)"
 }

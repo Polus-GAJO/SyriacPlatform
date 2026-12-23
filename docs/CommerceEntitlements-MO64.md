@@ -4097,3 +4097,56 @@ fixture deployment merely to repeat the previously accepted bound flow.
   compile/test and revised Android screen not executable in this workspace.
   Combine verification with the next native checkout checkpoint rather than
   asking the operator to repeat the entire successful offline test.
+
+## MO.6.4D.8(i) — native checkout bridge and library confirmation (2026-12-23)
+
+- Wired the optional, isolated Android network-checkout port into the library
+  management dialog. Only an uninstalled, currently available UNKNOWN paid
+  right with exact authenticated catalog target, reconciliation identity and
+  reviewed store mapping can show View test price. Offline and ordinary builds
+  have no configured port and never gain a purchase action.
+- Explicit quote and explicit confirmation are separate gestures. Runtime
+  serializes both under its owner lock, rechecks exact target/catalog sequence,
+  current rights state, retained installation scope and current product binding,
+  and consumes the process-local quote by identity. Re-fetch native offer and
+  inventory immediately before launch; require the exact displayed price and
+  independently reviewed option ID, currency and micros. No discount, rental,
+  preorder, limited quantity/time, ambiguous product/offer, missing/unfetched
+  product or ambiguous inventory is accepted. Do not retain any SDK object
+  or offer token across sessions.
+- New SDK bridge uses one short-lived client on the Android main dispatcher,
+  checks fixed sandbox debug app, Play installer attribution and resumed host,
+  queries complete native product details and inventory, rejects disconnect or
+  purchase-update invalidation before launch, and passes the exact canonical
+  installation-bound obfuscated account ID. The earlier durable app-wide
+  reservation is required before calling launchBillingFlow. Callback/timeout
+  ends only the local wait; no rights, automatic acknowledgement, consumption,
+  retry or paid download is created by it. Explicit Verify ownership still
+  obtains a fresh inventory candidate and a signed authority decision. The
+  tester must confirm the approved license-test account/mock payment method;
+  the app cannot itself force the Play test instrument.
+- New Gradle gate occasionCommerceCheckoutHostTest compiles native bridge,
+  existing read-only port and host tests in an isolated directory only for
+  the single explicit shared host test task. It cannot be combined with APK,
+  ordinary, offline, device or publishing modes. Tests added for exact
+  checkout candidate projection and reviewed price rule. Offline fixture
+  retains null network and no checkout SDK. No Play product, permission,
+  service, R2 object, APK or public release changed.
+- Node authority/paid-download/offline-fixture suite passed again 18/18.
+  This workspace has no Android Kotlin/Gradle SDK; execute the combined
+  Android host test to validate the new native source and guard compilation.
+  A live purchase has NOT been attempted through this bridge. Actual network
+  fixture host, trusted catalog/publisher/decision pins, independent decision
+  fence, reviewed product mapping, authenticated server admission and archive
+  delivery configuration remain required before a single live test.
+  For a later debug fixture installed via Play, Internal App Sharing supports
+  debuggable APKs; package must still be registered and license-test product
+  and account configured. Do not publish or use real payment.
+
+Run on Windows, without Cloud Shell, Play Console, or the phone:
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+cd platform
+.\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true -PoccasionCommerceCheckoutHostTest=true
+```

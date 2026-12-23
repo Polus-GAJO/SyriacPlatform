@@ -22,6 +22,7 @@ import org.syriacplatform.content.library.OccasionPackageRevision
 import org.syriacplatform.content.library.OccasionCommerceManagementAction
 import org.syriacplatform.content.library.OccasionCommerceManagementRow
 import org.syriacplatform.content.library.RemoteOccasionReadAccess
+import org.syriacplatform.content.library.RemoteOccasionDownloadTarget
 import org.syriacplatform.presentation.locale.LocalAppLocale
 import org.syriacplatform.presentation.theme.LiturgicalTextStyles
 import org.syriacplatform.presentation.theme.LiturgicalTitleLevel
@@ -72,7 +73,9 @@ internal fun LibraryManagementDialogBody(
     commerceRows: List<OccasionCommerceManagementRow>? = null,
     commerceBusy: Boolean = false,
     commerceNotice: String? = null,
-    onCommerceAction: (OccasionCommerceManagementAction) -> Unit = {}
+    onCommerceAction: (OccasionCommerceManagementAction) -> Unit = {},
+    checkoutTargets: Set<RemoteOccasionDownloadTarget> = emptySet(),
+    onCheckoutQuote: (RemoteOccasionDownloadTarget) -> Unit = {}
 ) {
     val busy = installing != null || commerceBusy
     var pendingReplacement by remember { mutableStateOf<OccasionCatalogRow?>(null) }
@@ -177,6 +180,12 @@ internal fun LibraryManagementDialogBody(
                             Column(horizontalAlignment = Alignment.End) {
                                 val acquisition = commerce?.acquisition
                                 val verify = commerce?.verify
+                                val checkoutTarget = commerce?.source?.target?.takeIf { it in checkoutTargets }
+                                if (checkoutTarget != null) {
+                                    TextButton(enabled = !busy, onClick = { onCheckoutQuote(checkoutTarget) }) {
+                                        Text(libraryManagementWords("عرض سعر الاختبار", "View test price", "Prix de test", "Testpreis anzeigen"))
+                                    }
+                                }
                                 if (verify != null) {
                                     TextButton(enabled = !busy, onClick = { onCommerceAction(verify) }) {
                                         Text(libraryManagementWords("تحقق من الملكية", "Verify ownership", "Vérifier l’achat", "Kauf prüfen"))
