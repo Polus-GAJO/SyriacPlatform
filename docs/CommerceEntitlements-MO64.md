@@ -3568,3 +3568,38 @@ No independent end-user account is introduced; new-device restore protocol
 and copied-token risk are separately gated. Reuse previously accepted
 request signing, durable decision model and private R2 pipeline rather than
 repeat standalone experiments.
+
+
+### MO.6.4D.7(a) — second test SKU, protected installation correlation candidate (2026-12-23)
+
+Author approved creating the second product in the EXISTING isolated Play
+Internal fixture, not a new app or production purchase. Proposed exact IDs:
+fixture_bound_occasion_370 / fixture-bound-buy, Bound Commerce Test Item,
+Buy, CHF 1.00 and same region/test setup. Do not alter the first product.
+Do not purchase the second yet: v3 is still the old checkout; durable
+device fulfillment, acknowledgement and download gates are incomplete.
+
+Added BoundFixtureKey.java (AndroidKeyStore P-256, canonical SPKI hash,
+domain-separated 64-hex obfuscated checkout account ID, DER request
+signature), not yet invoked by the app. Added bound-fixture protocol,
+strict second-SKU authoritative Google classifier and keyless scoped GET,
+app-facing paired test HTTP candidate and separate Google-authenticated
+D1 ledger Worker candidate with one installation, single-use bounded
+challenge, exact source association, refusal of initial acknowledged
+unbound evidence and terminal cancellation. All existing evidence retained;
+no real rights, Play writes or downloads. Pairing hash and expiry gate
+public request candidate before any provider/D1 work. No private signing
+key, purchase or provider credential in repository. No deployment or
+IAM changes. Public app-facing separate test service requires explicit
+author approval; previous private service must remain unchanged. Deployment
+of new worker and temporary acknowledgement permission still pending review.
+The current candidate cannot fulfill a purchase, so do not buy until the
+entire test path is ready.
+
+Local Node: 164 pass (154 prior plus 10 new, including actual RSA and
+P-256 local signatures, SQLite atomic ledger, local HTTP paired device ->
+mocked Google scoped read -> authenticated D1-shaped Worker). Android class
+not compiled or tested on device in this environment. Continue with actual
+v4 checkout wiring, durable test-only fulfillment, separate scoped ack
+dispatch/reconciliation, signed test right and isolated download, before
+one approved test purchase. No repeated old state tests or manual JSON.
