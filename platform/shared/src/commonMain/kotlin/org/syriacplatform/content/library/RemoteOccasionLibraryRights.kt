@@ -29,6 +29,10 @@ internal class RemoteOccasionLibraryRights(
 ) : InstalledOccasionAccessGate {
     private val catalogMutex = Mutex()
     private val catalog = AuthenticatedCatalogSession(channel)
+    private var disabled = false
+
+    /** Retire this owner after ambiguous durable catalog publication. */
+    suspend fun disable() = catalogMutex.withLock { disabled = true }
 
     init {
         require(isDistributionIdentifier(storeAppId))
@@ -38,13 +42,14 @@ internal class RemoteOccasionLibraryRights(
     }
 
     suspend fun accept(candidate: AuthenticatedRemoteCatalog): RemoteOccasionCatalog =
-        catalogMutex.withLock { catalog.accept(candidate) }
+        catalogMutex.withLock { check(!disabled); catalog.accept(candidate) }
 
-    suspend fun current(): RemoteOccasionCatalog? = catalogMutex.withLock { catalog.current() }
+    suspend fun current(): RemoteOccasionCatalog? = catalogMutex.withLock { if (disabled) null else catalog.current() }
 
     /** Metadata only; the actual store offer and price must come from the store. */
     suspend fun purchaseMetadata(revision: OccasionPackageRevision): OccasionPurchaseMetadata? =
         catalogMutex.withLock {
+            if (disabled) return@withLock null
             val accepted = catalog.current() ?: return@withLock null
             val entry = accepted.entries.singleOrNull { it.revision == revision } ?: return@withLock null
             if (entry.availability != RemoteOccasionAvailability.AVAILABLE) return@withLock null
@@ -67,12 +72,12 @@ internal class RemoteOccasionLibraryRights(
 
     /** For a retained exact identity, not a new checkout permission. */
     suspend fun coordinator(revision: OccasionPackageRevision): OccasionEntitlementCoordinator? {
-        val expected = catalogMutex.withLock { catalog.retainedIdentity(revision)?.let(::scope) } ?: return null
+        val expected = catalogMutex.withLock { if (disabled) null else catalog.retainedIdentity(revision)?.let(::scope) } ?: return null
         return coordinatorFor(expected)?.takeIf { it.scope == expected }
     }
 
     suspend fun evaluate(revision: OccasionPackageRevision): RemoteOccasionReadAccess = try {
-        val entry = catalogMutex.withLock { catalog.retainedIdentity(revision) }
+        val entry = catalogMutex.withLock { if (disabled) null else catalog.retainedIdentity(revision) }
         if (entry == null) RemoteOccasionReadAccess.UNKNOWN
         else if (entry.accessType == OccasionAccessType.FREE) RemoteOccasionReadAccess.FREE
         else {
@@ -101,6 +106,7 @@ internal class RemoteOccasionLibraryRights(
 
     /** Free and paid acquisition are intentionally separate. */
     private fun selectFree(target: RemoteOccasionDownloadTarget): RemoteOccasionArchiveSelection {
+        check(!disabled)
         val selection = RemoteOccasionArchiveSelection.select(catalog, target)
         val entry = requireNotNull(catalog.current()).entries.single { it.revision == target.revision }
         require(entry.accessType == OccasionAccessType.FREE) { "A fresh paid download grant is required." }
@@ -111,6 +117,7 @@ internal class RemoteOccasionLibraryRights(
         catalogMutex.withLock { selectFree(target) }
 
     private suspend fun selectPaid(target: RemoteOccasionDownloadTarget): Pair<RemoteOccasionArchiveSelection, PaidOccasionInstallationScope> {
+        check(!disabled)
         val selection = RemoteOccasionArchiveSelection.select(catalog, target)
         val entry = requireNotNull(catalog.current()).entries.single { it.revision == target.revision }
         val expected = requireNotNull(scope(entry))

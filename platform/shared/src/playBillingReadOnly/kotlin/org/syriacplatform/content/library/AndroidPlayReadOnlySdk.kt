@@ -160,3 +160,56 @@ private class SdkPlayReadOnlyClient(context: Context, update: () -> Unit) : Play
 
     override fun close() = client.endConnection()
 }
+
+
+/**
+ * Explicit read-only native inventory port for the sandbox commerce owner.
+ * This file remains compiled only by the existing Play opt-in build flags.
+ * Actual app identity must equal the reviewed scope. One short-lived client
+ * per request; no launch, acknowledgement, consume, automatic retry or
+ * persistent purchase token. Empty/ambiguous/pending inventory yields no
+ * candidate, never a local ownership verdict.
+ */
+internal class AndroidCommerceInventory(private val context: Context) {
+    suspend fun candidate(scope: PaidOccasionInstallationScope): GooglePlayOccasionVerificationCandidate? =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+            val app = context.applicationContext
+            val product = scope.binding.product
+            require(app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 &&
+                product.channel == DistributionChannel.SANDBOX &&
+                product.store == CommerceStore.GOOGLE_PLAY &&
+                product.kind == StorePurchaseKind.NON_CONSUMABLE && product.storeAppId == app.packageName &&
+                app.packageName != PLAY_READ_ONLY_FIXTURE_CONTEXT.storeAppId)
+            val expected = GooglePlayOccasionContext(product.channel, app.packageName)
+            val dirty = java.util.concurrent.atomic.AtomicBoolean(false)
+            val setup = kotlinx.coroutines.CompletableDeferred<GooglePlayOccasionResponseCode>()
+            val inventory = kotlinx.coroutines.CompletableDeferred<Pair<GooglePlayOccasionResponseCode,
+                List<GooglePlayOccasionReportedPurchase>?>>()
+            var client: PlayReadOnlyClient? = null
+            try {
+                kotlinx.coroutines.withTimeoutOrNull(20_000L) {
+                    val active = SdkPlayReadOnlyClient(app) { dirty.set(true) }
+                    client = active
+                    active.connect(setup = { setup.complete(it) }, disconnected = {
+                        dirty.set(true)
+                        setup.complete(GooglePlayOccasionResponseCode.SERVICE_DISCONNECTED)
+                        inventory.complete(GooglePlayOccasionResponseCode.SERVICE_DISCONNECTED to null)
+                    })
+                    if (setup.await() != GooglePlayOccasionResponseCode.OK) return@withTimeoutOrNull null
+                    active.inventory { code, rows -> inventory.complete(code to rows) }
+                    val (code, rows) = inventory.await()
+                    if (dirty.get()) return@withTimeoutOrNull null
+                    val result = GooglePlayOccasionPurchaseContract(expected, scope).observe(
+                        GooglePlayOccasionObservationSource.INVENTORY_QUERY, expected, code, rows)
+                    (result as? GooglePlayOccasionObservation.NeedsAuthorityVerification)
+                        ?.takeUnless { it.alsoPending }?.candidates?.singleOrNull()
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            } finally {
+                try { client?.close() } catch (_: Exception) { }
+            }
+        }
+}

@@ -316,6 +316,37 @@ test('paid download: fresh exact source, independent single-use proof, private c
     assert.equal(url.searchParams.get('X-Amz-Expires'),'120');
     assert.equal(url.searchParams.get('X-Amz-Signature'),'ec71caae59ca974e08a71dc35180270f03cca87b2134abda58b7c203347a6e08');
     assert(!JSON.stringify(grant).includes(token));assert(!JSON.stringify(grant).includes(r2.secretAccessKey));
+    // Exercise the same native HTTP schema through real signed gates, not
+    // just the independent mock-router test. No network/network credentials.
+    const {createCommerceHttpBoundary}=await import('./http-boundary.mjs');
+    const {createGooglePlayPurchaseReconciler}=await import('./reconcile-purchase.mjs');
+    const authority=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+    const purchaseGate=createInstallationRequestGate({channel:'SANDBOX',db,resolver,
+      reconcile:createGooglePlayPurchaseReconciler({reader:f.reader,ledger,channel:'SANDBOX',
+        keyId:'local-http-authority',privateKey:authority.privateKey}),now:()=>time});
+    await purchaseGate.initialize();
+    const handler=createCommerceHttpBoundary({authorityHost:'commerce.example.test',purchaseGate,downloadGate:gate,
+      admit:async()=>()=>{}});
+    const post=async(path,body)=>{
+      const res=await handler(new Request('https://commerce.example.test'+path,{method:'POST',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));
+      assert.equal(res.status,200);return res.json();
+    };
+    const purchase={occasionId:'370',publicKeySpki,operation:'RECHECK',requestNonce,tokenHash:hash(token)};
+    const purchaseChallenge=await post('/v1/purchase/challenge',purchase);
+    const purchaseMessage=installationRequestInput(scope,'RECHECK',purchaseChallenge.challenge,requestNonce,hash(token));
+    const {tokenHash:unused,...purchaseBase}=purchase;
+    const signedResponse=await post('/v1/purchase/reconcile',{...purchaseBase,challenge:purchaseChallenge.challenge,token,
+      signature:sign('sha256',purchaseMessage,pair.privateKey).toString('hex')});
+    assert.equal(signedResponse.status,'SIGNED_DECISION');
+    const payload=Buffer.from(signedResponse.signedDecision.payload,'hex');
+    assert(verify('sha256',Buffer.concat([Buffer.from('SyriacPlatform/Occasions/EntitlementDecision/v1\nSANDBOX\nlocal-http-authority\n'),payload]),
+      authority.publicKey,Buffer.from(signedResponse.signedDecision.signature,'hex')));
+    const httpChallenge=await post('/v1/download/challenge',issue);
+    const httpMessage=downloadRequestInput(scope,target,httpChallenge.challenge,requestNonce,hash(token));
+    const httpGrant=await post('/v1/download/grant',{target,publicKeySpki,requestNonce,challenge:httpChallenge.challenge,
+      token,signature:sign('sha256',httpMessage,pair.privateKey).toString('hex')});
+    assert.equal(httpGrant.status,'DOWNLOAD_GRANTED');assert.deepEqual(httpGrant.grant,grant);
     await refuse(await make('unbound-other-source'));
     const stale=await make();time+=120;await refuse(stale);
     for(const t of [{...target,catalogSequence:'2'},{...target,releaseNumber:'2'},

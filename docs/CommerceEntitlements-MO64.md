@@ -3901,3 +3901,69 @@ revocation, then exercise the whole flow in isolation. Before any production
 enablement: review provider-token retention and refund/RTDN reconciliation,
 acknowledgement recovery, restore across installations, real catalog/store
 mapping and operational controls. Existing fixtures and apps are unchanged.
+
+
+### MO.6.4D.8(e) — native Android composition and bounded HTTP candidate (2026-12-23)
+
+- Internal HTTP boundary defines four exact HTTPS POST routes (purchase and
+  download challenge, reconciliation and grant). Bounded UTF-8 JSON, duplicate
+  names rejected, private no-store responses, no unsigned positive/negative
+  verdict, redacted errors. A mandatory trusted host admission hook must
+  implement rate limits and provider concurrency/budget admission; no default
+  allowing requests, listener, public deployment, actual admission policy
+  or credentials are included. Tests exercise all four routes through real
+  P-256 request gates and a local SQLite D1-shaped ledger in-process.
+- AndroidOccasionCommerceHttps implements both shared signed request ports
+  using standard Android TLS hostname/certificate validation, fixed configured
+  host and exact route, bounded fixed-length POST, no redirect or explicit
+  retry, strict no-store/JSON response checking and neutral failures. This
+  is origin pinning, not a custom SPKI certificate pin. AndroidPaidOccasionArchiveTransport
+  checks host/path and streams exact R2 bytes to the existing verified ZIP/hash
+  stager, not to the installed registry directly.
+- OccasionCatalogHistory and AndroidOccasionCatalogHistoryStore preserve full
+  signed envelopes with bounded binary framing in app-private no-backup
+  AtomicFile storage, read-back, pinned verification and contiguous replay from
+  configured initial sequence. Missing, corrupt, truncated, out-of-order or
+  remapped history fails closed. Cap 64 envelopes / 32 MiB; stop rather than
+  discard identity history. Publisher must use contiguous sequence numbers
+  and supply full history/checkpoint strategy before production. Whole-file
+  rollback above a separately trusted configured floor is not detectable
+  offline by this storage alone. No hardware monotonicity claim.
+- AndroidOccasionCommerceRuntime composes the real existing protected-key
+  opener, per-scope independent decision fence and persistence, catalog/right
+  owner, exact staging/registry, signed HTTP clients, read-only inventory port,
+  reconciliation and add/replace/remove in a serialized sandbox-only owner.
+  No legacy diagnostic decision mode, key regeneration, real checkout or app
+  startup. Explicit bootstrap only if no history and registry empty; existing
+  signed history may be extended but not replaced. An ambiguous publication
+  retires the owner and disables guarded library membership; UI must still
+  close active reader/native audio/search presentation and not retain leases.
+  Independent fence, reviewed environment config and key enrollment supplied
+  by future sandbox host, not automatically generated here.
+- AndroidCommerceInventory in the existing opt-in Play source set implements a
+  fresh bounded native INAPP query using the already reviewed read-only SDK
+  port on main dispatcher, exact debug sandbox app/scope, pending/ambiguous
+  fail-closed and no raw token persistence. Purchase updates/disconnect
+  invalidate the query. Does not expose checkout, acknowledgement, consume or
+  infer denial from empty inventory. Single candidate only; multi-source
+  reconciliation and legitimate cross-installation restore remain open.
+- Local Node 24 tests passed 17/17, including signed HTTP integration and
+  rejection of malicious/malformed/oversize/unadmitted requests. Android host
+  parser/history tests and existing paid grant tests added to the established
+  remote catalog host test mode. Android compile/test unavailable here (no
+  Kotlin/Gradle/SDK). No source changes to the ordinary app entry point,
+  released app, previous fixture, Cloud Run, D1, R2 or Google Play configuration.
+
+One combined operator build/check (Windows PowerShell):
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+cd platform
+.\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true -PplayBillingReadOnlyHostTest=true
+```
+
+Next: use build output to resolve any compiler/host issues before wiring an
+explicit sandbox Occasions startup/UI; implement safe native one-time purchase
+launch and durable interaction guard, tested authority deployment with actual
+admission/HTTP boundary, independent device floor, and active session
+retirement. Do not claim production readiness or open real sales.
