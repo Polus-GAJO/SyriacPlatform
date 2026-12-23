@@ -3733,3 +3733,55 @@ Retain installed files on suspension. Account-free legitimate restore on
 another installation, ongoing provider cancellation/refund reconciliation,
 and production app/SKU/key/permission/publication approval remain explicit
 requirements. Do not repeat accepted isolated fixture infrastructure tests.
+
+
+### MO.6.4D.8(b) — catalog-bound server reconciliation candidate (2026-12-23)
+
+Added the scoped server integration modules in services/occasion-commerce:
+- scope.mjs: canonical scope, stable scope identity and domain-separated
+  installation/entitlement checkout correlation.
+- catalog-binding.mjs: trusted current catalog plus separately reviewed retained
+  paid bindings, rejecting duplicate/remapped identities, paid/free transitions,
+  fixture identities in production, and new claims for withdrawn/absent items.
+  Existing bound identities can still be rechecked after withdrawal.
+- google-play-read.mjs: pinned ProductPurchaseV2 GET, bounded response and timeout,
+  test/production separation, exact product/option/quantity/installation
+  correlation, acknowledgement/consumption/refund checks, redacted errors,
+  HMAC source identity independent of installation. No provider write.
+- occasion-ledger.mjs: independent D1-shaped SQL tables; atomic source binding
+  and aggregate sequence updates, durable receipt before acknowledgement,
+  one acknowledgement reservation, explicit revocation, independent sources.
+  Unknown already-acknowledged purchases remain unbound; stale observations
+  cannot revive revoked sources. Uncertainty does not erase prior rights.
+- reconcile-purchase.mjs: trusted internal orchestration with optional injected
+  acknowledgement adapter (disabled by default); read -> durable receipt ->
+  fresh authoritative read -> single reservation -> external acknowledgement ->
+  fresh confirmation -> signed current aggregate. No blind retry after an
+  ambiguous acknowledgement, no positive decision from mere acknowledgement
+  HTTP status, and no signature for pending/unverified evidence. The issuer
+  uses the original shared canonical protocol.
+
+Local Node 24 tests: 12/12 pass (5 original signature tests plus 7 integration
+tests). Tests use actual Node SQLite with an emulated D1 batch interface,
+mocked Google read/write and real ECDSA; no remote D1, live Play, Android
+SDK/build or production deployment was performed. No real product mappings,
+credentials, access grants or public routes introduced. Do not interpret a
+test signed decision as a production entitlement.
+
+Trust boundary: the server must authenticate the protected installation
+signature and consume a unique challenge before calling this internal
+reconciler; the catalog must be authenticated and its immutable binding
+history persisted/reviewed server-side. Provide channel-isolated databases
+and authentication credentials, stable protected source HMAC key and
+decision signing identity. This candidate does not implement those
+provisioning/transport steps, a live acknowledgement writer, retry recovery
+after reserved-but-unattempted writes, secure provider-token retention,
+RTDN/voided-purchase reconciliation, legitimate cross-installation restore,
+or exact-target real archive delivery. Those are not proven by this test.
+
+Next: connect the authenticated request transport and existing shared
+Occasion coordinator, gate paid library visibility and exact-target
+acquisition, then test the integrated app without touching the accepted
+fixture or launching real paid products. Public invocation cleanup of the
+bound fixture remains unconfirmed by the operator; no additional purchase
+is required for that cleanup.

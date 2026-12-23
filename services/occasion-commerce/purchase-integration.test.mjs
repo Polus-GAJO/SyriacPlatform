@@ -1,0 +1,209 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash,generateKeyPairSync,verify} from 'node:crypto';
+import {DatabaseSync} from 'node:sqlite';
+import {createGooglePlayOccasionResolver} from './catalog-binding.mjs';
+import {createGooglePlayPurchaseReader,isVerifiedGoogleObservation} from './google-play-read.mjs';
+import {createOccasionLedger} from './occasion-ledger.mjs';
+import {createOccasionDecisionIssuer} from './entitlement-decision.mjs';
+
+const fingerprint='sha256:'+'a'.repeat(64), other='sha256:'+'b'.repeat(64);
+const binding={occasionId:370,packageId:'org.syriacplatform.occasion.370',entitlementId:'occasion-370',productId:'test_occasion_370',purchaseOptionId:'test-buy'};
+const entry=(overrides={})=>({revision:{packageId:binding.packageId,occasionId:370,contentVersion:'sha256:'+'1'.repeat(64)},
+  entitlementId:binding.entitlementId,androidProductId:binding.productId,availability:'AVAILABLE',accessType:'PAID',...overrides});
+const cat=(entries=[entry()],channel='SANDBOX')=>({schemaVersion:1,channel,catalogSequence:1,entries});
+const config=(acceptedCatalog=cat(),overrides={})=>({channel:acceptedCatalog.channel,
+  storeAppId:acceptedCatalog.channel==='SANDBOX'?'org.syriacplatform.commerce.fixture':'org.syriacplatform',
+  acceptedCatalog,retainedBindings:[binding],...overrides});
+const selection=(fp=fingerprint,operation='CLAIM')=>({occasionId:370,installationKeyFingerprint:fp,operation});
+const request=(token='opaque/local/token',fp=fingerprint,operation='CLAIM')=>({...selection(fp,operation),token});
+const mockBody=(route,state='PURCHASED_UNACKNOWLEDGED')=>({...(route.scope.channel==='SANDBOX'?{testPurchaseContext:{fopType:'TEST'}}:{}),
+  purchaseStateContext:{purchaseState:state==='CANCELLED'?'CANCELLED':state==='PENDING'?'PENDING':'PURCHASED'},
+  obfuscatedExternalAccountId:route.correlation,
+  productLineItem:[{productId:route.scope.productId,productOfferDetails:{purchaseOptionId:route.purchaseOptionId,quantity:1,
+    refundableQuantity:state==='REFUNDED'?0:1,consumptionState:'CONSUMPTION_STATE_YET_TO_BE_CONSUMED'}}],
+  purchaseCompletionTime:'2026-12-23T10:10:00Z',
+  acknowledgementState:state==='PURCHASED_ACKNOWLEDGED'?'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED':'ACKNOWLEDGEMENT_STATE_PENDING'});
+const sourceKey=Buffer.alloc(32,8); // ephemeral local test key, never a production secret
+function fixture({resolver=createGooglePlayOccasionResolver(config()),payload,fetchImpl}={}) {
+  let calls=0;
+  const reader=createGooglePlayPurchaseReader({resolver,sourceKey,getAccessToken:async()=> 'temporary-mock-access',
+    fetchImpl:fetchImpl??(async(url,opts)=>{calls++;
+      assert.equal(opts.method,'GET');assert.equal(opts.redirect,'error');assert.equal(opts.headers.Authorization,'Bearer temporary-mock-access');
+      assert(url.startsWith('https://androidpublisher.googleapis.com/androidpublisher/v3/applications/'));
+      assert(url.includes('/purchases/productsv2/tokens/'));
+      return new Response(JSON.stringify(payload()),{status:200});})});
+  return {resolver,reader,calls:()=>calls};
+}
+function sqliteBinding(path=':memory:') {
+  const db=new DatabaseSync(path);
+  return {db,prepare(sql){return {bind(...params){return {sql,params};}};},
+    async batch(statements){
+      db.exec('BEGIN IMMEDIATE');
+      try{
+        const results=statements.map(({sql,params})=>{
+          const s=db.prepare(sql);
+          if(s.columns().length)return {success:true,results:s.all(...params),meta:{changes:0}};
+          const r=s.run(...params);return {success:true,results:[],meta:{changes:Number(r.changes)}};
+        });
+        db.exec('COMMIT');return results;
+      }catch(e){db.exec('ROLLBACK');throw e;}
+    },close(){db.close();}};
+}
+test('reviewed catalog identity survives revision, omission and withdrawal; no new checkout for absent entries',()=>{
+  const r=createGooglePlayOccasionResolver(config()),route=r.resolve(selection());
+  assert.equal(route.scope.storeAppId,'org.syriacplatform.commerce.fixture');
+  assert.equal(route.scope.occasionId,'370');
+  const raw=['SyriacPlatform/Occasions/GooglePlayCheckout/v1','SANDBOX','GOOGLE_PLAY',route.scope.storeAppId,
+    binding.productId,'NON_CONSUMABLE',binding.packageId,'370',binding.entitlementId,fingerprint].join('\n');
+  assert.equal(route.correlation,createHash('sha256').update(raw).digest('hex'));
+  const newEntry=entry({revision:{...entry().revision,contentVersion:'sha256:'+'2'.repeat(64)}});
+  assert.deepEqual(createGooglePlayOccasionResolver(config(cat([newEntry]))).resolve(selection()),route);
+  for(const entries of [[],[entry({availability:'WITHDRAWN'})]]) {
+    const retained=createGooglePlayOccasionResolver(config(cat(entries)));
+    assert.equal(retained.resolve(selection()),null);
+    assert.deepEqual(retained.resolve(selection(fingerprint,'RECHECK')),route);
+  }
+  assert.equal(r.resolve({...selection(),occasionId:379}),null);
+  assert.throws(()=>r.resolve({...selection(),productId:'substitute'}));
+});
+test('reject remapping, duplicates, paid-to-free conversion and production fixture scope',()=>{
+  for(const e of [entry({entitlementId:'other'}),entry({androidProductId:'other'}),entry({accessType:'FREE'}),
+    entry({revision:{...entry().revision,occasionId:379}})])assert.throws(()=>createGooglePlayOccasionResolver(config(cat([e]))));
+  assert.throws(()=>createGooglePlayOccasionResolver(config(cat([entry(),entry()]))));
+  assert.throws(()=>createGooglePlayOccasionResolver(config(cat(),{retainedBindings:[binding,{...binding,occasionId:379}]})));
+  assert.throws(()=>createGooglePlayOccasionResolver(config(cat([entry()],'PRODUCTION'),{storeAppId:'org.syriacplatform.commerce.fixture'})));
+  const unapproved=createGooglePlayOccasionResolver(config(cat(),{retainedBindings:[]}));
+  assert.equal(unapproved.resolve(selection()),null);
+});
+test('official-read route pin, safe token URL encoding, correlation and environment classification',async()=>{
+  const resolver=createGooglePlayOccasionResolver(config());
+  const route=resolver.resolve(selection());
+  let seen;
+  const f=fixture({resolver,fetchImpl:async(url,opts)=>{seen=url;assert.equal(opts.method,'GET');return new Response(JSON.stringify(mockBody(route)));}});
+  const v=await f.reader.read(request());
+  assert.equal(seen,'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/org.syriacplatform.commerce.fixture/purchases/productsv2/tokens/opaque%2Flocal%2Ftoken');
+  assert.equal(v.state,'PURCHASED_UNACKNOWLEDGED');
+  assert(isVerifiedGoogleObservation(v.evidence));assert(!isVerifiedGoogleObservation({...v.evidence}));
+  assert(!JSON.stringify(v).includes('opaque/local/token'));
+  const prod=createGooglePlayOccasionResolver(config(cat([entry()],'PRODUCTION')));
+  let body=mockBody(prod.resolve(selection()));
+  const p=fixture({resolver:prod,payload:()=>body});
+  assert.equal((await p.reader.read(request())).state,'PURCHASED_UNACKNOWLEDGED');
+  body={...body,testPurchaseContext:{fopType:'TEST'}};
+  assert.equal((await p.reader.read(request())).state,'ENVIRONMENT_MISMATCH');
+  body={...body,testPurchaseContext:null};
+  assert.equal((await p.reader.read(request())).state,'ENVIRONMENT_MISMATCH');
+});
+test('pending, cancellation and full refund distinguished; wrong option, scope, binding, missing quantities fail closed',async()=>{
+  const res=createGooglePlayOccasionResolver(config()),route=res.resolve(selection());
+  let body;const f=fixture({resolver:res,payload:()=>body});
+  for(const state of ['PENDING','CANCELLED','REFUNDED','PURCHASED_ACKNOWLEDGED']) {
+    body=mockBody(route,state);const r=await f.reader.read(request());
+    assert.equal(r.state,state);assert.equal(!!r.evidence,state!=='PENDING');
+  }
+  const bad=[b=>delete b.testPurchaseContext,b=>b.obfuscatedExternalAccountId='0'.repeat(64),
+    b=>b.productLineItem[0].productId='other',b=>b.productLineItem[0].productOfferDetails.purchaseOptionId='other',
+    b=>b.productLineItem[0].productOfferDetails.quantity=2,b=>delete b.productLineItem[0].productOfferDetails.refundableQuantity,
+    b=>b.productLineItem[0].productOfferDetails.offerId='discount',
+    b=>b.productLineItem[0].productOfferDetails.consumptionState='CONSUMPTION_STATE_CONSUMED',
+    b=>b.purchaseCompletionTime='2026-02-30T00:00:00Z',b=>b.acknowledgementState='UNKNOWN'];
+  for(const mutate of bad){body=mockBody(route);mutate(body);assert.equal((await f.reader.read(request())).evidence,null);}
+  const count=f.calls();assert.equal((await f.reader.read({...request(),productId:'other'})).state,'REJECTED_INPUT');
+  assert.equal((await f.reader.read(request('GPA.123'))).state,'REJECTED_INPUT');assert.equal(f.calls(),count);
+});
+test('provider transport failures and invalid or oversized body do not emit evidence or secrets',async()=>{
+  for(const fetchImpl of [async()=>new Response('{}',{status:401}),async()=>new Response('x'),
+    async()=>new Response(' '.repeat(65537)),async()=>{throw Error('opaque/local/token private data');}]) {
+    const f=fixture({fetchImpl});assert.deepEqual(await f.reader.read(request()),{state:'INDETERMINATE',evidence:null});
+  }
+});
+test('durable verified receipts, one acknowledgement reservation, signed shared aggregate, multiple sources and terminal refunds',async()=>{
+  const db=sqliteBinding();
+  try {
+    const ledger=createOccasionLedger({db,channel:'SANDBOX'});await ledger.initialize();
+    const r=createGooglePlayOccasionResolver(config()),route=r.resolve(selection());
+    let body;const f=fixture({resolver:r,payload:()=>body});
+    const observe=async(state,token='first',fp=fingerprint)=>{
+      body=mockBody(r.resolve(selection(fp)),state);return (await f.reader.read(request(token,fp))).evidence;
+    };
+    const unack=await observe('PURCHASED_UNACKNOWLEDGED');
+    assert.equal((await ledger.record({...unack})).status,'LEDGER_REFUSED_OR_UNAVAILABLE');
+    assert.equal(await ledger.reserveAcknowledgement(unack),false);
+    assert.equal((await ledger.record(await observe('PURCHASED_ACKNOWLEDGED'))).status,'UNBOUND_ACKNOWLEDGED');
+    assert.deepEqual(await ledger.record(unack),{status:'RECEIPT_COMMITTED',decision:null});
+    assert.equal(await ledger.readCommittedDecision(route.scope),null);
+    assert.deepEqual(await Promise.all([ledger.reserveAcknowledgement(unack),ledger.reserveAcknowledgement(unack)]),[true,false]);
+    const ack=await observe('PURCHASED_ACKNOWLEDGED');
+    const first=await ledger.record(ack);
+    assert.equal(first.decision.check,'CONFIRMED_OWNED');assert.equal(first.decision.decisionSequence,1);
+    // New coordinator over durable SQLite state, same exact shared signer.
+    const reopened=createOccasionLedger({db,channel:'SANDBOX'});
+    const pair=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+    const issuer=createOccasionDecisionIssuer({channel:'SANDBOX',keyId:'local-authority',privateKey:pair.privateKey,
+      readCommittedDecision:reopened.readCommittedDecision});
+    const signed=await issuer({scope:route.scope,requestNonce:'a'.repeat(64)});
+    const payload=Buffer.from(signed.payload,'hex');
+    assert(payload.toString().includes('\n1\nCONFIRMED_OWNED\n'));
+    assert(verify('sha256',Buffer.concat([Buffer.from('SyriacPlatform/Occasions/EntitlementDecision/v1\nSANDBOX\nlocal-authority\n'),payload]),
+      pair.publicKey,Buffer.from(signed.signature,'hex')));
+    assert.equal((await ledger.record(ack)).decision.decisionSequence,1);
+    assert.equal((await ledger.record(unack)).status,'STALE_OBSERVATION');
+    const second=await observe('PURCHASED_UNACKNOWLEDGED','second');
+    await ledger.record(second);await ledger.reserveAcknowledgement(second);
+    await ledger.record(await observe('PURCHASED_ACKNOWLEDGED','second'));
+    const refund=await ledger.record(await observe('REFUNDED','first'));
+    assert.equal(refund.decision.check,'CONFIRMED_OWNED');assert.equal(refund.decision.decisionSequence,1);
+    assert.equal((await ledger.record(ack)).status,'SOURCE_REVOKED');
+    assert.equal((await ledger.record(await observe('CANCELLED','second'))).decision.check,'CONFIRMED_DENIED');
+    const denied=await reopened.readCommittedDecision(route.scope);
+    assert.equal(denied.decisionSequence,2);
+    const deniedSigned=await issuer({scope:route.scope,requestNonce:'b'.repeat(64)});
+    assert(Buffer.from(deniedSigned.payload,'hex').toString().includes('\n2\nCONFIRMED_DENIED\n'));
+    const third=await observe('PURCHASED_UNACKNOWLEDGED','third');
+    await ledger.record(third);await ledger.reserveAcknowledgement(third);
+    const restored=await ledger.record(await observe('PURCHASED_ACKNOWLEDGED','third'));
+    assert.equal(restored.decision.check,'CONFIRMED_OWNED');assert.equal(restored.decision.decisionSequence,3);
+    // Same opaque token with different fingerprint still maps to the same physical source.
+    const conflict=await observe('PURCHASED_UNACKNOWLEDGED','third',other);
+    assert.equal((await ledger.record(conflict)).status,'SOURCE_BINDING_REFUSED');
+    assert.equal(await ledger.readCommittedDecision(conflict.scope),null);
+    assert.equal((await createOccasionLedger({db,channel:'PRODUCTION'}).record(third)).status,'LEDGER_REFUSED_OR_UNAVAILABLE');
+  }finally{db.close();}
+});
+
+test('combined reconciliation signs only fresh confirmed evidence; durable receipt precedes one external ack',async()=>{
+  const {createGooglePlayPurchaseReconciler}=await import('./reconcile-purchase.mjs');
+  const db=sqliteBinding();
+  try{
+    const ledger=createOccasionLedger({db,channel:'SANDBOX'});await ledger.initialize();
+    const resolver=createGooglePlayOccasionResolver(config()),route=resolver.resolve(selection());
+    let state='PURCHASED_UNACKNOWLEDGED',writes=0;
+    const f=fixture({resolver,payload:()=>mockBody(route,state)});
+    const pair=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+    const c={reader:f.reader,ledger,channel:'SANDBOX',keyId:'authority-a',privateKey:pair.privateKey};
+    const req={...request('automatic'),requestNonce:'c'.repeat(64)};
+    const readOnly=createGooglePlayPurchaseReconciler(c);
+    assert.equal((await readOnly(req)).status,'ACK_REQUIRED');
+    assert.equal(await ledger.readCommittedDecision(route.scope),null);
+    const full=createGooglePlayPurchaseReconciler({...c,acknowledge:async({scope,token})=>{
+      writes++;assert.equal(token,'automatic');assert.deepEqual(scope,route.scope);
+      const row=db.db.prepare('SELECT state,ack_attempts FROM occasion_commerce_v1_sources').get();
+      assert.equal(row.state,'UNACKNOWLEDGED');assert.equal(row.ack_attempts,1);
+      state='PURCHASED_ACKNOWLEDGED';
+      throw Error('simulated lost response after provider commit');
+    }});
+    const ready=await full(req);assert.equal(ready.status,'CONFIRMED_OWNED');assert(ready.signedDecision);assert.equal(writes,1);
+    assert.equal((await full(req)).status,'CONFIRMED_OWNED');assert.equal(writes,1);
+    state='PENDING';assert.deepEqual(await full(req),{status:'PENDING',signedDecision:null});
+    state='REFUNDED';assert.equal((await full(req)).status,'CONFIRMED_DENIED');
+    state='PURCHASED_ACKNOWLEDGED';assert.equal((await full(req)).status,'SOURCE_REVOKED');
+    // Ambiguous/no ack confirmation: no signature and no blind repetition.
+    state='PURCHASED_UNACKNOWLEDGED';
+    const failed=createGooglePlayPurchaseReconciler({...c,acknowledge:async()=>{writes++;return 204;}});
+    const next={...req,token:'not-confirmed'};
+    assert.equal((await failed(next)).status,'ACK_NOT_CONFIRMED');
+    assert.equal((await failed(next)).status,'ACK_RECONCILIATION_REQUIRED');
+    assert.equal(writes,2);
+  }finally{db.close();}
+});
