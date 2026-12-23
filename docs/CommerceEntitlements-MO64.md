@@ -4005,3 +4005,59 @@ retirement. Do not claim production readiness or open real sales.
   host configuration/launch and native checkout, then one bounded integration
   test with reviewed backend and store bindings.
 
+
+## MO.6.4D.8(g) — runnable offline management fixture (2026-12-23)
+
+- Operator reported BUILD SUCCESSFUL in 2m 20s for 7c0835d, 33 actionable
+  tasks, 7 executed, 26 up-to-date, configuration cache stored. This accepts
+  the previous combined Android host-test task; no per-test count reported.
+- New explicitly enabled local Android module commerceOfflineSandbox only
+  with :commerceOfflineSandbox:assembleDebug -PoccasionCommerceOfflineSandbox=true.
+  Unique debug application ID org.syriacplatform.commerceoffline and isolated
+  build directories, manifest explicitly removes INTERNET and BILLING,
+  disables backup, and declares its own launcher. No normal app changes,
+  Play registration, release or real purchase. No author content or previous
+  fixture credentials. Script checks actual APK ID/debuggable/launcher,
+  permissions and exact synthetic asset inventory before installing only
+  this test APK; no data clearing or uninstall.
+- Static APK-contained sandbox publisher public key, signature and exact
+  catalog; ephemeral publisher private key was never stored. Two synthetic
+  identities 990001 (FREE) and 990002 (PAID, no archive and no authority).
+  Free fixture archive is verified by signed exact metadata and normal
+  ZIP32/hash/registry/package validation, using the SAME private staging
+  storage and guarded library as the commerce runtime. Local encrypted-key
+  enrollment is explicit and refuses missing original key/history amid
+  prior commerce state; no reset. Retained single runtime across Activity
+  recreation; full authenticated history replay and exact pending-removed-root
+  cleanup at new process startup. On close of management window the host
+  reopens the actual admitted test session and reads declared local media
+  bytes, not a catalog title pretending to be installed content.
+- Offline configuration constructs neither native inventory, authority HTTP
+  nor R2 grant transport, refuses all entitlement signatures and decision
+  publication, and has no paid acquisition port. Its no-authority fence
+  cannot be used for network mode. The network test configuration requires
+  a different fixed sandbox package ID org.syriacplatform.sandbox.commerce
+  and retains real independent-fence/inventory requirements; no network
+  route or store binding has been deployed for it. The offline fixture
+  never grants even a simulated paid entitlement.
+- Existing authority/paid-download Node suite and new signature/ZIP32/exact
+  fixture asset test passed 18/18 locally. Python independently verified
+  archive CRCs and UTF-8 ZIP flags. No Gradle/Android or PowerShell runtime
+  available here; device build, installation and UI behavior must be
+  confirmed by the operator.
+
+One command after updating feature/occasions-library on Windows:
+```powershell
+cd D:\SyriacPlatform
+git pull --ff-only origin feature/occasions-library
+.\tools\Test-OccasionCommerceOfflineSandbox.ps1
+```
+Connect the Android device with USB debugging. First use: Initialize local
+test library. Download Free test rite (from included synthetic ZIP, no
+internet); Paid test rite must have no Download, and Verify ownership cannot
+create a right. Close management: INSTALLED TEST PACKAGE READ OK; close and
+reopen the test app to verify durable restoration. Remove the free fixture
+using existing explicit confirmation. No need for Cloud Shell or Play Console.
+Next: approved native checkout and authority binding, not another paid
+fixture deployment merely to repeat the previously accepted bound flow.
+

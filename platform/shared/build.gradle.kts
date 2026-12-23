@@ -28,6 +28,9 @@ kotlin {
     }
     
     sourceSets {
+        if (providers.gradleProperty("occasionCommerceOfflineSandbox").orNull == "true") {
+            getByName("androidMain").kotlin.srcDir("src/occasionCommerceOfflineSandbox/kotlin")
+        }
         if (providers.gradleProperty("entitlementDeviceSandbox").orNull == "true") {
             getByName("androidMain").kotlin.srcDir("src/entitlementDeviceSandbox/kotlin")
         }

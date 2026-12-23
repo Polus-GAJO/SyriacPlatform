@@ -77,3 +77,21 @@ providers.gradleProperty("playBillingReadOnlyDevice").orNull?.let { flag ->
     }
     include(":playReadOnlySandbox")
 }
+
+
+// Runnable offline commerce UI fixture. Only this separate APK can include
+// its synthetic signed catalog. No author data, network or Play SDK modes.
+providers.gradleProperty("occasionCommerceOfflineSandbox").orNull?.let { flag ->
+    require(flag == "true" &&
+        gradle.startParameter.taskNames.map { it.trimStart(':') } == listOf("commerceOfflineSandbox:assembleDebug") &&
+        listOf("occasionId", "libraryPreviewOccasionIds", "libraryDurablePreview", "libraryManagementPreview",
+            "remoteSandboxDevicePreview", "remoteSandboxCandidateRunId", "entitlementDeviceSandbox",
+            "playBillingReadOnlyHostTest", "playBillingReadOnlyDevice", "remoteCatalogContractTest",
+            "remoteRealPackageTest", "libraryPackageA", "libraryPackageB", "libraryOccasionA", "libraryOccasionB",
+            "auditPackageDir", "compareOldPackageDir", "compareNewPackageDir", "sandboxCandidateId",
+            "sandboxCandidateOccasion", "sandboxDownloadedRunId", "searchBenchmarkPackage")
+            .none { providers.gradleProperty(it).isPresent }) {
+        "Offline commerce fixture requires only explicit :commerceOfflineSandbox:assembleDebug."
+    }
+    include(":commerceOfflineSandbox")
+}

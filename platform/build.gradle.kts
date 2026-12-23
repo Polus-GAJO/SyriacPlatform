@@ -38,3 +38,11 @@ if (providers.gradleProperty("playBillingReadOnlyDevice").orNull == "true") {
         project(":$module").layout.buildDirectory.set(diagnosticRoot.map { it.dir(module) })
     }
 }
+
+
+if (providers.gradleProperty("occasionCommerceOfflineSandbox").orNull == "true") {
+    val sandboxBuildRoot = layout.buildDirectory.dir("commerce-offline-sandbox")
+    for (module in listOf("shared", "commerceOfflineSandbox")) {
+        project(":$module").layout.buildDirectory.set(sandboxBuildRoot.map { it.dir(module) })
+    }
+}

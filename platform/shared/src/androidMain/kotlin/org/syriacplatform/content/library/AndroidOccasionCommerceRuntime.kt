@@ -12,6 +12,19 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.syriacplatform.common.result.Result
 
+internal const val OCCASION_COMMERCE_OFFLINE_APP = "org.syriacplatform.commerceoffline"
+internal const val OCCASION_COMMERCE_NETWORK_TEST_APP = "org.syriacplatform.sandbox.commerce"
+
+/** Trusted network configuration; absent only for the separately built,
+ * no-INTERNET/no-BILLING offline management sandbox. */
+internal data class AndroidOccasionCommerceNetwork(
+    val authorityHost: String,
+    val r2Host: String,
+    val bucket: String,
+    val fenceFor: (PaidOccasionInstallationScope) -> OccasionDecisionFence,
+    val inventory: suspend (PaidOccasionInstallationScope) -> GooglePlayOccasionVerificationCandidate?
+)
+
 /**
  * Single Android commerce composition owner, sandbox-only and opt-in.
  * App startup/UI must retain ONE instance and provide the reviewed independent
@@ -26,12 +39,8 @@ internal class AndroidOccasionCommerceRuntime(
     decisionVerifier: EntitlementDecisionSignatureVerifier,
     initialCatalogSequence: Long,
     minimumCurrentSequence: Long,
-    authorityHost: String,
-    r2Host: String,
-    bucket: String,
-    fenceFor: (PaidOccasionInstallationScope) -> OccasionDecisionFence,
-    private val inventory: suspend (PaidOccasionInstallationScope) -> GooglePlayOccasionVerificationCandidate?,
-    freeStage: suspend (RemoteOccasionArchiveSelection) -> StagedOccasionSnapshot
+    private val network: AndroidOccasionCommerceNetwork?,
+    freeStage: suspend (RemoteOccasionArchiveSelection, RemoteOccasionArchiveStager) -> StagedOccasionSnapshot
 ) {
     private val app = requireNotNull(context.applicationContext)
     private val channel = DistributionChannel.SANDBOX
@@ -47,8 +56,8 @@ internal class AndroidOccasionCommerceRuntime(
     private val registry = InstalledOccasionRegistry(DirectoryInstalledOccasionRegistryPersistence(root.resolve("library")))
     private val installer = LocalOccasionInstaller(registry)
     private val stager = RemoteOccasionArchiveStager(root.resolve("transfers"), storage)
-    private val endpoint = AndroidOccasionCommerceHttps(authorityHost)
-    private val archive = AndroidPaidOccasionArchiveTransport(r2Host, bucket, stager)
+    private val inventory: suspend (PaidOccasionInstallationScope) -> GooglePlayOccasionVerificationCandidate? =
+        network?.inventory ?: { null }
     private val random = SecureRandom()
     private val owners = mutableMapOf<PaidOccasionInstallationScope, OccasionEntitlementCoordinator>()
     private val reconciliation = mutableMapOf<PaidOccasionInstallationScope, OccasionAuthorityReconciliation>()
@@ -60,26 +69,58 @@ internal class AndroidOccasionCommerceRuntime(
         require(app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 &&
             app.packageName == storeAppId && isDistributionIdentifier(storeAppId) &&
             storeAppId != "org.syriacplatform.commerce.fixture") { "Commerce sandbox host refused." }
+        require(storeAppId == if (network == null) OCCASION_COMMERCE_OFFLINE_APP else OCCASION_COMMERCE_NETWORK_TEST_APP) {
+            "Offline fixture and network runtime must use different app identities."
+        }
+        if (network == null) {
+            require(app.checkSelfPermission(android.Manifest.permission.INTERNET) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                app.checkSelfPermission("com.android.vending.BILLING") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                "Offline fixture must not have network or billing permissions."
+            }
+        }
         val installation = requireNotNull(AndroidOccasionInstallationKeys.openExisting(channel)) {
             "Explicit installation enrollment required."
         }
         val fingerprint = crypto.publicKeyFingerprint(installation.publicKeySpki())
         val keyOpener = { AndroidOccasionInstallationKeys.openExisting(channel) }
         val hash: (ByteArray) -> ByteArray = { MessageDigest.getInstance("SHA-256").digest(it) }
+        // No authority exists in the offline fixture. Reject ALL entitlement
+        // signatures (including catalog signatures), and never publish a
+        // decision floor. This is not a substitute for a real independent
+        // fence; the network mode always supplies its reviewed device fence.
+        val verifier = if (network != null) decisionVerifier else object : EntitlementDecisionSignatureVerifier {
+            override fun verify(keyId: String, signedBytes: ByteArray, signature: ByteArray) = false
+        }
         fun owner(scope: PaidOccasionInstallationScope): OccasionEntitlementCoordinator =
             synchronized(owners) {
                 owners.getOrPut(scope) {
+                    val fence = network?.fenceFor?.invoke(scope) ?: object : OccasionDecisionFence {
+                        override fun readFloor(): OccasionDecisionFloor? = null
+                        override fun publish(statement: AuthenticatedOccasionEntitlement): Unit =
+                            error("Offline fixture has no decision authority.")
+                    }
                     OccasionEntitlementCoordinator(scope, AndroidOccasionDecisionPersistence(app, scope),
-                        decisionVerifier, keyOpener, crypto, OccasionDecisionOrdering.Independent(fenceFor(scope)))
+                        verifier, keyOpener, crypto, OccasionDecisionOrdering.Independent(fence))
                 }
             }
-        val signed = SignedOccasionAuthorityTransport(keyOpener, crypto, hash, endpoint)
         rights = RemoteOccasionLibraryRights(channel, CommerceStore.GOOGLE_PLAY, storeAppId, fingerprint, ::owner)
-        val grant = PaidOccasionDownloadGrantClient(keyOpener, crypto, hash,
-            { entitlementBytesHex(ByteArray(32).also(random::nextBytes)) }, endpoint, channel, r2Host, bucket,
-            { System.currentTimeMillis() / 1000 })
-        val paid = PaidOccasionArchiveAcquirer(grant, inventory, archive::stage)
-        runtime = RemoteOccasionCommerceLibrary(registry, installer, rights, storage::open, paid, freeStage)
+        val signed: OccasionAuthorityTransport
+        val paid: PaidOccasionArchiveAcquirer?
+        if (network != null) {
+            val endpoint = AndroidOccasionCommerceHttps(network.authorityHost)
+            val archive = AndroidPaidOccasionArchiveTransport(network.r2Host, network.bucket, stager)
+            signed = SignedOccasionAuthorityTransport(keyOpener, crypto, hash, endpoint)
+            val grant = PaidOccasionDownloadGrantClient(keyOpener, crypto, hash,
+                { entitlementBytesHex(ByteArray(32).also(random::nextBytes)) }, endpoint, channel,
+                network.r2Host, network.bucket, { System.currentTimeMillis() / 1000 })
+            paid = PaidOccasionArchiveAcquirer(grant, inventory, archive::stage)
+        } else {
+            signed = OccasionAuthorityTransport { null }
+            paid = null
+        }
+        runtime = RemoteOccasionCommerceLibrary(registry, installer, rights, storage::open, paid) { selection ->
+            freeStage(selection, stager)
+        }
         createReconciler = { scope -> OccasionAuthorityReconciliation(owner(scope), signed) }
     }
 
@@ -113,6 +154,9 @@ internal class AndroidOccasionCommerceRuntime(
                 if (stored == null || source.size > stored.size) historyStore.write(source)
                 checked.forEach { runtime.accept(it) }
                 envelopes = source.toList()
+                // A new process owns no old reader/native file leases. Only
+                // exact registry-retired roots are eligible for cleanup.
+                installer.cleanupRemovedSnapshots(storage::deleteRemovedSnapshot)
                 runtime.refreshInstalled()
                 started = true
             } catch (failure: Throwable) {
