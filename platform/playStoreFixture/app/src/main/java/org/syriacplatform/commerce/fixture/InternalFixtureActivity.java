@@ -8,6 +8,13 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.widget.Button;
+import android.widget.EditText;
+import android.text.InputType;
+import android.text.InputFilter;
+import android.view.WindowManager;
+import java.util.ArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -26,18 +33,25 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/** Isolated checkout and read-only observations. Never acknowledges, consumes or grants access. */
+/** Second isolated fixture. Only the paired server may verify/acknowledge; synthetic file only. */
 public final class InternalFixtureActivity extends Activity {
-    private static final String PRODUCT_ID = "fixture_occasion_370";
-    private static final String OPTION_ID = "fixture-buy";
+    private static final String PRODUCT_ID = BoundFixtureKey.PRODUCT;
+    private static final String OLD_PRODUCT = "fixture_occasion_370";
+    private static final String OPTION_ID = BoundFixtureKey.OPTION;
     private static final String PRODUCT_TYPE = BillingClient.ProductType.INAPP;
-    private enum Action { CHECK, PRODUCT, INVENTORY, CHECKOUT }
-    private enum Stage { CONNECT, PRODUCT, INVENTORY, CONFIRM, CHECKOUT }
-    private static final String NO_RIGHT = "\nNo content granted or acknowledgement performed. Not verified ownership.";
+    private enum Action { CHECK, PRODUCT, INVENTORY, CHECKOUT, VERIFY }
+    private enum Stage { CONNECT, PRODUCT, INVENTORY, PAIR, CONFIRM, CHECKOUT, VERIFY }
+    private static final String NO_RIGHT = "\nNo new test right from this client observation. Not verified ownership.";
     private final Handler owner = new Handler(Looper.getMainLooper());
     private BillingClient active;
     private Runnable timeout;
-    private Button check, product, inventory, checkout;
+    private Button check, product, inventory, checkout, verify, offline;
+    private EditText pairing;
+    private BoundFixtureClient bound;
+    private BoundFixtureKey checkoutKey;
+    private String checkoutPair;
+    private static final ExecutorService NETWORK = Executors.newSingleThreadExecutor();
+    private boolean offlineBusy;
     private AlertDialog confirmation;
     private TextView status;
     private boolean permitted, foreground, resumed, closeFailed, checkoutBlocked;
@@ -47,12 +61,14 @@ public final class InternalFixtureActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        bound = new BoundFixtureClient(getApplicationContext());
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         int padding = (int)(24 * getResources().getDisplayMetrics().density);
         layout.setPadding(padding, padding, padding, padding);
         TextView title = new TextView(this);
-        title.setText("SyriacPlatform Commerce Test");
+        title.setText("SyriacPlatform Bound Test v4");
         title.setTextSize(24);
         status = new TextView(this);
         status.setTextSize(18);
@@ -69,11 +85,26 @@ public final class InternalFixtureActivity extends Activity {
         checkout = new Button(this);
         checkout.setText("Open test checkout");
         checkout.setOnClickListener(v -> begin(Action.CHECKOUT));
+        pairing = new EditText(this);
+        pairing.setHint("Temporary pairing code");
+        pairing.setSingleLine(true);
+        pairing.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        pairing.setFilters(new InputFilter[]{new InputFilter.LengthFilter(64)});
+        pairing.setSaveEnabled(false);
+        verify = new Button(this);
+        verify.setText("Verify and download test purchase");
+        verify.setOnClickListener(v -> begin(Action.VERIFY));
+        offline = new Button(this);
+        offline.setText("Read downloaded test offline");
+        offline.setOnClickListener(v -> readOffline());
         layout.addView(title);
+        layout.addView(pairing);
         layout.addView(check);
         layout.addView(product);
         layout.addView(inventory);
         layout.addView(checkout);
+        layout.addView(verify);
+        layout.addView(offline);
         layout.addView(status);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(layout);
@@ -81,7 +112,7 @@ public final class InternalFixtureActivity extends Activity {
         permitted = isolated();
         checkoutBlocked = true;
         status.setText(permitted
-            ? "Read test purchase state first. Internal diagnostic only. Use license tester / mock payment instruments only. First checkout: cancel without buying. No content or verified ownership."
+            ? "Enter the temporary pairing code. Read test purchase state first. Use the approved license tester and mock payment instrument only. No real entitlement."
             : "Fixture isolation check failed.");
         updateButtons();
     }
@@ -97,7 +128,7 @@ public final class InternalFixtureActivity extends Activity {
                 && (flags & ApplicationInfo.FLAG_ALLOW_BACKUP) == 0
                 && permissions != null
                 && Arrays.asList(permissions).contains("com.android.vending.BILLING")
-                && !Arrays.asList(permissions).contains("android.permission.INTERNET");
+                && Arrays.asList(permissions).contains("android.permission.INTERNET");
         } catch (Exception ignored) { return false; }
     }
 
@@ -111,11 +142,14 @@ public final class InternalFixtureActivity extends Activity {
     }
 
     private void updateButtons() {
-        boolean enabled = permitted && foreground && resumed && !closeFailed && active == null;
+        boolean enabled = permitted && foreground && resumed && !closeFailed && active == null && !offlineBusy;
         check.setEnabled(enabled);
         product.setEnabled(enabled);
         inventory.setEnabled(enabled);
         checkout.setEnabled(enabled && !checkoutBlocked);
+        pairing.setEnabled(enabled);
+        verify.setEnabled(enabled);
+        offline.setEnabled(enabled);
     }
 
     @Override protected void onStart() {
@@ -126,7 +160,7 @@ public final class InternalFixtureActivity extends Activity {
 
     private boolean current(long id, Stage expected) {
         return id == attempt && active != null && stage == expected
-            && (foreground || expected == Stage.CHECKOUT);
+            && (foreground || expected == Stage.CHECKOUT || expected == Stage.VERIFY);
     }
 
     @Override protected void onResume() {
@@ -154,8 +188,13 @@ public final class InternalFixtureActivity extends Activity {
     }
 
     private void begin(Action requested) {
-        if (!foreground || !resumed || !permitted || closeFailed || active != null) return;
+        if (!foreground || !resumed || !permitted || closeFailed || active != null || offlineBusy) return;
         if (requested == Action.CHECKOUT && checkoutBlocked) return;
+        if ((requested==Action.CHECKOUT || requested==Action.VERIFY)
+                && !BoundFixtureKey.hex64(pairing.getText().toString())) {
+            status.setText("Enter the 64-character temporary pairing code.");
+            return;
+        }
         if (requested != Action.CHECK && !installedFromPlay()) {
             status.setText("Operation refused: install the fixture from Google Play Internal testing.");
             return;
@@ -165,6 +204,9 @@ public final class InternalFixtureActivity extends Activity {
         product.setEnabled(false);
         inventory.setEnabled(false);
         checkout.setEnabled(false);
+        pairing.setEnabled(false);
+        verify.setEnabled(false);
+        offline.setEnabled(false);
         status.setText("Checking Google Play connection...");
         final long id = ++attempt;
         stage = Stage.CONNECT;
@@ -180,9 +222,11 @@ public final class InternalFixtureActivity extends Activity {
                     owner.post(() -> onSetup(id, result));
                 }
                 @Override public void onBillingServiceDisconnected() {
-                    owner.post(() -> finishAttempt(id, stage == Stage.CHECKOUT
-                        ? "Play service disconnected. Checkout outcome unknown. Read test purchase state." + NO_RIGHT
-                        : "Play service disconnected."));
+                    owner.post(() -> {
+                        if (stage != Stage.VERIFY) finishAttempt(id, stage == Stage.CHECKOUT
+                            ? "Play service disconnected. Checkout outcome unknown. Read test purchase state." + NO_RIGHT
+                            : "Play service disconnected.");
+                    });
                 }
             });
         } catch (Exception ignored) {
@@ -201,7 +245,7 @@ public final class InternalFixtureActivity extends Activity {
             finishAttempt(id, "Play setup unavailable or refused." + responseCode(result));
         } else if (action == Action.CHECK) {
             finishAttempt(id, "Play setup OK. Not a purchase or ownership check.");
-        } else if (action == Action.INVENTORY || action == Action.CHECKOUT) {
+        } else if (action == Action.INVENTORY || action == Action.CHECKOUT || action == Action.VERIFY) {
             readInventory(id);
         } else {
             readProduct(id);
@@ -225,16 +269,30 @@ public final class InternalFixtureActivity extends Activity {
     private void onInventory(long id, BillingResult reply, List<Purchase> purchases) {
         if (!current(id, Stage.INVENTORY)) return;
         try {
-            boolean empty = reply != null
-                && reply.getResponseCode() == BillingClient.BillingResponseCode.OK
-                && purchases != null && purchases.isEmpty();
-            if (action == Action.CHECKOUT && empty) {
+            List<Purchase> target = selectTarget(purchases, true);
+            boolean ok = reply != null && reply.getResponseCode() == BillingClient.BillingResponseCode.OK;
+            boolean empty = ok && target != null && target.isEmpty();
+            if (action == Action.VERIFY && ok && target != null && target.size()==1
+                    && target.get(0).getPurchaseState()==Purchase.PurchaseState.PURCHASED) {
+                checkoutBlocked = true;
+                verifyPurchase(id,target.get(0),"RECHECK");
+                return;
+            }
+            if (action == Action.CHECKOUT && empty && !bound.receiptPresent()) {
                 readProduct(id);
+                return;
+            }
+            if (empty && bound.receiptPresent()) {
+                // Existing local test right is suspended on a successful empty Play read.
+                // Never allow a second independent purchase in this one-source fixture.
+                checkoutBlocked=true;
+                bound.suspendMissing();
+                finishAttempt(id,"No test purchase returned. Local test receipt suspended, not an authoritative revocation.");
                 return;
             }
             if (action == Action.INVENTORY && empty) checkoutBlocked = false;
             else checkoutBlocked = true;
-            String observed = describePurchases(reply, purchases, true);
+            String observed = describePurchases(reply, target, true);
             finishAttempt(id, action == Action.CHECKOUT
                 ? "Checkout refused.\n" + observed : observed);
         } catch (Exception ignored) {
@@ -276,7 +334,7 @@ public final class InternalFixtureActivity extends Activity {
                 finishAttempt(id, "Checkout refused: unexpected currency, price or offer token." + NO_RIGHT);
                 return;
             }
-            confirmCheckout(id, result);
+            prepareCheckout(id, result);
         } catch (Exception ignored) {
             finishAttempt(id, "Unexpected product details. No checkout accepted.");
         }
@@ -365,6 +423,26 @@ public final class InternalFixtureActivity extends Activity {
             + "No purchase or ownership check.", detail, option);
     }
 
+    private void prepareCheckout(long id, ProductRead result) {
+        stage=Stage.PAIR;
+        String code=pairing.getText().toString();
+        status.setText("Checking paired test server and private test object...");
+        armTimeout(id, Stage.PAIR, "Pairing timed out. No purchase started.", 60000);
+        NETWORK.execute(() -> {
+            try {
+                BoundFixtureKey key=BoundFixtureKey.open();
+                BoundFixtureClient.challenge(code,key,true);
+                owner.post(() -> {
+                    if (!current(id,Stage.PAIR)) return;
+                    checkoutKey=key;checkoutPair=code;
+                    confirmCheckout(id,result);
+                });
+            } catch(Exception refused) {
+                owner.post(() -> {if(current(id,Stage.PAIR))finishAttempt(id,"Test server or pairing refused. No purchase started.");});
+            }
+        });
+    }
+
     private void confirmCheckout(long id, ProductRead result) {
         if (!foreground || !resumed || !installedFromPlay()) {
             finishAttempt(id, "Checkout refused: fixture not in foreground or not installed by Play." + NO_RIGHT);
@@ -377,10 +455,10 @@ public final class InternalFixtureActivity extends Activity {
             .setTitle("License tester only")
             .setMessage("Fixture: " + PRODUCT_ID + "\n"
                 + "Play price: " + result.option.getFormattedPrice() + "\n\n"
-                + "First test: open the Play dialog and CANCEL without buying. "
+                + "One approved test purchase only. Select Test card, always approves. "
                 + "Check the account and test-purchase notice. Never choose a real payment method. "
                 + "This app cannot tell whether Play will use a test instrument. "
-                + "No acknowledgement or content delivery is implemented.")
+                + "The paired server verifies test mode, then stores a test receipt before acknowledging and downloading one synthetic text object.")
             .setNegativeButton("Cancel", (d, w) ->
                 finishAttempt(id, "Checkout canceled before launch."))
             .setPositiveButton("Open Play dialog", (d, w) ->
@@ -393,14 +471,14 @@ public final class InternalFixtureActivity extends Activity {
 
     private void launchCheckout(long id, ProductRead result) {
         if (!current(id, Stage.CONFIRM)) return;
-        if (!resumed || !foreground || !installedFromPlay()) {
+        if (!resumed || !foreground || !installedFromPlay() || checkoutKey==null || checkoutPair==null) {
             finishAttempt(id, "Checkout refused: not ready in foreground." + NO_RIGHT);
             return;
         }
         confirmation = null;
         stage = Stage.CHECKOUT;
         checkoutBlocked = true; // Require an explicit empty inventory read before another checkout.
-        status.setText("Play checkout requested. Check test notice; cancel the first test.");
+        status.setText("Play checkout requested. Confirm test notice and test card only.");
         try {
             BillingFlowParams.ProductDetailsParams item =
                 BillingFlowParams.ProductDetailsParams.newBuilder()
@@ -408,7 +486,8 @@ public final class InternalFixtureActivity extends Activity {
                     .setOfferToken(result.option.getOfferToken())
                     .build();
             BillingFlowParams request = BillingFlowParams.newBuilder()
-                .setProductDetailsParamsList(Collections.singletonList(item)).build();
+                .setProductDetailsParamsList(Collections.singletonList(item))
+                .setObfuscatedAccountId(checkoutKey.correlation).build();
             armTimeout(id, Stage.CHECKOUT,
                 "No checkout result received. Outcome unknown. Read test purchase state." + NO_RIGHT, 180000);
             BillingResult launched = active.launchBillingFlow(this, request);
@@ -429,12 +508,70 @@ public final class InternalFixtureActivity extends Activity {
                     && (purchases == null || purchases.isEmpty())) {
                 observed = "Play checkout canceled (USER_CANCELED)." + NO_RIGHT;
             } else {
-                observed = describePurchases(reply, purchases, false);
+                List<Purchase> target=selectTarget(purchases,false);
+                if (reply!=null && reply.getResponseCode()==BillingClient.BillingResponseCode.OK
+                        && target!=null && target.size()==1 && target.get(0).getPurchaseState()==Purchase.PurchaseState.PURCHASED) {
+                    verifyPurchase(id,target.get(0),"CLAIM");
+                    return;
+                }
+                observed = describePurchases(reply, target, false);
             }
         } catch (Exception ignored) {
             observed = "Unexpected checkout callback. Outcome unknown." + NO_RIGHT;
         }
         finishAttempt(id, observed + "\nRead test purchase state before another checkout.");
+    }
+
+    // Inventory may include ONLY the one known old test SKU, which is ignored.
+    // A callback never ignores another SKU. No mixed-cart, duplicates or quantity >1.
+    @SuppressWarnings("deprecation")
+    private static List<Purchase> selectTarget(List<Purchase> purchases,boolean inventory) {
+        if(purchases==null)return null;
+        List<Purchase> selected=new ArrayList<>();
+        boolean old=false;
+        for(Purchase item:purchases) {
+            if(item==null || !BoundFixtureKey.PACKAGE.equals(item.getPackageName()) || item.getQuantity()!=1)return null;
+            if(Collections.singletonList(PRODUCT_ID).equals(item.getProducts())) {
+                if(!selected.isEmpty())return null;
+                selected.add(item);
+            } else if(inventory&&!old&&Collections.singletonList(OLD_PRODUCT).equals(item.getProducts()))old=true;
+            else return null;
+        }
+        return selected;
+    }
+
+    private void verifyPurchase(long id,Purchase purchase,String operation) {
+        stage=Stage.VERIFY;
+        String code=checkoutPair!=null?checkoutPair:pairing.getText().toString();
+        final String token=purchase.getPurchaseToken();
+        status.setText("Verifying test purchase on server. Please wait...");
+        armTimeout(id,Stage.VERIFY,"Server result unknown. Do not buy again; use Verify and download.",420000);
+        NETWORK.execute(() -> {
+            String outcome;
+            try {
+                BoundFixtureKey key=BoundFixtureKey.open();
+                outcome=bound.verifyAndDownload(code,key,token,operation);
+            } catch(Exception refused) {
+                outcome="Test verification or download not confirmed. No new local right saved. Read test purchase state and retry Verify, not checkout.";
+            }
+            final String message=outcome;
+            owner.post(() -> {if(current(id,Stage.VERIFY))finishAttempt(id,message);});
+        });
+    }
+
+    private void readOffline() {
+        if(active!=null||offlineBusy||!permitted)return;
+        offlineBusy=true;updateButtons();
+        NETWORK.execute(() -> {
+            String outcome;
+            try { outcome=bound.offline(BoundFixtureKey.open()); }
+            catch(Exception unavailable) {outcome="No valid offline test receipt for this installation.";}
+            final String message=outcome;
+            owner.post(() -> {
+                if(isDestroyed())return;
+                offlineBusy=false;status.setText(message);updateButtons();
+            });
+        });
     }
 
     // Strict display-only observation. No token, order ID, raw JSON, logs, persistence
@@ -475,7 +612,7 @@ public final class InternalFixtureActivity extends Activity {
     }
 
     private void finishAttempt(long id, String message) {
-        if (id != attempt || active == null || (!foreground && stage != Stage.CHECKOUT)) return;
+        if (id != attempt || active == null || (!foreground && stage != Stage.CHECKOUT && stage != Stage.VERIFY)) return;
         retire();
         status.setText(closeFailed ? "Play close failed. Restart fixture." : message + "\nConnection closed.");
         updateButtons();
@@ -485,6 +622,7 @@ public final class InternalFixtureActivity extends Activity {
         ++attempt;
         stage = null;
         action = null;
+        checkoutKey=null;checkoutPair=null;
         AlertDialog dialog = confirmation;
         confirmation = null;
         if (dialog != null) {
@@ -506,7 +644,7 @@ public final class InternalFixtureActivity extends Activity {
         resumed = false;
         // Play checkout can cover this Activity. Keep the one bounded connection
         // until a result, timeout or destruction, not until the next onStop.
-        if (active != null && stage == Stage.CHECKOUT) {
+        if (active != null && (stage == Stage.CHECKOUT || stage == Stage.VERIFY)) {
             updateButtons();
             super.onStop();
             return;
@@ -527,3 +665,4 @@ public final class InternalFixtureActivity extends Activity {
         super.onDestroy();
     }
 }
+

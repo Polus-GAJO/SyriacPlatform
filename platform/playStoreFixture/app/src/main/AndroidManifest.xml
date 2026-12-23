@@ -1,8 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="com.android.vending.BILLING" />
-    <application android:allowBackup="false"
+    <application android:allowBackup="false" android:usesCleartextTraffic="false"
         android:label="SyriacPlatform Commerce Test"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name=".InternalFixtureActivity" android:exported="true">
@@ -16,3 +16,4 @@
         <receiver android:name="androidx.profileinstaller.ProfileInstallReceiver" tools:node="remove" />
     </application>
 </manifest>
+

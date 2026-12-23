@@ -17,8 +17,8 @@ if (-not (Test-Path -LiteralPath $sdk -PathType Container)) {
 # Preserve accepted version-1 artifacts before a new build can replace its output.
 # The archive is ignored build output, not a substitute for an external backup.
 $releaseDir = Split-Path -Parent $bundle
-if (Test-Path -LiteralPath (Join-Path $releaseDir 'app-release-v3-signed.aab')) {
-    throw 'Signed version-3 output already exists. Retain it; do not rebuild.'
+if (Test-Path -LiteralPath (Join-Path $releaseDir 'app-release-v4-signed.aab')) {
+    throw 'Signed version-4 output already exists. Retain it; do not rebuild.'
 }
 $archive = Join-Path $fixture 'app\build\accepted-v1'
 $accepted = @(
@@ -84,6 +84,42 @@ if ($v2Present) {
     }
 }
 
+# Preserve exact version-3 accepted artifacts before replacing unsigned output.
+$v3Dir = Join-Path $fixture 'app\build\accepted-v3'
+$v3Signed = Join-Path $releaseDir 'app-release-v3-signed.aab'
+$v3Present = (Test-Path -LiteralPath $v3Signed) -or (Test-Path -LiteralPath $v3Dir)
+$acceptedV3 = @(
+    @{ Sources = @($bundle, $unsignedBundle); Name = 'app-release.aab'; Sha = 'd7140de445a4742dc2c82ceb6152d230795fcc6898501ce6f0dbd5ff1f7c9ab7' },
+    @{ Sources = @($v3Signed); Name = 'app-release-v3-signed.aab'; Sha = 'cfd10ea3b935daab79fab21c83d1034de6466f961125c8b5bac59a561c766e1a' }
+)
+foreach ($item in $acceptedV3) {
+    $saved = Join-Path $v3Dir $item.Name
+    foreach ($source in $item.Sources) {
+        if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { continue }
+        $digest = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($digest -cne $item.Sha) {
+            if ($item.Name -ceq 'app-release-v3-signed.aab') { throw 'Unexpected signed v3. Preserve it; stop.' }
+            continue
+        }
+        $v3Present = $true
+        New-Item -ItemType Directory -Path $v3Dir -Force | Out-Null
+        if (-not (Test-Path -LiteralPath $saved)) { [IO.File]::Copy($source,$saved,$false) }
+    }
+    if (Test-Path -LiteralPath $saved -PathType Leaf) {
+        if ((Get-FileHash -LiteralPath $saved -Algorithm SHA256).Hash.ToLowerInvariant() -cne $item.Sha) {
+            throw 'Accepted v3 archive digest mismatch. Stop.'
+        }
+        Write-Host "PLAY INTERNAL ACCEPTED V3 PRESERVED: $saved"
+    }
+}
+if ($v3Present) {
+    foreach ($item in $acceptedV3) {
+        if (-not (Test-Path -LiteralPath (Join-Path $v3Dir $item.Name) -PathType Leaf)) {
+            throw 'Accepted v3 archive incomplete. Restore exact artifacts before building.'
+        }
+    }
+}
+
 $previousSdk = $env:ANDROID_HOME
 try {
     $env:ANDROID_HOME = $sdk
@@ -119,3 +155,4 @@ Write-Host "PLAY INTERNAL FIXTURE SHA256: $sha"
 Write-Host "PLAY INTERNAL FIXTURE UNSIGNED BUNDLE: $built"
 Write-Host 'PLAY INTERNAL FIXTURE BUILT / NOT SIGNED / NOT UPLOADED'
 Write-Host 'STOP: inspect the actual bundle manifest with bundletool before signing or upload.'
+

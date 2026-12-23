@@ -77,29 +77,31 @@ $app = $doc.SelectSingleNode('/manifest/application')
 $sdk = $doc.SelectSingleNode('/manifest/uses-sdk')
 if ($null -eq $app -or $null -eq $sdk -or $manifest.Name -cne 'manifest') { throw 'Missing actual manifest application or SDK.' }
 if ($manifest.GetAttribute('package') -cne 'org.syriacplatform.commerce.fixture' -or
-    $manifest.GetAttribute('versionCode', $android) -cne '3' -or
-    $manifest.GetAttribute('versionName', $android) -cne '1.2-internal' -or
+    $manifest.GetAttribute('versionCode', $android) -cne '4' -or
+    $manifest.GetAttribute('versionName', $android) -cne '1.3-internal' -or
     $sdk.GetAttribute('minSdkVersion', $android) -cne '26' -or
     $sdk.GetAttribute('targetSdkVersion', $android) -cne '36' -or
     $manifest.GetAttribute('sharedUserId', $android) -ne '') {
     throw 'Actual manifest identity/version/SDK/shared user mismatch.'
 }
 if ($app.GetAttribute('allowBackup', $android) -cne 'false' -or
+    $app.GetAttribute('usesCleartextTraffic', $android) -cne 'false' -or
     $app.GetAttribute('debuggable', $android) -cnotin @('', 'false') -or
     $app.GetAttribute('testOnly', $android) -cnotin @('', 'false')) {
     throw 'Actual manifest is not the expected non-debug/no-backup installable release.'
 }
-Write-Host 'PLAY INTERNAL MANIFEST ID / VERSION 3 / TARGET 36 / NONDEBUG / NO BACKUP OK'
+Write-Host 'PLAY INTERNAL MANIFEST ID / VERSION 4 / TARGET 36 / NONDEBUG / NO BACKUP OK'
 $permissions = @($doc.SelectNodes('/manifest/*[starts-with(local-name(), "uses-permission")]') |
     ForEach-Object { $_.GetAttribute('name', $android) } | Sort-Object -Unique)
 foreach ($permission in $permissions) { Write-Host "PLAY INTERNAL PERMISSION: $permission" }
 $allowed = @('com.android.vending.BILLING', 'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
-    'android.permission.ACCESS_NETWORK_STATE', 'org.syriacplatform.commerce.fixture.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION')
+    'android.permission.ACCESS_NETWORK_STATE', 'android.permission.INTERNET', 'org.syriacplatform.commerce.fixture.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION')
 if ($permissions -cnotcontains 'com.android.vending.BILLING' -or
+    $permissions -cnotcontains 'android.permission.INTERNET' -or
     @($permissions | Where-Object { $_ -cnotin $allowed }).Count -ne 0) {
-    throw 'Missing billing or unreviewed permission (including direct INTERNET). Stop.'
+    throw 'Missing billing/HTTPS permission or unreviewed permission. Stop.'
 }
-Write-Host 'PLAY INTERNAL BILLING / NO DIRECT INTERNET / EXPECTED PERMISSIONS OK'
+Write-Host 'PLAY INTERNAL BILLING / INTERNET / CLEARTEXT DISABLED / EXPECTED PERMISSIONS OK'
 $manager = New-Object System.Xml.XmlNamespaceManager($doc.NameTable)
 $manager.AddNamespace('android', $android)
 # Report actual merged components before enforcing fixture isolation.
@@ -146,3 +148,4 @@ Write-Host 'PLAY INTERNAL ONLY EXPECTED EXPORTED LAUNCHER OK'
 $final = (Get-FileHash -Algorithm SHA256 -LiteralPath $bundle).Hash.ToLowerInvariant()
 if ($final -cne $actual) { throw 'AAB changed during inspection.' }
 Write-Host 'PLAY INTERNAL EXACT UNSIGNED AAB INSPECTED / NOT SIGNED / NOT UPLOADED'
+

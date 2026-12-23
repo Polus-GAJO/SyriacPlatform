@@ -27,7 +27,7 @@ $found = @(@('app-release.aab', 'app-release-unsigned.aab') | ForEach-Object {
 } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
 if ($found.Count -ne 1) { throw 'Expected exactly one retained unsigned fixture AAB.' }
 $bundle = $found[0]
-$destination = Join-Path $dir 'app-release-v3-signed.aab'
+$destination = Join-Path $dir 'app-release-v4-signed.aab'
 if (Test-Path -LiteralPath $destination) { throw 'Signed output already exists. No overwrite.' }
 
 if ((Get-Sha256 $bundle) -cne $ExpectedUnsignedSha256) {
@@ -221,3 +221,4 @@ class VerifyFixtureSignature {
         Remove-Item -LiteralPath $work -Recurse -Force
     }
 }
+

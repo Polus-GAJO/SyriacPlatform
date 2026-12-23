@@ -14,7 +14,7 @@ import java.security.spec.ECGenParameterSpec;
  * Isolated second fixture only. Public SPKI and obfuscated checkout correlation
  * never constitute ownership. The installation private key is generated in
  * AndroidKeyStore, not serialized, and no fallback software/file key is used.
- * This class is a candidate for the bound fixture; v3 does not invoke it.
+ * Only used by the isolated version 4 test fixture.
  */
 final class BoundFixtureKey {
     static final String PACKAGE = "org.syriacplatform.commerce.fixture";
@@ -75,6 +75,10 @@ final class BoundFixtureKey {
     }
 
     String sign(String operation, String nonce, String token) throws Exception {
+        return hex(signBytes(signingInput(operation, nonce, fingerprint, token)));
+    }
+
+    byte[] signBytes(byte[] input) throws Exception {
         PrivateKey key = (PrivateKey)store.getKey(ALIAS, null);
         if (key == null || key.getEncoded() != null) throw new IllegalStateException("protected key unavailable");
         if (!MessageDigest.isEqual(spki, store.getCertificate(ALIAS).getPublicKey().getEncoded())) {
@@ -82,21 +86,35 @@ final class BoundFixtureKey {
         }
         Signature signer = Signature.getInstance("SHA256withECDSA");
         signer.initSign(key);
-        signer.update(signingInput(operation, nonce, fingerprint, token));
+        signer.update(input);
         byte[] signature = signer.sign();
         if (signature.length < 8 || signature.length > 80) throw new IllegalStateException("invalid signature");
-        return hex(signature);
+        return signature;
     }
 
-    private static boolean hex64(String s) { return s != null && s.matches("[a-f0-9]{64}"); }
+    void provePossession() throws Exception {
+        byte[] challenge = new byte[32];
+        new java.security.SecureRandom().nextBytes(challenge);
+        Signature check = Signature.getInstance("SHA256withECDSA");
+        check.initVerify(store.getCertificate(ALIAS).getPublicKey());
+        check.update(challenge);
+        if (!check.verify(signBytes(challenge))) throw new IllegalStateException("key proof refused");
+    }
+    static byte[] unhex(String value) {
+        if (value == null || !value.matches("([a-f0-9]{2})+")) throw new IllegalArgumentException("hex");
+        byte[] result = new byte[value.length()/2];
+        for (int i=0;i<result.length;i++) result[i]=(byte)Integer.parseInt(value.substring(i*2,i*2+2),16);
+        return result;
+    }
+    static boolean hex64(String s) { return s != null && s.matches("[a-f0-9]{64}"); }
     private static boolean validToken(String s) {
         return s != null && s.matches("[!-~]{1,4096}") && !s.equals(".")
             && !s.equals("..") && !s.startsWith("GPA.");
     }
-    private static byte[] digest(byte[] input) throws Exception {
+    static byte[] digest(byte[] input) throws Exception {
         return MessageDigest.getInstance("SHA-256").digest(input);
     }
-    private static String hex(byte[] bytes) {
+    static String hex(byte[] bytes) {
         final char[] alphabet = "0123456789abcdef".toCharArray();
         char[] result = new char[bytes.length * 2];
         for (int i = 0; i < bytes.length; ++i) {

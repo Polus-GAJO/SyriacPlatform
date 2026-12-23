@@ -3603,3 +3603,40 @@ not compiled or tested on device in this environment. Continue with actual
 v4 checkout wiring, durable test-only fulfillment, separate scoped ack
 dispatch/reconciliation, signed test right and isolated download, before
 one approved test purchase. No repeated old state tests or manual JSON.
+
+
+### MO.6.4D.7(b) — initial-acquisition v4 candidate, not yet deployed (2026-12-23)
+
+Author reports second product active and provided a canonical P-256 public
+authority key from Cloud Shell (SHA-256 SPKI
+78fdb858d9fefe7a8e3c50fbe194e292bbe3c8266582a61bc9d48083c754c76a).
+Author explicitly approved the new isolated HTTPS service, paired test-only
+API, dedicated authenticated Worker, Secret Manager and temporary
+fixture-only Play order-management permission. No permission changes or
+deployment performed by agent. Public pin only in source.
+
+Added durable receipt before acknowledgement, confirmed fresh read before
+grant, one-use synthetic R2 object download and signed test receipt bound
+to installation. v4 app (versionName 1.3-internal) wires second SKU only,
+uses the protected key correlation in checkout, excludes the known old
+fixture SKU from inventory without accepting other products, sends opaque
+purchase token directly to the paired server, verifies signed test-only
+license and private synthetic object, atomically stores a no-backup
+receipt, and verifies locally with proof of current key possession.
+No raw purchase token stored. Empty valid inventory locally suspends a
+cached receipt rather than claiming signed revocation. Refund reconciliation
+after inventory removal and production account/device restore remain future
+work. v4 separate signed output and preservation of exact v3 artifacts;
+no uninstall, no production apps or real Occasion access.
+
+Local 165 Node tests passed, including full mock Play -> signed runtime
+Worker -> SQLite -> mock private R2 flow and cancellation. JVM Java/Node
+canonical wire vectors matched; Android classes were partially compiled
+with key API stubs, not Android SDK. Bash syntax checked. PowerShell,
+Android AAB build, manifest inspection, signing and actual on-device
+behavior require author's Windows environment. Deployment scripts prepared
+only; existing private service and old proof remain untouched. See
+tools/play-commerce-proof/bound-fixture/README.md. Build v4 first, then
+deploy isolated Worker and Cloud Run only after approved operator gates;
+test-only Play permission granted immediately before one test purchase
+and removed afterwards. No purchase until all readiness checks pass.
