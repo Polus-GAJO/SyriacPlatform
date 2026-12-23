@@ -4150,3 +4150,18 @@ git pull --ff-only origin feature/occasions-library
 cd platform
 .\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true -PoccasionCommerceCheckoutHostTest=true
 ```
+
+## MO.6.4D.8(i.1) — Android SDK compilation correction
+
+- Operator's host test at c1d03be reached :shared:compileAndroidMain but
+  failed on the public Android SDK's unavailable O_DIRECTORY flag and
+  nullable Billing one-time option offer token. No host tests ran.
+- Open the private parent with public OsConstants.O_RDONLY, verify that
+  the opened descriptor is a directory with S_ISDIR(fstat().st_mode),
+  then fsync it and close it. Keep the original exclusive marker and
+  fail-closed behavior on any open/stat/sync/close failure.
+- Explicitly reject a null SDK offer token before any token length/character
+  validation or construction of the nonnullable native launch wrapper. Do
+  not synthesize an offer token or weaken the reviewed option rule.
+- Repeat the same Android host test after updating the branch. No cloud,
+  store, app, product or data changes are needed.

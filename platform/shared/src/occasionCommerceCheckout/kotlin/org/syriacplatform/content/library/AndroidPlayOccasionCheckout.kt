@@ -43,7 +43,7 @@ private fun selectNativeOffer(reply: QueryProductDetailsResult, rule: OccasionCh
         val price = OccasionCheckoutPrice(requireNotNull(option.purchaseOptionId), option.priceCurrencyCode,
             option.priceAmountMicros, option.formattedPrice)
         val token = option.offerToken
-        if (!rule.matches(price) || token.length !in 1..4096 || token.any { it !in '!'..'~' }) null
+        if (!rule.matches(price) || token == null || token.length !in 1..4096 || token.any { it !in '!'..'~' }) null
         else CheckoutNativeOffer(detail, token, OccasionCheckoutOffer(detail.productId, price, true, true))
     }
 } catch (_: Exception) { null }

@@ -122,8 +122,13 @@ internal class AndroidOccasionCheckoutReservation(context: Context) : OccasionCh
         if (!root.isDirectory || !marker.createNewFile()) false
         else {
             FileOutputStream(marker, true).use { it.fd.sync() }
-            val directory = Os.open(root.absolutePath, OsConstants.O_RDONLY or OsConstants.O_DIRECTORY, 0)
-            try { Os.fsync(directory) } finally { Os.close(directory) }
+            // Android's public SDK does not expose O_DIRECTORY. Validate the
+            // opened descriptor itself before syncing its directory entry.
+            val directory = Os.open(root.absolutePath, OsConstants.O_RDONLY, 0)
+            try {
+                check(OsConstants.S_ISDIR(Os.fstat(directory).st_mode))
+                Os.fsync(directory)
+            } finally { Os.close(directory) }
             true
         }
     } catch (_: Exception) { false }
