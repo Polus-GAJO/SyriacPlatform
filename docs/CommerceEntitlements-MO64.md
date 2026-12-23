@@ -3967,3 +3967,41 @@ explicit sandbox Occasions startup/UI; implement safe native one-time purchase
 launch and durable interaction guard, tested authority deployment with actual
 admission/HTTP boundary, independent device floor, and active session
 retirement. Do not claim production readiness or open real sales.
+
+## MO.6.4D.8(f) — management-screen integration (sandbox adapter, 2026-12-23)
+
+- Operator reported combined Android host task BUILD SUCCESSFUL in 3m 10s
+  (33 actionable tasks) for preceding checkpoint 524cea8; configuration cache
+  stored. The task summary does not enumerate each individual test.
+- Added management row projection with separate installed and available-revision
+  access, exact signed-catalog download target and retained-scope reconciliation
+  availability. Free and verified-owned available rows may request download or
+  update, but the runtime still independently requires fresh authorization and
+  verified exact archive staging. Unknown/suspended/revalidation-required paid
+  rights cannot request an archive. Identity conflicts cannot acquire or
+  reconcile; an omitted installed record may be explicitly removed or rechecked.
+- Reuses existing localized library-management window. Ordinary bundled/remote
+  preview callers retain the public signature and existing behavior. Commerce
+  mode shows verified/unknown/suspended/free labels, explicit verification, and
+  only permitted download/update/remove affordances. It does not display an
+  invented price or offer a native purchase. Verification submits a CLAIM for
+  unknown rights or RECHECK for known/revalidation-required rights; no new
+  server decision does not itself erase valid offline ownership.
+- Android adapter invokes actual retained sandbox runtime and serializes screen
+  actions under its lock. The exact action is compared to a fresh projection
+  before execution; selection from an old catalog generation cannot download a
+  replacement target. Remove requires the exact committed record. No automatic
+  retry. UI disables actions during work, clears stale affordances on an
+  exception, and requires the host to retire reader/native audio/notation/
+  search/favorites leases before loading or mutation. This callback is a host
+  contract, not an already implemented Occasions lifecycle integration.
+- Added four host policy tests and extended actual signed-catalog/guarded
+  installed-library integration test to cover locked paid, verified update and
+  suspended omitted-row actions. The earlier local Node suite re-passed 17/17.
+  New Kotlin/Compose compile and tests await the Windows Android build; this
+  environment has no Gradle/Kotlin tooling. UI is an internal shared Android
+  composable, not yet registered/launched in the Android app. No new APK or
+  deployment, no real entitlement or store checkout. Next: explicit isolated
+  host configuration/launch and native checkout, then one bounded integration
+  test with reviewed backend and store bindings.
+

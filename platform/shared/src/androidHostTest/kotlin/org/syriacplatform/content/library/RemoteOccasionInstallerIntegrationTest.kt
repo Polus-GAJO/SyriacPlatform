@@ -85,6 +85,13 @@ class RemoteOccasionInstallerIntegrationTest {
             runtime.accept(signedCatalog)
             assertEquals(RemoteOccasionReadAccess.UNKNOWN, rights.evaluate(paid.entry.revision))
             assertEquals(3, runtime.rows().size)
+            val initialManagement = runtime.rows().map(::commerceManagementRow)
+            assertIs<OccasionCommerceManagementAction.Download>(initialManagement.single {
+                it.row.available?.revision == free.entry.revision
+            }.acquisition)
+            val locked = initialManagement.single { it.row.available?.revision == paid.entry.revision }
+            assertNull(locked.acquisition)
+            assertEquals(OccasionAuthorityOperation.CLAIM, locked.verify?.operation)
             assertIs<Result.Failure>(runtime.add(cat.target(availablePaid)))
             assertEquals(0, stageCalls)
             val freeRecord = assertIs<Result.Success<InstalledOccasionRecord>>(runtime.add(cat.target(free))).data
@@ -120,6 +127,10 @@ class RemoteOccasionInstallerIntegrationTest {
             val signedUpdate = roots.publisher.sign(updated)
             runtime.accept(signedUpdate)
             assertEquals(RemoteOccasionReadAccess.OWNED, rights.evaluate(newPaid.entry.revision))
+            val upgrade = runtime.rows().map(::commerceManagementRow).single {
+                it.row.available?.revision == newPaid.entry.revision
+            }
+            assertEquals(OccasionCommerceManagementAction.Update(paidRecord, updated.target(newPaid)), upgrade.acquisition)
             // Even verified offline ownership never authorizes archive acquisition.
             assertIs<Result.Failure>(runtime.replace(paidRecord, updated.target(newPaid)))
             assertEquals(1, stageCalls)
@@ -139,6 +150,12 @@ class RemoteOccasionInstallerIntegrationTest {
                 assertIs<Result.Success<*>>(favorites.prepareReading(favorite))
                 decision(2, PaidEntitlementCheck.CONFIRMED_DENIED)
                 assertEquals(RemoteOccasionReadAccess.SUSPENDED, rights.evaluate(paid.entry.revision))
+                val suspended = runtime.rows().map(::commerceManagementRow).single {
+                    it.row.installed == paidRecord
+                }
+                assertNull(suspended.acquisition)
+                assertEquals(OccasionAuthorityOperation.RECHECK, suspended.verify?.operation)
+                assertEquals(OccasionCommerceManagementAction.Remove(paidRecord), suspended.remove)
                 assertEquals(listOf(370L), runtime.library.entries().map { it.occasion.id.value })
                 assertFalse(runtime.library.isCurrentReadable(paidSession))
                 assertIs<Result.Failure>(paidSession.readMediaBytes(MediaAssetId(701)))

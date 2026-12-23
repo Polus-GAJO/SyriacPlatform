@@ -12,7 +12,10 @@ import org.syriacplatform.common.types.PlatformError
 internal data class RemoteOccasionCommerceRow(
     val row: OccasionCatalogRow,
     val access: RemoteOccasionReadAccess,
-    val purchaseMetadata: OccasionPurchaseMetadata?
+    val purchaseMetadata: OccasionPurchaseMetadata?,
+    val availableAccess: RemoteOccasionReadAccess?,
+    val target: RemoteOccasionDownloadTarget?,
+    val reconciliationRevision: OccasionPackageRevision?
 )
 
 /**
@@ -51,8 +54,21 @@ internal class RemoteOccasionCommerceLibrary(
         occasionCatalogRows(catalog?.orderedAvailableEntries()?.map { it.toLocalCatalogEntry() } ?: emptyList(),
             registry.snapshot()).map { row ->
             val revision = requireNotNull(row.installed?.revision ?: row.available?.revision)
-            RemoteOccasionCommerceRow(row, rights.evaluate(revision),
-                row.available?.revision?.let { rights.purchaseMetadata(it) })
+            val available = row.available?.revision
+            val currentAccess = rights.evaluate(revision)
+            val conflict = row.status == OccasionCatalogStatus.IdentityConflict
+            val canReconcile = if (conflict || currentAccess == RemoteOccasionReadAccess.FREE) false else try {
+                rights.coordinator(revision) != null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            RemoteOccasionCommerceRow(row, currentAccess,
+                available?.let { rights.purchaseMetadata(it) },
+                available?.let { if (it == revision) currentAccess else rights.evaluate(it) },
+                available?.let { catalog?.downloadTarget(it) },
+                revision.takeIf { canReconcile })
         }
     }
 

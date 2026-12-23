@@ -238,6 +238,7 @@ tasks.withType<Test>().configureEach {
             filter.includeTestsMatching("org.syriacplatform.content.library.RemoteOccasionInstallerIntegrationTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.PaidOccasionDownloadGrantTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.AndroidOccasionCommerceBoundaryTest")
+            filter.includeTestsMatching("org.syriacplatform.content.library.OccasionCommerceManagementTest")
             testLogging.showStandardStreams = true
             outputs.upToDateWhen { false }
         } else if (libraryRequested) {

@@ -10,6 +10,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.syriacplatform.common.result.Result
 
 /**
  * Single Android commerce composition owner, sandbox-only and opt-in.
@@ -153,13 +154,57 @@ internal class AndroidOccasionCommerceRuntime(
         withContext(Dispatchers.IO) {
             lock.withLock {
                 requireReady()
-                val owner = rights.coordinator(revision) ?: return@withLock OccasionAuthorityOutcome.REFUSED
-                val scope = owner.scope
-                val candidate = inventory(scope) ?: return@withLock OccasionAuthorityOutcome.NO_DECISION
-                val worker = reconciliation.getOrPut(scope) { createReconciler(scope) }
-                val result = worker.reconcile(candidate, operation)
-                runtime.refreshInstalled()
-                result
+                reconcileLocked(revision, operation)
+            }
+        }
+
+    private suspend fun reconcileLocked(revision: OccasionPackageRevision,
+                                        operation: OccasionAuthorityOperation): OccasionAuthorityOutcome {
+        val owner = rights.coordinator(revision) ?: return OccasionAuthorityOutcome.REFUSED
+        val scope = owner.scope
+        val candidate = inventory(scope) ?: return OccasionAuthorityOutcome.NO_DECISION
+        val worker = reconciliation.getOrPut(scope) { createReconciler(scope) }
+        val result = worker.reconcile(candidate, operation)
+        runtime.refreshInstalled()
+        return result
+    }
+
+    private suspend fun managementSnapshotLocked(): OccasionCommerceManagementSnapshot {
+        val rows = runtime.rows().map(::commerceManagementRow)
+        val admitted = runtime.library.entries().map {
+            OccasionPackageRevision(it.packageId, it.occasion.id.value, it.contentVersion)
+        }.toSet()
+        return OccasionCommerceManagementSnapshot(rows, admitted)
+    }
+
+    suspend fun managementSnapshot(): OccasionCommerceManagementSnapshot =
+        withContext(Dispatchers.IO) { lock.withLock { requireReady(); managementSnapshotLocked() } }
+
+    /** UI must first retire active reader/audio/search leases. No automatic
+     * retry or native checkout; the action must still be available NOW. */
+    suspend fun performManagementAction(action: OccasionCommerceManagementAction): OccasionCommerceManagementOutcome =
+        withContext(Dispatchers.IO) {
+            lock.withLock {
+                requireReady()
+                if (!managementSnapshotLocked().permits(action))
+                    return@withLock OccasionCommerceManagementOutcome.REFUSED
+                when (action) {
+                    is OccasionCommerceManagementAction.Verify -> when (reconcileLocked(action.revision, action.operation)) {
+                        OccasionAuthorityOutcome.ACCEPTED -> OccasionCommerceManagementOutcome.COMPLETED
+                        OccasionAuthorityOutcome.NO_DECISION -> OccasionCommerceManagementOutcome.NO_NEW_DECISION
+                        OccasionAuthorityOutcome.REFUSED -> OccasionCommerceManagementOutcome.REFUSED
+                    }
+                    else -> {
+                        val result = when (action) {
+                            is OccasionCommerceManagementAction.Download -> runtime.add(action.target)
+                            is OccasionCommerceManagementAction.Update -> runtime.replace(action.previous, action.target)
+                            is OccasionCommerceManagementAction.Remove -> runtime.remove(action.previous)
+                            else -> error("Unsupported management action.")
+                        }
+                        if (result is Result.Success) OccasionCommerceManagementOutcome.COMPLETED
+                        else OccasionCommerceManagementOutcome.REFUSED
+                    }
+                }
             }
         }
 
