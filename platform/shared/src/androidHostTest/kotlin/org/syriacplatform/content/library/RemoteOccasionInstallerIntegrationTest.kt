@@ -6,6 +6,7 @@ import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.KeyPairGenerator
+import java.security.KeyPair
 import java.security.MessageDigest
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
@@ -21,11 +22,154 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import kotlin.test.assertNull
 import org.syriacplatform.common.result.Result
 import org.syriacplatform.common.types.OccasionId
 import org.syriacplatform.packageformat.loading.PackagePaths
+import org.syriacplatform.common.types.MediaAssetId
+import org.syriacplatform.search.service.OccasionLibrarySearchSource
+import org.syriacplatform.search.models.SearchQuery
+import org.syriacplatform.search.models.SearchField
+import kotlinx.coroutines.test.StandardTestDispatcher
+import org.syriacplatform.user.models.FavoriteTarget
+import org.syriacplatform.user.navigation.OccasionLibraryFavoriteNavigator
 
 class RemoteOccasionInstallerIntegrationTest {
+    @Test
+    fun commerceLibraryOnlyExposesVerifiedPaidRecordsAndKeepsFreeAccessAndFiles() = runTest {
+        val temp = Files.createTempDirectory("commerce-library-rights-")
+        try {
+            val roots = Roots(temp)
+            val free = fixture(370, "ܫܠܡܐ Free")
+            val paid = fixture(379, "ܫܠܡܐ Paid", paid = true)
+            val availablePaid = fixture(380, "Other paid", paid = true)
+            val cat = catalog(1, free.entry, paid.entry, availablePaid.entry)
+            val crypto = AndroidOccasionInstallationProofCrypto
+            fun key() = KeyPairGenerator.getInstance("EC").apply {
+                initialize(ECGenParameterSpec("secp256r1"))
+            }.generateKeyPair()
+            fun sign(key: KeyPair, message: ByteArray): ByteArray =
+                Signature.getInstance("SHA256withECDSA").run {
+                    initSign(key.private)
+                    update(message)
+                    sign()
+                }
+            val installation = key()
+            val authority = key()
+            val fingerprint = crypto.publicKeyFingerprint(installation.public.encoded)
+            val appId = "org.syriacplatform.sandbox.commerce"
+            val binding = requireNotNull(paidOccasionPurchaseMetadata(cat, 379, CommerceStore.GOOGLE_PLAY, appId)).binding
+            val scope = PaidOccasionInstallationScope(binding, fingerprint)
+            val persistence = object : OccasionDecisionPersistence {
+                private var anchor: ByteArray? = null
+                private var record: ByteArray? = null
+                override fun readAnchor() = anchor?.copyOf()
+                override fun readRecord() = record?.copyOf()
+                override fun writeAnchorAtomically(bytes: ByteArray) { anchor = bytes.copyOf() }
+                override fun writeRecordAtomically(bytes: ByteArray) { record = bytes.copyOf() }
+            }
+            val owner = OccasionEntitlementCoordinator(scope, persistence,
+                AndroidEntitlementDecisionSignatureVerifier(mapOf("authority-a" to authority.public.encoded)),
+                { object : OccasionInstallationKeySigner {
+                    override fun publicKeySpki() = installation.public.encoded
+                    override fun signInstallationProof(message: ByteArray) = sign(installation, message)
+                } }, crypto, OccasionDecisionOrdering.LegacyDiagnosticOnly)
+            fun newRights() = RemoteOccasionLibraryRights(DistributionChannel.SANDBOX, CommerceStore.GOOGLE_PLAY,
+                appId, fingerprint) { expected -> owner.takeIf { expected == scope } }
+            val rights = newRights()
+            var stageCalls = 0
+            val runtime = RemoteOccasionCommerceLibrary(roots.registry, roots.installer, rights, roots.storage::open) {
+                selection -> stageCalls++; roots.stage(selection, free)
+            }
+            val signedCatalog = roots.publisher.sign(cat)
+            runtime.accept(signedCatalog)
+            assertEquals(RemoteOccasionReadAccess.UNKNOWN, rights.evaluate(paid.entry.revision))
+            assertEquals(3, runtime.rows().size)
+            assertIs<Result.Failure>(runtime.add(cat.target(availablePaid)))
+            assertEquals(0, stageCalls)
+            val freeRecord = assertIs<Result.Success<InstalledOccasionRecord>>(runtime.add(cat.target(free))).data
+            assertEquals(1, stageCalls)
+            // Test setup only: simulate files already committed on disk without
+            // a right. The public/free acquisition path above cannot do this.
+            val preparation = AuthenticatedCatalogSession(DistributionChannel.SANDBOX)
+            preparation.accept(signedCatalog)
+            val paidRecord = assertIs<Result.Success<InstalledOccasionRecord>>(
+                roots.installer.install(paid.entry.revision) {
+                    roots.stage(RemoteOccasionArchiveSelection.select(preparation, cat.target(paid)), paid)
+                }).data
+            runtime.refreshInstalled()
+            assertEquals(listOf(370L), runtime.library.entries().map { it.occasion.id.value })
+            assertIs<Result.Failure>(runtime.library.open(OccasionId(379)))
+            assertEquals(listOf(freeRecord, paidRecord), roots.registry.snapshot())
+
+            suspend fun decision(seq: Long, check: PaidEntitlementCheck) {
+                val nonce = owner.beginOnlineVerification()
+                val payload = occasionEntitlementPayload(ScopedPaidOccasionDecision(scope, seq, check), nonce)
+                val signed = sign(authority, occasionEntitlementSigningInput(DistributionChannel.SANDBOX, "authority-a", payload))
+                owner.acceptOnlineDecision(nonce, "authority-a", payload, signed)
+            }
+            decision(1, PaidEntitlementCheck.CONFIRMED_OWNED)
+            runtime.refreshInstalled()
+            assertEquals(listOf(370L, 379L), runtime.library.entries().map { it.occasion.id.value })
+            val paidSession = assertIs<Result.Success<OccasionPackageSession>>(runtime.library.open(OccasionId(379))).data
+            assertIs<Result.Success<ByteArray>>(paidSession.readMediaBytes(MediaAssetId(701)))
+            assertTrue(runtime.library.isCurrentReadable(paidSession))
+
+            val newPaid = fixture(379, "Paid update", release = 2, paid = true)
+            val updated = catalog(2, free.entry, newPaid.entry, availablePaid.entry)
+            val signedUpdate = roots.publisher.sign(updated)
+            runtime.accept(signedUpdate)
+            assertEquals(RemoteOccasionReadAccess.OWNED, rights.evaluate(newPaid.entry.revision))
+            // Even verified offline ownership never authorizes archive acquisition.
+            assertIs<Result.Failure>(runtime.replace(paidRecord, updated.target(newPaid)))
+            assertEquals(1, stageCalls)
+            assertEquals(listOf(freeRecord, paidRecord), roots.registry.snapshot())
+            val omitted = catalog(3, free.entry)
+            runtime.accept(roots.publisher.sign(omitted))
+            assertEquals(RemoteOccasionReadAccess.OWNED, rights.evaluate(paid.entry.revision))
+            assertEquals(RemoteOccasionReadAccess.UNKNOWN, rights.evaluate(paid.entry.revision.copy(
+                contentVersion = "sha256:" + "0".repeat(64))))
+            assertNull(rights.purchaseMetadata(paid.entry.revision))
+            val search = OccasionLibrarySearchSource.create(runtime.library, StandardTestDispatcher(testScheduler))
+            val favorites = OccasionLibraryFavoriteNavigator(runtime.library)
+            val favorite = FavoriteTarget.OccasionPrayer(379, 401, 501)
+            try {
+                val query = SearchQuery("ܫܠܡܐ", fields = setOf(SearchField.TEXT))
+                assertIs<Result.Success<*>>(search.search(query))
+                assertIs<Result.Success<*>>(favorites.prepareReading(favorite))
+                decision(2, PaidEntitlementCheck.CONFIRMED_DENIED)
+                assertEquals(RemoteOccasionReadAccess.SUSPENDED, rights.evaluate(paid.entry.revision))
+                assertEquals(listOf(370L), runtime.library.entries().map { it.occasion.id.value })
+                assertFalse(runtime.library.isCurrentReadable(paidSession))
+                assertIs<Result.Failure>(paidSession.readMediaBytes(MediaAssetId(701)))
+                assertIs<Result.Failure>(search.search(query))
+                assertIs<Result.Failure>(favorites.prepareReading(favorite))
+                assertIs<Result.Failure>(runtime.library.open(OccasionId(379)))
+                assertEquals(listOf(freeRecord, paidRecord), roots.registry.snapshot())
+                assertTrue(Files.isDirectory(roots.root.resolve("snapshots").resolve(paidRecord.rootToken)))
+                assertTrue(roots.registry.pendingRemovals().isEmpty())
+            } finally { search.close() }
+
+            // New owner has no catalog history by default. Even the free
+            // record is hidden until trusted history is restored.
+            val restartedRights = newRights()
+            val restarted = RemoteOccasionCommerceLibrary(roots.registry, roots.installer,
+                restartedRights, roots.storage::open) { error("No restoration download.") }
+            restarted.refreshInstalled()
+            assertTrue(restarted.library.entries().isEmpty())
+            restarted.accept(signedCatalog)
+            restarted.accept(signedUpdate)
+            restarted.accept(roots.publisher.sign(omitted))
+            restarted.refreshInstalled()
+            assertEquals(listOf(370L), restarted.library.entries().map { it.occasion.id.value })
+            decision(3, PaidEntitlementCheck.CONFIRMED_OWNED)
+            restarted.refreshInstalled()
+            assertEquals(listOf(370L, 379L), restarted.library.entries().map { it.occasion.id.value })
+            assertEquals(1, stageCalls)
+            println("GUARDED COMMERCE LIBRARY / FREE / PAID OFFLINE / DENIAL / RESTORATION OK")
+        } finally { cleanup(temp) }
+    }
+
     private data class Fixture(val entry: RemoteOccasionEntry, val bytes: ByteArray)
 
     private fun fingerprint(files: Map<String, ByteArray>): String {

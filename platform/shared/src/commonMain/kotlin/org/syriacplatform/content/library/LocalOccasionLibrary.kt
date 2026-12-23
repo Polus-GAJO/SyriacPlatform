@@ -35,8 +35,12 @@ class OccasionPackageSession internal constructor(
     val entry: OccasionLibraryEntry,
     val repository: ApplicationPackageContentRepository,
     private val store: RuntimeContentStore,
-    private val source: PackageSource
+    private val source: PackageSource,
+    private val readGate: (suspend () -> Boolean)? = null
 ) {
+    internal fun guardedBy(gate: suspend () -> Boolean): OccasionPackageSession =
+        OccasionPackageSession(entry, repository, store, source, gate)
+
     /** Exact metadata ownership check before native URI resolution. */
     fun ownsMedia(asset: MediaAsset): Boolean = store.index.mediaAssetsById[asset.id] == asset
 
@@ -54,12 +58,17 @@ class OccasionPackageSession internal constructor(
      * Streaming/native audio URI resolution belongs to the platform adapter.
      */
     suspend fun readMediaBytes(id: MediaAssetId): Result<ByteArray> {
+        if (readGate?.invoke() == false) return failure(
+            ErrorCode.RESOURCE_UNAVAILABLE, "Occasion access is currently unavailable."
+        )
         val asset = store.index.mediaAssetsById[id] ?: return failure(
             ErrorCode.ENTITY_NOT_FOUND, "Media asset ${id.value} is not declared in ${entry.packageId}."
         )
         return try {
             val bytes = source.readBytesOrNull(asset.path)
-            if (bytes == null || bytes.isEmpty()) failure(
+            if (readGate?.invoke() == false) failure(
+                ErrorCode.RESOURCE_UNAVAILABLE, "Occasion access is currently unavailable."
+            ) else if (bytes == null || bytes.isEmpty()) failure(
                 ErrorCode.RESOURCE_NOT_FOUND, "Media unavailable in ${entry.packageId}: ${asset.path}"
             ) else Result.Success(bytes)
         } catch (cancelled: CancellationException) {
@@ -89,19 +98,50 @@ internal data class OccasionLibrarySnapshot(
  * Concurrent admissions commit under one mutex; failed/duplicate admission
  * never replaces an earlier session.
  */
-class LocalOccasionLibrary(
-    private val compatibility: CoreCompatibility = CoreCompatibilityDefaults.CURRENT
+class LocalOccasionLibrary private constructor(
+    private val compatibility: CoreCompatibility,
+    private val accessGate: InstalledOccasionAccessGate?
 ) {
+    /** Existing bundled/local preview only. Remote commerce uses the guarded constructor. */
+    constructor(compatibility: CoreCompatibility = CoreCompatibilityDefaults.CURRENT) : this(compatibility, null)
+
+    internal constructor(accessGate: InstalledOccasionAccessGate,
+                         compatibility: CoreCompatibility = CoreCompatibilityDefaults.CURRENT) :
+        this(compatibility, accessGate)
+
     private val mutex = Mutex()
     private val sessions = linkedMapOf<OccasionId, OccasionPackageSession>()
     private var revision = 0L
 
-    suspend fun entries(): List<OccasionLibraryEntry> =
-        mutex.withLock { sessions.values.map { it.entry } }
+    suspend fun entries(): List<OccasionLibraryEntry> = snapshot().sessions.map { it.entry }
+
+    private fun OccasionLibraryEntry.revision() =
+        OccasionPackageRevision(packageId, occasion.id.value, contentVersion)
+
+    private suspend fun permits(revision: OccasionPackageRevision): Boolean = try {
+        accessGate?.permits(revision) ?: true
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        false
+    }
+
+    private suspend fun permits(entry: OccasionLibraryEntry): Boolean =
+        accessGate == null || permits(entry.revision())
+
+    private fun guarded(session: OccasionPackageSession): OccasionPackageSession =
+        if (accessGate == null) session else session.guardedBy { permits(session.entry.revision()) }
 
     /** Atomic ordered membership for an immutable library-search snapshot. */
-    internal suspend fun snapshot(): OccasionLibrarySnapshot =
-        mutex.withLock { OccasionLibrarySnapshot(revision, sessions.values.toList()) }
+    internal suspend fun snapshot(): OccasionLibrarySnapshot = mutex.withLock {
+        val visible = sessions.values.filter { permits(it.entry) }
+        OccasionLibrarySnapshot(revision, visible)
+    }
+
+    /** The UI owner must retire its reader/audio/search after an authoritative refresh. */
+    internal suspend fun isCurrentReadable(session: OccasionPackageSession): Boolean = mutex.withLock {
+        sessions[session.entry.occasion.id] === session && permits(session.entry)
+    }
 
     /** Explicit catalog order, with unlisted sessions retained in their existing order. */
     internal suspend fun preferOrder(ids: List<OccasionId>) = mutex.withLock {
@@ -118,7 +158,7 @@ class LocalOccasionLibrary(
 
     suspend fun open(occasionId: OccasionId): Result<OccasionPackageSession> =
         mutex.withLock {
-            sessions[occasionId]?.let { Result.Success(it) } ?: failure(
+            sessions[occasionId]?.takeIf { permits(it.entry) }?.let { Result.Success(it) } ?: failure(
                 ErrorCode.CONTENT_NOT_FOUND, "Occasion ${occasionId.value} is not in the local library."
             )
         }
@@ -128,6 +168,10 @@ class LocalOccasionLibrary(
         expectedOccasionId: OccasionId,
         source: PackageSource
     ): Result<OccasionLibraryEntry> {
+        // Guarded remote library admits only independently validated committed
+        // roots, never a caller-provided loose PackageSource.
+        if (accessGate != null) return failure(ErrorCode.INVALID_STATE,
+            "Remote Occasion admission requires an installed record.")
         if (expectedPackageId.isBlank() || expectedOccasionId.value <= 0) return failure(
             ErrorCode.INVALID_ARGUMENT, "A package ID and positive Occasion ID are required."
         )
@@ -168,9 +212,13 @@ class LocalOccasionLibrary(
         installer: LocalOccasionInstaller,
         record: InstalledOccasionRecord,
         open: suspend (String) -> LocalOccasionSnapshot
-    ): Result<OccasionLibraryEntry> = when (val result = installer.openInstalled(record, open)) {
-        is Result.Success -> publish(result.data)
-        is Result.Failure -> result
+    ): Result<OccasionLibraryEntry> {
+        if (!permits(record.revision)) return failure(ErrorCode.RESOURCE_UNAVAILABLE,
+            "Occasion access has not been verified.")
+        return when (val result = installer.openInstalled(record, open)) {
+            is Result.Success -> publish(result.data)
+            is Result.Failure -> result
+        }
     }
 
     /**
@@ -207,7 +255,10 @@ class LocalOccasionLibrary(
             is Result.Success -> {
                 // The installer validates the final session against expected,
                 // and publishes the exact record before returning success.
-                sessions[id] = replacement.data.session
+                // A right can be suspended while staging. The committed
+                // registry/root stays intact, but never expose an unverified session.
+                if (permits(expected)) sessions[id] = guarded(replacement.data.session)
+                else sessions.remove(id)
                 revision++
                 Result.Success(replacement.data.record)
             }
@@ -239,11 +290,13 @@ class LocalOccasionLibrary(
         val occasion = entry.occasion
         return mutex.withLock {
             currentCoroutineContext().ensureActive()
+            if (!permits(entry)) return@withLock failure(
+                ErrorCode.RESOURCE_UNAVAILABLE, "Occasion access has not been verified.")
             if (sessions.containsKey(occasion.id) || sessions.values.any { it.entry.packageId == entry.packageId }) {
                 return@withLock failure(ErrorCode.DUPLICATE_IDENTIFIER,
                     "Occasion or package is already present; replacement is not implicit.")
             }
-            sessions[occasion.id] = session
+            sessions[occasion.id] = guarded(session)
             revision++
             Result.Success(entry)
         }

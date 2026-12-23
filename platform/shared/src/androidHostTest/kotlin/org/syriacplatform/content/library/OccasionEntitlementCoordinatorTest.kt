@@ -17,6 +17,104 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 
 class OccasionEntitlementCoordinatorTest {
+    @Test
+    fun protectedKeyTransportSignsExactChallengeAndTokenHashBeforeAuthorityAcceptance() = runTest {
+        val f = Fixture()
+        val nonce = "b".repeat(64)
+        val challenge = "a".repeat(64)
+        val token = requireNotNull(GooglePlayOccasionPurchaseToken.parse("opaque-test-token"))
+        fun sha(bytes: ByteArray) = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+        val hash = entitlementBytesHex(sha("opaque-test-token".encodeToByteArray()))
+        var calls = 0
+        val endpoint = object : OccasionAuthorityChallengeTransport {
+            override suspend fun challenge(request: OccasionAuthorityChallengeRequest): String {
+                calls++
+                assertEquals("370", request.occasionId)
+                assertEquals(entitlementBytesHex(f.installed.public.encoded), request.publicKeySpki)
+                assertEquals("CLAIM", request.operation)
+                assertEquals(nonce, request.requestNonce)
+                assertEquals(hash, request.tokenHash)
+                return challenge
+            }
+            override suspend fun submit(request: OccasionAuthoritySignedRequest): OccasionAuthorityWireDecision {
+                calls++
+                assertEquals("opaque-test-token", request.token)
+                assertEquals(challenge, request.challenge)
+                val expected = listOf("SyriacPlatform/Occasions/PurchaseRequest/v1", "SANDBOX",
+                    "GOOGLE_PLAY", "org.syriacplatform.commerce.fixture", "fixture_occasion_370",
+                    "NON_CONSUMABLE", "org.syriacplatform.sandbox.occasion.370", "370", "fixture-right-370",
+                    f.scope.installationKeyFingerprint, "CLAIM", challenge, nonce, hash)
+                    .joinToString("\n").encodeToByteArray()
+                val signature = request.signature.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+                assertEquals(true, crypto.verify(f.installed.public.encoded, expected, signature))
+                val (payload, signed) = f.response(nonce)
+                return OccasionAuthorityWireDecision("authority-a", entitlementBytesHex(payload), entitlementBytesHex(signed))
+            }
+        }
+        val transport = SignedOccasionAuthorityTransport({
+            object : OccasionInstallationKeySigner {
+                override fun publicKeySpki() = f.installed.public.encoded
+                override fun signInstallationProof(message: ByteArray) = sign(f.installed, message)
+            }
+        }, crypto, ::sha, endpoint)
+        val request = OccasionAuthorityPurchaseRequest(f.scope, OccasionAuthorityOperation.CLAIM, token, nonce)
+        assertNotNull(transport.reconcile(request))
+        assertEquals(2, calls)
+        assertFailsWith<IllegalArgumentException> {
+            transport.reconcile(OccasionAuthorityPurchaseRequest(
+                f.scope.copy(installationKeyFingerprint = "sha256:" + "0".repeat(64)),
+                OccasionAuthorityOperation.CLAIM, token, nonce))
+        }
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun authorityTransportOnlyAcceptsFreshHexSignedScopeAndDoesNotCreateRightsFromNoDecision() = runTest {
+        val f = Fixture()
+        val owner = f.owner()
+        val candidate = GooglePlayOccasionVerificationCandidate(f.scope,
+            requireNotNull(GooglePlayOccasionPurchaseToken.parse("opaque-test-token")), false)
+        var seq = 1L
+        var mode = "valid"
+        var previous: OccasionAuthorityWireDecision? = null
+        var calls = 0
+        val adapter = OccasionAuthorityReconciliation(owner, OccasionAuthorityTransport { request ->
+            calls++
+            assertEquals(f.scope, request.scope)
+            assertEquals("opaque-test-token", request.token.forAuthorityTransport())
+            if (mode == "missing") null
+            else if (mode == "replay") previous
+            else {
+                val (payload, signature) = f.response(request.requestNonce, seq, denied = mode == "denied")
+                OccasionAuthorityWireDecision("authority-a", entitlementBytesHex(payload),
+                    if (mode == "malformed") "z" else entitlementBytesHex(signature)).also { previous = it }
+            }
+        })
+        mode = "missing"
+        assertEquals(OccasionAuthorityOutcome.NO_DECISION, adapter.reconcile(candidate, OccasionAuthorityOperation.CLAIM))
+        assertEquals(expect(StoredOccasionRightStatus.UNKNOWN), owner.evaluateInstalled(f.revision))
+        mode = "valid"
+        assertEquals(OccasionAuthorityOutcome.ACCEPTED, adapter.reconcile(candidate, OccasionAuthorityOperation.CLAIM))
+        assertEquals(expect(StoredOccasionRightStatus.OWNED, true), owner.evaluateInstalled(f.revision))
+        mode = "replay"
+        assertEquals(OccasionAuthorityOutcome.REFUSED, adapter.reconcile(candidate, OccasionAuthorityOperation.RECHECK))
+        mode = "malformed"
+        assertEquals(OccasionAuthorityOutcome.REFUSED, adapter.reconcile(candidate, OccasionAuthorityOperation.RECHECK))
+        mode = "missing"
+        assertEquals(OccasionAuthorityOutcome.NO_DECISION, adapter.reconcile(candidate, OccasionAuthorityOperation.RECHECK))
+        assertEquals(expect(StoredOccasionRightStatus.OWNED, true), owner.evaluateInstalled(f.revision))
+        val other = GooglePlayOccasionVerificationCandidate(
+            f.scope.copy(binding = f.scope.binding.copy(entitlementId = "different")),
+            candidate.token, true)
+        assertEquals(OccasionAuthorityOutcome.REFUSED, adapter.reconcile(other, OccasionAuthorityOperation.RECHECK))
+        assertEquals(5, calls)
+        seq = 2
+        mode = "denied"
+        assertEquals(OccasionAuthorityOutcome.ACCEPTED, adapter.reconcile(candidate, OccasionAuthorityOperation.RECHECK))
+        assertEquals(expect(StoredOccasionRightStatus.SUSPENDED), owner.evaluateInstalled(f.revision))
+        println("OCCASION AUTHORITY RESPONSE BRIDGE / EXACT SCOPE / REPLAY / DENIAL OK")
+    }
+
     private val crypto = AndroidOccasionInstallationProofCrypto
     private fun keyPair(): KeyPair =
         KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()

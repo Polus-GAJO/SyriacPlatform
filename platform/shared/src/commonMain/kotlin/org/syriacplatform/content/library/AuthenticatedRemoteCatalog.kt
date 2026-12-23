@@ -80,6 +80,20 @@ internal class AuthenticatedCatalogSession(private val expectedChannel: Distribu
 
     fun current(): RemoteOccasionCatalog? = latest?.catalog()
 
+    /**
+     * Resolve an exact previously authenticated content revision to its latest
+     * retained stable identity. Omission/withdrawal does not turn a paid
+     * revision into free content. Unknown revisions are never inferred from
+     * the registry. Cold-start callers must restore authenticated history.
+     */
+    fun retainedIdentity(revision: OccasionPackageRevision): RemoteOccasionEntry? {
+        val historical = byContent[revision.occasionId to revision.contentVersion] ?: return null
+        if (historical.revision != revision) return null
+        return byOccasion[revision.occasionId]?.takeIf {
+            it.revision.sameIdentity(revision)
+        }
+    }
+
     fun accept(candidate: AuthenticatedRemoteCatalog): RemoteOccasionCatalog {
         val next = candidate.catalog()
         require(next.channel == expectedChannel) { "Wrong catalog session channel." }

@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createHash,generateKeyPairSync,verify} from 'node:crypto';
+import {createHash,generateKeyPairSync,verify,sign} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {createGooglePlayOccasionResolver} from './catalog-binding.mjs';
 import {createGooglePlayPurchaseReader,isVerifiedGoogleObservation} from './google-play-read.mjs';
 import {createOccasionLedger} from './occasion-ledger.mjs';
 import {createOccasionDecisionIssuer} from './entitlement-decision.mjs';
+import {createInstallationRequestGate,installationRequestInput} from './installation-request.mjs';
 
 const fingerprint='sha256:'+'a'.repeat(64), other='sha256:'+'b'.repeat(64);
 const binding={occasionId:370,packageId:'org.syriacplatform.occasion.370',entitlementId:'occasion-370',productId:'test_occasion_370',purchaseOptionId:'test-buy'};
@@ -50,6 +51,55 @@ function sqliteBinding(path=':memory:') {
       }catch(e){db.exec('ROLLBACK');throw e;}
     },close(){db.close();}};
 }
+
+test('installation proof exact wire, challenge expiry, substitutions, and atomic one-time consumption',async()=>{
+  const db=sqliteBinding(),resolver=createGooglePlayOccasionResolver(config());
+  try {
+    const key=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+    const publicKeySpki=key.publicKey.export({format:'der',type:'spki'}).toString('hex');
+    const fp='sha256:'+createHash('sha256').update(Buffer.from(publicKeySpki,'hex')).digest('hex');
+    const token='verified-mock-token',hash=t=>createHash('sha256').update(t).digest('hex');
+    const scope=resolver.resolve(selection(fp)).scope,requestNonce='c'.repeat(64);
+    let calls=0,time=1000;
+    const gate=createInstallationRequestGate({channel:'SANDBOX',db,resolver,now:()=>time,
+      reconcile:async req=>{calls++;assert.deepEqual(req,{...request(token,fp),occasionId:'370',requestNonce});
+        return {status:'MOCK_RECONCILED',signedDecision:null};}});
+    await gate.initialize();
+    const issue={occasionId:'370',publicKeySpki,operation:'CLAIM',requestNonce,tokenHash:hash(token)};
+    const make=async()=>{
+      const c=await gate.issue(issue);assert(c);
+      const message=installationRequestInput(scope,'CLAIM',c.challenge,requestNonce,hash(token));
+      const independent=['SyriacPlatform/Occasions/PurchaseRequest/v1','SANDBOX','GOOGLE_PLAY',
+        'org.syriacplatform.commerce.fixture',binding.productId,'NON_CONSUMABLE',binding.packageId,'370',
+        binding.entitlementId,fp,'CLAIM',c.challenge,requestNonce,hash(token)].join('\n');
+      assert.equal(message.toString(),independent);
+      return {occasionId:'370',publicKeySpki,operation:'CLAIM',requestNonce,challenge:c.challenge,
+        token,signature:sign('sha256',message,key.privateKey).toString('hex')};
+    };
+    assert.equal(await gate.issue({...issue,productId:'substitute'}),null);
+    assert.equal(await gate.issue({...issue,publicKeySpki:'ab'.repeat(91)}),null);
+    const valid=await make();
+    for(const changed of [{token:'other-token'},{operation:'RECHECK'},{requestNonce:'d'.repeat(64)},
+      {occasionId:'379'},{signature:'00'.repeat(8)},{challenge:'a'.repeat(64)},{extra:true}]) {
+      assert.equal((await gate.submit({...valid,...changed})).status,'REQUEST_REFUSED');
+    }
+    // A valid signature for a different token is still not the issued challenge binding.
+    const changedToken='another',signedWrong={...valid,token:changedToken,signature:sign('sha256',
+      installationRequestInput(scope,'CLAIM',valid.challenge,requestNonce,hash(changedToken)),key.privateKey).toString('hex')};
+    assert.equal((await gate.submit(signedWrong)).status,'REQUEST_REFUSED');
+    assert.equal(calls,0);
+    const parallel=await Promise.all([gate.submit(valid),gate.submit(valid)]);
+    assert.deepEqual(parallel.map(x=>x.status).sort(),['MOCK_RECONCILED','REQUEST_REFUSED']);
+    assert.equal(calls,1);
+    const expired=await make();time+=120;
+    assert.equal((await gate.submit(expired)).status,'REQUEST_REFUSED');
+    assert.equal(calls,1);
+    const fresh=await make();
+    assert.equal(db.db.prepare('SELECT count(*) n FROM occasion_commerce_v1_challenges').get().n,1);
+    assert.equal((await gate.submit(fresh)).status,'MOCK_RECONCILED');
+    assert.equal(calls,2);
+  } finally {db.close();}
+});
 test('reviewed catalog identity survives revision, omission and withdrawal; no new checkout for absent entries',()=>{
   const r=createGooglePlayOccasionResolver(config()),route=r.resolve(selection());
   assert.equal(route.scope.storeAppId,'org.syriacplatform.commerce.fixture');

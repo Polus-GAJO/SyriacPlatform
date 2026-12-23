@@ -3785,3 +3785,70 @@ acquisition, then test the integrated app without touching the accepted
 fixture or launching real paid products. Public invocation cleanup of the
 bound fixture remains unconfirmed by the operator; no additional purchase
 is required for that cleanup.
+
+
+### MO.6.4D.8(c) — guarded shared library and authenticated request candidate (2026-12-23)
+
+Implemented the shared remote commerce composition candidate. Existing
+bundled/local preview and the accepted isolated free/paid fixtures keep
+their original configuration; no production app startup or UI changed.
+
+- AuthenticatedCatalogSession resolves a previously authenticated exact
+  content revision to its retained stable identity, including after omission
+  or withdrawal. RemoteOccasionLibraryRights checks channel, app, store,
+  product, entitlement, logical identity and installation fingerprint
+  against the exact coordinator scope. Missing catalog history, unverifiable
+  identity, key or right fails closed. Verified free revisions work without
+  a payment or coordinator. For paid content the existing durable coordinator
+  performs fresh local key proof; no wall-clock limit or network dependency.
+- Guarded LocalOccasionLibrary refuses loose-source admission; only exact
+  independently validated installed records enter it. The gate is checked
+  before root opening and live publication, on entries/snapshot/open and
+  before/after shared declared-media byte reads. Search and favorite
+  navigation already consume and recheck library snapshots; a revoked
+  session is excluded, cached favorite identities remain stored. An active
+  reader's repository/native audio lease is NOT automatically revoked by
+  this check; the future app owner must close existing reader, media and
+  search presentation on confirmed loss of access. isCurrentReadable
+  supplies that check.
+- RemoteOccasionCommerceLibrary uses the same manager, installer and exact
+  current catalog selection/commit guard for free downloads via an injected
+  trusted staging adapter. Its rows distinguish local read access, registry,
+  and purchase metadata. refreshInstalled reopens newly eligible registered
+  roots without download, and does not delete suspended content. New paid
+  install/update deliberately refuses even if locally owned until a fresh
+  exact-target paid grant protocol exists. No real store prices or checkout
+  enabled; cached offline ownership is not download authorization.
+- OccasionAuthorityReconciliation routes a Play candidate only to its exact
+  coordinator, starts/cancels a fresh decision nonce, accepts canonical
+  hex payload/signature through existing signature/order/key-proof/persistence
+  checks, and never promotes an unsigned status or missing response. The
+  SignedOccasionAuthorityTransport adapter signs the canonical domain, complete
+  local scope, operation, server challenge, decision nonce and SHA-256 of the
+  opaque token using the existing installation key. Actual HTTPS adapter,
+  pinned authority configuration and native Billing integration remain absent.
+- services/occasion-commerce/installation-request.mjs implements the
+  corresponding server-owned scope resolution, canonical P-256 SPKI proof,
+  two-minute single-use challenge bound to the complete request, bounded
+  durable SQL storage and atomic consume before provider reconciliation.
+  Only a matching signature and unexpired consumed challenge can invoke the
+  trusted reconciler. No route, deployment, credentials, production rights
+  or hardware attestation claim; a future HTTP boundary needs TLS, bounded
+  bodies, rate limits, abuse controls and isolated identities.
+
+Node tests passed 13/13, with actual SQLite under a D1-shaped adapter and
+real JCA-compatible ECDSA request proof, substitution, expiry and concurrent
+one-time consumption checks. Three Android host tests were added (shared
+library free/paid visibility, old revision and omission, paid update refused,
+search/favorite/media/retained roots and restored history; signed authority
+response replay/refusal/denial; protected key canonical request). They have
+not been compiled or run in this environment (no Kotlin/Gradle/Android SDK).
+No user device test, remote schema migration, live grant or deployment done.
+Do not claim paid real archive access or production readiness.
+
+Next integrate authenticated durable catalog history, exact-target paid
+server grant and native HTTPS/Billing adapters; wire the runtime into
+Occasions startup and retire active reader/search/audio on access change.
+Legitimate new-install restore, ongoing refund notification reconciliation,
+and acknowledgement recovery remain explicit later gates. Keep the accepted
+synthetic purchase/offline proof and existing production apps unchanged.

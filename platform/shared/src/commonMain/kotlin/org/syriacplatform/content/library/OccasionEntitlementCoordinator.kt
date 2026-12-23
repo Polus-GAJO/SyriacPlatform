@@ -30,6 +30,8 @@ internal class OccasionEntitlementCoordinator(
     private val crypto: OccasionInstallationProofCrypto,
     ordering: OccasionDecisionOrdering
 ) {
+    /** Trusted routing adapters must match the entire scope, not just an Occasion ID. */
+    val scope: PaidOccasionInstallationScope get() = expected
     private val fence = (ordering as? OccasionDecisionOrdering.Independent)?.fence
     private val mutex = Mutex()
     private class Outstanding(val nonce: String, val gate: OccasionEntitlementRequest)
