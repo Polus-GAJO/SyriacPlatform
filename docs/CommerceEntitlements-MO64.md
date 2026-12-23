@@ -3640,3 +3640,26 @@ tools/play-commerce-proof/bound-fixture/README.md. Build v4 first, then
 deploy isolated Worker and Cloud Run only after approved operator gates;
 test-only Play permission granted immediately before one test purchase
 and removed afterwards. No purchase until all readiness checks pass.
+
+
+### MO.6.4D.7 — v4 upload and isolated Worker, Cloud Run startup repair
+
+Author reports unsigned v4 SHA-256
+b03a69b1e2be3d5401c7f6b97ff4e03def8ce9071e7c41b03e76d10034348cce,
+signed AAB SHA-256
+7f289b39b5524e5b2ddf787987e71450cf262cd5782c7d35465af4d0b655c3d5,
+expected upload certificate and signed bundletool validation OK.
+Play review showed v4 (1.3-internal) on Internal testing. Dedicated Worker
+deployed with exact D1/R2 bindings; upload fixed synthetic object complete.
+Initial 404 immediately after deploy, subsequent anonymous POST returned
+401 UNAUTHENTICATED with no rights. Do not redeploy Worker unnecessarily.
+
+First separate Cloud Run revision 00001-zdh failed startup: Node reported
+EACCES opening /app/bound-fixture/service.mjs. Cloud Shell's restrictive
+umask 077 correctly protects staging and private local material but copied
+source files inside the image retained restrictive permissions. Dockerfile
+now normalizes only the explicitly staged source tree to read-only,
+traversable modes for non-root node; secret injection, private key, IAM,
+ports and previous service are unchanged. Local source-mode check confirmed
+600 -> 444 for module and 700 -> 555 for directory; actual container and
+cloud startup still require author's redeploy. No new purchase or Play write.
