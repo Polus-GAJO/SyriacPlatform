@@ -123,3 +123,58 @@ test('HTTP paired device proof -> keyless runtime -> authoritative matched provi
   assert.equal(verified.permitsAcknowledgement,false);assert.equal(verified.permitsOccasionDownload,false);
   assert.equal((await post('/verify',request)).status,'CHALLENGE_REFUSED');assert.equal(playReads,1);
 });
+
+test('full paired fixture: durable receipt before Play write, signed bound grant, single private object download, terminal cancellation',async t=>{
+  const {createTestAuthority,licenseBytes,downloadBytes}=await import('./license.mjs');
+  const {CONTENT,CONTENT_BYTES,OBJECT}=await import('./artifact.mjs');
+  const {sourceOf}=await import('./protocol.mjs');
+  const {verify}=await import('node:crypto');
+  const h=harness(t);let now=Date.now(),state='PURCHASED_UNACKNOWLEDGED',acks=0;
+  const pair='9'.repeat(64),token='full-synthetic-test-token';
+  const key=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),spki=key.publicKey.export({format:'der',type:'spki'}).toString('hex');
+  const p=installation(spki),auth=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+  const authSpki=auth.publicKey.export({format:'der',type:'spki'}).toString('hex');
+  const authority=createTestAuthority(auth.privateKey.export({format:'pem',type:'pkcs8'}),authSpki);
+  const worker=createBoundLedgerWorker({now:()=>now,fetchImpl:async()=>Response.json({keys:[jwk]})});
+  const env={RUNTIME_SUBJECT:SUBJECT,TARGET_DB:DB_ID,BOUND_DB:h.db,BOUND_R2:{get:async object=>{
+    assert.equal(object,OBJECT);return {size:CONTENT_BYTES,text:async()=>CONTENT};
+  }}};
+  const s=createBoundFixtureServer({pairingHash:sha256(pair),pairingExpires:now+3600000,now:()=>now,
+    authority,ackEnabled:true,
+    provider:{read:async(t,c)=>{assert.equal(t,token);assert.equal(c,p.correlation);return {http:200,state};},
+      acknowledge:async t=>{assert.equal(t,token);const receipt=h.sql.prepare('SELECT * FROM bound_fixture_receipt').get();
+        assert.equal(receipt.state,'PURCHASED_UNACKNOWLEDGED');assert.equal(receipt.outbox,'ATTEMPTED');
+        assert.equal(receipt.attempts,1);assert.equal(receipt.source,sourceOf(token));acks++;
+        state='PURCHASED_ACKNOWLEDGED';return 204;}},
+    fetchImpl:async(url,opts)=>{
+      if(url.includes('/default/identity?'))return new Response(jwt(new URL(url).searchParams.get('audience'),now),{headers:{'Metadata-Flavor':'Google'}});
+      if(url===ENDPOINT){assert.ok(!opts.body.includes(token));assert.ok(!opts.body.includes(pair));return worker.fetch(new Request(url,opts),env);}
+      throw Error('unexpected');
+    }});
+  s.listen(0,'127.0.0.1');await once(s,'listening');t.after(()=>new Promise(resolve=>{s.close(resolve);s.closeAllConnections();}));
+  const root='http://127.0.0.1:'+s.address().port;
+  const post=async(path,body)=>{const r=await fetch(root+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return {http:r.status,...await r.json()};};
+  const challenge=async()=>{now+=10;const v=await post('/challenge',{pairingCode:pair,spki});assert.equal(v.status,'CHALLENGE_ISSUED');assert.equal(v.checkoutReady,true);return v.nonce;};
+  const req=(nonce,operation='CLAIM')=>({pairingCode:pair,spki,operation,nonce,token,signature:sign('sha256',
+    signatureBytes({operation,nonce,fingerprint:p.fingerprint,token}),key.privateKey).toString('hex')});
+  state='PENDING';let nonce=await challenge();
+  assert.equal((await post('/verify',req(nonce))).status,'TEST_PAYMENT_PENDING');assert.equal(acks,0);
+  state='PURCHASED_UNACKNOWLEDGED';nonce=await challenge();
+  const right=await post('/verify',req(nonce));
+  assert.equal(right.status,'BOUND_TEST_RIGHT_READY');assert.equal(right.acknowledgementConfirmed,true);assert.equal(acks,1);
+  const grant=right.license.split('\n').at(-1);
+  assert.equal(right.license,licenseBytes({fingerprint:p.fingerprint,nonce,grant,sequence:1,state:'OWNED_TEST'}).toString('ascii'));
+  assert.ok(verify('sha256',Buffer.from(right.license),auth.publicKey,Buffer.from(right.signature,'hex')));
+  assert.equal(right.grantsRealEntitlement,false);assert.equal(right.permitsOccasionDownload,false);
+  const download={pairingCode:pair,spki,grant,signature:sign('sha256',downloadBytes({fingerprint:p.fingerprint,grant}),key.privateKey).toString('hex')};
+  assert.equal((await post('/download',{...download,grant:'8'.repeat(64)})).status,'INVALID_INSTALLATION_PROOF');
+  assert.equal((await post('/download',download)).content,CONTENT);
+  assert.equal((await post('/download',download)).status,'DOWNLOAD_REFUSED');
+  nonce=await challenge();const restored=await post('/verify',req(nonce,'RECHECK'));assert.equal(restored.status,'BOUND_TEST_RIGHT_READY');assert.equal(acks,1);
+  state='CANCELLED';nonce=await challenge();const denied=await post('/verify',req(nonce,'RECHECK'));
+  assert.equal(denied.status,'TEST_PURCHASE_CANCELLED');
+  assert.equal(denied.license,licenseBytes({fingerprint:p.fingerprint,nonce,grant:'0'.repeat(64),sequence:2,state:'DENIED_TEST'}).toString('ascii'));
+  assert.ok(verify('sha256',Buffer.from(denied.license),auth.publicKey,Buffer.from(denied.signature,'hex')));
+  state='PURCHASED_ACKNOWLEDGED';nonce=await challenge();assert.equal((await post('/verify',req(nonce,'RECHECK'))).status,'FULFILLMENT_REFUSED');assert.equal(acks,1);
+  assert.equal(h.sql.prepare('SELECT state FROM runtime_d1_fixture_observation').get().state,'ACKNOWLEDGED_TEST');
+});

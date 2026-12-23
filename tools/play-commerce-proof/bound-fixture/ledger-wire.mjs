@@ -8,9 +8,13 @@ const states=new Set(['PURCHASED_UNACKNOWLEDGED','PURCHASED_ACKNOWLEDGED','PENDI
 export const flags=Object.freeze({grantsRealEntitlement:false,permitsAcknowledgement:false,permitsOccasionDownload:false});
 export function canonicalCommand(v){
   if(!v||Array.isArray(v)||Object.keys(v).length!==7||v.version!==1||!validHex(v.fingerprint)||!validHex(v.nonce)||
-    !Number.isSafeInteger(v.at)||v.at<0||!['ISSUE','CONSUME','OBSERVE','FINISH'].includes(v.op))throw new Error('invalid command');
-  if(v.op==='OBSERVE'){
+    !Number.isSafeInteger(v.at)||v.at<0||!['ISSUE','CONSUME','OBSERVE','FINISH','FULFILL','ACK_ATTEMPT','GRANT','DOWNLOAD','PROBE'].includes(v.op))throw new Error('invalid command');
+  if(v.op==='OBSERVE'||v.op==='FULFILL'){
     if(!validHex(v.source)||!states.has(v.state))throw new Error('invalid observation');
+  }else if(v.op==='ACK_ATTEMPT'){
+    if(!validHex(v.source)||v.state!=='')throw new Error('invalid ack request');
+  }else if(v.op==='GRANT'){
+    if(!validHex(v.source)||!validHex(v.state))throw new Error('invalid grant');
   }else if(v.source!==''||v.state!=='')throw new Error('unexpected fields');
   return JSON.stringify({version:1,op:v.op,fingerprint:v.fingerprint,nonce:v.nonce,source:v.source,state:v.state,at:v.at});
 }

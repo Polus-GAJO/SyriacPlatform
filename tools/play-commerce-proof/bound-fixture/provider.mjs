@@ -50,5 +50,17 @@ export function createBoundProvider({fetchImpl=globalThis.fetch,getRuntimeAccess
       if(res.status!==200){try{await res.body?.cancel();}catch{}return result('INDETERMINATE',res.status);}
       return result(classifyBoundPurchase(JSON.parse(await textBounded(res.body,65536)),correlation),200);
     }catch{return result('INDETERMINATE');}
+  },async acknowledge(token){
+    // Only the trusted orchestration invokes this after the durable attempt.
+    // This method never accepts a caller-selected package or SKU.
+    if(!validToken(token))return null;
+    try{
+      const auth=await scoped();
+      const res=await fetchImpl(ROOT+'products/'+PRODUCT+'/tokens/'+encodeURIComponent(token)+':acknowledge',{
+        method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
+        headers:{...bearer(auth),'Content-Type':'application/json'},body:'{}'});
+      try{await res.body?.cancel();}catch{}
+      return res.status;
+    }catch{return null;}
   }};
 }

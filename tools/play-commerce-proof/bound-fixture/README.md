@@ -9,7 +9,8 @@ Second product, in the existing **SyriacPlatform Commerce Test** app only:
 
 Do not remove or change fixture_occasion_370 or use a real payment method.
 **Do not buy the new item yet.** The existing version 3 still targets the
-old product. This candidate cannot acknowledge, issue a right, or download.
+old product. The server candidate now includes test-only fulfillment, but
+is not deployed or wired to Android v3.
 
 ## Isolated implementation
 
@@ -36,13 +37,35 @@ or operator records. Already-acknowledged evidence alone cannot create
 the initial observation. Pending/uncertain evidence does not create a
 positive observation. The explicit first input is a per-installation key,
 not a verified identity for a different device. No copied-token restore,
-account enrollment, production entitlement or download.
+account enrollment, production entitlement or real Occasion download.
 
 The app-side key class is not invoked by v3. The app checkout, binding
-client, release v4 build/inspect/sign scripts, durable test fulfillment
-and acknowledgement worker, signed local right and download integration
+client, release v4 build/inspect/sign scripts, deployment configuration,
+signed local right and download integration
 must be finished BEFORE asking the author to make the single test purchase.
 No deployment or IAM permission was changed in this checkpoint.
+
+## Server fulfillment candidate
+
+The operator reports the second SKU is activated. Keep the existing v3
+and its acknowledged order untouched. A synthetic test-only receipt
+must be committed in D1 before the server records an acknowledgement
+attempt and invokes Play. A separate fresh authoritative read must show
+acknowledgement confirmed before a one-use, short-lived grant is issued.
+The signed test license includes the installation fingerprint and exact
+sandbox object/hash. Download requires the same installation signature
+and a matching confirmed receipt; only the exact synthetic text object
+may be returned from the private R2 binding. No real entitlement,
+Occasion archive, or production payment is authorized by this service.
+
+The full local integration test uses real cryptographic signatures,
+SQLite transactions, mock provider operations, and a simulated R2
+binding to demonstrate ordering, single-use download, recheck without
+duplicate acknowledgement, terminal cancellation and preservation of
+the old proof table. All 165 local Node tests passed. Android build and
+cloud deployment have NOT been performed. A lost/ambiguous external
+write requires a new verified observation; never retry from an HTTP
+status alone.
 
 Run local test matrix:
     node --test tools/play-commerce-proof/*.test.mjs tools/play-commerce-proof/cloud-run-fixture/*.test.mjs tools/play-commerce-proof/runtime-d1-fixture/*.test.mjs tools/play-commerce-proof/bound-fixture/*.test.mjs

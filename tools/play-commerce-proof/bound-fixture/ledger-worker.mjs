@@ -1,5 +1,6 @@
 // Separate test-only tables in the existing isolated proof D1.
 // A verified runtime identity is required before ANY D1 operation.
+import {completeCommand} from './fulfillment-ledger.mjs';
 import {authenticateRuntime} from '../runtime-d1-fixture/google-identity.mjs';
 import {textBounded} from '../runtime-d1-fixture/wire.mjs';
 import {DB_ID,SUBJECT,ENDPOINT,canonicalCommand,fresh,audience,flags} from './ledger-wire.mjs';
@@ -86,7 +87,8 @@ export function createBoundLedgerWorker({fetchImpl=globalThis.fetch,now=Date.now
       if(!await authenticateRuntime(m[1],{subject:SUBJECT,audience:await audience(raw),now:now(),fetchImpl}))
         return reply(result('UNAUTHENTICATED'),401);
       if(!fresh(c,now()))return reply(result('REJECTED_COMMAND'),400);
-      return reply(await applyBoundCommand(env.BOUND_DB,c,now()),200);
+      const operation=['FULFILL','ACK_ATTEMPT','GRANT','DOWNLOAD','PROBE'].includes(c.op);
+      return reply(operation?await completeCommand(env.BOUND_DB,c,now(),env.BOUND_R2):await applyBoundCommand(env.BOUND_DB,c,now()),200);
     }catch{return reply(result('INDETERMINATE'),503);}
   }};
 }
