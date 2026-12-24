@@ -6,6 +6,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.em
 
 /**
  * Notes are Arabic by default. Syriac runs use the bundled Syriac font.
@@ -14,6 +15,10 @@ import androidx.compose.ui.text.font.FontFamily
 object LiturgicalNoteText {
     internal fun isSyriac(char: Char): Boolean =
         char in '\u0700'..'\u074F' || char in '\u0860'..'\u086F'
+
+    internal fun isArabic(char: Char): Boolean =
+        char in '\u0600'..'\u06FF' || char in '\u0750'..'\u077F' ||
+            char in '\u08A0'..'\u08FF'
 
     @Composable
     fun annotated(source: String): AnnotatedString {
@@ -37,6 +42,30 @@ object LiturgicalNoteText {
                     SpanStyle(color = LiturgicalColors.Red),
                     span.start,
                     span.endExclusive
+                )
+            }
+
+            // Keep Arabic visually proportional to Syriac, including mixed notes.
+            // Relative units preserve the caller's chosen note size.
+            var arabicStart = -1
+            for (i in text.indices) {
+                val arabic = isArabic(text[i]) ||
+                    (text[i] in '\u0300'..'\u036F' && arabicStart >= 0)
+                if (arabic && arabicStart < 0) arabicStart = i
+                if (!arabic && arabicStart >= 0) {
+                    addStyle(
+                        SpanStyle(fontSize = SyriacTextStyles.ArabicToSyriacSizeRatio.em),
+                        arabicStart,
+                        i
+                    )
+                    arabicStart = -1
+                }
+            }
+            if (arabicStart >= 0) {
+                addStyle(
+                    SpanStyle(fontSize = SyriacTextStyles.ArabicToSyriacSizeRatio.em),
+                    arabicStart,
+                    text.length
                 )
             }
 
