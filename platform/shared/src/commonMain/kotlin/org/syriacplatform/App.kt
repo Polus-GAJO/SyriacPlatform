@@ -1346,9 +1346,11 @@ private fun ResolvedLiturgicalItemView(
                 val qoloName = target.qolo.name
                     .takeIf { it.isNotBlank() }
                 Text(
-                    text = listOfNotNull(locationTitle, qoloName)
-                        .joinToString(": ")
-                        .ifBlank { "Qolo" },
+                    text = LiturgicalTextStyles.hymnListTitle(
+                        listOfNotNull(locationTitle, qoloName)
+                            .joinToString(": ")
+                            .ifBlank { "Qolo" }
+                    ),
                     style = LiturgicalTextStyles.section().withNavigationItemShadow(),
                     textAlign = TextAlign.Center
                 )
@@ -1360,9 +1362,11 @@ private fun ResolvedLiturgicalItemView(
                 onClick = { onOpenHymn(item.item.id) }
             ) {
                 Text(
-                    text = item.item.locationTitle
-                        ?.takeIf { it.isNotBlank() }
-                        ?: stringResource(Res.string.generic_text),
+                    text = LiturgicalTextStyles.hymnListTitle(
+                        item.item.locationTitle
+                            ?.takeIf { it.isNotBlank() }
+                            ?: stringResource(Res.string.generic_text)
+                    ),
                     style = LiturgicalTextStyles.section().withNavigationItemShadow(),
                     textAlign = TextAlign.Center
                 )
