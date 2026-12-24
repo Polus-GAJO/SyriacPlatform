@@ -965,7 +965,15 @@ private fun OccasionDetailsScreen(
                             Text(
                                 text = LiturgicalNoteText.annotated(noteText),
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                                style = LiturgicalTextStyles.note(MaterialTheme.typography.bodyMedium, LiturgicalLanguage.Arabic),
+                                style = LiturgicalTextStyles.note(
+                                    MaterialTheme.typography.bodyMedium,
+                                    LiturgicalLanguage.Arabic
+                                ).let { base ->
+                                    base.copy(
+                                        fontSize = base.fontSize * 1.2f,
+                                        lineHeight = base.lineHeight * 1.2f
+                                    )
+                                },
                                 textAlign = TextAlign.Right
                             )
                         }
