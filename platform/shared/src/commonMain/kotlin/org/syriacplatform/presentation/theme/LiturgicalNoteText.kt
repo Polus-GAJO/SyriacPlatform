@@ -1,3 +1,4 @@
+
 package org.syriacplatform.presentation.theme
 
 import androidx.compose.runtime.Composable
@@ -7,8 +8,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 
 /**
- * A note is Arabic by default. Syriac runs keep their bundled Syriac font,
- * including Syriac combining marks, without changing font size or text.
+ * Notes are Arabic by default. Syriac runs use the bundled Syriac font.
+ * Shared liturgical markup provides red spans and removes valid brackets.
  */
 object LiturgicalNoteText {
     internal fun isSyriac(char: Char): Boolean =
@@ -20,19 +21,50 @@ object LiturgicalNoteText {
         return withSyriacFont(source, syriacFamily)
     }
 
-    fun withSyriacFont(source: String, syriacFamily: FontFamily): AnnotatedString =
-        buildAnnotatedString {
-            append(source)
+    fun withSyriacFont(
+        source: String,
+        syriacFamily: FontFamily
+    ): AnnotatedString {
+        val parsed = LiturgicalTextMarkup.parse(source)
+        val text = parsed.text
+
+        return buildAnnotatedString {
+            append(text)
+
+            // Apply the same red markup as liturgical texts.
+            for (span in parsed.redSpans) {
+                addStyle(
+                    SpanStyle(color = LiturgicalColors.Red),
+                    span.start,
+                    span.endExclusive
+                )
+            }
+
+            // Preserve Syriac font selection in mixed-language notes.
             var start = -1
-            for (i in source.indices) {
-                val syriac = isSyriac(source[i]) ||
-                    (source[i] in '\u0300'..'\u036F' && start >= 0)
+            for (i in text.indices) {
+                val syriac = isSyriac(text[i]) ||
+                    (text[i] in '\u0300'..'\u036F' && start >= 0)
+
                 if (syriac && start < 0) start = i
+
                 if (!syriac && start >= 0) {
-                    addStyle(SpanStyle(fontFamily = syriacFamily), start, i)
+                    addStyle(
+                        SpanStyle(fontFamily = syriacFamily),
+                        start,
+                        i
+                    )
                     start = -1
                 }
             }
-            if (start >= 0) addStyle(SpanStyle(fontFamily = syriacFamily), start, source.length)
+
+            if (start >= 0) {
+                addStyle(
+                    SpanStyle(fontFamily = syriacFamily),
+                    start,
+                    text.length
+                )
+            }
         }
+    }
 }
