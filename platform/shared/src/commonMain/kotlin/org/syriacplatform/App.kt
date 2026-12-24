@@ -950,8 +950,19 @@ private fun OccasionDetailsScreen(
             }
             is Result.Success -> {
                 val runtimeOccasion = result.data
+                val solePrayer = runtimeOccasion.prayerSequences.singleOrNull()
                 item(key = "heading") {
-                    LiturgicalPageHeading(runtimeOccasion.occasion.name)
+                    if (solePrayer != null) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                onOpenPrayer(solePrayer.sequence.id)
+                            }
+                        ) {
+                            LiturgicalPageHeading(runtimeOccasion.occasion.name)
+                        }
+                    } else {
+                        LiturgicalPageHeading(runtimeOccasion.occasion.name)
+                    }
                     runtimeOccasion.occasion.description?.let { description ->
                         Text(description, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
                             style = LiturgicalTextStyles.secondary(MaterialTheme.typography.bodyLarge))
@@ -979,7 +990,7 @@ private fun OccasionDetailsScreen(
                             )
                         }
                     }
-                    items(runtimeOccasion.prayerSequences) { sequence ->
+                    items(runtimeOccasion.prayerSequences.filter { solePrayer == null }) { sequence ->
                         LiturgicalNavigationItem(onClick = { onOpenPrayer(sequence.sequence.id) }, verticalPadding = 10.dp) {
                             Text(sequence.prayer.name,
                                 style = LiturgicalTextStyles.title(LiturgicalTitleLevel.Prayer).withNavigationItemShadow(),
