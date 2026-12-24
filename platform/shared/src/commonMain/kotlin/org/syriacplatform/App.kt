@@ -1605,6 +1605,7 @@ internal fun VerseTextWithTranslation(
     searchField: org.syriacplatform.search.models.SearchField? = null
 ) {
     val highlightColor = MaterialTheme.colorScheme.tertiaryContainer
+    val arabicReadingFamily = LiturgicalFontFamilies.arabic()
     fun annotated(source: String, red: Boolean, field: org.syriacplatform.search.models.SearchField): androidx.compose.ui.text.AnnotatedString {
         val original = LiturgicalAnnotatedText.fromSource(source, allRed = red)
         // Mixed Arabic/Syriac verses need per-script sizing: the reading style
@@ -1612,7 +1613,6 @@ internal fun VerseTextWithTranslation(
         val mixed = source.any { it in '\u0700'..'\u074F' || it in '\u0860'..'\u086F' } &&
             source.any { it in '\u0600'..'\u06FF' || it in '\u0750'..'\u077F' || it in '\u08A0'..'\u08FF' }
         val styled = if (mixed) {
-            val arabicFamily = LiturgicalFontFamilies.arabic()
             androidx.compose.ui.text.buildAnnotatedString {
                 append(original)
                 var start = -1
@@ -1624,7 +1624,7 @@ internal fun VerseTextWithTranslation(
                     if (!arabic && start >= 0) {
                         addStyle(
                             androidx.compose.ui.text.SpanStyle(
-                                fontFamily = arabicFamily,
+                                fontFamily = arabicReadingFamily,
                                 fontSize = org.syriacplatform.presentation.theme.SyriacTextStyles.ArabicToSyriacSizeRatio.em
                             ), start, index
                         )
@@ -1634,7 +1634,7 @@ internal fun VerseTextWithTranslation(
                 if (start >= 0) {
                     addStyle(
                         androidx.compose.ui.text.SpanStyle(
-                            fontFamily = arabicFamily,
+                            fontFamily = arabicReadingFamily,
                             fontSize = org.syriacplatform.presentation.theme.SyriacTextStyles.ArabicToSyriacSizeRatio.em
                         ), start, original.text.length
                     )
