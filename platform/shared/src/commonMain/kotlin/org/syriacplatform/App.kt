@@ -970,8 +970,8 @@ private fun OccasionDetailsScreen(
                                     LiturgicalLanguage.Arabic
                                 ).let { base ->
                                     base.copy(
-                                        fontSize = base.fontSize * 1.2f,
-                                        lineHeight = base.lineHeight * 1.2f
+                                        fontSize = base.fontSize * 1.5f,
+                                        lineHeight = base.lineHeight * 1.7f
                                     )
                                 },
                                 textAlign = TextAlign.Right
