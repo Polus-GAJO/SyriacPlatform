@@ -16,7 +16,7 @@ object SyriacTextStyles {
         return if (hasArabic && !hasSyriac) body().copy(
             fontFamily = LiturgicalFontFamilies.arabic(),
             fontSize = (LiturgicalTypography.SyriacBaseSp * ArabicToSyriacSizeRatio).sp,
-            lineHeight = (LiturgicalTypography.SyriacBaseSp * ArabicToSyriacSizeRatio * 1.5f).sp
+            lineHeight = (LiturgicalTypography.SyriacBaseSp * ArabicToSyriacSizeRatio * 1.8f).sp
         ) else body()
     }
 
@@ -24,7 +24,7 @@ object SyriacTextStyles {
     fun body(): TextStyle = TextStyle(
         fontFamily = LiturgicalFontFamilies.syriac(),
         fontSize = LiturgicalTypography.SyriacBaseSp.sp,
-        lineHeight = (LiturgicalTypography.SyriacBaseSp * 1.35f).sp,
+        lineHeight = (LiturgicalTypography.SyriacBaseSp * 1.55f).sp,
         textAlign = TextAlign.Right,
         textDirection = TextDirection.Rtl
     )
