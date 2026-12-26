@@ -35,4 +35,10 @@ Both existing Access exporters already select every ExistsIn column: occasion us
    .\shhimo-preview.ps1
    ```
 4. Confirm the custom label appears, the empty record still displays the old title, and the item opens the same content. Re-export after clearing a title to verify the fallback again.
-5. Run relevant buildtools and shared host tests; actual Windows/Android build and device acceptance are pending until the author performs them.
+5. Run relevant buildtools and shared host tests.
+
+## Author acceptance (2026-12-26)
+
+The author confirmed successful testing of improvement 5 after entering an IndexTitle for a record and leaving other titles empty. The entered title appeared in the prayer index; records without a title retained their liturgical location. The author explicitly accepted this result as exactly requested. Implementation: `bf10b8c`.
+
+Pending administrative closeout: regenerate and commit the authoritative Access schema export. Separate Shhimo device verification, the optional Qolo override, clearing a previously populated title, and the host-test suite were not separately reported in this acceptance; do not record them as executed.

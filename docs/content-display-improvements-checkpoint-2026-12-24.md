@@ -27,7 +27,7 @@ No version change, Git commit, or durable library deletion was performed.
 ```
 The user explicitly confirmed the final visual result was excellent. No additional changes requested for improvement 3.
 
-## Next work session
+## Historical plan at the 2026-12-24 checkpoint
 Proceed to **improvement 4** (previously agreed): remove the redundant list entry when an occasion has only one prayer and make the occasion title clickable to navigate appropriately. **Inspect actual current navigation and data model before changing code**, clarify desired tap destination if ambiguous, and preserve behavior for multi-prayer occasions. Improvement 5 (meaningful titles for non-sung liturgical items in TOC) remains deferred pending schema/design review.
 
 ## Safety and workflow
@@ -41,4 +41,4 @@ Proceed to **improvement 4** (previously agreed): remove the redundant list entr
 - Single-prayer occasion navigation (commit `a3693aa`) accepted by the author.
 - Arabic-to-Syriac ratio applied to Occasions hymn list titles (`466323e`, `940dbc0`); accepted.
 - Shhimo cover: larger cross medallion and right-to-left open tangent arc of measured weekday labels, heading inscriptions moved above the arc (`112ecf5`); subtle measured artwork enlargement (`031cf95`). Author accepted the final visual result.
-- Improvement 5 implementation: optional occurrence-level `ExistsIn.IndexTitle` from existing exports through the package format to the prayer indexes of both apps. Live Access schema addition, schema re-export, build and device acceptance are still pending. See [Prayer-index titles](prayer-index-title.md).
+- Improvement 5 implementation: optional occurrence-level `ExistsIn.IndexTitle` from existing exports through the package format to the prayer indexes of both apps. Implementation commit `bf10b8c`. Author confirmed the live database field was populated for one record, other records were left without a title, and the index correctly displayed the custom title or the existing liturgical location respectively. Improvement 5 is accepted; all five requested content-display improvements and the Shhimo home design are now accepted. The actual schema snapshot still needs to be re-exported and committed. Separate Shhimo index device verification and host-test execution were not reported. See [Prayer-index titles](prayer-index-title.md).
