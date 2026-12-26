@@ -270,3 +270,91 @@ checkout:
 
 No production trust, payment, upload, permission or cloud change is
 authorized by this checkpoint. Existing synthetic resources remain separate.
+
+### Author clarification — rights and app-only use
+
+The author reported that the Syriac liturgical source texts derive from old
+liturgical books with no continuing copyright protection, and that text
+typesetting, musical transcriptions and recordings are his own work. Some
+English translations are by Sebastian Brock; their distribution permission
+is not yet confirmed. This is the author's description, not an independent
+work-by-work legal determination. Do not assume that author attribution,
+a FREE occasion, a source database's IsPublished flag, or possession of an
+export constitutes permission to redistribute third-party translations.
+Retain them in the private author database and local previews. Before real
+publication, identify and review the applicable English translations and
+include them only with a recorded lawful basis appropriate to the intended
+distribution; otherwise omit them from the publication-specific build.
+Other unclear third-party materials, if identified, require the same review.
+Do not delete or edit original exports, and do not alter Shhimo.
+
+The accepted draft ZIPs/catalog are still local REVIEW ONLY. In particular
+do not sign, upload, or mark the exact current archives as cleared on the
+basis of this clarification. If any translation or media is omitted, build
+new release candidates, verify package and archive fingerprints, and prepare
+a new catalog referencing the new exact bytes. Existing draft records remain
+unchanged. At the source stage, `TranslationSource` has translation ID,
+language ID, translator, source and review status, and the published-link
+index has explicit canonical links. The package-side translation model
+contains only language and content. Use the source-level identifiers and
+provenance for a future release-specific approval/filter; do not attempt
+to reliably infer authorship from packaged text or blanket-remove an
+entire language. This clarification does not resolve the separate proposed
+permanent app/product identity and production-history gate.
+
+### App-only content access policy
+
+The author expressly wants his personal work usable inside the application,
+not freely reusable or transferable outside it. This applies to free and
+paid Occasions. Payment grants access to that Occasion in the app, not
+copyright ownership or a general redistribution licence. The user's
+account-free restoration and indefinite offline use policies remain
+unchanged. Distinguish the underlying public-domain liturgical texts from
+the author's protected editorial work, notation, recordings and other
+protectable contributions; do not claim exclusive rights over the old
+texts themselves or prohibit uses that applicable law permits.
+
+Production requirements:
+- Keep all distributed ZIPs in private R2, including free packages. No public
+  permanent object URLs, exposed raw storage credentials, or content export
+  endpoint. Deliver exact signed-catalog artifacts via controlled temporary
+  transfer, with paid deliveries additionally authorized by validated store
+  ownership and installation proof. A temporary download capability alone
+  is not DRM.
+- Keep installed content, temporary archives and ownership material inside
+  app-controlled private storage. Exclude them from transferable backups;
+  allow legitimate restoration/re-download in the app, not transfer of
+  private package/license files. The ordinary main Android manifest currently
+  has allowBackup=true; review release-specific backup exclusions and the
+  production build, rather than changing all existing app/preview behavior.
+- Use internal reader/audio/notation playback and the already reviewed
+  entitlement/media-lifetime boundaries. Do not expose shared file chooser,
+  export/share/print actions or public content-provider access for protected
+  source materials. Audit existing production UI and Android/iOS components,
+  and verify these restrictions without breaking offline reading, playback,
+  ordinary accessibility or favorites. Preserve private author tooling.
+- Add a short copyright and permitted-use notice identifying Jalal Polus
+  Gajo's contributions and reserving applicable rights, with relevant
+  third-party attribution/required licence terms. Draft wording and placement
+  need author review. No blanket ownership statement for public-domain
+  liturgical works.
+- No absolute extraction prevention: app-private storage and installation
+  signatures protect normal access, not a compromised/rooted device, external
+  audio recording or screenshots; encryption/secure display controls can
+  add friction but need separate necessity, accessibility and performance
+  review. Do not add blanket screenshot blocking or disruptive DRM by default
+  without the author's review. Offline use must not require periodic online
+  validation solely to deter copying.
+
+This is a documented author requirement and proposed technical enforcement
+plan. Existing sandbox success does not establish all these safeguards in the
+actual production app. No app code, source content, keys, cloud resources,
+prices, store products or real publication were changed by this update.
+
+References:
+- Swiss Federal Institute of Intellectual Property: copyright on the internet
+  (https://www.ige.ch/en/protecting-your-ip/copyright/using-a-work/copyright-on-the-internet)
+  and exploitation rights
+  (https://www.ige.ch/en/protecting-your-ip/copyright/protecting-a-work/the-tangible-benefits).
+- Android app-specific storage guidance
+  (https://developer.android.com/training/data-storage/use-cases).
