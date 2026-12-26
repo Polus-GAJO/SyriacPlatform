@@ -541,3 +541,60 @@ No real signing, purchase, cloud action or author asset was tested by
 the agent. The real archives remain REVIEW ONLY pending third-party
 translation clearance/selection and final app, SKU and release mapping.
 Shhimo remains untouched.
+
+
+### Separate free-artifact delivery candidate (sandbox only)
+
+The new `free-download.mjs` gate bridges authenticated current catalog
+metadata to a tightly scoped synthetic private-archive download capability.
+It accepts only SANDBOX, a sandbox/test app namespace and the existing
+sandbox bucket name. The production publisher candidate and production
+channel cannot enable it. A verified catalog review is recognized by
+internal object identity; a fabricated metadata object is not sufficient.
+The trusted host must supply the cached immutable current review, its own
+publisher pin and independently maintained history/sequence floor. It must
+also independently approve the exact publication artifact and admit the
+specific installation. There is no default or client-supplied approval.
+Key possession is not proof of official app installation.
+
+The free path contains no store purchase token, Play read/write, ownership
+record, paid receipt or acknowledgement. The distinct ASCII
+`SyriacPlatform/Occasions/FreeDownloadRequest/v1` signing frame covers the
+configured store app ID, installation SPKI fingerprint, channel, exact
+catalog sequence, package/occasion/content revision, entitlement ID,
+release, archive hash, fresh server challenge and client nonce. Request
+integers are canonical decimal strings. Both policies must pass at issue
+and redemption; a changed current snapshot stops the operation.
+A separate bounded SQL challenge table uses atomic one-time consumption
+with a 120-second challenge lifetime. No existing migration or remote D1
+adapter has been changed. Only the exact selected available FREE ZIP is
+eligible, within the archive size bounds already used for paid delivery.
+Successful redemption returns FREE_DOWNLOAD_GRANTED with a 120-second
+private R2 GET capability for the content-addressed object; never a paid
+right or a permanent URL. The URL is a temporary bearer capability, not
+non-transferable DRM. No claims of absolute copy protection.
+
+The existing transport candidate now accepts an optional free gate at
+`/v1/free-download/challenge` and `/v1/free-download/grant` (POST JSON,
+HTTPS, bounded body, no-store response, trusted host admission). These
+routes return 404 by default. There is no actual listener or deployment.
+The eventual composition must provide reviewed durable publication and
+installation admission, ingress limits, request deadlines, cost/rate
+controls, isolated D1 SQL allowlist, private storage credentials, and
+matching Android signed-request/staging and media boundaries. Production
+will require a separately approved activation and exact cleared artifacts.
+No client proof or real grant is enabled by this change.
+
+Validation: 38 Node service tests passed (30 existing + 8 new), using
+throwaway keys, synthetic catalog entries, in-memory SQLite and dummy
+R2 credentials without fetching any signed URL. Tests include exact frame,
+current free selection, paid/withdrawn/stale/forged refusal, production
+and namespace refusal, missing/revoked publication or installation approval,
+wrong key/app/nonce and expiry, atomic replay and storage cap, catalog
+change during asynchronous policy validation, and disabled/default versus
+explicit HTTP routing. No live D1/R2/Play, author data, Android build or
+device operation was performed. No user action is needed now. Actual
+account-free restoration after a new installation remains an independent
+ownership design/verification task; do not weaken the existing
+installation binding to simulate restoration. The real publication hold
+and Shhimo branch remain unchanged.

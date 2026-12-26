@@ -4,6 +4,10 @@ import {createHash,createPublicKey,verify} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {exact,identifier} from './scope.mjs';
 
+const verifiedReviews=new WeakSet();
+// Only an actual verified snapshot, never a client-supplied lookalike.
+export const isVerifiedSandboxCatalogReview=value=>verifiedReviews.has(value)&&value.catalog.channel==='SANDBOX';
+
 const maxPayload=2*1024*1024, maxHistory=64, maxHistoryBytes=32*1024*1024;
 const maxEntries=2048, maxRetained=10000;
 const keyIdPattern=/^[A-Za-z0-9_-]{1,64}$/;
@@ -165,7 +169,9 @@ export function verifySignedCatalogHistory({channel,keyId,spki,initialSequence,m
     return freeze({channel,catalogSequence:catalog.catalogSequence,revision:e.revision,entitlementId:e.entitlementId,
       releaseNumber:e.releaseNumber,artifact:e.artifact,grantsDownload:false});
   }
-  return Object.freeze({catalog,freeTarget,grantsDownload:false});
+  const reviewed=Object.freeze({catalog,freeTarget,grantsDownload:false});
+  verifiedReviews.add(reviewed);
+  return reviewed;
 }
 
 /** Real backed-up publisher public key; still a review-only entry point.

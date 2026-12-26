@@ -10,6 +10,8 @@ const paths=Object.freeze({
   '/v1/purchase/reconcile':'purchaseSubmit',
   '/v1/download/challenge':'downloadIssue',
   '/v1/download/grant':'downloadSubmit',
+  '/v1/free-download/challenge':'freeIssue',
+  '/v1/free-download/grant':'freeSubmit',
   '/v1/fixture/readiness':'fixtureReadiness'
 });
 const response=(status,body)=>new Response(JSON.stringify(body),{status,headers:{
@@ -59,18 +61,20 @@ function decision(v){
  * function, not a request field; false/error -> no gate call. The returned
  * release function accounts for in-flight work until the handler completes.
  * This is NOT the rate limiter implementation or deployed ingress. */
-export function createCommerceHttpBoundary({authorityHost,purchaseGate,downloadGate,admit,fixtureReadiness=null}){
+export function createCommerceHttpBoundary({authorityHost,purchaseGate,downloadGate,admit,fixtureReadiness=null,freeDownloadGate=null}){
   if(typeof authorityHost!=='string'||!(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]{2,63}$/).test(authorityHost)||
     typeof purchaseGate?.issue!=='function'||typeof purchaseGate?.submit!=='function'||
     typeof downloadGate?.issue!=='function'||typeof downloadGate?.submit!=='function'||typeof admit!=='function'||
-    (fixtureReadiness!==null&&typeof fixtureReadiness!=='function'))
+    (fixtureReadiness!==null&&typeof fixtureReadiness!=='function')||
+    (freeDownloadGate!==null&&(typeof freeDownloadGate?.issue!=='function'||typeof freeDownloadGate?.submit!=='function')))
     throw Error('Commerce HTTP configuration invalid');
   return async request=>{
     let release;
     try{
       const url=new URL(request.url);
       const kind=Object.hasOwn(paths,url.pathname)?paths[url.pathname]:null;
-      if(url.protocol!=='https:'||url.host!==authorityHost||url.username||url.password||url.search||url.hash||!kind||(kind==='fixtureReadiness'&&!fixtureReadiness))
+      if(url.protocol!=='https:'||url.host!==authorityHost||url.username||url.password||url.search||url.hash||!kind||(kind==='fixtureReadiness'&&!fixtureReadiness)||
+        ((kind==='freeIssue'||kind==='freeSubmit')&&!freeDownloadGate))
         return refused(404);
       if(request.method!=='POST')return refused(405);
       if(!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get('content-type')??'')||
@@ -83,8 +87,9 @@ export function createCommerceHttpBoundary({authorityHost,purchaseGate,downloadG
         const v=await fixtureReadiness(body);
         return decision(v)?response(200,{status:'FIXTURE_READY',proof:v}):refused(403);
       }
-      if(kind==='purchaseIssue'||kind==='downloadIssue'){
-        const v=await (kind==='purchaseIssue'?purchaseGate:downloadGate).issue(body);
+      if(kind==='purchaseIssue'||kind==='downloadIssue'||kind==='freeIssue'){
+        const gate=kind==='purchaseIssue'?purchaseGate:kind==='freeIssue'?freeDownloadGate:downloadGate;
+        const v=await gate.issue(body);
         return challenge(v)?response(200,v):refused(403);
       }
       if(kind==='purchaseSubmit'){
@@ -95,12 +100,13 @@ export function createCommerceHttpBoundary({authorityHost,purchaseGate,downloadG
         return decision(v)?response(200,{status:'SIGNED_DECISION',signedDecision:v}):
           response(200,{status:'NO_DECISION',signedDecision:null});
       }
-      const result=await downloadGate.submit(body);
-      if(result?.status!=='DOWNLOAD_GRANTED'||!result.grant)return refused(403);
+      const free=kind==='freeSubmit',expected=free?'FREE_DOWNLOAD_GRANTED':'DOWNLOAD_GRANTED';
+      const result=await (free?freeDownloadGate:downloadGate).submit(body);
+      if(result?.status!==expected||!result.grant)return refused(403);
       // Do not serialize arbitrary collaborator fields.
       if(!exact(result.grant,['schemaVersion','target','installationKeyFingerprint','requestNonce','url','expiresAt','expiresInSeconds']))
         return refused(503);
-      return response(200,{status:'DOWNLOAD_GRANTED',grant:result.grant});
+      return response(200,{status:expected,grant:result.grant});
     }catch{return refused(503);}
     finally{try{await release?.();}catch{}}
   };
