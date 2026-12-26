@@ -147,8 +147,9 @@ class RemoteRealOccasionArchiveTest {
                 put("runId", requested.fileName.toString())
                 put("archives", JsonArray(records))
             }
-            Files.writeString(retained.resolve("draft-artifacts.json"),
-                Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), report) + "\n", CREATE_NEW, WRITE)
+            val reportBytes = (Json { prettyPrint = true }
+                .encodeToString(JsonObject.serializer(), report) + "\n").encodeToByteArray()
+            Files.write(retained.resolve("draft-artifacts.json"), reportBytes, CREATE_NEW, WRITE)
             println("PUBLICATION DRAFT ARCHIVES VERIFIED / BOTH REOPENED / NO PUBLISH")
         } finally {
             Files.walk(temp).use { stream -> stream.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) } }

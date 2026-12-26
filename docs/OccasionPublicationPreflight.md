@@ -114,7 +114,9 @@ receipt, or actual entitlement is retained. The verified artifacts report
 is deliberately not a deployable catalog. The script independently checks
 retained archive lengths/SHA-256 before success. No APK, no install, no
 Cloud Run/D1/R2/Play access, no upload or production content publication.
-A failed run is not reused or overwritten; use a fresh run after diagnosis.
+A failed run is not overwritten. A fresh build is required for an incomplete
+package build; a completed package build may be resumed for archive verification
+only when its run has both packages and no verified output directory.
 The author must still review completeness and licensing before publication.
 
 The new local build/test paths have been statically reviewed but not executed
@@ -136,3 +138,27 @@ test), the actual 370 and 379 builds and the remote archive host test.
 Ordinary buildtools:test still has its original selection. No test assertion
 is weakened and no real export is copied or fabricated. Windows rerun and
 actual archive verification remain pending.
+
+### Draft package build passed; verifier compilation correction
+
+Operator run `540eedf6267c4fab89ac7c411e898742` (8179524): BUILD SUCCESSFUL
+in 17s for buildtools tests (legacy OccN 2 excluded) and both actual author
+draft builds. OccN 370: 1 prayer, 17 items, 32 declared media assets; OccN
+379: 1 prayer, 23 items, 43 declared media assets. These are source-package
+counts, not verified archive inventory or editorial completeness. The
+subsequent Android host test compilation failed on `Files.writeString` in
+the newly added metadata report writer. Replace it with the already used
+`Files.write` + UTF-8 bytes and CREATE_NEW. No archive verification ran;
+the complete source packages remain available.
+
+The script now accepts a separate resume parameter set which runs only the
+archive host test and independent retained ZIP checks, without reading
+author exports, rebuilding either package or overwriting an existing verified
+directory. Use the exact run ID:
+
+```powershell
+.\tools\Prepare-OccasionPublicationDrafts.ps1 -ResumeRunId 540eedf6267c4fab89ac7c411e898742
+```
+
+The repaired Android host test and PowerShell resume still require operator
+execution. No cloud actions or app installation.

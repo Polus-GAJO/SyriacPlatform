@@ -1,32 +1,40 @@
 #Requires -Version 5.1
 # Author-only local preparation. No app installation, cloud connection or publication.
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'Build')]
 param(
-    [Parameter(Mandatory = $true)][string]$SourceRoot,
-    [string]$MediaLibraryRoot
+    [Parameter(Mandatory = $true, ParameterSetName = 'Build')][string]$SourceRoot,
+    [Parameter(ParameterSetName = 'Build')][string]$MediaLibraryRoot,
+    [Parameter(Mandatory = $true, ParameterSetName = 'Resume')][string]$ResumeRunId
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
-$source = Get-Item -LiteralPath $SourceRoot
-if (-not $source.PSIsContainer -or ($source.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-    throw 'Expected the ordinary author-source checkout directory.'
-}
-if ([string]::Equals($source.FullName, (Get-Item -LiteralPath $root).FullName, [StringComparison]::OrdinalIgnoreCase)) {
-    throw 'Use the isolated Occasions worktree with the separate author-source path.'
-}
-$exports = Join-Path $source.FullName 'author-database\exports'
-foreach ($id in @(370,379)) {
-    $dir = Join-Path $exports "occasion-$id"
-    foreach ($name in @('Occasion.csv','OccaExis.csv')) {
-        if (-not (Test-Path -LiteralPath (Join-Path $dir $name) -PathType Leaf)) {
-            throw "Missing $name for OccN $id. Export it first; no APK or upload."
+$resuming = $PSCmdlet.ParameterSetName -eq 'Resume'
+if ($resuming) {
+    if ($ResumeRunId -cnotmatch '^[0-9a-f]{32}$') { throw 'Invalid publication draft run ID.' }
+    $runId = $ResumeRunId
+} else {
+    $source = Get-Item -LiteralPath $SourceRoot
+    if (-not $source.PSIsContainer -or ($source.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw 'Expected the ordinary author-source checkout directory.'
+    }
+    if ([string]::Equals($source.FullName, (Get-Item -LiteralPath $root).FullName, [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Use the isolated Occasions worktree with the separate author-source path.'
+    }
+    $exports = Join-Path $source.FullName 'author-database\exports'
+    foreach ($id in @(370,379)) {
+        $dir = Join-Path $exports "occasion-$id"
+        foreach ($name in @('Occasion.csv','OccaExis.csv')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $dir $name) -PathType Leaf)) {
+                throw "Missing $name for OccN $id. Export it first; no APK or upload."
+            }
         }
     }
-}
-if (-not (Test-Path -LiteralPath (Join-Path $exports 'media') -PathType Container)) {
-    throw 'Shared media export is missing.'
+    if (-not (Test-Path -LiteralPath (Join-Path $exports 'media') -PathType Container)) {
+        throw 'Shared media export is missing.'
+    }
+    $runId = [guid]::NewGuid().ToString('N')
 }
 $plan = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'OccasionPublicationDraftPlan.json') -Encoding UTF8 -Raw | ConvertFrom-Json
 if ($plan.kind -cne 'LOCAL_PUBLICATION_PLAN_ONLY' -or @($plan.occasions).Count -ne 2) {
@@ -38,22 +46,37 @@ foreach ($id in @(370,379)) {
         throw "Invalid local access proposal for OccN $id."
     }
 }
-$runId = [guid]::NewGuid().ToString('N')
 $platform = Join-Path $root 'platform'
 $gradle = Join-Path $platform 'gradlew.bat'
 $runRoot = Join-Path $root "buildtools\build\publication-drafts\$runId"
 $commonArgs = @("-PpublicationDraftRunId=$runId", '--console=plain')
-$buildArgs = @("-PpublicationDraftSourceRoot=$($source.FullName)")
-if ($PSBoundParameters.ContainsKey('MediaLibraryRoot')) {
-    $media = Get-Item -LiteralPath $MediaLibraryRoot
-    if (-not $media.PSIsContainer) { throw 'MediaLibraryRoot must be a directory.' }
-    $buildArgs += "-PmediaLibraryRoot=$($media.FullName)"
+if ($resuming) {
+    if (-not (Test-Path -LiteralPath $runRoot -PathType Container) -or
+        (Test-Path -LiteralPath (Join-Path $runRoot 'verified'))) {
+        throw 'Resume requires an existing local run with no verified output directory.'
+    }
+    foreach ($id in @(370,379)) {
+        $package = Join-Path $runRoot "occasion-$id\package"
+        if (-not (Test-Path -LiteralPath (Join-Path $package 'manifest.json') -PathType Leaf)) {
+            throw "Resume requires an existing built package for OccN $id."
+        }
+    }
+    Write-Host "RESUMING LOCAL PUBLICATION ARCHIVE VERIFICATION: $runId"
+} else {
+    $buildArgs = @("-PpublicationDraftSourceRoot=$($source.FullName)")
+    if ($PSBoundParameters.ContainsKey('MediaLibraryRoot')) {
+        $media = Get-Item -LiteralPath $MediaLibraryRoot
+        if (-not $media.PSIsContainer) { throw 'MediaLibraryRoot must be a directory.' }
+        $buildArgs += "-PmediaLibraryRoot=$($media.FullName)"
+    }
+    Write-Host "LOCAL PUBLICATION DRAFT RUN: $runId"
 }
-Write-Host "LOCAL PUBLICATION DRAFT RUN: $runId"
 Push-Location $platform
 try {
-    & $gradle ':buildtools:buildOccasionPublicationDrafts' @commonArgs @buildArgs
-    if ($LASTEXITCODE -ne 0) { throw 'Draft build failed; no publish.' }
+    if (-not $resuming) {
+        & $gradle ':buildtools:buildOccasionPublicationDrafts' @commonArgs @buildArgs
+        if ($LASTEXITCODE -ne 0) { throw 'Draft build failed; no publish.' }
+    }
     & $gradle ':shared:testAndroidHostTest' @commonArgs
     if ($LASTEXITCODE -ne 0) { throw 'Archive verification failed; do not publish.' }
 } finally { Pop-Location }
