@@ -212,3 +212,61 @@ mapping, and stable package identities when the proposed access changes.
 A separate synthetic Java ZipOutputStream round-trip also passed.
 Actual Windows archive review remains to be executed by the operator.
 No change to Shhimo or its branch.
+
+### Operator acceptance — unsigned catalog review
+
+The operator reported the exact expected successful marker on 2026-12-26:
+`CATALOG REVIEW READY / EXACT ARCHIVES VERIFIED / NO SIGNATURE OR UPLOAD / NO PURCHASE`.
+The retained local review is
+`buildtools/build/publication-drafts/540eedf6267c4fab89ac7c411e898742/catalog-review/unsigned-publication-review.json`.
+The tool matched both archive byte sizes and accepted the reported SHA-256
+anchors, actual metadata and proposed catalog/store binding. OccN 370 is
+PAID, product `occasion_370`; OccN 379 is FREE, no product.
+This establishes local package/catalog preparation, not distribution rights,
+an authenticated publisher, or a live store offering. No rerun of the draft
+builder, review tool, or successful synthetic checkout is requested.
+
+## Production transition — remaining gates, not deployment authorization
+
+Keep the currently approved account-free, non-consumable model; the signed
+installation receipt must not become a permanent restriction to one device.
+The current service reader checks the original installation-derived purchase
+correlation (`google-play-read.mjs`); the ledger scopes each source to the
+original installation (`occasion-ledger.mjs`, `commerce-sql.mjs`).
+That deliberately strict proof is sufficient for the accepted single-install
+fixture, not legitimate recovery on a second installation. Do not simply
+remove correlation checks or allow unverified client claims. Design and test
+purchase-source ownership independent of installation, authorization to issue
+a new installation-bound license on independently verified store evidence,
+and refund/revocation reconciliation across all authorized installations.
+The existing Android reader device fixture has a FREE-only native media
+resolver; paid media and the real lifecycle binding still require production
+integration. These are implementation gates, not a reason to repeat the
+successful one-device fixture purchase.
+
+The next stages can be prepared locally, without switching the normal Shhimo
+checkout:
+1. Obtain author acceptance of the proposed permanent product/package/app
+   identity and display order, and clearance of the exact author archives
+   for their proposed free/paid distribution (including media and translations).
+   Confirm a first release/no conflicting production history. Price and
+   eventual store availability are a separate decision.
+2. Prepare a dedicated offline production publisher key and public pin,
+   independent of all existing fixture and Play upload keys; confirm
+   encrypted private-key backup/recovery before reliance on the key. Bind
+   the exact catalog signing input to PRODUCTION and a reserved key ID,
+   and verify the signed payload with the real catalog contract. No key
+   or signing material in Git, client, chat or log. Separate the content
+   publisher key from the future entitlement authority key.
+3. Prepare isolated production resource configuration and a guarded free
+   distribution path before enabling sales. Keep the archives private.
+   Review costs, actual app identity and server access before any cloud
+   write. A paid entry in catalog metadata does not authorize checkout
+   or a paid download; keep both disabled until the remaining gates pass.
+4. Complete store-backed restoration/reconciliation and paid reader/media
+   integration with regression coverage. Only then consider a controlled
+   internal release, followed by separately approved production publication.
+   Preserve offline access, manual updates, and existing rights.
+
+No production trust, payment, upload, permission or cloud change is
+authorized by this checkpoint. Existing synthetic resources remain separate.
