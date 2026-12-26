@@ -94,7 +94,8 @@ fun toNote(row: CsvRow): NoteSource {
         noteId = row.optionalLong("NoteN"),
         dayId = row.optionalLong("DayN"),
         melodyGroupId = row.optionalLong("MelodyGroupID"),
-        itemType = row["ItemType"]?.takeIf { it.isNotBlank() }
+        itemType = row["ItemType"]?.takeIf { it.isNotBlank() },
+        indexTitle = row["IndexTitle"]?.trim()?.takeIf { it.isNotEmpty() }
     )
 }
 

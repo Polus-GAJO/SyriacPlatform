@@ -34,14 +34,23 @@ class BookPrayerLiturgicalItemMapperTest {
     @Test
     fun mapsTextAndQoloWithoutInventingMelody() {
         val verse = SchemaV1TextOccurrence(77, 4336, 9)
-        val data = source(listOf(item(1, null), item(2, 325)))
+        val data = source(listOf(
+            item(1, null).copy(locationId = 11L, indexTitle = "صلاة التوبة"),
+            item(2, 325).copy(locationId = 11L, indexTitle = "عنوان الترتيلة")
+        )).copy(locations = listOf(
+            org.syriacplatform.buildtools.source.models.LocationSource(11L, "ܣܶܕܪܳܐ")
+        ))
         val composition = BookPrayerComposition(
             5, 1, 1,
             listOf(occurrence(1, null, listOf(verse)), occurrence(2, 325, listOf(verse)))
         )
         val mapped = BookPrayerLiturgicalItemMapper().map(data, composition)
-        assertIs<SchemaV1TextLiturgicalItem>(mapped[0])
+        val text = assertIs<SchemaV1TextLiturgicalItem>(mapped[0])
+        assertEquals("صلاة التوبة", text.indexTitle)
+        assertEquals("ܣܶܕܪܳܐ", text.locationTitle)
         val qolo = assertIs<SchemaV1QoloLiturgicalItem>(mapped[1])
+        assertEquals("عنوان الترتيلة", qolo.indexTitle)
+        assertEquals("ܣܶܕܪܳܐ", qolo.locationTitle)
         assertEquals(null, qolo.effectiveMelodyId)
         assertEquals(9L, qolo.verses.single().petgomoId)
     }

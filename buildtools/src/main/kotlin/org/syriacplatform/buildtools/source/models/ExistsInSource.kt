@@ -11,5 +11,6 @@ data class ExistsInSource(
     val noteId: Long?,
     val dayId: Long?,
     val itemType: String? = null,
-    val melodyGroupId: Long? = null
+    val melodyGroupId: Long? = null,
+    val indexTitle: String? = null
 )

@@ -443,6 +443,7 @@ class SchemaV1PackageWriter {
                     put("id", item.id)
                     put("type", "qolo")
                     item.locationTitle?.let { put("locationTitle", it) }
+                    item.indexTitle?.trim()?.takeIf { it.isNotEmpty() }?.let { put("indexTitle", it) }
                     item.qintoTitle?.let { put("qintoTitle", it) }
                     if (item.usesWeeklyQinto) put("usesWeeklyQinto", true)
                     item.noteId?.let { put("noteId", it) }
@@ -485,6 +486,7 @@ class SchemaV1PackageWriter {
                 buildJsonObject {
                     put("id", item.id)
                     item.locationTitle?.let { put("locationTitle", it) }
+                    item.indexTitle?.trim()?.takeIf { it.isNotEmpty() }?.let { put("indexTitle", it) }
                     put("type", "text")
                     item.noteId?.let { put("noteId", it) }
                     // Required by the current DTO; non-Qolo text has no Qolo target.

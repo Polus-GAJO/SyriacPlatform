@@ -45,7 +45,8 @@ class BookPrayerLiturgicalItemMapper(
                     id = item.id,
                     verses = occurrence.verses,
                     noteId = noteId,
-                    locationTitle = item.locationId?.let(locations::get)
+                    locationTitle = item.locationId?.let(locations::get),
+                    indexTitle = item.indexTitle
                 )
                 0L -> SchemaV1UnresolvedQoloLiturgicalItem(
                     id = item.id,
@@ -71,7 +72,8 @@ class BookPrayerLiturgicalItemMapper(
                         qintoTitle = item.qintoId
                             ?.takeIf { it > 0L }
                             ?.let(qintos::get)
-                            ?.takeIf { it.isNotBlank() }
+                            ?.takeIf { it.isNotBlank() },
+                        indexTitle = item.indexTitle
                     )
                 }
             }

@@ -134,6 +134,20 @@ class AuthorSourceMapperTest {
         assertNull(item.dayId)
     }
 
+    @Test
+    fun mapsOptionalIndexTitleAndAcceptsLegacyOrBlankColumn() {
+        val base = mapOf("ID" to "100", "LocationN" to "11")
+        assertNull(mapper.toExistsIn(CsvRow(base)).indexTitle)
+        assertNull(mapper.toExistsIn(CsvRow(base + ("IndexTitle" to null))).indexTitle)
+        assertNull(mapper.toExistsIn(CsvRow(base + ("IndexTitle" to "   "))).indexTitle)
+        val item = mapper.toExistsIn(CsvRow(base + ("IndexTitle" to "  صلاة التوبة  ")))
+        assertEquals("صلاة التوبة", item.indexTitle)
+        assertEquals(11L, item.locationId)
+        assertEquals("ܣܶܕܪܳܐ", mapper.toExistsIn(
+            CsvRow(base + ("IndexTitle" to "ܣܶܕܪܳܐ"))
+        ).indexTitle)
+    }
+
     private fun representativeExportPath(
         fileName: String
     ): Path {

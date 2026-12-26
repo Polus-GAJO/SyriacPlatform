@@ -35,3 +35,10 @@ Proceed to **improvement 4** (previously agreed): remove the redundant list entr
 - Preserve MO.6 signed R2 library/commerce, offline ownership, content registry, audio, notation, navigation, accepted parchment UI, and unrelated local files.
 - Keep all accepted typography, markup and font ratio intact unless the user requests changes.
 - This document records the handoff; it is not a new code change or a claim that the documentation commit has been locally built.
+
+
+## Follow-up checkpoint (2026-12-26)
+- Single-prayer occasion navigation (commit `a3693aa`) accepted by the author.
+- Arabic-to-Syriac ratio applied to Occasions hymn list titles (`466323e`, `940dbc0`); accepted.
+- Shhimo cover: larger cross medallion and right-to-left open tangent arc of measured weekday labels, heading inscriptions moved above the arc (`112ecf5`); subtle measured artwork enlargement (`031cf95`). Author accepted the final visual result.
+- Improvement 5 implementation: optional occurrence-level `ExistsIn.IndexTitle` from existing exports through the package format to the prayer indexes of both apps. Live Access schema addition, schema re-export, build and device acceptance are still pending. See [Prayer-index titles](prayer-index-title.md).

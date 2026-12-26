@@ -14,6 +14,7 @@ import org.syriacplatform.common.types.TextId
 import org.syriacplatform.common.types.TextOccurrenceId
 import org.syriacplatform.content.models.LiturgicalItem
 import org.syriacplatform.content.models.LiturgicalItemTarget
+import org.syriacplatform.content.models.prayerIndexTitle
 import org.syriacplatform.content.models.PrayerSequence
 import org.syriacplatform.packageformat.dto.LiturgicalItemJsonDto
 import org.syriacplatform.packageformat.dto.PackageCollectionJsonDto
@@ -104,6 +105,7 @@ class PrayerSequenceAndLiturgicalItemTest {
 
         assertEquals(LiturgicalItemId(4132), item.id)
         assertEquals(349L, item.noteId)
+        assertNull(item.indexTitle)
         val target = assertIs<LiturgicalItemTarget.NonMelodicText>(item.target)
         assertEquals(
             listOf(TextOccurrenceId(9001), TextOccurrenceId(9002), TextOccurrenceId(9003)),
@@ -113,6 +115,37 @@ class PrayerSequenceAndLiturgicalItemTest {
             listOf(TextId(1001), TextId(1002), TextId(1001)),
             target.verses.map { it.textId }
         )
+    }
+
+    @Test
+    fun optionalEditorialTitleOverridesOnlyThePrayerIndexLabel() {
+        val payload = """
+            {
+              "id": 4132,
+              "type": "text",
+              "targetId": 0,
+              "locationTitle": "ܣܶܕܪܳܐ",
+              "indexTitle": "  صلاة التوبة  ",
+              "verses": [{"id": 9001, "textId": 1001}]
+            }
+        """.trimIndent()
+        val dto = json.decodeFromString<LiturgicalItemJsonDto>(payload)
+        val custom = assertIs<Result.Success<LiturgicalItem>>(dto.toDomain()).data
+        assertEquals("صلاة التوبة", custom.indexTitle)
+        assertEquals("ܣܶܕܪܳܐ", custom.locationTitle)
+        assertEquals("صلاة التوبة", custom.prayerIndexTitle(fallback = "Text"))
+        val missing = assertIs<Result.Success<LiturgicalItem>>(
+            dto.copy(indexTitle = null).toDomain()
+        ).data
+        val blank = assertIs<Result.Success<LiturgicalItem>>(
+            dto.copy(indexTitle = "  ").toDomain()
+        ).data
+        assertNull(blank.indexTitle)
+        assertEquals("ܣܶܕܪܳܐ", missing.prayerIndexTitle(fallback = "Text"))
+        assertEquals("ܣܶܕܪܳܐ", blank.prayerIndexTitle(fallback = "Text"))
+        assertEquals("Text", missing.copy(locationTitle = null).prayerIndexTitle(fallback = "Text"))
+        assertEquals("ܣܶܕܪܳܐ: Qolo name", missing.prayerIndexTitle(qoloName = "Qolo name", fallback = "Qolo"))
+        assertEquals("صلاة التوبة", custom.prayerIndexTitle(qoloName = "Qolo name", fallback = "Qolo"))
     }
 
     @Test

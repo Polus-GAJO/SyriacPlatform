@@ -4,6 +4,7 @@ import org.syriacplatform.user.models.*
 import org.syriacplatform.user.navigation.FavoriteNavigationResolver
 import org.syriacplatform.presentation.favorites.*
 import org.syriacplatform.content.models.LiturgicalItemTarget
+import org.syriacplatform.content.models.prayerIndexTitle
 import org.syriacplatform.content.runtime.RuntimeContentSource
 import org.syriacplatform.user.contracts.FavoritesService
 
@@ -1341,15 +1342,12 @@ private fun ResolvedLiturgicalItemView(
             LiturgicalNavigationItem(
                 onClick = { onOpenHymn(item.item.id) }
             ) {
-                val locationTitle = item.item.locationTitle
-                    ?.takeIf { it.isNotBlank() }
-                val qoloName = target.qolo.name
-                    .takeIf { it.isNotBlank() }
                 Text(
                     text = LiturgicalTextStyles.hymnListTitle(
-                        listOfNotNull(locationTitle, qoloName)
-                            .joinToString(": ")
-                            .ifBlank { "Qolo" }
+                        item.item.prayerIndexTitle(
+                            qoloName = target.qolo.name,
+                            fallback = "Qolo"
+                        )
                     ),
                     style = LiturgicalTextStyles.section().withNavigationItemShadow(),
                     textAlign = TextAlign.Center
@@ -1363,9 +1361,9 @@ private fun ResolvedLiturgicalItemView(
             ) {
                 Text(
                     text = LiturgicalTextStyles.hymnListTitle(
-                        item.item.locationTitle
-                            ?.takeIf { it.isNotBlank() }
-                            ?: stringResource(Res.string.generic_text)
+                        item.item.prayerIndexTitle(
+                            fallback = stringResource(Res.string.generic_text)
+                        )
                     ),
                     style = LiturgicalTextStyles.section().withNavigationItemShadow(),
                     textAlign = TextAlign.Center

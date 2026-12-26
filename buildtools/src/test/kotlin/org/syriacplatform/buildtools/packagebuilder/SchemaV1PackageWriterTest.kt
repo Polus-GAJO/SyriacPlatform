@@ -104,6 +104,58 @@ class SchemaV1PackageWriterTest {
     }
 
     @Test
+    fun writesOptionalIndexTitleWithoutReplacingLocationTitle() {
+        val original = loader.load(representativeExportDirectory())
+        val linked = original.occasionLinks.mapNotNull { it.existsInId }.toSet()
+        val textItem = original.existsIn.first { item ->
+            item.id in linked && item.itemType != "PRAYER_NOTE" &&
+                original.existsInTexts.any { it.existsInId == item.id && it.textId != null }
+        }
+        val qoloItem = original.existsIn.first {
+            it.id in linked && it.id != textItem.id && it.itemType != "PRAYER_NOTE" &&
+                it.qoloId != null && it.qoloId != 0L
+        }
+        val source = original.copy(
+            existsIn = original.existsIn.map { item ->
+                when (item.id) {
+                    textItem.id -> item.copy(qoloId = null, qintoId = null, locationId = 11L,
+                        indexTitle = "صلاة التوبة")
+                    qoloItem.id -> item.copy(locationId = 11L, indexTitle = "عنوان الترتيلة")
+                    else -> item
+                }
+            },
+            locations = original.locations.filterNot { it.id == 11L } +
+                org.syriacplatform.buildtools.source.models.LocationSource(11L, "ܣܶܕܪܳܐ")
+        )
+        val canonical = canonicalMapper.map(source)
+        val composition = previewSlice.create(compositionMapper.map(source))
+        val navigation = navigationMapper.map(source, composition)
+        val assembled = assembler.assemble(
+            canonical = canonical,
+            composition = composition,
+            navigation = navigation,
+            config = OccasionPackageBuildConfig.developmentPreview(occasionId = source.occasion.id)
+        )
+        val output = Files.createTempDirectory("prayer-index-title-test")
+        try {
+            writer.write(assembled, output)
+            val items = readCollection(output.resolve("content/liturgical-items.json"))
+                .map { it.jsonObject }
+            val text = items.single { it.getValue("id").jsonPrimitive.content == textItem.id.toString() }
+            val qolo = items.single { it.getValue("id").jsonPrimitive.content == qoloItem.id.toString() }
+            assertEquals("text", text.getValue("type").jsonPrimitive.content)
+            assertEquals("صلاة التوبة", text.getValue("indexTitle").jsonPrimitive.content)
+            assertEquals("qolo", qolo.getValue("type").jsonPrimitive.content)
+            assertEquals("عنوان الترتيلة", qolo.getValue("indexTitle").jsonPrimitive.content)
+            assertEquals("ܣܶܕܪܳܐ", text.getValue("locationTitle").jsonPrimitive.content)
+            assertEquals("ܣܶܕܪܳܐ", qolo.getValue("locationTitle").jsonPrimitive.content)
+            assertTrue(items.filterNot { it == text || it == qolo }.all { "indexTitle" !in it })
+        } finally {
+            output.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
     fun writesPhysicalSchemaV1DevelopmentPreviewPackage() {
         val source =
             loader.load(
