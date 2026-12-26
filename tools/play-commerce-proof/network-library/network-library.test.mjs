@@ -12,7 +12,7 @@ import {downloadRequestInput} from '../../../services/occasion-commerce/paid-dow
 import {prepareNetworkLibraryFixture} from '../prepare-network-library-fixture.mjs';
 import {verifyNetworkArchive,packageContentVersion} from './archive-traceability.mjs';
 import {RUNTIME_EMAIL} from '../runtime-d1-fixture/wire.mjs';
-import {WORKER_URL,HOST,RUNTIME_SUBJECT,IDENTITY_SQL,identityInsert,canonicalBatch,audience} from './d1-wire.mjs';
+import {WORKER_URL,CORRECTED_WORKER_URL,ORIGINAL_DB,workerUrl,HOST,RUNTIME_SUBJECT,IDENTITY_SQL,identityInsert,canonicalBatch,audience} from './d1-wire.mjs';
 import {createNetworkD1Client} from './d1-client.mjs';
 import {createNetworkD1Worker} from './d1-worker.mjs';
 import {initializeNetworkFixture,createFixtureAdmission,createNetworkHttpServer,restrictPlayFetch} from './server.mjs';
@@ -29,7 +29,8 @@ function jwt(aud,extra={}){
     azp:RUNTIME_SUBJECT,email:RUNTIME_EMAIL,email_verified:true,iat,exp:iat+3600,...extra});
   return b+'.'+sign('sha256',Buffer.from(b),privateKey).toString('base64url');
 }
-function harness(t){
+function harness(t,generation=1){
+  const endpoint=workerUrl(generation);
   const sql=new DatabaseSync(':memory:');
   sql.exec(IDENTITY_SQL.join(';')+';'+identityInsert(targetDb,RUNTIME_SUBJECT)+';');
   let batches=0,fail=false;
@@ -48,18 +49,18 @@ function harness(t){
   const worker=createNetworkD1Worker({now:()=>stamp,fetchImpl:async url=>{
     assert.equal(url,'https://www.googleapis.com/oauth2/v3/certs');return Response.json({keys:[jwk]});
   }});
-  const env={NETWORK_DB:db,TARGET_DB:targetDb,RUNTIME_SUBJECT};
-  const post=async(raw,auth)=>worker.fetch(new Request(WORKER_URL,{method:'POST',headers:{'Content-Type':'application/json',...(auth?{Authorization:'Bearer '+auth}:{})},body:raw}),env);
+  const env={NETWORK_DB:db,TARGET_DB:targetDb,RUNTIME_SUBJECT,...(generation===2?{NETWORK_FIXTURE_GENERATION:"2"}:{})};
+  const post=async(raw,auth)=>worker.fetch(new Request(endpoint,{method:'POST',headers:{'Content-Type':'application/json',...(auth?{Authorization:'Bearer '+auth}:{})},body:raw}),env);
   let last;
   const calls=[];
   const fetchImpl=async(url,opts)=>{
     if(url.endsWith('/default/email'))return new Response(RUNTIME_EMAIL,{headers:{'Metadata-Flavor':'Google'}});
     if(url.includes('/default/identity?audience='))return new Response(jwt(new URL(url).searchParams.get('audience')),{headers:{'Metadata-Flavor':'Google'}});
     if(url.endsWith('/default/token'))return Response.json({access_token:'mock-runtime-access',token_type:'Bearer',expires_in:3600},{headers:{'Metadata-Flavor':'Google'}});
-    if(url===WORKER_URL){last={raw:opts.body,auth:opts.headers.Authorization.slice(7)};return post(last.raw,last.auth);}
+    if(url===endpoint){last={raw:opts.body,auth:opts.headers.Authorization.slice(7)};return post(last.raw,last.auth);}
     calls.push({url,opts});return null;
   };
-  const client=createNetworkD1Client({targetDb,fetchImpl,now:()=>stamp});
+  const client=createNetworkD1Client({targetDb,generation,fetchImpl,now:()=>stamp});
   t.after(()=>sql.close());
   return {sql,post,client,env,calls,fetchImpl,last:()=>last,batches:()=>batches,fail:v=>fail=v};
 }
@@ -119,6 +120,18 @@ test('D1 RPC rejects anonymous, wrong JWT audience/subject, unknown batch, malfo
   await assert.rejects(h.client.batch([h.client.prepare('DROP TABLE occasion_commerce_v1_sources').bind()]));
   assert.equal(h.batches(),2);
 });
+test('corrected Worker uses a separate endpoint, audience and database; original cannot be rebound',async t=>{
+  const h=harness(t,2),body=raw();
+  assert.equal(await audience(body,2),CORRECTED_WORKER_URL+'?sha256='+hex(body));
+  assert.equal((await h.post(body,jwt(await audience(body,1)))).status,401);
+  assert.equal((await h.post(body,jwt(await audience(body,2)))).status,200);
+  await h.client.batch([h.client.prepare(SQL.pinRead).bind()]);
+  assert.throws(()=>createNetworkD1Client({targetDb:ORIGINAL_DB,generation:2}));
+  h.env.TARGET_DB=ORIGINAL_DB;
+  const old=raw({targetDb:ORIGINAL_DB});
+  assert.equal((await h.post(old,jwt(await audience(old,2)))).status,400);
+});
+
 test('identity sentinel, rollback and persistent finite budget fail closed',async t=>{
   const h=harness(t),body=raw(),auth=jwt(await audience(body));
   h.sql.exec("UPDATE network_fixture_bridge_identity SET target_db='wrong'");
@@ -134,7 +147,7 @@ test('identity sentinel, rollback and persistent finite budget fail closed',asyn
   assert.equal(h.sql.prepare('SELECT count(*) AS n FROM network_fixture_bridge_nonce').get().n,1);
 });
 test('full generated catalog + signed phone proof -> keyless D1 RPC -> scoped mock Play -> grant; read-only restart, refund, no token storage',async t=>{
-  const h=harness(t),installation=ec(),decision=ec(),publicKeySpki=spki(installation);
+  const h=harness(t,2),installation=ec(),decision=ec(),publicKeySpki=spki(installation);
   const g=prepareNetworkLibraryFixture({authorityHost:HOST,r2AccountId:'a'.repeat(32),decisionKeyId:'network-test',decisionSpki:spki(decision)});
   const assets={config:g.assets['config.json'],catalog:g.assets['catalog.json'],signature:g.assets['catalog-signature.hex'].toString()};
   const cat=JSON.parse(assets.catalog),e=cat.entries[1],target={channel:'SANDBOX',catalogSequence:'1',revision:{...e.revision,occasionId:String(e.revision.occasionId)},
@@ -167,7 +180,7 @@ test('full generated catalog + signed phone proof -> keyless D1 RPC -> scoped mo
         purchaseOptionId:sandboxBinding.purchaseOptionId,quantity:1,refundableQuantity:state==='REFUND'?0:1,
         consumptionState:'CONSUMPTION_STATE_YET_TO_BE_CONSUMED'}}],acknowledgementState:state==='UNACK'?'ACKNOWLEDGEMENT_STATE_PENDING':'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',purchaseCompletionTime:'2026-12-23T10:10:00Z'});
   };
-  const cfg={assets,secret,targetDb,installationSpki:publicKeySpki,fetchImpl,now:()=>stamp};
+  const cfg={assets,secret,targetDb,generation:2,installationSpki:publicKeySpki,fetchImpl,now:()=>stamp};
   const refusedStages=[];
   await assert.rejects(initializeNetworkFixture({...cfg,fetchImpl:async(url,opts)=>{
     assert(url.startsWith('https://'+'a'.repeat(32)+'.r2.cloudflarestorage.com/'));

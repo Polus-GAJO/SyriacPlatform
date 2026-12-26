@@ -1,0 +1,37 @@
+# Network commerce corrected test transition (v3)
+
+The broken v2 Android fixture signed an incorrect manifest fingerprint. The
+corrected deterministic synthetic catalog is
+`6c2297ceeff5d97c5986eb6f96c196fa0bd23b5ce1a5f43d52398ac9f22834fc`.
+Do not clear phone data, rotate the installation or decision key, reset the
+old ledger, or publish this test package to production. The new publisher is
+limited to this synthetic test. The existing phone installation must have no
+installed rite, pending removal, checkout-attempt marker or decision history.
+The original ledger must have no commerce activity or acknowledgement attempt.
+
+1. In Cloud Shell, download only the prepared corrected public ZIP:
+   `cp ~/.syriac-network-library-v1/corrected-public-v2/public-fixture.zip ~/syriac-network-public-corrected-v2.zip`
+   then `cloudshell download ~/syriac-network-public-corrected-v2.zip`.
+2. On Windows, synchronize the branch and run
+   `tools/Prepare-NetworkCommerceInternalRelease.ps1` (PowerShell).
+   The import checks the exact old and new signed catalogs and stable pins.
+   Host tests, including the actual corrected free and paid synthetic ZIP
+   installer, must pass before the AAB is built and signed. No paid ZIP goes
+   into the AAB. Use the existing dedicated test upload key.
+3. Once the signed v3 AAB is verified, run
+   `tools/Deploy-CorrectedNetworkCommerceLedger.ps1`. This creates only a new
+   D1/Worker and uploads the new content-addressed synthetic ZIP. The original
+   D1 and Worker are retained. Save the new D1 ID from the output.
+4. After synchronizing Cloud Shell, run
+   `bash tools/play-commerce-proof/network-library/deploy-corrected-readonly.sh NEW_D1_UUID`.
+   This verifies the original revision and installation key, secret version 2
+   and exact corrected R2 digest; deploys the existing Cloud Run test service
+   against the new isolated ledger. Acknowledgement remains disabled.
+5. Only after successful deployment, upload the signed v3 AAB to the existing
+   internal testing track. Update the installed app through Google Play; do
+   not uninstall or clear app data. Prove the free download and offline
+   reopen before any further paid test. No real rights or production changes.
+
+The Windows/Android build and actual remote deployment require operator
+verification. The previous debug APK and old release artifacts are retained;
+the old debug build procedure is superseded by the corrected internal AAB.

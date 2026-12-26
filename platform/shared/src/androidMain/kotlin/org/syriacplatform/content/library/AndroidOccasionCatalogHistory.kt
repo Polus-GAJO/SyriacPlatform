@@ -14,8 +14,10 @@ import java.io.IOException
  * signatures and exact payloads only, in Android's app-private no-backup root.
  * Ordinary app storage is not a hardware anti-rollback counter. A whole-file
  * rollback above the configured trusted floor is not detectable offline. */
-internal class AndroidOccasionCatalogHistoryStore(context: Context, channel: DistributionChannel) {
-    private val root = File(context.noBackupFilesDir, "occasion-commerce-catalog-v1")
+internal class AndroidOccasionCatalogHistoryStore(context: Context, channel: DistributionChannel, correctedNetworkFixture: Boolean = false) {
+    init { require(!correctedNetworkFixture || channel == DistributionChannel.SANDBOX &&
+        isNetworkCommerceFixtureHost(context)) }
+    private val root = File(context.noBackupFilesDir, if (correctedNetworkFixture) "occasion-commerce-catalog-v2" else "occasion-commerce-catalog-v1")
     private val file = AtomicFile(File(root, channel.name.lowercase() + ".history"))
 
     fun read(): List<OccasionCatalogEnvelope>? = readBytes()?.let(::decodeOccasionHistory)

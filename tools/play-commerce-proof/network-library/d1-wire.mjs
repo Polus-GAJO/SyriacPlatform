@@ -4,6 +4,15 @@ import {SQL} from '../../../services/occasion-commerce/commerce-sql.mjs';
 import {sha256,validSubject} from '../runtime-d1-fixture/wire.mjs';
 
 export const WORKER_URL='https://syriac-commerce-network-ledger.poles-gajuo.workers.dev/batch';
+export const CORRECTED_WORKER_URL='https://syriac-commerce-network-ledger-v2.poles-gajuo.workers.dev/batch';
+export const CORRECTED_DB_NAME='syriacplatform-commerce-network-fixture-v2';
+export const CORRECTED_CATALOG='6c2297ceeff5d97c5986eb6f96c196fa0bd23b5ce1a5f43d52398ac9f22834fc';
+export const ORIGINAL_DB='7db63f0e-98dc-4bdb-8182-13f99dc377ac';
+export function workerUrl(generation=1){
+  if(generation===1)return WORKER_URL;
+  if(generation===2)return CORRECTED_WORKER_URL;
+  throw Error('Unknown fixture generation');
+}
 export const DB_NAME='syriacplatform-commerce-network-fixture';
 export const RUNTIME_SUBJECT='105590479189381455548';
 export const HOST='syriac-commerce-network-library-686953482788.europe-west1.run.app';
@@ -48,7 +57,7 @@ export function canonicalBatch(v){
   return JSON.stringify({version:1,targetDb:v.targetDb,nonce:v.nonce,at:v.at,statements});
 }
 export const fresh=(v,now)=>Number.isSafeInteger(now)&&v.at>=now-60000&&v.at<=now+5000;
-export const audience=async raw=>WORKER_URL+'?sha256='+await sha256(raw);
+export const audience=async (raw,generation=1)=>workerUrl(generation)+'?sha256='+await sha256(raw);
 
 // Initialized by the operator against the verified, newly created, dedicated
 // DB. A misbound fresh/old DB lacks this exact identity; the NOT NULL/CHECK

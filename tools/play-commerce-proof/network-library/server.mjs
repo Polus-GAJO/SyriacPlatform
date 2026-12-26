@@ -11,7 +11,7 @@ import {keyInfo} from '../../../services/occasion-commerce/installation-request.
 import {runtimeAccessToken} from '../cloud-run-fixture/server.mjs';
 import {textBounded} from '../runtime-d1-fixture/wire.mjs';
 import {createNetworkD1Client} from './d1-client.mjs';
-import {HOST,uuid} from './d1-wire.mjs';
+import {HOST,uuid,CORRECTED_CATALOG,ORIGINAL_DB,workerUrl} from './d1-wire.mjs';
 
 const sha=v=>createHash('sha256').update(v).digest('hex');
 const IAM='https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/syriac-commerce-verifier@syriacplatform-commerce-test.iam.gserviceaccount.com:generateAccessToken';
@@ -109,12 +109,14 @@ export async function inspectRetainedNetworkR2({assets,secret,fetchImpl=globalTh
     return 'R2_READ_OR_INTEGRITY_REFUSED';
   }
 }
-export async function initializeNetworkFixture({assets,secret,targetDb,installationSpki,ackUntil=0,
+export async function initializeNetworkFixture({assets,secret,targetDb,installationSpki,ackUntil=0,generation=1,
     fetchImpl=globalThis.fetch,now=Date.now,db=null,getAccessToken=null,onStage=()=>{}}){
   onStage('CONFIG_VALIDATION');
   check(uuid(targetDb)&&Number.isSafeInteger(ackUntil)&&ackUntil>=0&&ackUntil<=now()+86400000);
   keyInfo(installationSpki);
   const cfg=readPublicConfig(assets);
+  workerUrl(generation);
+  check(generation!==2||(targetDb!==ORIGINAL_DB&&cfg.catalogSha256===CORRECTED_CATALOG));
   check(exact(secret,['decisionPem','sourceKey','r2AccessKeyId','r2SecretAccessKey'])&&/^[a-f0-9]{64}$/.test(secret.sourceKey));
   const privateKey=createPrivateKey(secret.decisionPem),decisionSpki=createPublicKey(privateKey).export({format:'der',type:'spki'}).toString('hex');
   check(decisionSpki===cfg.decisionSpki);
@@ -129,7 +131,7 @@ export async function initializeNetworkFixture({assets,secret,targetDb,installat
   onStage('D1_AUTHORITY_INITIALIZATION');
   // The pinned authority validates catalog and installation before any Play I/O.
   let starting=true;
-  const handler=await createSandboxCommerceAuthority({authorityHost:HOST,db:db??createNetworkD1Client({targetDb,fetchImpl,now,onStage:value=>{if(starting)onStage(value);}}),
+  const handler=await createSandboxCommerceAuthority({authorityHost:HOST,db:db??createNetworkD1Client({targetDb,generation,fetchImpl,now,onStage:value=>{if(starting)onStage(value);}}),
     catalog:{payload:assets.catalog,payloadSha256:cfg.catalogSha256,publisherSpki:cfg.publisherSpki,
       publisherKeyId:cfg.publisherKeyId,signature:Buffer.from(assets.signature,'hex')},
     approvedInstallationSpki:installationSpki,keyId:cfg.decisionKeyId,privateKey,sourceKey:Buffer.from(secret.sourceKey,'hex'),r2,
@@ -143,7 +145,8 @@ export async function initializeNetworkFixture({assets,secret,targetDb,installat
   onStage('D1_AUTHORITY_READY');
   return handler;
 }
-export function createNetworkHttpServer(handler){
+export function createNetworkHttpServer(handler,generation=1){
+  workerUrl(generation);
   const respond=(res,status,value)=>{if(!res.destroyed&&!res.headersSent){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8',
     'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value));}};
   return createServer({maxHeaderSize:8192,headersTimeout:10000,requestTimeout:15000,keepAliveTimeout:5000},async(req,res)=>{
@@ -151,7 +154,7 @@ export function createNetworkHttpServer(handler){
       if(req.headers.host!==HOST||req.headers.origin||req.headers['content-encoding']||req.headers['transfer-encoding']){
         req.resume();return respond(res,400,{status:'REQUEST_REFUSED'});
       }
-      if(req.method==='GET'&&req.url==='/health'){req.resume();return respond(res,200,{status:'NETWORK_FIXTURE_READY',testOnly:true});}
+      if(req.method==='GET'&&req.url==='/health'){req.resume();return respond(res,200,{status:'NETWORK_FIXTURE_READY',testOnly:true,...(generation===2?{generation:2,catalogSha256:CORRECTED_CATALOG}:{})});}
       if(req.method!=='POST'||!paths.has(req.url)||!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type']??'')||
         !/^[0-9]{1,4}$/.test(req.headers['content-length']??'')||Number(req.headers['content-length'])<1||Number(req.headers['content-length'])>8192){
         req.resume();return respond(res,400,{status:'REQUEST_REFUSED'});
@@ -178,11 +181,12 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     const assets={config:readFileSync(new URL('config.json',dir)),catalog:readFileSync(new URL('catalog.json',dir)),
       signature:readFileSync(new URL('catalog-signature.hex',dir),'utf8')};
     const secret=JSON.parse(readFileSync('/run/secrets/network-fixture/config.json','utf8'));
-    const handler=await initializeNetworkFixture({assets,secret,targetDb:process.env.NETWORK_TARGET_DB,
+    const generation=process.env.NETWORK_FIXTURE_GENERATION===undefined?1:process.env.NETWORK_FIXTURE_GENERATION==='2'?2:0;
+    const handler=await initializeNetworkFixture({assets,secret,generation,targetDb:process.env.NETWORK_TARGET_DB,
       installationSpki:process.env.NETWORK_INSTALLATION_SPKI,ackUntil:Number(process.env.NETWORK_ACK_UNTIL??0),
       onStage:value=>{stage=value;console.log('NETWORK STARTUP '+value);}});
     stage='HTTP_LISTEN';
-    const server=createNetworkHttpServer(handler);
+    const server=createNetworkHttpServer(handler,generation);
     server.once('error',()=>{console.error('NETWORK FIXTURE STARTUP REFUSED AT HTTP_LISTEN');process.exitCode=1;});
     server.listen(Number(process.env.PORT??8080),'0.0.0.0');
   }catch{console.error('NETWORK FIXTURE STARTUP REFUSED AT '+stage);process.exitCode=1;}

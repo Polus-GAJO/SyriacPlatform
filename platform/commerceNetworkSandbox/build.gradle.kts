@@ -10,7 +10,7 @@ kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_11 } }
 
 val input = file(providers.gradleProperty("occasionCommerceNetworkAssets").get())
 val fixtureDir = input.resolve("commerce-network")
-val exactFiles = setOf("config.json", "catalog.json", "catalog-signature.hex", "free-archive.base64")
+val exactFiles = setOf("config.json", "catalog.json", "catalog-signature.hex", "free-archive.base64", "previous-config.json")
 require(input.isDirectory && input.isAbsolute && input.canonicalFile == input.absoluteFile &&
     !input.canonicalFile.toPath().startsWith(rootProject.projectDir.parentFile.canonicalFile.toPath()) &&
     input.list()?.toSet() == setOf("commerce-network") &&
@@ -30,8 +30,8 @@ android {
         applicationId = "org.syriacplatform.sandbox.commerce"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = if (internalRelease) 2 else 1
-        versionName = if (internalRelease) "1.1-network-internal" else "1.0-network-test"
+        versionCode = if (internalRelease) 3 else 1
+        versionName = if (internalRelease) "1.2-network-internal" else "1.0-network-test"
     }
     buildTypes.getByName("release") {
         isDebuggable = false

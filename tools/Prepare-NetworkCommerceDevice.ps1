@@ -5,6 +5,7 @@
 param([string]$PublicZip = (Join-Path $env:USERPROFILE 'Downloads\public-fixture.zip'))
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
+throw 'The original debug fixture is retired. Use Prepare-NetworkCommerceInternalRelease.ps1 for the corrected internal v3 AAB. Do not uninstall or clear phone data.'
 $root=Split-Path -Parent $PSScriptRoot
 $platform=Join-Path $root 'platform'
 $state=Join-Path $env:LOCALAPPDATA 'SyriacPlatform\NetworkCommerceFixture-v1'

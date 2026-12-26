@@ -41,6 +41,7 @@ internal class AndroidOccasionCommerceRuntime(
     initialCatalogSequence: Long,
     minimumCurrentSequence: Long,
     private val network: AndroidOccasionCommerceNetwork?,
+    correctedNetworkFixture: Boolean = false,
     freeStage: suspend (RemoteOccasionArchiveSelection, RemoteOccasionArchiveStager) -> StagedOccasionSnapshot
 ) {
     private val app = requireNotNull(context.applicationContext)
@@ -51,9 +52,10 @@ internal class AndroidOccasionCommerceRuntime(
     private var pendingCheckout: OccasionCommerceCheckoutQuote? = null
     private var envelopes: List<OccasionCatalogEnvelope> = emptyList()
     private val history = OccasionCatalogHistory(channel, publisher, initialCatalogSequence, minimumCurrentSequence)
-    private val historyStore = AndroidOccasionCatalogHistoryStore(app, channel)
+    private val historyStore = AndroidOccasionCatalogHistoryStore(app, channel, correctedNetworkFixture)
     private val crypto = AndroidOccasionInstallationProofCrypto
-    private val root: Path = app.noBackupFilesDir.resolve("occasion-commerce-runtime-sandbox-v1").toPath()
+    private val root: Path = app.noBackupFilesDir.resolve(if (correctedNetworkFixture)
+        "occasion-commerce-runtime-sandbox-v2" else "occasion-commerce-runtime-sandbox-v1").toPath()
     private val storage = DirectoryOccasionSnapshotStorage(root.resolve("library"))
     private val registry = InstalledOccasionRegistry(DirectoryInstalledOccasionRegistryPersistence(root.resolve("library")))
     private val installer = LocalOccasionInstaller(registry)
@@ -76,6 +78,7 @@ internal class AndroidOccasionCommerceRuntime(
         require(storeAppId == if (network == null) OCCASION_COMMERCE_OFFLINE_APP else OCCASION_COMMERCE_NETWORK_TEST_APP) {
             "Offline fixture and network runtime must use different app identities."
         }
+        require(!correctedNetworkFixture || network != null && storeAppId == OCCASION_COMMERCE_NETWORK_TEST_APP)
         if (network == null) {
             require(app.checkSelfPermission(android.Manifest.permission.INTERNET) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
                 app.checkSelfPermission("com.android.vending.BILLING") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
