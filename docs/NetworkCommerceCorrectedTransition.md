@@ -35,3 +35,31 @@ The original ledger must have no commerce activity or acknowledgement attempt.
 The Windows/Android build and actual remote deployment require operator
 verification. The previous debug APK and old release artifacts are retained;
 the old debug build procedure is superseded by the corrected internal AAB.
+
+## Device acceptance and one limited checkout
+
+The operator reported successful internal v3 free rite installation, app close,
+network disconnection and offline reopen. The corrected Worker/D1 and Cloud
+Run revision `syriac-commerce-network-library-00003-tn9` were deployed,
+and the operator approved one additional synthetic license-tester purchase.
+Only the sandbox app `org.syriacplatform.sandbox.commerce` may receive temporary
+app-level Play order-management permission for the verifier service account.
+Keep existing read access and do not grant account-wide permissions.
+
+In Cloud Shell, synchronize the branch and run
+`bash tools/play-commerce-proof/network-library/checkout-window.sh open`.
+This stages the existing image with only a one-hour acknowledgement deadline
+and verifies the revision before routing traffic. The server independently
+enforces one durable acknowledgement attempt. Test with the CHF 1.00 approved
+Google test instrument only. Cancel if actual payment is displayed. After the
+checkout returns, use Verify ownership, then Download for the paid test rite.
+Never repeat checkout if the outcome is uncertain.
+
+After the test or any refusal, run
+`bash tools/play-commerce-proof/network-library/checkout-window.sh close`,
+then revoke temporary order-management permission in Play Console.
+The original corrected read-only revision becomes active again. The deadline
+is a fail-safe, not a replacement for closing and removing permission. Verify
+both installed test rites after closing the app and going offline. No real
+purchase rights are created. The revision guard was tested on synthetic
+revision objects; actual Cloud Run changes require operator verification.
