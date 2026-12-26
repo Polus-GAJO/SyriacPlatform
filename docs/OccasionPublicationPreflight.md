@@ -121,3 +121,18 @@ The new local build/test paths have been statically reviewed but not executed
 on Windows or on Android by the agent. The operator should return the short
 final DRAFT lines or the first failure. Do not send the actual archive or
 private author data into chat.
+
+### Isolated worktree build correction
+
+The operator's first local draft build (77d26cf) compiled the builder and
+test sources successfully. Of 223 tests, 222 passed and one failed at
+Occasion2PackageBuilderTest.kt:23, which asserts existence of the untracked
+local export `author-database/exports/occasion-2` in the isolated worktree.
+The failure occurred before the actual 370/379 draft build and is not a
+failure of those packages. For the explicit guarded publication-draft run,
+exclude **only** that legacy local OccN 2 integration test, retaining all
+other buildtools tests (including the authored media/publication draft
+test), the actual 370 and 379 builds and the remote archive host test.
+Ordinary buildtools:test still has its original selection. No test assertion
+is weakened and no real export is copied or fabricated. Windows rerun and
+actual archive verification remain pending.
