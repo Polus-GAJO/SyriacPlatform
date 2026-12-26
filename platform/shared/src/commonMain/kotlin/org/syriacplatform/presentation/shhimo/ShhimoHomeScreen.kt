@@ -49,7 +49,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -146,19 +145,10 @@ internal fun ShhimoHomeScreen(
                     break
                 }
             }
-            val textWidth = (viewportWidth - 16.dp).coerceAtLeast(1.dp)
-            val textConstraints = Constraints(maxWidth = with(density) { textWidth.roundToPx() })
-            fun measuredHeight(text: String, style: TextStyle): Dp = with(density) {
-                measure.measure(AnnotatedString(text), style, constraints = textConstraints).size.height.toDp()
-            }
             val wheel = layout
-            val showSubtitle = wheel != null && viewportHeight >= toolbarHeight +
-                measuredHeight(CoverBookName, bookStyle) + CoverHeadingExtraGap + measuredHeight(CoverTitle, titleStyle) +
-                side + measuredHeight(CoverSubtitle, subtitleStyle) + 36.dp
 
-            // The wheel is a full viewport item in landscape. Starting at item 1
-            // focuses the seven days instead of the preceding book title. Both
-            // inscriptions remain reachable by scrolling in either direction.
+            // Keep the full heading together before the wheel. Landscape
+            // still opens on the day selector and can scroll back to the heading.
             if (landscape) {
                 val listState = rememberLazyListState(initialFirstVisibleItemIndex = 1)
                 LazyColumn(
@@ -171,7 +161,7 @@ internal fun ShhimoHomeScreen(
                             Modifier.fillMaxWidth().padding(top = toolbarHeight + 12.dp, bottom = 12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            CoverHeading(bookStyle, titleStyle)
+                            CoverHeading(bookStyle, titleStyle, subtitleStyle)
                         }
                     }
                     item(key = "wheel") {
@@ -193,10 +183,6 @@ internal fun ShhimoHomeScreen(
                             }
                         }
                     }
-                    item(key = "subtitle") {
-                        Text(CoverSubtitle, style = subtitleStyle,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 24.dp))
-                    }
                 }
             } else {
                 Column(
@@ -207,16 +193,12 @@ internal fun ShhimoHomeScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
                 ) {
-                    CoverHeading(bookStyle, titleStyle)
+                    CoverHeading(bookStyle, titleStyle, subtitleStyle)
                     if (wheel != null) {
                         CoverWheel(wheel, labels, dayStyle, side, side, todayId, onSelectDay)
                     } else {
                         CoverCenterFallback(labels, dayStyle, loading, errorMessage,
                             minOf(side * 0.45f, 160.dp), todayId, onSelectDay)
-                    }
-                    if (showSubtitle) {
-                        Text(CoverSubtitle, style = subtitleStyle,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
                     }
                 }
             }
@@ -241,10 +223,12 @@ internal fun ShhimoHomeScreen(
 }
 
 @Composable
-private fun CoverHeading(bookStyle: TextStyle, titleStyle: TextStyle) {
+private fun CoverHeading(bookStyle: TextStyle, titleStyle: TextStyle, subtitleStyle: TextStyle) {
     Text(CoverBookName, style = bookStyle,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = CoverHeadingExtraGap))
     Text(CoverTitle, style = titleStyle, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
+    Text(CoverSubtitle, style = subtitleStyle,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 18.dp))
 }
 
 @Composable
@@ -259,7 +243,7 @@ private fun CoverWheel(
 ) {
     Box(Modifier.size(width, height).semantics { isTraversalGroup = true },
         contentAlignment = Alignment.Center) {
-        HomeMedallion(Modifier.size(wheel.iconDiameter.dp))
+        HomeMedallion(Modifier.absoluteOffset(y = wheel.iconCenterY.dp).size(wheel.iconDiameter.dp))
         for (position in wheel.labels) {
             val day = labels.first { it.id == position.dayId }
             HomeDayButton(

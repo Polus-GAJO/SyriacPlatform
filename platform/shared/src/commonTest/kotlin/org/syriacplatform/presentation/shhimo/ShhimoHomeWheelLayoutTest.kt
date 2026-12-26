@@ -1,6 +1,7 @@
 package org.syriacplatform.presentation.shhimo
 
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.test.Test
@@ -15,36 +16,50 @@ class ShhimoHomeWheelLayoutTest {
         .mapIndexed { index, width -> ShhimoWheelLabel(index + 1L, width, 48f) }
 
     @Test
-    fun sevenDaysKeepTheirIdentityAndPhysicalOrder() {
+    fun sevenDaysFollowAnOpenUpperArcFromPhysicalRightToLeft() {
         val plan = assertNotNull(planShhimoWheel(328f, labels))
         assertEquals((1L..7L).toList(), plan.labels.map { it.dayId })
-        assertEquals(4, plan.labels.count { it.x > 0 })
-        assertEquals(3, plan.labels.count { it.x < 0 })
-        assertTrue(plan.labels.all { abs(it.rotation) < 90f && it.rotation != 0f })
-        assertTrue(plan.labels.first().y < 0)
-        assertTrue(plan.iconDiameter > 100f)
+        assertTrue(plan.labels.first().x > 0)
+        assertTrue(plan.labels.last().x < 0)
+        assertTrue(plan.labels.zipWithNext().all { (a, b) -> a.rotation > b.rotation })
+        assertTrue(plan.labels.any { it.y < plan.iconCenterY })
+        assertTrue(plan.iconDiameter >= 200f)
+        assertEquals(plan, planShhimoWheel(328f, labels.reversed()))
     }
 
     @Test
-    fun rotatedTouchRectanglesStayInsideSquare() {
-        val side = 328f
-        val plan = assertNotNull(planShhimoWheel(side, labels))
-        for (day in plan.labels) {
-            val angle = day.rotation * 0.017453292519943295
-            val halfWidth = abs(cos(angle)) * day.width / 2 + abs(sin(angle)) * day.height / 2
-            val halfHeight = abs(sin(angle)) * day.width / 2 + abs(cos(angle)) * day.height / 2
-            assertTrue(abs(day.x) + halfWidth <= side / 2)
-            assertTrue(abs(day.y) + halfHeight <= side / 2)
-            assertTrue(day.width >= 48f && day.height >= 48f)
+    fun rotatedTouchRectanglesStayInsideSquareAndOutsideIcon() {
+        for (side in listOf(328f, 360f, 400f, 420f)) {
+            val plan = assertNotNull(planShhimoWheel(side, labels))
+            val radius = plan.iconDiameter / 2
+            assertTrue(abs(plan.iconCenterY) + radius <= side / 2)
+            for (day in plan.labels) {
+                val angle = day.rotation * 0.017453292519943295
+                val halfWidth = abs(cos(angle)) * day.width / 2 + abs(sin(angle)) * day.height / 2
+                val halfHeight = abs(sin(angle)) * day.width / 2 + abs(cos(angle)) * day.height / 2
+                assertTrue(abs(day.x) + halfWidth <= side / 2)
+                assertTrue(abs(day.y) + halfHeight <= side / 2)
+                assertTrue(day.width >= 48f && day.height >= 48f)
+                // Tangent: the inward normal points at the medallion centre.
+                val radialDistance = day.x * sin(angle) - (day.y - plan.iconCenterY) * cos(angle)
+                assertTrue(radialDistance - day.height / 2 >= radius + 2.9f)
+            }
+            // Adjacent measured touch sectors have a positive gap, regardless
+            // of unequal label widths.
+            for ((first, second) in plan.labels.zipWithNext()) {
+                val angularDistance = (first.rotation - second.rotation) * 0.017453292519943295
+                val firstHalf = atan2(first.width / 2.0, (radius + 3f).toDouble())
+                val secondHalf = atan2(second.width / 2.0, (radius + 3f).toDouble())
+                assertTrue(angularDistance > firstHalf + secondHalf)
+            }
         }
     }
 
     @Test
-    fun incompleteContentDoesNotShiftSlots() {
-        val first = assertNotNull(planShhimoWheel(328f, labels))
+    fun incompleteContentKeepsDayIdentityAndOrder() {
         val missing = assertNotNull(planShhimoWheel(328f, labels.filter { it.dayId != 2L }))
-        assertEquals(first.labels.filter { it.dayId != 2L }.map { it.rotation }, missing.labels.map { it.rotation })
         assertEquals(listOf(1L, 3L, 4L, 5L, 6L, 7L), missing.labels.map { it.dayId })
+        assertTrue(missing.labels.zipWithNext().all { (a, b) -> a.rotation > b.rotation })
     }
 
     @Test

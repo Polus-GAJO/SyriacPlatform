@@ -1,6 +1,8 @@
 package org.syriacplatform.presentation.shhimo
 
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -14,19 +16,23 @@ internal data class ShhimoWheelPosition(
     val width: Float,
     val height: Float
 )
-internal data class ShhimoWheelLayout(val iconDiameter: Float, val labels: List<ShhimoWheelPosition>)
+internal data class ShhimoWheelLayout(
+    val iconDiameter: Float,
+    val labels: List<ShhimoWheelPosition>,
+    val iconCenterY: Float = 0f
+)
 
-// Sunday starts above and to the right. Four days on the right, three on the
-// left, clockwise in existing day-ID order. No vertical or inverted labels.
-private val dayAngles = listOf(-65f, -22f, 22f, 65f, 130f, 177f, 230f)
 private const val radians = 0.017453292519943295
-private const val gap = 2f
 private const val edge = 2f
+private const val iconGap = 3f
+private const val dayGap = 6f
 
 /**
- * Maximize the central icon, subject to the available square, measured labels
- * and independent 48 dp touch targets. A null result asks the caller to use
- * the accessible linear layout rather than clip or overlap any day.
+ * Open upper arc: Sunday starts on the physical right, Saturday ends on the
+ * left. Each intact RTL label is tangent to the medallion and occupies an
+ * angular sector based on its measured width (including its touch target).
+ * Search from the largest possible icon down, rather than shrinking the text.
+ * Return null when the independent targets cannot fit.
  */
 internal fun planShhimoWheel(side: Float, labels: List<ShhimoWheelLabel>): ShhimoWheelLayout? {
     if (!side.isFinite() || side <= 0f || labels.isEmpty() ||
@@ -34,37 +40,62 @@ internal fun planShhimoWheel(side: Float, labels: List<ShhimoWheelLabel>): Shhim
         labels.any { it.dayId !in 1L..7L || !it.width.isFinite() || !it.height.isFinite() ||
             it.width < 48f || it.height < 48f }) return null
 
-    var radius = side * 0.225f
+    val ordered = labels.sortedBy { it.dayId }
     val half = side / 2f - edge
-    for (label in labels) {
-        val angle = dayAngles[(label.dayId - 1).toInt()] * radians
-        val c = abs(cos(angle)).toFloat()
-        val s = abs(sin(angle)).toFloat()
-        // Outer edge of the rotated touch rectangle, not just its text center.
-        if (c > 0.0001f) radius = minOf(radius, (half - s * label.height / 2f) / c - gap - label.width)
-        if (s > 0.0001f) radius = minOf(radius, (half - c * label.height / 2f) / s - gap - label.width)
+    val minRadius = maxOf(38f, side * 0.24f)
+    var radius = half
+    while (radius >= minRadius) {
+        val plan = planArcAtRadius(half, radius, ordered)
+        if (plan != null) return plan
+        radius -= 0.5f
     }
-    if (radius < maxOf(38f, side * 0.12f)) return null
+    return null
+}
 
-    val positions = labels.map { label ->
-        val angle = dayAngles[(label.dayId - 1).toInt()]
-        val distance = radius + gap + label.width / 2f
-        ShhimoWheelPosition(
-            dayId = label.dayId,
-            x = (cos(angle * radians) * distance).toFloat(),
-            y = (sin(angle * radians) * distance).toFloat(),
-            rotation = if (angle > 90f) angle - 180f else angle,
-            width = label.width,
-            height = label.height
-        )
+private fun planArcAtRadius(
+    half: Float,
+    radius: Float,
+    labels: List<ShhimoWheelLabel>
+): ShhimoWheelLayout? {
+    // The nearest edge of every tangent rectangle lies at radius + iconGap.
+    // Include half the desired gap on each side when reserving its sector.
+    val halfAngles = labels.map {
+        atan2((it.width + dayGap) / 2.0, (radius + iconGap).toDouble())
     }
-    // Separating-axis check of all actual rotated hit rectangles.
-    for (i in positions.indices) {
-        for (j in i + 1 until positions.size) {
-            if (overlap(positions[i], positions[j])) return null
-        }
+    val sweep = 2.0 * halfAngles.sum()
+    // Leave a genuine opening below the medallion even on compact screens.
+    if (sweep > PI * 1.65) return null
+    var cursor = -PI / 2.0 + sweep / 2.0
+    var minY = -radius
+    var maxY = radius
+    val positions = labels.mapIndexed { index, label ->
+        val angle = cursor - halfAngles[index]
+        cursor -= 2.0 * halfAngles[index]
+        val distance = radius + iconGap + label.height / 2f
+        val rotation = angle + PI / 2.0
+        val x = (cos(angle) * distance).toFloat()
+        val y = (sin(angle) * distance).toFloat()
+        val halfWidth = (abs(cos(rotation)) * label.width / 2.0 +
+            abs(sin(rotation)) * label.height / 2.0).toFloat()
+        val halfHeight = (abs(sin(rotation)) * label.width / 2.0 +
+            abs(cos(rotation)) * label.height / 2.0).toFloat()
+        if (abs(x) + halfWidth > half) return null
+        minY = minOf(minY, y - halfHeight)
+        maxY = maxOf(maxY, y + halfHeight)
+        ShhimoWheelPosition(label.dayId, x, y, (rotation / radians).toFloat(), label.width, label.height)
     }
-    return ShhimoWheelLayout(radius * 2f, positions)
+    if (maxY - minY > 2f * half) return null
+    for (i in positions.indices) for (j in i + 1 until positions.size) {
+        if (overlap(positions[i], positions[j])) return null
+    }
+
+    // Centre the complete asymmetric composition, not just the medallion.
+    val shiftY = -(minY + maxY) / 2f
+    return ShhimoWheelLayout(
+        iconDiameter = radius * 2f,
+        labels = positions.map { it.copy(y = it.y + shiftY) },
+        iconCenterY = shiftY
+    )
 }
 
 private fun overlap(a: ShhimoWheelPosition, b: ShhimoWheelPosition): Boolean {
