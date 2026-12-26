@@ -31,9 +31,18 @@ $null=New-Item -ItemType Directory -Path $temp
 function Get-Dbs {
     $r=& $npx --yes wrangler@4 d1 list --json
     if($LASTEXITCODE -ne 0){throw 'D1 list failed.'}
-    return ($r -join [Environment]::NewLine) | ConvertFrom-Json
+    # Explicit enumeration handles the array returned by Windows PowerShell 5.1.
+    $decoded=($r -join [Environment]::NewLine) | ConvertFrom-Json
+    foreach($db in $decoded){
+        if($null -eq $db -or $db -is [array] -or -not $db.PSObject.Properties['name']){
+            throw 'Unexpected D1 list entry. STOP.'
+        }
+        if($db.name -isnot [string]){throw 'Invalid D1 database name. STOP.'}
+        $db
+    }
 }
 function Get-DbId($db){
+    if($null -eq $db -or $db -is [array]){throw 'Expected one D1 record. STOP.'}
     if($db.PSObject.Properties['uuid']){return $db.uuid}
     if($db.PSObject.Properties['id']){return $db.id}
     throw 'Missing D1 database ID.'
@@ -55,7 +64,12 @@ try {
         $sqlOld="SELECT (SELECT count(*) FROM network_fixture_bridge_identity WHERE singleton=1 AND target_db='7db63f0e-98dc-4bdb-8182-13f99dc377ac' AND runtime_subject='105590479189381455548') AS identity_ok, (SELECT count(*) FROM occasion_commerce_v1_sandbox_authority_pin WHERE singleton=1 AND ack_attempted=0) AS pin_ok, (SELECT count(*) FROM occasion_commerce_v1_sources) AS sources, (SELECT count(*) FROM occasion_commerce_v1_decisions) AS decisions, (SELECT count(*) FROM occasion_commerce_v1_challenges) AS challenges, (SELECT count(*) FROM occasion_commerce_v1_download_challenges) AS downloads;"
         $oldResult=& $npx --yes wrangler@4 d1 execute syriacplatform-commerce-network-fixture --remote --json --command $sqlOld
         if($LASTEXITCODE -ne 0){throw 'Original ledger read-only check failed.'}
-        $oldRows=@(($oldResult -join [Environment]::NewLine) | ConvertFrom-Json)
+        # Do not wrap ConvertFrom-Json directly in @(): WinPS 5.1 emits a nested array.
+        $decodedOld=($oldResult -join [Environment]::NewLine) | ConvertFrom-Json
+        $oldRows=@(foreach($row in $decodedOld){
+            if($null -eq $row -or $row -is [array] -or -not $row.PSObject.Properties['success'] -or -not $row.PSObject.Properties['results']){throw 'Original ledger response refused.'}
+            $row
+        })
         if($oldRows.Count -ne 1 -or $oldRows[0].success -ne $true -or @($oldRows[0].results).Count -ne 1){throw 'Original ledger response refused.'}
         $oldRow=$oldRows[0].results[0]
         if($oldRow.identity_ok -ne 1 -or $oldRow.pin_ok -ne 1 -or $oldRow.sources -ne 0 -or $oldRow.decisions -ne 0 -or
