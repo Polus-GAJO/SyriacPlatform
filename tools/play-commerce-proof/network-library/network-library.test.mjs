@@ -130,6 +130,14 @@ test('full generated catalog + signed phone proof -> keyless D1 RPC -> scoped mo
         consumptionState:'CONSUMPTION_STATE_YET_TO_BE_CONSUMED'}}],acknowledgementState:state==='UNACK'?'ACKNOWLEDGEMENT_STATE_PENDING':'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',purchaseCompletionTime:'2026-12-23T10:10:00Z'});
   };
   const cfg={assets,secret,targetDb,installationSpki:publicKeySpki,fetchImpl,now:()=>stamp};
+  const refusedStages=[];
+  await assert.rejects(initializeNetworkFixture({...cfg,fetchImpl:async(url,opts)=>{
+    assert(url.startsWith('https://'+'a'.repeat(32)+'.r2.cloudflarestorage.com/'));
+    assert.equal(opts.method,'GET');
+    return new Response('PRIVATE PROVIDER ERROR BODY',{status:403});
+  },onStage:v=>refusedStages.push(v)}));
+  assert.deepEqual(refusedStages,['CONFIG_VALIDATION','R2_READ_PROBE','R2_HTTP_403']);
+  assert.equal(h.batches(),0); // No pin or D1 budget consumed on failed R2 preflight.
   let handler=await initializeNetworkFixture(cfg);
   assert.equal(posts+reads+iam,0);assert.equal(r2reads,1);
   const post=async(path,body)=>{const r=await handler(new Request('https://'+HOST+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));return [r.status,await r.json()];};

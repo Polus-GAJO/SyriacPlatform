@@ -79,15 +79,39 @@ async function probePaidArchive(cfg,payload,r2,fetchImpl,now){
     entitlementId:e.entitlementId,releaseNumber:String(e.releaseNumber),archiveSha256:e.artifact.archiveSha256};
   const url=createExactR2Signer(r2)(target,Math.floor(now()/1000));
   const r=await fetchImpl(url,{method:'GET',redirect:'error',signal:AbortSignal.timeout(15000)});
-  if(r.status!==200){try{await r.body?.cancel();}catch{}throw Error('Synthetic archive refused');}
+  if(r.status!==200){try{await r.body?.cancel();}catch{}throw Error('R2_HTTP_'+r.status);}
   let size=0;const hash=createHash('sha256'),reader=r.body.getReader();
   try{
     for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;check(size<=e.artifact.downloadSizeBytes);hash.update(value);}
-    check(size===e.artifact.downloadSizeBytes&&'sha256:'+hash.digest('hex')===e.artifact.archiveSha256);
+    if(size!==e.artifact.downloadSizeBytes||'sha256:'+hash.digest('hex')!==e.artifact.archiveSha256)throw Error('R2_DIGEST_MISMATCH');
   }finally{try{await reader.cancel();}catch{}reader.releaseLock();}
 }
+// Public diagnostic result only: never print an exception, signed URL, provider
+// response body or private key. Same exact GET and digest check as at startup.
+export async function inspectRetainedNetworkR2({assets,secret,fetchImpl=globalThis.fetch,now=Date.now}){
+  let cfg,r2;
+  try{
+    cfg=readPublicConfig(assets);
+    check(exact(secret,['decisionPem','sourceKey','r2AccessKeyId','r2SecretAccessKey'])&&
+      /^[a-f0-9]{64}$/.test(secret.sourceKey));
+    const key=createPrivateKey(secret.decisionPem);
+    check(createPublicKey(key).export({format:'der',type:'spki'}).toString('hex')===cfg.decisionSpki);
+    r2={accountId:cfg.r2Host.split('.')[0],bucket:cfg.bucket,accessKeyId:secret.r2AccessKeyId,secretAccessKey:secret.r2SecretAccessKey};
+    createExactR2Signer(r2);
+  }catch{return 'R2_CONFIG_REFUSED';}
+  try{
+    await probePaidArchive(cfg,assets.catalog,r2,fetchImpl,now);
+    return 'R2_HTTP_200_DIGEST_VERIFIED';
+  }catch(err){
+    // Only fixed, reviewed diagnostic labels are allowed outside this probe.
+    const safe=err instanceof Error&&err.message;
+    if(['R2_HTTP_400','R2_HTTP_401','R2_HTTP_403','R2_HTTP_404','R2_HTTP_429','R2_HTTP_500','R2_HTTP_502','R2_HTTP_503','R2_HTTP_504','R2_DIGEST_MISMATCH'].includes(safe))return safe;
+    return 'R2_READ_OR_INTEGRITY_REFUSED';
+  }
+}
 export async function initializeNetworkFixture({assets,secret,targetDb,installationSpki,ackUntil=0,
-    fetchImpl=globalThis.fetch,now=Date.now,db=null,getAccessToken=null}){
+    fetchImpl=globalThis.fetch,now=Date.now,db=null,getAccessToken=null,onStage=()=>{}}){
+  onStage('CONFIG_VALIDATION');
   check(uuid(targetDb)&&Number.isSafeInteger(ackUntil)&&ackUntil>=0&&ackUntil<=now()+86400000);
   keyInfo(installationSpki);
   const cfg=readPublicConfig(assets);
@@ -95,9 +119,17 @@ export async function initializeNetworkFixture({assets,secret,targetDb,installat
   const privateKey=createPrivateKey(secret.decisionPem),decisionSpki=createPublicKey(privateKey).export({format:'der',type:'spki'}).toString('hex');
   check(decisionSpki===cfg.decisionSpki);
   const r2={accountId:cfg.r2Host.split('.')[0],bucket:cfg.bucket,accessKeyId:secret.r2AccessKeyId,secretAccessKey:secret.r2SecretAccessKey};
+  // Verify the exact synthetic R2 archive before using the durable D1 budget.
+  // No Play operation and no entitlement on startup.
+  onStage('R2_READ_PROBE');
+  const r2Result=await inspectRetainedNetworkR2({assets,secret,fetchImpl,now});
+  onStage(r2Result);
+  check(r2Result==='R2_HTTP_200_DIGEST_VERIFIED');
   const localAdmit=createFixtureAdmission({now});
+  onStage('D1_AUTHORITY_INITIALIZATION');
   // The pinned authority validates catalog and installation before any Play I/O.
-  const handler=await createSandboxCommerceAuthority({authorityHost:HOST,db:db??createNetworkD1Client({targetDb,fetchImpl,now}),
+  let starting=true;
+  const handler=await createSandboxCommerceAuthority({authorityHost:HOST,db:db??createNetworkD1Client({targetDb,fetchImpl,now,onStage:value=>{if(starting)onStage(value);}}),
     catalog:{payload:assets.catalog,payloadSha256:cfg.catalogSha256,publisherSpki:cfg.publisherSpki,
       publisherKeyId:cfg.publisherKeyId,signature:Buffer.from(assets.signature,'hex')},
     approvedInstallationSpki:installationSpki,keyId:cfg.decisionKeyId,privateKey,sourceKey:Buffer.from(secret.sourceKey,'hex'),r2,
@@ -107,9 +139,8 @@ export async function initializeNetworkFixture({assets,secret,targetDb,installat
       if(kind==='fixtureReadiness'&&now()>=ackUntil)return false;
       return localAdmit(req,kind);
     }});
-  // Prove that the exact paid synthetic object actually exists before host
-  // becomes ready. Read-only GET, no URL/body logged. No Play call on startup.
-  await probePaidArchive(cfg,assets.catalog,r2,fetchImpl,now);
+  starting=false;
+  onStage('D1_AUTHORITY_READY');
   return handler;
 }
 export function createNetworkHttpServer(handler){
@@ -141,13 +172,18 @@ export function createNetworkHttpServer(handler){
   });
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  let stage='ASSET_AND_SECRET_READ';
   try{
     const dir=new URL('./public-assets/',import.meta.url);
     const assets={config:readFileSync(new URL('config.json',dir)),catalog:readFileSync(new URL('catalog.json',dir)),
       signature:readFileSync(new URL('catalog-signature.hex',dir),'utf8')};
     const secret=JSON.parse(readFileSync('/run/secrets/network-fixture/config.json','utf8'));
     const handler=await initializeNetworkFixture({assets,secret,targetDb:process.env.NETWORK_TARGET_DB,
-      installationSpki:process.env.NETWORK_INSTALLATION_SPKI,ackUntil:Number(process.env.NETWORK_ACK_UNTIL??0)});
-    createNetworkHttpServer(handler).listen(Number(process.env.PORT??8080),'0.0.0.0');
-  }catch{console.error('NETWORK FIXTURE STARTUP REFUSED');process.exitCode=1;}
+      installationSpki:process.env.NETWORK_INSTALLATION_SPKI,ackUntil:Number(process.env.NETWORK_ACK_UNTIL??0),
+      onStage:value=>{stage=value;console.log('NETWORK STARTUP '+value);}});
+    stage='HTTP_LISTEN';
+    const server=createNetworkHttpServer(handler);
+    server.once('error',()=>{console.error('NETWORK FIXTURE STARTUP REFUSED AT HTTP_LISTEN');process.exitCode=1;});
+    server.listen(Number(process.env.PORT??8080),'0.0.0.0');
+  }catch{console.error('NETWORK FIXTURE STARTUP REFUSED AT '+stage);process.exitCode=1;}
 }
