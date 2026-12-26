@@ -5,6 +5,7 @@ import {pathToFileURL} from 'node:url';
 import {createHash,verify} from 'node:crypto';
 import {keyInfo} from '../../../services/occasion-commerce/installation-request.mjs';
 import {HOST} from './d1-wire.mjs';
+import {verifyNetworkArchive} from './archive-traceability.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const check=v=>{if(!v)throw Error('Public fixture refused');};
 export function verifyPublicDirectory(root){
@@ -27,8 +28,11 @@ export function verifyPublicDirectory(root){
   const freeBytes=Buffer.from(read('free-archive.base64').toString(),'base64'),paidBytes=readFileSync(paidFile);
   check(freeBytes.length===free.artifact.downloadSizeBytes&&'sha256:'+sha(freeBytes)===free.artifact.archiveSha256&&
     paidBytes.length===paid.artifact.downloadSizeBytes&&'sha256:'+sha(paidBytes)===paid.artifact.archiveSha256);
+  verifyNetworkArchive(freeBytes,free);
+  verifyNetworkArchive(paidBytes,paid);
   return {accountId:cfg.r2Host.split('.')[0],paidObject,catalogSha256:cfg.catalogSha256,decisionSpki:cfg.decisionSpki};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
-  try{console.log(JSON.stringify(verifyPublicDirectory(process.argv[2])));}catch{console.error('PUBLIC FIXTURE REFUSED');process.exitCode=1;}
+  try{console.log(JSON.stringify(verifyPublicDirectory(process.argv[2])));}catch(e){console.error(e?.message==='FIXTURE_CONTENT_FINGERPRINT_MISMATCH'?
+    'PUBLIC FIXTURE REFUSED / CONTENT FINGERPRINT MISMATCH':'PUBLIC FIXTURE REFUSED');process.exitCode=1;}
 }

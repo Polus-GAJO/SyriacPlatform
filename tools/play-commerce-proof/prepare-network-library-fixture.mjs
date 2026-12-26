@@ -8,16 +8,11 @@ import {resolve,dirname,join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {keyInfo} from '../../services/occasion-commerce/installation-request.mjs';
 import {sandboxBinding} from '../../services/occasion-commerce/sandbox-authority.mjs';
+import {packageContentVersion,crc32,verifyNetworkArchive} from './network-library/archive-traceability.mjs';
 
 const sha=v=>createHash('sha256').update(v).digest('hex');
 const json=v=>Buffer.from(JSON.stringify(v),'utf8');
 const hex=v=>v.toString('hex');
-// Standard ZIP CRC-32, portable to Cloud Shell Node versions.
-function crc32(bytes){
-  let c=0xffffffff;
-  for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}
-  return (c^0xffffffff)>>>0;
-}
 // Same 1px synthetic notation marker used in the accepted offline archive.
 const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+XlYQAAAAASUVORK5CYII=','base64');
 
@@ -58,8 +53,8 @@ function synthetic(paid){
     ['content/media-assets.json',items({id:701,type:'image',path:'media/notation/test.png'})],
     ['media/notation/test.png',pixel]
   ];
-  // Fixture content identity: deterministic digest of named synthetic bytes.
-  const contentVersion='sha256:'+sha(json(files.map(([name,b])=>[name,sha(b)])));
+  // Exact platform content fingerprint; a valid archive SHA alone is insufficient.
+  const contentVersion=packageContentVersion(files);
   const compatibility={targetSchemaVersion:'1.0',minimumCoreVersion:'1.0.0'};
   const manifest={packageId,packageName:title,schemaVersion:'1.0',packageVersion:'0.1.0',contentVersion,
     application:{id:'network-fixture',name:'Network fixture',platform:'test',defaultLanguage:'syr'},profile:'occasion',
@@ -71,6 +66,7 @@ function synthetic(paid){
     displayOrder:id,releaseNumber:1,artifact:{format:'ZIP',archiveSha256,downloadSizeBytes:archive.length,
       installedSizeBytes:files.reduce((v,[,b])=>v+b.length,0)},compatibility,accessType:paid?'PAID':'FREE',
     availability:'AVAILABLE',...(paid?{androidProductId:sandboxBinding.productId}:{})};
+  verifyNetworkArchive(archive,entry);
   return {archive,entry};
 }
 

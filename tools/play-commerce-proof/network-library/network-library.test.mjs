@@ -10,6 +10,7 @@ import {checkoutCorrelation} from '../../../services/occasion-commerce/scope.mjs
 import {installationRequestInput} from '../../../services/occasion-commerce/installation-request.mjs';
 import {downloadRequestInput} from '../../../services/occasion-commerce/paid-download.mjs';
 import {prepareNetworkLibraryFixture} from '../prepare-network-library-fixture.mjs';
+import {verifyNetworkArchive,packageContentVersion} from './archive-traceability.mjs';
 import {RUNTIME_EMAIL} from '../runtime-d1-fixture/wire.mjs';
 import {WORKER_URL,HOST,RUNTIME_SUBJECT,IDENTITY_SQL,identityInsert,canonicalBatch,audience} from './d1-wire.mjs';
 import {createNetworkD1Client} from './d1-client.mjs';
@@ -64,6 +65,25 @@ function harness(t){
 }
 const raw=(overrides={})=>canonicalBatch({version:1,targetDb,nonce:'a'.repeat(64),at:stamp,
   statements:[{id:'pinSchema',values:[]},{id:'pinInsert',values:['b'.repeat(64)]},{id:'pinRead',values:[]}],...overrides});
+
+test('synthetic ZIPs use the exact Android/Build Tools content fingerprint, not JSON-list hashing',()=>{
+  const g=prepareNetworkLibraryFixture({authorityHost:HOST,r2AccountId:'a'.repeat(32),
+    decisionKeyId:'network-test',decisionSpki:spki(ec())});
+  const [free,paid]=JSON.parse(g.assets['catalog.json']).entries;
+  const freeZip=Buffer.from(g.assets['free-archive.base64'].toString(),'base64');
+  // Independently calculated by extracting the original ZIPs with Python
+  // zipfile and hashing sorted UTF-8 paths and big-endian framed raw bytes.
+  assert.equal(verifyNetworkArchive(freeZip,free),'sha256:34911d7b736e734538e09368407953a66b81ade4f159222598c96b495eae6574');
+  assert.equal(verifyNetworkArchive(g.paidArchive,paid),'sha256:246d8a143c410c5b10794d60311c32cd5c6eeb493c574ff2c5665cf86785de8f');
+  for(const [archive,entry,old] of [[freeZip,free,'5e18dfb0d4f0bd09847d30044f84dbe8cd906020774a3cb9a17e7fcaef5d2803'],
+    [g.paidArchive,paid,'0c0c8c7d3c0c560de37c3d076fbfcbd6bf599e8a2f0269cc1f2c011cb1129804']]){
+    assert.throws(()=>verifyNetworkArchive(archive,{...entry,revision:{...entry.revision,contentVersion:'sha256:'+old}}),
+      /FIXTURE_CONTENT_FINGERPRINT_MISMATCH/);
+  }
+  const files=[['media/a.png',Buffer.from([0,255])],['content/data.json',Buffer.from('ܫܠܡܐ')]];
+  assert.equal(packageContentVersion(files),packageContentVersion([['manifest.json',Buffer.from('ignored')],...files.reverse()]));
+  assert.notEqual(packageContentVersion(files),packageContentVersion([['content/data.json',Buffer.from('changed')],files[1]]));
+});
 
 test('R2 repair preserves both original trust keys and rejects replacement or reused access ID',async ()=>{
   const {replaceOnlyR2}=await import('./prepare-r2-repair.mjs');
