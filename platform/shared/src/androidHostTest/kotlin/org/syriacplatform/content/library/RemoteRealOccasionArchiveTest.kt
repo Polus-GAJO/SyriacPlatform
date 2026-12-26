@@ -17,6 +17,10 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
@@ -80,6 +84,74 @@ class RemoteRealOccasionArchiveTest {
             Files.walk(temp).use { stream ->
                 stream.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
             }
+        }
+    }
+
+    /**
+     * Verify the two actual publication-draft packages through the same temporary
+     * signed SANDBOX install/reopen path. The temporary catalog and key are never
+     * retained; only archive bytes and a non-catalog review report are saved.
+     * Commercial classification is independent of archive content.
+     */
+    @Test
+    fun preparePublicationDraftArchives() = runTest(timeout = 20.minutes) {
+        val configured = System.getProperty("syriacplatform.publication.draftRoot") ?: return@runTest
+        val requested = Path.of(configured).toAbsolutePath().normalize()
+        require(Files.isDirectory(requested, NOFOLLOW_LINKS) && requested.toRealPath() == requested)
+        require(requested.parent.fileName.toString() == "publication-drafts" &&
+            requested.fileName.toString().matches(Regex("[0-9a-f]{32}"))) { "Invalid publication draft root." }
+        val retained = requested.resolve("verified")
+        require(Files.notExists(retained, NOFOLLOW_LINKS)) { "Draft archives already retained." }
+        val ids = listOf(370L, 379L)
+        val roots = ids.map { id ->
+            requested.resolve("occasion-$id").resolve("package").also {
+                require(Files.isDirectory(it, NOFOLLOW_LINKS) && it.toRealPath() == it)
+            }
+        }
+        val temp = Files.createTempDirectory("syriac-publication-draft-")
+        try {
+            val work = temp.toRealPath()
+            require(!work.startsWith(requested) && !requested.startsWith(work))
+            val candidates = roots.zip(ids).mapIndexed { index, (root, id) ->
+                prepareCandidate(root, id, index.toLong(), work.resolve("occasion-$id.zip"),
+                    expectedPackageId = "org.syriacplatform.occasion$id")
+            }
+            verifyCandidates(work, candidates, ids)
+            require(Files.getFileStore(requested).usableSpace >=
+                candidates.sumOf { it.entry.artifact.downloadSizeBytes } + 1024L * 1024)
+            Files.createDirectory(retained)
+            val records = candidates.map { candidate ->
+                val entry = candidate.entry
+                val artifact = entry.artifact
+                val file = "occasion-${entry.revision.occasionId}-${artifact.archiveSha256.removePrefix("sha256:")}.zip"
+                val output = retained.resolve(file)
+                Files.copy(candidate.archive, output)
+                require(Files.size(output) == artifact.downloadSizeBytes &&
+                    sha256OfFile(output) == artifact.archiveSha256) { "Retained draft archive differs." }
+                buildJsonObject {
+                    put("occasionId", entry.revision.occasionId)
+                    put("proposedPackageId", entry.revision.packageId)
+                    put("title", entry.title)
+                    put("contentVersion", entry.revision.contentVersion)
+                    put("archiveSha256", artifact.archiveSha256)
+                    put("archiveFile", file)
+                    put("downloadSizeBytes", artifact.downloadSizeBytes)
+                    put("installedSizeBytes", artifact.installedSizeBytes)
+                    put("mediaFileCount", candidate.mediaCount)
+                    put("targetSchemaVersion", entry.compatibility.targetSchemaVersion)
+                    put("minimumCoreVersion", entry.compatibility.minimumCoreVersion)
+                }
+            }
+            val report = buildJsonObject {
+                put("kind", "LOCAL_PUBLICATION_REVIEW_ONLY")
+                put("runId", requested.fileName.toString())
+                put("archives", JsonArray(records))
+            }
+            Files.writeString(retained.resolve("draft-artifacts.json"),
+                Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), report) + "\n", CREATE_NEW, WRITE)
+            println("PUBLICATION DRAFT ARCHIVES VERIFIED / BOTH REOPENED / NO PUBLISH")
+        } finally {
+            Files.walk(temp).use { stream -> stream.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) } }
         }
     }
 
@@ -303,7 +375,8 @@ class RemoteRealOccasionArchiveTest {
         return catalog
     }
 
-    private fun prepareCandidate(root: Path, id: Long, order: Long, archive: Path): Candidate {
+    private fun prepareCandidate(root: Path, id: Long, order: Long, archive: Path,
+        expectedPackageId: String = "org.syriacplatform.preview.occasion$id"): Candidate {
         val limits = RemoteArchiveLimits()
         val files = mutableListOf<InputFile>()
         var expanded = 0L
@@ -345,7 +418,7 @@ class RemoteRealOccasionArchiveTest {
         require(manifest.size.toLong() == manifestFile.size)
         val metadata = Json.parseToJsonElement(manifest.decodeToString(throwOnInvalidSequence = true)).jsonObject
         val packageId = metadata.getValue("packageId").jsonPrimitive.content
-        require(packageId == "org.syriacplatform.preview.occasion$id") { "Wrong preview package identity." }
+        require(packageId == expectedPackageId) { "Wrong package identity for this local verification." }
         val contentVersion = metadata.getValue("contentVersion").jsonPrimitive.content
         require(isTraceableRevision(contentVersion)) { "Rebuild this legacy preview with the traceable exporter first." }
         require(metadata.getValue("profile").jsonPrimitive.content.equals("Occasion", ignoreCase = true))

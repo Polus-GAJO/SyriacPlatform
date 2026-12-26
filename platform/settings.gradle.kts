@@ -163,3 +163,27 @@ require(!providers.gradleProperty("occasionCommerceNetworkAssets").isPresent ||
     providers.gradleProperty("occasionCommerceNetworkSandbox").orNull == "true") {
     "Network fixture assets are not ordinary app inputs."
 }
+
+// Publication drafts are host-only, never combined with an APK, release or other fixture.
+val publicationDraftRun = providers.gradleProperty("publicationDraftRunId").orNull
+val publicationDraftSource = providers.gradleProperty("publicationDraftSourceRoot").orNull
+require(publicationDraftSource == null || publicationDraftRun != null) {
+    "Publication source root is only valid for a draft build."
+}
+if (publicationDraftRun != null) {
+    val requested = gradle.startParameter.taskNames.map { it.trimStart(':') }
+    require(publicationDraftRun.matches(Regex("[0-9a-f]{32}")) &&
+        ((requested == listOf("buildtools:buildOccasionPublicationDrafts") && !publicationDraftSource.isNullOrBlank()) ||
+            (requested == listOf("shared:testAndroidHostTest") && publicationDraftSource == null))) {
+        "Publication drafts require only their explicit build or archive host-test task."
+    }
+    val conflicts = listOf("occasionId", "occasionReaderCompileCheck", "occasionCommerceReaderIntegration",
+        "libraryPreviewOccasionIds", "libraryDurablePreview", "libraryManagementPreview", "remoteSandboxDevicePreview",
+        "remoteSandboxCandidateRunId", "entitlementDeviceSandbox", "playBillingReadOnlyHostTest", "playBillingReadOnlyDevice",
+        "occasionCommerceOfflineSandbox", "occasionCommerceCheckoutHostTest", "occasionCommerceNetworkSandbox",
+        "occasionCommerceNetworkInternalRelease", "occasionCommerceNetworkAssets", "remoteCatalogContractTest",
+        "remoteRealPackageTest", "libraryPackageA", "libraryPackageB", "libraryOccasionA", "libraryOccasionB",
+        "auditPackageDir", "compareOldPackageDir", "compareNewPackageDir", "sandboxCandidateId", "sandboxCandidateOccasion",
+        "sandboxDownloadedRunId", "searchBenchmarkPackage").filter { providers.gradleProperty(it).isPresent }
+    require(conflicts.isEmpty()) { "Publication draft refused conflicting property names: ${conflicts.joinToString(", ")}" }
+}

@@ -223,7 +223,15 @@ tasks.withType<Test>().configureEach {
             !providers.gradleProperty("searchBenchmarkPackage").isPresent && !developmentContentEnabled)) {
             "Choose remote catalog contract tests without package/preview/audit/benchmark inputs."
         }
-        if (sandboxDownloadedRequested) {
+        val publicationDraftRunId = providers.gradleProperty("publicationDraftRunId").orNull
+        if (publicationDraftRunId != null) {
+            require(publicationDraftRunId.matches(Regex("[0-9a-f]{32}")))
+            val draftRoot = buildtoolsProject.layout.buildDirectory.dir("publication-drafts/$publicationDraftRunId").get().asFile
+            systemProperty("syriacplatform.publication.draftRoot", draftRoot.absolutePath)
+            filter.includeTestsMatching("org.syriacplatform.content.library.RemoteRealOccasionArchiveTest.preparePublicationDraftArchives")
+            testLogging.showStandardStreams = true
+            outputs.upToDateWhen { false }
+        } else if (sandboxDownloadedRequested) {
             val downloadRoot = buildtoolsProject.layout.buildDirectory.dir(
                 "sandbox-downloads/${requireNotNull(sandboxDownloadedRunId)}"
             ).get().asFile

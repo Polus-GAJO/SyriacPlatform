@@ -159,6 +159,35 @@ class OccasionPackageBuilderMediaTest {
         }
     }
 
+    @Test
+    fun publicationDraftRetainsAuthoredContentAndDoesNotReplaceExistingOutput() {
+        val root = Files.createTempDirectory("syriac-publication-draft-test-")
+        try {
+            val mediaExport = Files.createDirectory(root.resolve("media-export"))
+            val library = Files.createDirectory(root.resolve("media-library"))
+            createMediaExportForAllRepresentativeMelodies(mediaExport)
+            val sourceFile = library.resolve("audio/melodies/media-000001.mp3")
+            Files.createDirectories(sourceFile.parent)
+            sourceFile.writeBytes(byteArrayOf(1, 2, 3, 4, 5))
+            val source = representativeExportDirectory()
+            val previewPath = root.resolve("preview")
+            val draftPath = root.resolve("publication")
+            val preview = builder.build(source, mediaExport, library, 1L, previewPath)
+            val draft = builder.buildPublicationDraft(source, mediaExport, library, 1L, draftPath)
+            assertEquals("org.syriacplatform.preview.occasion1", preview.packageData.manifest.packageId)
+            assertEquals("org.syriacplatform.occasion1", draft.packageData.manifest.packageId)
+            assertEquals(AuthorSourceDataLoader().load(source).occasion.name, draft.packageData.manifest.packageName)
+            assertEquals(PackageTraceability.contentVersion(previewPath), PackageTraceability.contentVersion(draftPath))
+            kotlin.test.assertFailsWith<IllegalArgumentException> {
+                builder.buildPublicationDraft(source, mediaExport, library, 1L, draftPath)
+            }
+            assertTrue(Files.isRegularFile(draftPath.resolve("manifest.json")))
+            assertTrue(Files.isRegularFile(draftPath.resolve("media/audio/melodies/media-000001.mp3")))
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
     private fun createMediaExportForAllRepresentativeMelodies(
         directory: Path
     ) {

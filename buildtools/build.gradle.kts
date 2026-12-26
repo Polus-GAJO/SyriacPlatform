@@ -1,3 +1,4 @@
+import java.io.File
 import java.nio.file.Files
 import java.util.Properties
 
@@ -179,6 +180,37 @@ tasks.register<JavaExec>("buildOccasionSandboxCandidate") {
         }
     } else {
         doFirst { throw GradleException("Specify sandboxCandidateId and sandboxCandidateOccasion.") }
+    }
+}
+
+// Author-only publication preparation with source exports in a separate checkout.
+tasks.register<JavaExec>("buildOccasionPublicationDrafts") {
+    group = "syriacplatform"
+    description = "Builds local publication drafts 370 and 379; no upload."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("org.syriacplatform.buildtools.packagebuilder.OccasionPublicationDraftMainKt")
+    val runId = providers.gradleProperty("publicationDraftRunId").orNull
+    val sourceRoot = providers.gradleProperty("publicationDraftSourceRoot").orNull
+    if (runId != null && sourceRoot != null) {
+        require(runId.matches(Regex("[0-9a-f]{32}")))
+        val source = file(sourceRoot)
+        val sourceProperties = Properties().apply {
+            val config = source.resolve("development-content.properties")
+            if (config.isFile) config.inputStream().use(::load)
+        }
+        val sourceMediaRoot = providers.gradleProperty("mediaLibraryRoot")
+            .orElse(providers.environmentVariable("SYRIACPLATFORM_MEDIA_ROOT"))
+            .orElse(sourceProperties.getProperty("mediaLibraryRoot")?.trim()?.takeIf { it.isNotEmpty() }
+                ?: mediaLibraryRoot).get()
+        val mediaRootFile = File(sourceMediaRoot).let {
+            if (it.isAbsolute) it else source.resolve(sourceMediaRoot)
+        }
+        args(source.resolve("author-database/exports").absolutePath,
+            mediaRootFile.absolutePath,
+            layout.buildDirectory.dir("publication-drafts/$runId").get().asFile.absolutePath)
+        dependsOn(tasks.named("test"))
+    } else {
+        doFirst { throw GradleException("Specify publicationDraftRunId and publicationDraftSourceRoot.") }
     }
 }
 

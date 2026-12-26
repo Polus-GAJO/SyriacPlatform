@@ -79,3 +79,45 @@ PowerShell parse time, before reading or changing any user data. The corrected
 script restores one complete loop. No need for the operator to repeat the
 optional inventory to identify these four occasions. Windows execution has
 not yet been verified.
+
+## Author approval and local draft build
+
+The operator approved 370 as PAID and 379 as FREE for initial preparation,
+with the possibility of changing that choice later. The separate
+`tools/OccasionPublicationDraftPlan.json` is a local proposal, not a catalog
+or price/store binding. Content identity and ZIP bytes do not depend on that
+file. The published catalog contract currently refuses access-type migration:
+after a real release, changes require a separate policy that preserves
+previously granted rights and avoids invalidating legitimate purchases.
+
+Proposed stable real-content package IDs are
+`org.syriacplatform.occasion370` and `org.syriacplatform.occasion379`. These
+are for local draft review only; final deployment identity and SKU review
+still require approval. The separate build configuration uses authored titles,
+existing media and traceability code, and leaves the normal preview identities
+unchanged. No author content is checked into GitHub.
+
+Run from the separate Occasions worktree:
+
+```powershell
+.\tools\Prepare-OccasionPublicationDrafts.ps1 -SourceRoot D:\SyriacPlatform
+```
+
+It reads local author exports in the primary checkout without switching it,
+uses the existing author media-root config (or explicit -MediaLibraryRoot),
+runs buildtools tests, builds both packages under a distinct new
+`buildtools/build/publication-drafts/<runId>` directory, and invokes one
+Android host test to ZIP, hash, install and reopen both under isolated,
+ephemeral SANDBOX validation. The temporary signed catalog treats both as
+local test-accessible only to validate package contents; no key, catalog,
+receipt, or actual entitlement is retained. The verified artifacts report
+is deliberately not a deployable catalog. The script independently checks
+retained archive lengths/SHA-256 before success. No APK, no install, no
+Cloud Run/D1/R2/Play access, no upload or production content publication.
+A failed run is not reused or overwritten; use a fresh run after diagnosis.
+The author must still review completeness and licensing before publication.
+
+The new local build/test paths have been statically reviewed but not executed
+on Windows or on Android by the agent. The operator should return the short
+final DRAFT lines or the first failure. Do not send the actual archive or
+private author data into chat.

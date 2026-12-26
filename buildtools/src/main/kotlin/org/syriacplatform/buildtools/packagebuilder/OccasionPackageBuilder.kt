@@ -78,12 +78,28 @@ class OccasionPackageBuilder(
         )
     }
 
+    /** Author-only draft; the ordinary preview calls keep their original identity. */
+    fun buildPublicationDraft(
+        sourceDirectory: Path,
+        mediaSourceDirectory: Path,
+        mediaLibraryRoot: Path,
+        occasionId: Long,
+        outputDirectory: Path
+    ): OccasionPackageBuildResult {
+        require(!java.nio.file.Files.exists(outputDirectory, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            "Publication draft package already exists; use a fresh run."
+        }
+        return buildInternal(sourceDirectory, mediaSourceDirectory, mediaLibraryRoot,
+            occasionId, outputDirectory, publicationDraft = true)
+    }
+
     private fun buildInternal(
         sourceDirectory: Path,
         mediaSourceDirectory: Path?,
         mediaLibraryRoot: Path?,
         occasionId: Long,
-        outputDirectory: Path
+        outputDirectory: Path,
+        publicationDraft: Boolean = false
     ): OccasionPackageBuildResult {
 
         require(occasionId > 0) {
@@ -192,11 +208,12 @@ class OccasionPackageBuilder(
                 composition = packageComposition
             )
 
-        val config =
-            OccasionPackageBuildConfig
-                .developmentPreview(
-                    occasionId = occasionId
-                )
+        val config = if (publicationDraft) {
+            OccasionPackageBuildConfig.publicationDraft(occasionId,
+                requireNotNull(source.occasion.name) { "Authored Occasion title is missing." })
+        } else {
+            OccasionPackageBuildConfig.developmentPreview(occasionId)
+        }
 
         val packageNotes =
             noteSelector.selectNotes(source, navigation, packageComposition)

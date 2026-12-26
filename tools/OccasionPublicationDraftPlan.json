@@ -1,0 +1,13 @@
+{
+  "kind": "LOCAL_PUBLICATION_PLAN_ONLY",
+  "occasions": [
+    {
+      "occasionId": 370,
+      "proposedAccess": "PAID"
+    },
+    {
+      "occasionId": 379,
+      "proposedAccess": "FREE"
+    }
+  ]
+}

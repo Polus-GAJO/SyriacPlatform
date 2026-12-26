@@ -17,6 +17,20 @@ data class OccasionPackageBuildConfig(
 ) {
     companion object {
 
+        /** Proposed stable content identity. No store listing, access or publisher authority. */
+        fun publicationDraft(occasionId: Long, authoredTitle: String): OccasionPackageBuildConfig {
+            require(authoredTitle.isNotBlank()) { "Authored Occasion title is required." }
+            return developmentPreview(occasionId).copy(
+                packageId = "org.syriacplatform.occasion$occasionId",
+                packageName = authoredTitle,
+                packageVersion = "1.0.0",
+                contentVersion = "occasion-$occasionId-publication-draft",
+                applicationId = "org.syriacplatform",
+                applicationName = "SyriacPlatform Occasions"
+            )
+        }
+
+
         fun developmentPreview(
             occasionId: Long
         ): OccasionPackageBuildConfig {
