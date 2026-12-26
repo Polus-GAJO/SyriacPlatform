@@ -62,3 +62,20 @@ only for a local preparation checkpoint; neither is automatically published.
    app publication, permission changes or merge are implied by this plan.
 
 iOS remains a separate later integration. The Shhimo branch is untouched.
+
+## Author inventory and candidate selection
+
+The operator reported four actual occasions already available in the app:
+OccN 370 and 379 are nearly complete; 378 and 380 are smaller, with less
+complete information. These are operator-reported source/content readiness,
+not verified export completeness or rights. Recommend starting local
+publication preparation with 370 and 379, subject to the author's choice of
+free versus paid and review of the content. Keep 378 and 380 available for
+future preparation; no change to the existing local preview.
+
+The inventory script's first revision contained a corrupted regex line and
+duplicated remainder due to a source-edit substitution error. It failed at
+PowerShell parse time, before reading or changing any user data. The corrected
+script restores one complete loop. No need for the operator to repeat the
+optional inventory to identify these four occasions. Windows execution has
+not yet been verified.
