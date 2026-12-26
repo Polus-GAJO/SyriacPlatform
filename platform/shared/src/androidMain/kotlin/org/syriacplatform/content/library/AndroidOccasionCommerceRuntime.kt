@@ -2,6 +2,12 @@ package org.syriacplatform.content.library
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.net.Uri
+import org.syriacplatform.audio.contracts.MediaResourceResolver
+import org.syriacplatform.audio.models.MediaResource
+import org.syriacplatform.common.types.ErrorCode
+import org.syriacplatform.common.types.PlatformError
+import org.syriacplatform.content.models.MediaAsset
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -14,6 +20,19 @@ import org.syriacplatform.common.result.Result
 
 internal const val OCCASION_COMMERCE_OFFLINE_APP = "org.syriacplatform.commerceoffline"
 internal const val OCCASION_COMMERCE_NETWORK_TEST_APP = "org.syriacplatform.sandbox.commerce"
+internal const val OCCASION_COMMERCE_READER_TEST_APP = "org.syriacplatform.commerceintegration"
+
+/** Two isolated no-network debug hosts only. No regular or Play app. */
+internal fun permitsOfflineCommerceHost(appId: String, debuggable: Boolean,
+                                       hasInternet: Boolean, hasBilling: Boolean): Boolean =
+    appId in setOf(OCCASION_COMMERCE_OFFLINE_APP, OCCASION_COMMERCE_READER_TEST_APP) &&
+        debuggable && !hasInternet && !hasBilling
+
+internal fun isOfflineCommerceFixtureHost(app: Context): Boolean =
+    permitsOfflineCommerceHost(app.packageName,
+        app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0,
+        app.checkSelfPermission(android.Manifest.permission.INTERNET) == android.content.pm.PackageManager.PERMISSION_GRANTED,
+        app.checkSelfPermission("com.android.vending.BILLING") == android.content.pm.PackageManager.PERMISSION_GRANTED)
 
 /** Trusted network configuration; absent only for the separately built,
  * no-INTERNET/no-BILLING offline management sandbox. */
@@ -70,21 +89,11 @@ internal class AndroidOccasionCommerceRuntime(
     private val createReconciler: (PaidOccasionInstallationScope) -> OccasionAuthorityReconciliation
 
     init {
-        val admittedHost = if (network == null)
-            app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        else isNetworkCommerceFixtureHost(app)
+        val admittedHost = if (network == null) isOfflineCommerceFixtureHost(app)
+        else isNetworkCommerceFixtureHost(app) && storeAppId == OCCASION_COMMERCE_NETWORK_TEST_APP
         require(admittedHost && app.packageName == storeAppId && isDistributionIdentifier(storeAppId) &&
             storeAppId != "org.syriacplatform.commerce.fixture") { "Commerce sandbox host refused." }
-        require(storeAppId == if (network == null) OCCASION_COMMERCE_OFFLINE_APP else OCCASION_COMMERCE_NETWORK_TEST_APP) {
-            "Offline fixture and network runtime must use different app identities."
-        }
         require(!correctedNetworkFixture || network != null && storeAppId == OCCASION_COMMERCE_NETWORK_TEST_APP)
-        if (network == null) {
-            require(app.checkSelfPermission(android.Manifest.permission.INTERNET) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
-                app.checkSelfPermission("com.android.vending.BILLING") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                "Offline fixture must not have network or billing permissions."
-            }
-        }
         val installation = requireNotNull(AndroidOccasionInstallationKeys.openExisting(channel)) {
             "Explicit installation enrollment required."
         }
@@ -318,6 +327,47 @@ internal class AndroidOccasionCommerceRuntime(
 
     suspend fun remove(previous: InstalledOccasionRecord) =
         withContext(Dispatchers.IO) { lock.withLock { requireReady(); runtime.remove(previous) } }
+
+    internal suspend fun readerIndexEntries(): List<OccasionLibraryEntry> =
+        withContext(Dispatchers.IO) {
+            lock.withLock {
+                requireReady()
+                require(network == null && storeAppId == OCCASION_COMMERCE_READER_TEST_APP)
+                runtime.library.entries()
+            }
+        }
+
+    /**
+     * Native media only for the free, installed offline reader-integration
+     * package. Do not use this path for paid content or the network test host.
+     * The caller must wrap the returned resolver in a one-reader lifetime
+     * lease and retire playback before any management operation.
+     */
+    internal suspend fun freeReaderMediaResolver(session: OccasionPackageSession): MediaResourceResolver =
+        withContext(Dispatchers.IO) {
+            lock.withLock {
+                requireReady()
+                require(network == null && storeAppId == OCCASION_COMMERCE_READER_TEST_APP)
+                require(runtime.library.isCurrentReadable(session))
+                val revision = OccasionPackageRevision(session.entry.packageId, session.entry.occasion.id.value,
+                    session.entry.contentVersion)
+                require(rights.evaluate(revision) == RemoteOccasionReadAccess.FREE)
+                val record = registry.snapshot().single { it.revision == revision }
+                object : MediaResourceResolver {
+                    override fun resolve(mediaAsset: MediaAsset): Result<MediaResource> {
+                        if (!session.ownsMedia(mediaAsset)) return Result.Failure(PlatformError(
+                            ErrorCode.ENTITY_NOT_FOUND, "Media does not belong to this Occasion."
+                        ))
+                        return try {
+                            val path = requireNotNull(storage.resolveInstalledMedia(record.rootToken, mediaAsset.path))
+                            Result.Success(MediaResource(mediaAsset.id, Uri.fromFile(path.toFile()).toString()))
+                        } catch (_: Exception) {
+                            Result.Failure(PlatformError(ErrorCode.RESOURCE_UNAVAILABLE, "Installed test media unavailable."))
+                        }
+                    }
+                }
+            }
+        }
 
     /** Read-only use while this owner is retained. UI must not retain native
      * media handles or stale sessions after a rights change/owner retirement. */

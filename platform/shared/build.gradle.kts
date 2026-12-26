@@ -145,13 +145,14 @@ require(readerCompileCheck == null || (readerCompileCheck == "true" &&
     "Reader compile check requires only the remote catalog host tests and :androidApp:compileDebugKotlin."
 }
 
+val readerIntegrationEnabled = providers.gradleProperty("occasionCommerceReaderIntegration").orNull == "true"
 val developmentContentEnabled =
-    readerCompileCheck == null && !libraryPreviewEnabled && !remoteSandboxDeviceEnabled &&
+    readerCompileCheck == null && !readerIntegrationEnabled && !libraryPreviewEnabled && !remoteSandboxDeviceEnabled &&
         (androidAppRequested || commandLineOccasionId != null)
 
 if (
-    readerCompileCheck == null && androidAppRequested && !libraryPreviewEnabled && !remoteSandboxDeviceEnabled &&
-    configuredOccasionId == null
+    readerCompileCheck == null && !readerIntegrationEnabled && androidAppRequested &&
+    !libraryPreviewEnabled && !remoteSandboxDeviceEnabled && configuredOccasionId == null
 ) {
     throw GradleException(
         "Reference App development content is not configured. " +

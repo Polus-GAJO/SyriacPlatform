@@ -35,6 +35,24 @@ include(":shared")
 include(":buildtools")
 project(":buildtools").projectDir = file("../buildtools")
 
+// Real Occasions UI, isolated no-network/no-billing debug reader integration.
+// Never combines with an author package, other fixture, upload or release.
+providers.gradleProperty("occasionCommerceReaderIntegration").orNull?.let { flag ->
+    require(flag == "true" &&
+        gradle.startParameter.taskNames.map { it.trimStart(':') } == listOf("androidApp:assembleDebug") &&
+        listOf("occasionReaderCompileCheck", "occasionId", "libraryPreviewOccasionIds", "libraryDurablePreview",
+            "libraryManagementPreview", "remoteSandboxDevicePreview", "remoteSandboxCandidateRunId",
+            "entitlementDeviceSandbox", "playBillingReadOnlyHostTest", "playBillingReadOnlyDevice",
+            "occasionCommerceOfflineSandbox", "occasionCommerceCheckoutHostTest", "occasionCommerceNetworkSandbox",
+            "occasionCommerceNetworkInternalRelease", "occasionCommerceNetworkAssets", "remoteCatalogContractTest",
+            "remoteRealPackageTest", "libraryPackageA", "libraryPackageB", "libraryOccasionA", "libraryOccasionB",
+            "auditPackageDir", "compareOldPackageDir", "compareNewPackageDir", "sandboxCandidateId",
+            "sandboxCandidateOccasion", "sandboxDownloadedRunId", "searchBenchmarkPackage", "occasionsDebugKeystore")
+            .none { providers.gradleProperty(it).isPresent }) {
+        "Reader integration requires only the isolated debug APK and fixed synthetic content."
+    }
+}
+
 // Explicit, offline-only entitlement diagnostics; never part of ordinary builds.
 providers.gradleProperty("entitlementDeviceSandbox").orNull?.let { flag ->
     require(flag == "true" &&

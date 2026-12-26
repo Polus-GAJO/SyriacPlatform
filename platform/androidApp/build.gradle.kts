@@ -56,6 +56,7 @@ dependencies {
 val remoteSandboxSetting = providers.gradleProperty("remoteSandboxDevicePreview").orNull
 val remoteSandboxRunId = providers.gradleProperty("remoteSandboxCandidateRunId").orNull
 val remoteSandboxEnabled = remoteSandboxSetting != null
+val readerIntegrationEnabled = providers.gradleProperty("occasionCommerceReaderIntegration").orNull == "true"
 require(!remoteSandboxEnabled || (remoteSandboxSetting == "true" &&
     remoteSandboxRunId?.matches(Regex("[0-9a-f]{32}")) == true &&
     gradle.startParameter.taskNames.map { it.trimStart(':') } == listOf("androidApp:assembleDebug") &&
@@ -104,12 +105,19 @@ android {
         if (remoteSandboxEnabled) {
             getByName("debug") { applicationIdSuffix = ".r2sandbox" }
         }
+        if (readerIntegrationEnabled) {
+            getByName("debug") { applicationIdSuffix = ".commerceintegration" }
+        }
         getByName("release") {
             isMinifyEnabled = false
         }
     }
     if (remoteSandboxEnabled) {
         sourceSets.getByName("debug").manifest.srcFile("src/r2Sandbox/AndroidManifest.xml")
+    }
+    if (readerIntegrationEnabled) {
+        sourceSets.getByName("debug").manifest.srcFile("src/commerceReaderIntegration/AndroidManifest.xml")
+        sourceSets.getByName("debug").assets.srcDir(rootProject.file("commerceOfflineSandbox/src/main/assets"))
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

@@ -32,6 +32,7 @@ import org.syriacplatform.content.library.LocalOccasionLibrary
 import org.syriacplatform.content.library.OccasionLibraryEntry
 import org.syriacplatform.content.library.OccasionPackageSession
 import org.syriacplatform.content.library.OccasionReaderMediaLease
+import org.syriacplatform.content.library.AndroidOccasionCommerceReaderHost
 import org.syriacplatform.content.library.OccasionCatalogRow
 import org.syriacplatform.content.library.OccasionLibraryManager
 import org.syriacplatform.content.library.OccasionPackageRevision
@@ -118,8 +119,10 @@ internal class PreviewRemoteManagement(
  * Process death deliberately returns to the library index in this milestone.
  */
 internal class OccasionLibraryPreviewModel : ViewModel() {
-    private val library = LocalOccasionLibrary()
-    private val favoriteNavigator = OccasionLibraryFavoriteNavigator(library)
+    private var library = LocalOccasionLibrary()
+    private var favoriteNavigator = OccasionLibraryFavoriteNavigator(library)
+    var commerceHost: AndroidOccasionCommerceReaderHost? = null
+        private set
     lateinit var favorites: FavoritesService
         private set
     private val mutableState = MutableStateFlow(LibraryPreviewState())
@@ -138,6 +141,7 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
 
     fun start(
         appContext: Context,
+        commerceBinding: AndroidOccasionCommerceReaderHost? = null,
         remoteOverride: (suspend (
             LocalOccasionLibrary,
             MutableMap<OccasionId, (OccasionPackageSession) -> MediaResourceResolver>,
@@ -146,18 +150,31 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
         ) -> PreviewRemoteManagement)? = null
     ) {
         if (started) return
+        require(commerceBinding == null || remoteOverride == null)
         started = true
+        commerceHost = commerceBinding
+        if (commerceBinding != null) {
+            // Use the guarded owner itself, never copy its sessions into an
+            // ordinary preview library. Search, home and favorites share it.
+            library = commerceBinding.library
+            favoriteNavigator = OccasionLibraryFavoriteNavigator(library)
+        }
         context = appContext.applicationContext
         preferencesStore = AndroidUserPreferencesStore(context)
         // Same existing Occasions file. One owner for the entire retained library.
         favorites = DefaultFavoritesService(JsonFavoritesStore(AndroidFavoritesPersistence(context)))
         viewModelScope.launch {
             val errors = mutableListOf<String>()
-            val managementEnabled = remoteOverride != null || AndroidDurableOccasionPreview.managementEnabled(context)
+            val managementEnabled = commerceBinding != null || remoteOverride != null ||
+                AndroidDurableOccasionPreview.managementEnabled(context)
             var rows: List<OccasionCatalogRow> = emptyList()
             var managementError: String? = null
             try {
-                if (remoteOverride != null) {
+                if (commerceBinding != null) {
+                    // The authenticated owner already restored its registry.
+                    // No bundled/default package and no second admission.
+                    check(library === commerceBinding.library)
+                } else if (remoteOverride != null) {
                     val binding = withContext(Dispatchers.IO) {
                         remoteOverride(library, mediaResolvers, errors) { progress ->
                             mutableState.update { current ->
@@ -217,7 +234,8 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                val message = if (remoteOverride != null) "R2 sandbox: library verification or restoration failed."
+                val message = if (commerceBinding != null) "Commerce library verification failed."
+                    else if (remoteOverride != null) "R2 sandbox: library verification or restoration failed."
                     else error.message ?: "Unable to load preview."
                 errors += "Library: $message"
                 if (managementEnabled) managementError = message
@@ -226,7 +244,7 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
             refreshSearch(errors)
             mutableState.value = LibraryPreviewState(loading = false, entries = entries, errors = errors,
                 managementEnabled = managementEnabled, catalogRows = rows, managementError = managementError,
-                remoteManagement = remoteOverride != null)
+                remoteManagement = commerceBinding != null || remoteOverride != null)
         }
     }
 
@@ -257,12 +275,45 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
         val current = mutableState.value
         if (!current.managementEnabled || current.loading || current.opening ||
             current.reader != null || current.searchOpen || current.favoritesOpen) return
-        mutableState.value = current.copy(managementOpen = true)
+        if (commerceHost != null) {
+            closeSearch()
+            mutableState.value = current.copy(managementOpen = true, entries = emptyList(),
+                favoritesPresentation = null)
+        } else mutableState.value = current.copy(managementOpen = true)
+    }
+
+    /** Called by the shared management UI before every potentially mutating
+     * operation. The real reader must be closed, not merely visually hidden. */
+    suspend fun retireCommerceContentLeases() {
+        val current = mutableState.value
+        check(commerceHost != null && current.managementOpen && current.reader == null &&
+            !current.searchOpen && !current.favoritesOpen && !current.opening)
+        closeSearch()
+        mutableState.value = current.copy(entries = emptyList(), favoritesPresentation = null)
     }
 
     fun dismissManagement() {
         val current = mutableState.value
-        if (current.installing == null) mutableState.value = current.copy(managementOpen = false)
+        if (commerceHost == null) {
+            if (current.installing == null) mutableState.value = current.copy(managementOpen = false)
+            return
+        }
+        if (!current.managementOpen || current.opening) return
+        mutableState.value = current.copy(managementOpen = false, opening = true, entries = emptyList())
+        viewModelScope.launch {
+            val errors = current.errors.toMutableList()
+            try {
+                val entries = requireNotNull(commerceHost).refreshedEntries()
+                refreshSearch(errors)
+                mutableState.value = mutableState.value.copy(entries = entries, opening = false, errors = errors)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                closeSearch()
+                mutableState.value = mutableState.value.copy(entries = emptyList(), opening = false,
+                    errors = errors + "Commerce library could not be refreshed.")
+            }
+        }
     }
 
     fun addOccasion(revision: OccasionPackageRevision) = changeOccasion(revision, null)
@@ -377,9 +428,10 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
         arrival: SearchReadingArrival? = null
     ): LibraryPreviewReader {
         require(library.isCurrentReadable(session)) { "Occasion is no longer available." }
-        val mediaResolver = OccasionReaderMediaLease(
-            requireNotNull(mediaResolvers[session.entry.occasion.id])(session)
-        )
+        val resolvedMedia = commerceHost?.mediaResolver(session)
+            ?: requireNotNull(mediaResolvers[session.entry.occasion.id])(session)
+        require(library.isCurrentReadable(session)) { "Occasion is no longer available." }
+        val mediaResolver = OccasionReaderMediaLease(resolvedMedia)
         // A new backend belongs to this session only. Platform shutdown owns release.
         val backend = AndroidAudioPlayerBackend(context)
         val platform = PlatformBootstrap.create(PlatformDependencies(
@@ -709,12 +761,17 @@ internal fun OccasionLibraryPreviewContent(model: OccasionLibraryPreviewModel) {
                 )
             }
             if (state.managementOpen) {
-                val admitted = state.entries.map {
-                    OccasionPackageRevision(it.packageId, it.occasion.id.value, it.contentVersion)
-                }.toSet()
-                OccasionLibraryManagementDialog(state.catalogRows, admitted, state.installing, state.replacing, state.removing,
-                    state.managementError, model::addOccasion, model::replaceOccasion, model::removeOccasion, model::dismissManagement,
-                    remoteDownload = state.remoteManagement, downloadProgress = state.downloadProgress)
+                val commerce = model.commerceHost
+                if (commerce != null) {
+                    commerce.Management(model::retireCommerceContentLeases, model::dismissManagement)
+                } else {
+                    val admitted = state.entries.map {
+                        OccasionPackageRevision(it.packageId, it.occasion.id.value, it.contentVersion)
+                    }.toSet()
+                    OccasionLibraryManagementDialog(state.catalogRows, admitted, state.installing, state.replacing, state.removing,
+                        state.managementError, model::addOccasion, model::replaceOccasion, model::removeOccasion, model::dismissManagement,
+                        remoteDownload = state.remoteManagement, downloadProgress = state.downloadProgress)
+                }
             }
             if (userSettingsOpen) {
                 UserReadingSettingsDialog(

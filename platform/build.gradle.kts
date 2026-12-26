@@ -9,6 +9,14 @@ plugins {
     alias(libs.plugins.kotlinJvm) apply false
 }
 
+// Isolate reader-integration resources, intermediates and debug APK.
+if (providers.gradleProperty("occasionCommerceReaderIntegration").orNull == "true") {
+    val readerRoot = layout.buildDirectory.dir("commerce-reader-integration")
+    for (module in listOf("shared", "androidApp")) {
+        project(":$module").layout.buildDirectory.set(readerRoot.map { it.dir(module) })
+    }
+}
+
 // The separate, opt-in R2 device APK must not reuse either module's normal
 // generated Compose resources, merged assets, intermediates or APK outputs.
 // Configure before subproject plugins/tasks capture their build directories.

@@ -11,6 +11,21 @@ import kotlin.test.assertNull
 
 class AndroidOccasionCommerceBoundaryTest {
     @Test
+    fun offlineReaderIntegrationAndOriginalFixtureNeverAcceptNetworkOrProductionHosts() {
+        for (app in listOf(OCCASION_COMMERCE_OFFLINE_APP, OCCASION_COMMERCE_READER_TEST_APP)) {
+            assertEquals(true, permitsOfflineCommerceHost(app, true, false, false))
+            assertEquals(false, permitsOfflineCommerceHost(app, false, false, false))
+            assertEquals(false, permitsOfflineCommerceHost(app, true, true, false))
+            assertEquals(false, permitsOfflineCommerceHost(app, true, false, true))
+        }
+        for (app in listOf("org.syriacplatform", "org.syriacplatform.shhimo", OCCASION_COMMERCE_NETWORK_TEST_APP,
+            "org.syriacplatform.commerce.fixture", "org.syriacplatform.r2sandbox")) {
+            assertEquals(false, permitsOfflineCommerceHost(app, true, false, false))
+        }
+        println("READER INTEGRATION OFFLINE HOST BOUNDARY OK")
+    }
+
+    @Test
     fun challengeAndDecisionRequireExactShapeAndNeverAcceptUnsignedStatus() {
         val challenge = "a".repeat(64)
         fun challengeBody(expires: String) = """{"challenge":"$challenge","expiresAt":$expires}""".encodeToByteArray()
