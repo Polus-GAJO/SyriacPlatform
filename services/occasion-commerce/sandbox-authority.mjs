@@ -1,3 +1,4 @@
+import {SQL} from './commerce-sql.mjs';
 // Isolated, immutable single-installation integration candidate. No listener,
 // deployment, production configuration, credentials or automatic activation.
 import {createHash,createPrivateKey,createPublicKey,verify,sign} from 'node:crypto';
@@ -60,7 +61,6 @@ function openCatalog({payload,payloadSha256,signature,publisherSpki,publisherKey
   return cat; // private parsed copy, not exported or refreshed from the request
 }
 
-const fixtureTable='occasion_commerce_v1_sandbox_authority_pin';
 function checkRows(rows,count){
   requireTest(Array.isArray(rows)&&rows.length===count&&rows.every(x=>x?.success===true&&Array.isArray(x.results)));
   return rows;
@@ -112,8 +112,7 @@ export async function createSandboxCommerceAuthority({
     if(!sameScope(scope,allowed)||!tokenValid(token))return;
     const auth=await getAccessToken();
     if(!tokenValid(auth))return;
-    const rows=checkRows(await db.batch([q(
-      `UPDATE ${fixtureTable} SET ack_attempted=1 WHERE singleton=1 AND config_hash=? AND ack_attempted=0`,pin)]),1);
+    const rows=checkRows(await db.batch([q(SQL.pinReserve,pin)]),1);
     if(rows[0].meta?.changes!==1)return;
     const url='https://androidpublisher.googleapis.com/androidpublisher/v3/applications/'+
       encodeURIComponent(sandboxApp)+'/purchases/products/'+encodeURIComponent(sandboxBinding.productId)+
@@ -139,8 +138,7 @@ export async function createSandboxCommerceAuthority({
     const payload=Buffer.from([sandboxApp,installation.fingerprint,catalogDigest,request.nonce].join('\n'),'ascii');
     const input=Buffer.concat([Buffer.from('SyriacPlatform/Occasions/FixtureReadyRequest/v1\n'),payload]);
     if(!verify('sha256',input,installation.key,Buffer.from(request.signature,'hex')))return null;
-    const rows=checkRows(await db.batch([q(
-      `SELECT config_hash,ack_attempted FROM ${fixtureTable} WHERE singleton=1`)]),1);
+    const rows=checkRows(await db.batch([q(SQL.pinRead)]),1);
     if(rows[0].results.length!==1||rows[0].results[0].config_hash!==pin||rows[0].results[0].ack_attempted!==0)return null;
     const proof=Buffer.concat([Buffer.from('SyriacPlatform/Occasions/FixtureReadyResponse/v1\n'+keyId+'\n'),payload]);
     return {keyId,payload:payload.toString('hex'),signature:sign('sha256',proof,decisionKey).toString('hex')};
@@ -148,11 +146,9 @@ export async function createSandboxCommerceAuthority({
   const handler=createCommerceHttpBoundary({authorityHost,purchaseGate,downloadGate,admit,fixtureReadiness});
   // Initialization completes before a handler can escape. A conflicting pin
   // is never overwritten, even when explicitly enabling acknowledgement later.
-  const rows=checkRows(await db.batch([q(`CREATE TABLE IF NOT EXISTS ${fixtureTable}(
-    singleton INTEGER PRIMARY KEY CHECK(singleton=1),config_hash TEXT NOT NULL,
-    ack_attempted INTEGER NOT NULL CHECK(ack_attempted IN (0,1))) STRICT`),
-    q(`INSERT OR IGNORE INTO ${fixtureTable}(singleton,config_hash,ack_attempted) VALUES (1,?,0)`,pin),
-    q(`SELECT config_hash,ack_attempted FROM ${fixtureTable} WHERE singleton=1`)]),3);
+  const rows=checkRows(await db.batch([q(SQL.pinSchema),
+    q(SQL.pinInsert,pin),
+    q(SQL.pinRead)]),3);
   requireTest(rows[2].results.length===1&&rows[2].results[0].config_hash===pin&&
     [0,1].includes(rows[2].results[0].ack_attempted));
   await ledger.initialize();

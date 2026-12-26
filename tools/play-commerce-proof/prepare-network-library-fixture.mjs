@@ -2,7 +2,7 @@
 // No real content, cloud write, credential, purchase or private key output.
 // The separate authority public SPKI comes from the trusted operator.
 import {createHash,generateKeyPairSync,sign} from 'node:crypto';
-import {crc32,deflateRawSync} from 'node:zlib';
+import {deflateRawSync} from 'node:zlib';
 import {mkdirSync,writeFileSync,realpathSync,readFileSync} from 'node:fs';
 import {resolve,dirname,join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -12,6 +12,12 @@ import {sandboxBinding} from '../../services/occasion-commerce/sandbox-authority
 const sha=v=>createHash('sha256').update(v).digest('hex');
 const json=v=>Buffer.from(JSON.stringify(v),'utf8');
 const hex=v=>v.toString('hex');
+// Standard ZIP CRC-32, portable to Cloud Shell Node versions.
+function crc32(bytes){
+  let c=0xffffffff;
+  for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}
+  return (c^0xffffffff)>>>0;
+}
 // Same 1px synthetic notation marker used in the accepted offline archive.
 const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+XlYQAAAAASUVORK5CYII=','base64');
 

@@ -1,3 +1,4 @@
+import {SQL} from './commerce-sql.mjs';
 // Internal Google Play paid-download authority. Not deployed or an HTTP handler.
 // currentCatalog() must return the server's current authenticated, anti-rollback
 // catalog (not a client payload). No acknowledgement, entitlement signing or upload.
@@ -71,17 +72,15 @@ export function createPaidDownloadGate({channel,db,resolver,currentCatalog,reade
     return {target,key,fingerprint,...select(currentCatalog(),target,resolver,fingerprint)};
   }
   return Object.freeze({
-    async initialize(){check(await db.batch([q(`CREATE TABLE IF NOT EXISTS occasion_commerce_v1_download_challenges(
-      challenge_hash TEXT PRIMARY KEY,binding_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL) STRICT`),
-      q('CREATE INDEX IF NOT EXISTS occasion_commerce_v1_download_expiry ON occasion_commerce_v1_download_challenges(expires_at)')]),2);},
+    async initialize(){check(await db.batch([q(SQL.downloadChallengeSchema),
+      q(SQL.downloadChallengeIndex)]),2);},
     async issue(request) {
       try {
         if(!exact(request,['target','publicKeySpki','requestNonce','tokenHash'])||!nonceValid(request.tokenHash))return null;
         const {scope,target}=resolve(request),t=seconds(),challenge=randomBytes(32).toString('hex');
         const bytes=downloadRequestInput(scope,target,challenge,request.requestNonce,request.tokenHash);
-        const rows=check(await db.batch([q('DELETE FROM occasion_commerce_v1_download_challenges WHERE expires_at<=?',t),
-          q(`INSERT INTO occasion_commerce_v1_download_challenges(challenge_hash,binding_hash,expires_at)
-          SELECT ?,?,? WHERE (SELECT count(*) FROM occasion_commerce_v1_download_challenges)<4096`,
+        const rows=check(await db.batch([q(SQL.downloadExpire,t),
+          q(SQL.downloadIssue,
           digest(challenge),digest(bytes),t+ttl)]),2);
         return rows[1].meta?.changes===1?Object.freeze({challenge,expiresAt:t+ttl}):null;
       }catch{return null;}
@@ -94,8 +93,7 @@ export function createPaidDownloadGate({channel,db,resolver,currentCatalog,reade
         const selected=resolve(request),{scope,target,key,fingerprint}=selected;
         const message=downloadRequestInput(scope,target,request.challenge,request.requestNonce,digest(request.token));
         if(!verify('sha256',message,key,Buffer.from(request.signature,'hex')))return refuse();
-        const consumed=check(await db.batch([q(`DELETE FROM occasion_commerce_v1_download_challenges
-          WHERE challenge_hash=? AND binding_hash=? AND expires_at>?`,digest(request.challenge),digest(message),seconds())]),1);
+        const consumed=check(await db.batch([q(SQL.downloadConsume,digest(request.challenge),digest(message),seconds())]),1);
         if(consumed[0].meta?.changes!==1)return refuse();
         const read=await reader.read({occasionId:scope.occasionId,installationKeyFingerprint:fingerprint,operation:'RECHECK',token:request.token});
         const e=read?.evidence;

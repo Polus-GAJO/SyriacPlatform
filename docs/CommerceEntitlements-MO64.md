@@ -4260,3 +4260,74 @@ cd platform
   Once successful, prepare reviewed public configuration and dedicated
   runtime/admission/D1 adapter and test enrollment. No need to repeat
   successful previous diagnostic cloud proof or offline payment exercise.
+
+
+## MO.6.4D.8(l) — restricted network runtime and operator preparation (2026-12-26)
+
+- Operator accepted the combined Android host test for b79c511:
+  BUILD SUCCESSFUL in 2m 7s, 33 tasks (12 executed, 1 from cache,
+  20 up-to-date). No APK or device checkout has yet been performed.
+- Shared exact SQL moved to services/occasion-commerce/commerce-sql.mjs;
+  all existing authority/receipt/challenge semantics retained. The new
+  network-library D1 bridge accepts only listed batch patterns and typed
+  bind values; a request never contains SQL. Fixed Worker endpoint
+  syriac-commerce-network-ledger.poles-gajuo.workers.dev/batch, dedicated
+  syriacplatform-commerce-network-fixture DB (new UUID to be verified).
+  Google metadata identity token is audience-bound to canonical request
+  SHA-256; fixed runtime subject and email, Google JWKS, strict freshness.
+  A new operator-created DB identity sentinel is required; nonce replay
+  insertion, persistent 2048-batch budget and authority SQL run in one
+  D1 batch transaction. No nonce replay, existing DB reset, generic SQL,
+  or retry on uncertain response.
+- Cloud Run candidate syriac-commerce-network-library in the existing
+  test project/europe-west1 has pinned public config and installation SPKI,
+  independent authority and source keys in a new version-pinned Secret
+  Manager secret, only scoped keyless androidpublisher credentials.
+  R2 credentials must be Object Read only, scoped to the existing
+  syriacplatform-sandbox bucket (not production). On startup verify exact
+  paid synthetic object's length/SHA-256 via restricted presigned GET.
+  No Play call at startup. Read-only deployment explicitly sets
+  NETWORK_ACK_UNTIL=0. A later separately approved enablement is bounded
+  to <=24h and the one existing global acknowledgement reservation;
+  expiry refuses readiness and Play POST even if a process survives.
+  Admission is per-process and D1 budget is durable, NOT a cost cap.
+- New local integration tests use actual RSA signature verification,
+  simulated Google metadata/IAM/Play/R2, real SQLite atomic batches and
+  signed installation/authority proof, including wrong subject/audience,
+  unknown SQL/batch, invalid params, replay, wrong DB sentinel, transaction
+  failure, exhausted batch budget, complete mock purchase and grant,
+  read-only restart, refund denial, bounded HTTP/expiry. Combined with
+  selected existing service/bound/runtime/offline tests: 52/52 pass.
+- Local preparation in Cloud Shell (no cloud writes): run
+  tools/play-commerce-proof/network-library/prepare-operator.sh with the
+  public Cloudflare account ID. Fresh private keys remain under
+  ~/.syriac-network-library-v1. Download ONLY its public-fixture.zip
+  with cloudshell download. Script refuses replacement/regeneration.
+  Tested locally with synthetic account ID, extracted public ZIP and
+  verified exact catalog/archive digests.
+- Windows Prepare-NetworkCommerceDevice.ps1 safely extracts only public
+  assets, builds dedicated debug APK, checks app identity, permissions,
+  exact packaged asset hashes and excludes paid ZIP. Does not sideload:
+  Play installation attribution is essential; register exact new test
+  app and reviewed product, Internal App Sharing install, enroll ONLY
+  after final Play install. No actual Play registration yet.
+- Windows Deploy-NetworkCommerceLedger.ps1 verifies existing sandbox
+  and live-proof database IDs in the selected CF account; creates only
+  a new DB (refuses existing), writes identity sentinel, uploads
+  content-addressed synthetic ZIP and deploys isolated Worker with
+  only that DB binding. Verifies anonymous HTTP 401 (read-only
+  propagation checks). Operator must ensure new Worker name is unused
+  before first deployment. Partial failure stops rather than resets.
+- Cloud Shell deploy-readonly.sh requires original prepared files,
+  verified new DB UUID and the public SPKI from the Play-installed phone.
+  Prompts for sandbox-restricted read-only R2 access credentials without
+  echo; streams secret to Secret Manager and checks original public pin
+  and source-key equality by pipe. Stages explicit public source only.
+  Requires a separate operator confirmation and does not enable Play
+  write permission or checkout. Verify healthy exact HTTPS service and
+  unauthenticated challenge refusal. No actual remote deployment or
+  billing change claimed; PowerShell scripts not executed here (no
+  PowerShell/Windows SDK); shell scripts parsed and local preparation
+  exercised. Operator approvals are required for first new cloud
+  resources and Play registration; only after readiness, one later
+  approved mock purchase test. No previous fixture should be reset.

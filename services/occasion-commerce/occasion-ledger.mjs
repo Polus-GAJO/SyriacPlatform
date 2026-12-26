@@ -1,3 +1,4 @@
+import {SQL} from './commerce-sql.mjs';
 // Durable per-installation non-consumable receipt/aggregate for the new service.
 // Use a separately provisioned channel-specific D1 binding on its primary;
 // no existing synthetic/fixture table is reused. No external HTTP/ack/grant.
@@ -5,41 +6,17 @@
 import {canonicalScope,scopeId,channels} from './scope.mjs';
 import {isVerifiedGoogleObservation} from './google-play-read.mjs';
 
-export const schema=Object.freeze([
-  `CREATE TABLE IF NOT EXISTS occasion_commerce_v1_sources (
-    source_id TEXT PRIMARY KEY, scope_id TEXT NOT NULL,
-    state TEXT NOT NULL CHECK(state IN ('UNACKNOWLEDGED','ACKNOWLEDGED','REVOKED')),
-    ack_attempts INTEGER NOT NULL DEFAULT 0 CHECK(ack_attempts IN (0,1))
-  ) STRICT`,
-  `CREATE INDEX IF NOT EXISTS occasion_commerce_v1_scope ON occasion_commerce_v1_sources(scope_id,state)`,
-  `CREATE TABLE IF NOT EXISTS occasion_commerce_v1_decisions (
-    scope_id TEXT PRIMARY KEY,
-    verdict TEXT NOT NULL CHECK(verdict IN ('CONFIRMED_OWNED','CONFIRMED_DENIED')),
-    decision_sequence INTEGER NOT NULL CHECK(decision_sequence BETWEEN 1 AND 9007199254740991)
-  ) STRICT`
-]);
-const sourceRead='SELECT source_id,scope_id,state,ack_attempts FROM occasion_commerce_v1_sources WHERE source_id=?';
-const decisionRead='SELECT scope_id,verdict,decision_sequence FROM occasion_commerce_v1_decisions WHERE scope_id=?';
+export const schema=Object.freeze([SQL.sourcesSchema,SQL.sourcesIndex,SQL.decisionsSchema]);
+const sourceRead=SQL.sourceRead;
+const decisionRead=SQL.decisionRead;
 // Terminal revocation wins, even if an older request arrives later. A stale
 // unacknowledged read cannot downgrade a confirmed acknowledgement. Initial
 // already-acknowledged tokens are refused unless the durable receipt exists.
-const sourceWrite=`INSERT INTO occasion_commerce_v1_sources(source_id,scope_id,state)
-  SELECT ?,?,? WHERE ?<>'ACKNOWLEDGED' OR EXISTS(
-    SELECT 1 FROM occasion_commerce_v1_sources WHERE source_id=? AND scope_id=? AND state='UNACKNOWLEDGED')
-  ON CONFLICT(source_id) DO UPDATE SET state=excluded.state
-  WHERE occasion_commerce_v1_sources.scope_id=excluded.scope_id
-    AND (excluded.state='REVOKED' OR
-      (occasion_commerce_v1_sources.state='UNACKNOWLEDGED' AND excluded.state='ACKNOWLEDGED'))`;
+const sourceWrite=SQL.sourceWrite;
 // Aggregate only committed/acknowledged sources; an unfinished receipt is
 // durable enough to reserve the acknowledgement, not to grant a download.
 // One cancelled/refunded source cannot revoke another valid source.
-const decisionWrite=`INSERT INTO occasion_commerce_v1_decisions(scope_id,verdict,decision_sequence)
-  SELECT ?, CASE WHEN EXISTS(SELECT 1 FROM occasion_commerce_v1_sources WHERE scope_id=? AND state='ACKNOWLEDGED')
-    THEN 'CONFIRMED_OWNED' ELSE 'CONFIRMED_DENIED' END,1
-  WHERE EXISTS(SELECT 1 FROM occasion_commerce_v1_sources WHERE source_id=? AND scope_id=? AND state=?)
-    AND EXISTS(SELECT 1 FROM occasion_commerce_v1_sources WHERE scope_id=? AND state IN ('ACKNOWLEDGED','REVOKED'))
-  ON CONFLICT(scope_id) DO UPDATE SET verdict=excluded.verdict,decision_sequence=occasion_commerce_v1_decisions.decision_sequence+1
-  WHERE occasion_commerce_v1_decisions.verdict<>excluded.verdict`;
+const decisionWrite=SQL.decisionWrite;
 const stateOf=v=>({PURCHASED_UNACKNOWLEDGED:'UNACKNOWLEDGED',PURCHASED_ACKNOWLEDGED:'ACKNOWLEDGED',
   CANCELLED:'REVOKED',REFUNDED:'REVOKED'})[v];
 const checkedRows=r=>{if(r?.success!==true||!Array.isArray(r.results))throw Error('Ledger response invalid');return r.results;};
@@ -83,8 +60,7 @@ export function createOccasionLedger({db,channel}) {
       try {
         const {id}=accepted(evidence);
         if(evidence.state!=='PURCHASED_UNACKNOWLEDGED')return false;
-        const rows=await db.batch([q(`UPDATE occasion_commerce_v1_sources SET ack_attempts=1
-          WHERE source_id=? AND scope_id=? AND state='UNACKNOWLEDGED' AND ack_attempts=0`,evidence.sourceId,id)]);
+        const rows=await db.batch([q(SQL.sourceReserve,evidence.sourceId,id)]);
         if(rows.length!==1)throw Error('Ledger batch invalid');checkedRows(rows[0]);
         return rows[0].meta?.changes===1;
       }catch{return false;}
