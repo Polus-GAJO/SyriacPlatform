@@ -1,6 +1,6 @@
 // Isolated, immutable single-installation integration candidate. No listener,
 // deployment, production configuration, credentials or automatic activation.
-import {createHash,createPrivateKey,createPublicKey,verify} from 'node:crypto';
+import {createHash,createPrivateKey,createPublicKey,verify,sign} from 'node:crypto';
 import {createGooglePlayOccasionResolver} from './catalog-binding.mjs';
 import {createGooglePlayPurchaseReader} from './google-play-read.mjs';
 import {createOccasionLedger} from './occasion-ledger.mjs';
@@ -8,7 +8,7 @@ import {createGooglePlayPurchaseReconciler} from './reconcile-purchase.mjs';
 import {createInstallationRequestGate,keyInfo} from './installation-request.mjs';
 import {createPaidDownloadGate} from './paid-download.mjs';
 import {createCommerceHttpBoundary} from './http-boundary.mjs';
-import {exact,sameScope} from './scope.mjs';
+import {exact,sameScope,nonceValid} from './scope.mjs';
 
 export const sandboxApp='org.syriacplatform.sandbox.commerce';
 export const sandboxBinding=Object.freeze({
@@ -127,7 +127,25 @@ export async function createSandboxCommerceAuthority({
     privateKey:decisionKey,acknowledge});
   const purchaseGate=createInstallationRequestGate({channel:'SANDBOX',db,resolver,reconcile,now});
   const downloadGate=createPaidDownloadGate({channel:'SANDBOX',db,resolver,currentCatalog:()=>accepted,reader,ledger,r2,now});
-  const handler=createCommerceHttpBoundary({authorityHost,purchaseGate,downloadGate,admit});
+  // The phone asks before displaying a quote AND before launch. This does
+  // not reserve, acknowledge, establish rights or call Google. A signed
+  // response binds the exact immutable configuration and fresh random nonce.
+  const catalogDigest=catalog.payloadSha256;
+  const fixtureReadiness=async request=>{
+    if(!acknowledgementEnabled||!exact(request,['publicKeySpki','nonce','catalogSha256','signature'])||
+      request.publicKeySpki!==approvedInstallationSpki||!nonceValid(request.nonce)||
+      request.catalogSha256!==catalogDigest||typeof request.signature!=='string'||
+      !/^(?:[a-f0-9]{2}){8,80}$/.test(request.signature))return null;
+    const payload=Buffer.from([sandboxApp,installation.fingerprint,catalogDigest,request.nonce].join('\n'),'ascii');
+    const input=Buffer.concat([Buffer.from('SyriacPlatform/Occasions/FixtureReadyRequest/v1\n'),payload]);
+    if(!verify('sha256',input,installation.key,Buffer.from(request.signature,'hex')))return null;
+    const rows=checkRows(await db.batch([q(
+      `SELECT config_hash,ack_attempted FROM ${fixtureTable} WHERE singleton=1`)]),1);
+    if(rows[0].results.length!==1||rows[0].results[0].config_hash!==pin||rows[0].results[0].ack_attempted!==0)return null;
+    const proof=Buffer.concat([Buffer.from('SyriacPlatform/Occasions/FixtureReadyResponse/v1\n'+keyId+'\n'),payload]);
+    return {keyId,payload:payload.toString('hex'),signature:sign('sha256',proof,decisionKey).toString('hex')};
+  };
+  const handler=createCommerceHttpBoundary({authorityHost,purchaseGate,downloadGate,admit,fixtureReadiness});
   // Initialization completes before a handler can escape. A conflicting pin
   // is never overwritten, even when explicitly enabling acknowledgement later.
   const rows=checkRows(await db.batch([q(`CREATE TABLE IF NOT EXISTS ${fixtureTable}(

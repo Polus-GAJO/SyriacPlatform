@@ -58,7 +58,8 @@ private fun selectNativeOffer(reply: QueryProductDetailsResult, rule: OccasionCh
 internal class AndroidPlayOccasionCheckout(
     context: Context,
     private val currentActivity: () -> Activity?,
-    private val rule: OccasionCheckoutRule
+    private val rule: OccasionCheckoutRule,
+    private val ready: suspend (PaidOccasionInstallationScope) -> Boolean
 ) : AndroidOccasionCheckoutPort {
     private val app = requireNotNull(context.applicationContext)
     private val reservation = AndroidOccasionCheckoutReservation(app)
@@ -92,7 +93,7 @@ internal class AndroidPlayOccasionCheckout(
 
     private suspend fun <T> withFresh(scope: PaidOccasionInstallationScope, use: suspend (Fresh) -> T): T? =
         withContext(Dispatchers.Main.immediate) {
-            if (!supports(scope.binding) || foreground() == null) return@withContext null
+            if (!supports(scope.binding) || foreground() == null || !ready(scope)) return@withContext null
             val dirty = AtomicBoolean(false)
             val notification = CompletableDeferred<Unit>()
             val connected = CompletableDeferred<Boolean>()
@@ -164,6 +165,8 @@ internal class AndroidPlayOccasionCheckout(
                                 access: RemoteOccasionReadAccess): OccasionCheckoutLaunchOutcome {
         if (!rule.matches(approval.price)) return OccasionCheckoutLaunchOutcome.REFUSED
         return withFresh(approval.scope) { fresh ->
+            // Recheck the active server after the native quote/inventory roundtrip.
+            if (!ready(approval.scope)) return@withFresh OccasionCheckoutLaunchOutcome.REFUSED
             val host = foreground() ?: return@withFresh OccasionCheckoutLaunchOutcome.REFUSED
             val item = BillingFlowParams.ProductDetailsParams.newBuilder()
                 .setProductDetails(fresh.offer.product).setOfferToken(fresh.offer.token).build()
@@ -196,9 +199,10 @@ internal fun createAndroidOccasionCheckoutNetwork(
     r2Host: String,
     bucket: String,
     fenceFor: (PaidOccasionInstallationScope) -> OccasionDecisionFence,
-    rule: OccasionCheckoutRule
+    rule: OccasionCheckoutRule,
+    ready: suspend (PaidOccasionInstallationScope) -> Boolean
 ): AndroidOccasionCommerceNetwork {
     val inventory = AndroidCommerceInventory(context.applicationContext)
-    val checkout = AndroidPlayOccasionCheckout(context, currentActivity, rule)
+    val checkout = AndroidPlayOccasionCheckout(context, currentActivity, rule, ready)
     return AndroidOccasionCommerceNetwork(authorityHost, r2Host, bucket, fenceFor, inventory::candidate, checkout)
 }

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createHash,generateKeyPairSync,sign,verify} from 'node:crypto';
+import {createHash,createPublicKey,generateKeyPairSync,sign,verify} from 'node:crypto';
+import {crc32,inflateRawSync} from 'node:zlib';
+import {prepareNetworkLibraryFixture} from '../../tools/play-commerce-proof/prepare-network-library-fixture.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {createSandboxCommerceAuthority,sandboxApp,sandboxBinding} from './sandbox-authority.mjs';
 import {checkoutCorrelation} from './scope.mjs';
@@ -107,7 +109,21 @@ function fixture(){
       authority.publicKey,Buffer.from(v.signature,'hex')));
     assert.equal(payload.toString().split('\n').at(-2),check);
   }
-  return {db,cfg,cat,catalogFor,calls,states,post,proof,verified,
+  async function ready(handler,mutate=x=>x,key=installation){
+    const nonce=(++serial).toString(16).padStart(64,'0');
+    const payload=Buffer.from([sandboxApp,fp,cfg.catalog.payloadSha256,nonce].join('\n'));
+    const signature=sign('sha256',Buffer.concat([Buffer.from('SyriacPlatform/Occasions/FixtureReadyRequest/v1\n'),payload]),key.privateKey).toString('hex');
+    const response=await post(handler,'/v1/fixture/readiness',mutate({publicKeySpki:spki(key),nonce,catalogSha256:cfg.catalog.payloadSha256,signature}));
+    if(response.status===200){
+      const proof=response.body.proof;
+      assert.equal(response.body.status,'FIXTURE_READY');
+      assert.equal(proof.keyId,cfg.keyId);
+      assert.equal(proof.payload,payload.toString('hex'));
+      assert(verify('sha256',Buffer.concat([Buffer.from('SyriacPlatform/Occasions/FixtureReadyResponse/v1\n'+cfg.keyId+'\n'),payload]),authority.publicKey,Buffer.from(proof.signature,'hex')));
+    }
+    return response;
+  }
+  return {db,cfg,cat,catalogFor,calls,states,post,proof,verified,ready,
     setAdmit:v=>admit=v,setProduction:v=>production=v,loseAck:()=>ackLosesResponse=true};
 }
 
@@ -163,6 +179,68 @@ test('immutable trust pin and strict fixture catalogue refuse changes before pro
         archiveSha256:'sha256:'+'9'.repeat(64)}}:e)})}]){
       await assert.rejects(createSandboxCommerceAuthority({...cfg,...changes}));
     }
+    assert.equal(f.calls.length,0);
+  }finally{f.db.close();}
+});
+
+test('checkout readiness is signed, installation/catalog/nonce bound, disabled by default and exhausted after one acknowledgement',async()=>{
+  const f=fixture();
+  try{
+    let h=await createSandboxCommerceAuthority(f.cfg);
+    assert.equal((await f.ready(h)).status,403);
+    h=await createSandboxCommerceAuthority({...f.cfg,acknowledgementEnabled:true});
+    assert.equal((await f.ready(h)).status,200);
+    assert.equal((await f.ready(h,x=>({...x,nonce:'a'.repeat(64)}))).status,403);
+    assert.equal((await f.ready(h,x=>({...x,catalogSha256:'b'.repeat(64)}))).status,403);
+    assert.equal((await f.ready(h,x=>({...x,extra:true}))).status,403);
+    assert.equal((await f.ready(h,x=>({...x,signature:'00'.repeat(64)}))).status,403);
+    assert.equal((await f.ready(h,x=>x,pair())).status,403);
+    f.setAdmit(false);assert.equal((await f.ready(h)).status,429);f.setAdmit(true);
+    assert.equal(f.calls.length,0);
+    f.verified(await f.proof(h,'purchase'),'CONFIRMED_OWNED');
+    const calls=f.calls.length;
+    assert.equal((await f.ready(h)).status,403);
+    h=await createSandboxCommerceAuthority({...f.cfg,acknowledgementEnabled:true});
+    assert.equal((await f.ready(h)).status,403);
+    assert.equal(f.calls.length,calls);
+  }finally{f.db.close();}
+});
+
+test('generated network assets authenticate; separate ZIPs match manifest, catalog, size, and object identity',async()=>{
+  const f=fixture();
+  try{
+    const g=prepareNetworkLibraryFixture({authorityHost:host,r2AccountId:'a'.repeat(32),decisionKeyId:f.cfg.keyId,
+      decisionSpki:createPublicKey(f.cfg.privateKey).export({format:'der',type:'spki'}).toString('hex')});
+    assert.deepEqual(Object.keys(g.assets).sort(),['catalog-signature.hex','catalog.json','config.json','free-archive.base64']);
+    const cfg=JSON.parse(g.assets['config.json']),payload=g.assets['catalog.json'],entries=JSON.parse(payload).entries;
+    assert.equal(cfg.catalogSha256,sha(payload));
+    const catalog={payload,payloadSha256:cfg.catalogSha256,publisherKeyId:cfg.publisherKeyId,publisherSpki:cfg.publisherSpki,
+      signature:Buffer.from(g.assets['catalog-signature.hex'].toString(),'hex')};
+    await createSandboxCommerceAuthority({...f.cfg,catalog});
+    const archives=[Buffer.from(g.assets['free-archive.base64'].toString(),'base64'),g.paidArchive];
+    for(const [i,archive] of archives.entries()){
+      const entry=entries[i],files=new Map();let offset=0,expanded=0;
+      while(archive.readUInt32LE(offset)===0x04034b50){
+        assert.equal(archive.readUInt16LE(offset+6),0x800);
+        assert.equal(archive.readUInt16LE(offset+8),8);
+        assert.equal(archive.readUInt16LE(offset+28),0);
+        const n=archive.readUInt16LE(offset+26),z=archive.readUInt32LE(offset+18),name=archive.subarray(offset+30,offset+30+n).toString();
+        const bytes=inflateRawSync(archive.subarray(offset+30+n,offset+30+n+z));
+        assert.equal(bytes.length,archive.readUInt32LE(offset+22));
+        assert.equal(crc32(bytes),archive.readUInt32LE(offset+14));
+        assert(!files.has(name));files.set(name,bytes);expanded+=bytes.length;offset+=30+n+z;
+      }
+      assert.equal(files.size,9);assert.equal(archive.readUInt32LE(offset),0x02014b50);
+      assert.equal(archive.length,entry.artifact.downloadSizeBytes);
+      assert.equal(expanded,entry.artifact.installedSizeBytes);
+      assert.equal('sha256:'+sha(archive),entry.artifact.archiveSha256);
+      const m=JSON.parse(files.get('manifest.json'));
+      assert.equal(m.packageId,entry.revision.packageId);assert.equal(m.contentVersion,entry.revision.contentVersion);
+      assert.equal(m.packageName,entry.title);
+      assert.equal(JSON.parse(files.get('content/occasions.json')).items[0].id,entry.revision.occasionId);
+    }
+    assert.equal(g.paidObject,'occasion-990012-'+sha(g.paidArchive)+'.zip');
+    assert.notDeepEqual(archives[0],archives[1]);
     assert.equal(f.calls.length,0);
   }finally{f.db.close();}
 });

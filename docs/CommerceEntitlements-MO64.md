@@ -4212,3 +4212,51 @@ cd platform
   and Play test mapping decision. Do not reuse diagnostic DBs or enable writes
   merely because local tests passed. No user action needed for this source-only
   checkpoint; combine the next Android checks rather than repeat known passes.
+
+
+## MO.6.4D.8(k) — isolated Android network fixture candidate (2026-12-26)
+
+- Added an opt-in Android debug module commerceNetworkSandbox using the
+  retained shared runtime/management dialog, with explicit first public-key
+  enrollment, persistent public configuration pin and separate append-only
+  installation-key decision fence. The default screen reopens independently
+  of the library dialog. No production app startup change.
+- New signed readiness endpoint checks the exact enrolled P-256 installation,
+  immutable catalog digest, fresh request nonce, explicitly enabled
+  acknowledgement and unspent global acknowledgement attempt. The Android
+  bridge checks this proof before product quote and again before launch.
+  Readiness is neither an entitlement nor a reservation, and does not call
+  Google or prove the Play permission is active. Operator must independently
+  verify the test-only permission and license tester before enabling.
+- Exact fixed sandbox app/product/option as in (j); price CHF 1.00. One-shot
+  launch remains guarded by native Play attribution, foreground activity,
+  fresh product/inventory reads and exclusive durable reservation. No
+  real card, production app, reusable checkout or SDK-side acknowledgement.
+- tools/play-commerce-proof/prepare-network-library-fixture.mjs generates
+  only synthetic ZIP32 packages with matching signed catalog, SHA-256,
+  sizes and manifest identities, using an ephemeral publisher key. Requires
+  explicit independently obtained authority PUBLIC SPKI, key ID, HTTPS
+  host and R2 account ID. Keep the generated public app-assets directory
+  and the separate paid archive together, outside checkout/repository.
+  Do not regenerate after enrollment or include the private paid archive
+  in the APK. No private keys are output by the asset generator.
+- Build gate permits only explicit :commerceNetworkSandbox:assembleDebug
+  -PoccasionCommerceNetworkSandbox=true
+  -PoccasionCommerceNetworkAssets=<absolute outside-repository app-assets>.
+  It requires exactly the four reviewed generated public files, isolates
+  shared output, and rejects ordinary/other fixture modes. Actual Play
+  installation attribution will require a separately approved test install
+  method and exact app/product registration; no registration or publish
+  action performed here.
+- Local Node verification: 22/22 tests (21 commerce service, one existing
+  offline fixture); added tests cover signed readiness, wrong installation,
+  nonce/catalog/signature mutations, disabled/exhausted attempt, generated
+  public asset catalog authentication and both synthetic ZIP identities.
+  Added gated Android host readiness signature test; Android SDK/Gradle
+  unavailable in this workspace, so no Android compile, APK, phone test,
+  remote service, cloud data, Play write or permission change claimed.
+- Next: run the existing combined Android host test once, which now also
+  compiles the isolated checkout composition and runs the readiness test.
+  Once successful, prepare reviewed public configuration and dedicated
+  runtime/admission/D1 adapter and test enrollment. No need to repeat
+  successful previous diagnostic cloud proof or offline payment exercise.

@@ -22,7 +22,7 @@ private const val MAX_COMMERCE_BYTES = 8192
 
 /** Host pin means an exact configured HTTPS origin with normal Android TLS
  * hostname/certificate validation, not a custom trust manager or SPKI pin.
- * Four fixed POST paths; no redirects, auto retries, cookies or credentials
+ * Fixed POST paths; no redirects, auto retries, cookies or credentials
  * deliberately attached. The authority must supply no-store responses. */
 internal class AndroidOccasionCommerceHttps(
     private val authorityHost: String,
@@ -64,12 +64,16 @@ internal class AndroidOccasionCommerceHttps(
 
     override suspend fun submit(body: ByteArray): ByteArray? = post("/v1/download/grant", body)
 
+    // Readiness has no entitlement semantics; only the opt-in fixture can
+    // validate its distinct signed proof before a checkout.
+    internal suspend fun fixtureReadiness(body: ByteArray): ByteArray? = post("/v1/fixture/readiness", body)
+
     private suspend fun post(path: String, body: ByteArray): ByteArray? = withContext(Dispatchers.IO) {
         var connection: HttpsURLConnection? = null
         try {
             require(body.size in 1..MAX_COMMERCE_BYTES)
             require(path in setOf("/v1/purchase/challenge", "/v1/purchase/reconcile",
-                "/v1/download/challenge", "/v1/download/grant"))
+                "/v1/download/challenge", "/v1/download/grant", "/v1/fixture/readiness"))
             currentCoroutineContext().ensureActive()
             val http = openConnection(URI("https://$authorityHost$path"))
             connection = http

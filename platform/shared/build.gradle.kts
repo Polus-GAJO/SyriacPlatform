@@ -37,20 +37,24 @@ kotlin {
         val playHost = providers.gradleProperty("playBillingReadOnlyHostTest").orNull == "true"
         val playDevice = providers.gradleProperty("playBillingReadOnlyDevice").orNull == "true"
         val checkoutHost = providers.gradleProperty("occasionCommerceCheckoutHostTest").orNull == "true"
-        if (playHost || playDevice || checkoutHost) {
+        val networkFixture = providers.gradleProperty("occasionCommerceNetworkSandbox").orNull == "true"
+        if (playHost || playDevice || checkoutHost || networkFixture) {
             getByName("androidMain").kotlin.srcDir("src/playBillingReadOnly/kotlin")
         }
         if (playHost || checkoutHost) {
             getByName("androidHostTest").kotlin.srcDir("src/playBillingReadOnlyHostTest/kotlin")
         }
         if (checkoutHost) {
+            getByName("androidHostTest").kotlin.srcDir("src/occasionCommerceCheckoutHostTest/kotlin")
+        }
+        if (checkoutHost || networkFixture) {
             getByName("androidMain").kotlin.srcDir("src/occasionCommerceCheckout/kotlin")
         }
         if (playDevice) {
             getByName("androidMain").kotlin.srcDir("src/playBillingReadOnlyDevice/kotlin")
         }
         androidMain.dependencies {
-            if (playHost || playDevice || checkoutHost) {
+            if (playHost || playDevice || checkoutHost || networkFixture) {
                 implementation(libs.play.billing)
             }
             implementation(libs.compose.uiToolingPreview)
@@ -235,6 +239,9 @@ tasks.withType<Test>().configureEach {
             if (providers.gradleProperty("playBillingReadOnlyHostTest").orNull == "true" ||
                 providers.gradleProperty("occasionCommerceCheckoutHostTest").orNull == "true") {
                 filter.includeTestsMatching("org.syriacplatform.content.library.AndroidPlayReadOnlyBridgeTest")
+            }
+            if (providers.gradleProperty("occasionCommerceCheckoutHostTest").orNull == "true") {
+                filter.includeTestsMatching("org.syriacplatform.content.library.NetworkFixtureReadinessTest")
             }
             filter.includeTestsMatching("org.syriacplatform.content.library.AuthenticatedOccasionEntitlementTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.OccasionInstallationProofTest")

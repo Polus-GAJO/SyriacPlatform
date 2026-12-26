@@ -111,3 +111,25 @@ providers.gradleProperty("occasionCommerceCheckoutHostTest").orNull?.let { flag 
         "Checkout bridge requires only explicit :shared:testAndroidHostTest and -PremoteCatalogContractTest=true."
     }
 }
+
+// Only the isolated debug APK may package operator-reviewed public fixture
+// assets. Exact task and explicit out-of-repository input, no author data.
+providers.gradleProperty("occasionCommerceNetworkSandbox").orNull?.let { flag ->
+    require(flag == "true" &&
+        gradle.startParameter.taskNames.map { it.trimStart(':') } == listOf("commerceNetworkSandbox:assembleDebug") &&
+        providers.gradleProperty("occasionCommerceNetworkAssets").isPresent &&
+        listOf("occasionCommerceOfflineSandbox", "occasionCommerceCheckoutHostTest", "playBillingReadOnlyHostTest",
+            "playBillingReadOnlyDevice", "remoteCatalogContractTest", "occasionId", "libraryPreviewOccasionIds",
+            "libraryDurablePreview", "libraryManagementPreview", "remoteSandboxDevicePreview", "remoteSandboxCandidateRunId",
+            "entitlementDeviceSandbox", "remoteRealPackageTest", "libraryPackageA", "libraryPackageB",
+            "libraryOccasionA", "libraryOccasionB", "auditPackageDir", "compareOldPackageDir", "compareNewPackageDir",
+            "sandboxCandidateId", "sandboxCandidateOccasion", "sandboxDownloadedRunId", "searchBenchmarkPackage")
+            .none { providers.gradleProperty(it).isPresent }) {
+        "Network commerce fixture requires only explicit :commerceNetworkSandbox:assembleDebug and public fixture assets."
+    }
+    include(":commerceNetworkSandbox")
+}
+require(!providers.gradleProperty("occasionCommerceNetworkAssets").isPresent ||
+    providers.gradleProperty("occasionCommerceNetworkSandbox").orNull == "true") {
+    "Network fixture assets are not ordinary app inputs."
+}
