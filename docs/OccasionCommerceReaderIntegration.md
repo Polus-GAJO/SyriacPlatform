@@ -10,6 +10,9 @@ duplicate sessions in a separate unguarded library.
 
 - Explicit `-PoccasionCommerceReaderIntegration=true`, only
   `:androidApp:assembleDebug`; build output is isolated from regular apps.
+- Use only the default Android debug signing configuration. An inherited
+  `occasionsDebugKeystore` property is deliberately ignored without reading its
+  path. Other conflicting property names are reported, never their values.
 - Package `org.syriacplatform.commerceintegration`; no network, billing,
   backup, production keys/SKU or Play upload. The alternate debug launcher
   is not registered in ordinary builds. Ordinary application ID and startup

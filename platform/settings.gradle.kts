@@ -38,19 +38,24 @@ project(":buildtools").projectDir = file("../buildtools")
 // Real Occasions UI, isolated no-network/no-billing debug reader integration.
 // Never combines with an author package, other fixture, upload or release.
 providers.gradleProperty("occasionCommerceReaderIntegration").orNull?.let { flag ->
-    require(flag == "true" &&
-        gradle.startParameter.taskNames.map { it.trimStart(':') } == listOf("androidApp:assembleDebug") &&
-        listOf("occasionReaderCompileCheck", "occasionId", "libraryPreviewOccasionIds", "libraryDurablePreview",
-            "libraryManagementPreview", "remoteSandboxDevicePreview", "remoteSandboxCandidateRunId",
-            "entitlementDeviceSandbox", "playBillingReadOnlyHostTest", "playBillingReadOnlyDevice",
-            "occasionCommerceOfflineSandbox", "occasionCommerceCheckoutHostTest", "occasionCommerceNetworkSandbox",
-            "occasionCommerceNetworkInternalRelease", "occasionCommerceNetworkAssets", "remoteCatalogContractTest",
-            "remoteRealPackageTest", "libraryPackageA", "libraryPackageB", "libraryOccasionA", "libraryOccasionB",
-            "auditPackageDir", "compareOldPackageDir", "compareNewPackageDir", "sandboxCandidateId",
-            "sandboxCandidateOccasion", "sandboxDownloadedRunId", "searchBenchmarkPackage", "occasionsDebugKeystore")
-            .none { providers.gradleProperty(it).isPresent }) {
-        "Reader integration requires only the isolated debug APK and fixed synthetic content."
+    require(flag == "true") { "Reader integration requires occasionCommerceReaderIntegration=true." }
+    require(gradle.startParameter.taskNames.map { it.trimStart(':') } == listOf("androidApp:assembleDebug")) {
+        "Reader integration requires exactly :androidApp:assembleDebug."
     }
+    val conflicting = listOf("occasionReaderCompileCheck", "occasionId", "libraryPreviewOccasionIds", "libraryDurablePreview",
+        "libraryManagementPreview", "remoteSandboxDevicePreview", "remoteSandboxCandidateRunId",
+        "entitlementDeviceSandbox", "playBillingReadOnlyHostTest", "playBillingReadOnlyDevice",
+        "occasionCommerceOfflineSandbox", "occasionCommerceCheckoutHostTest", "occasionCommerceNetworkSandbox",
+        "occasionCommerceNetworkInternalRelease", "occasionCommerceNetworkAssets", "remoteCatalogContractTest",
+        "remoteRealPackageTest", "libraryPackageA", "libraryPackageB", "libraryOccasionA", "libraryOccasionB",
+        "auditPackageDir", "compareOldPackageDir", "compareNewPackageDir", "sandboxCandidateId",
+        "sandboxCandidateOccasion", "sandboxDownloadedRunId", "searchBenchmarkPackage")
+        .filter { providers.gradleProperty(it).isPresent }
+    require(conflicting.isEmpty()) {
+        "Reader integration refused conflicting property names: ${conflicting.joinToString(", ")}"
+    }
+    // A workstation may define the normal app debug keystore globally.
+    // The isolated reader APK ignores it unconditionally (see androidApp).
 }
 
 // Explicit, offline-only entitlement diagnostics; never part of ordinary builds.

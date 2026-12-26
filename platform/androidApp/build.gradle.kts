@@ -85,16 +85,22 @@ android {
     // Optional existing Occasions development debug key, matching the Shhimo
     // per-app approach. Keep keys outside Git; leave normal debug signing
     // unchanged when no property is provided.
-    providers.gradleProperty("occasionsDebugKeystore").orNull?.let { path ->
-        require(path.isNotBlank()) { "occasionsDebugKeystore must not be blank" }
-        val debugKey = file(path)
-        require(debugKey.isFile) { "Occasions debug keystore does not exist: $debugKey" }
-        signingConfigs.getByName("debug").apply {
-            storeFile = debugKey
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+    // The separate reader test must never use the ordinary Occasions key,
+    // even if occasionsDebugKeystore is inherited from user Gradle settings.
+    if (!readerIntegrationEnabled) {
+        providers.gradleProperty("occasionsDebugKeystore").orNull?.let { path ->
+            require(path.isNotBlank()) { "occasionsDebugKeystore must not be blank" }
+            val debugKey = file(path)
+            require(debugKey.isFile) { "Occasions debug keystore does not exist: $debugKey" }
+            signingConfigs.getByName("debug").apply {
+                storeFile = debugKey
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
         }
+    } else {
+        logger.lifecycle("READER INTEGRATION USES DEFAULT DEBUG SIGNING / NORMAL APP KEY IGNORED")
     }
     packaging {
         resources {
