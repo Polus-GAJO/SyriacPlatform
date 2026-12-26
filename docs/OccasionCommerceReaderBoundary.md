@@ -33,14 +33,14 @@ keys, database, receipts, app identity or archive as production authority.
 From the platform directory of this branch, run:
 
 ```powershell
-.\gradlew.bat :shared:testAndroidHostTest :androidApp:compileDebugKotlin -PremoteCatalogContractTest=true
+.\gradlew.bat :shared:testAndroidHostTest :androidApp:compileDebugKotlin -PremoteCatalogContractTest=true -PoccasionReaderCompileCheck=true
 ```
 
 The host test filter already includes LocalOccasionLibraryTest and
 RemoteOccasionInstallerIntegrationTest. The expected new markers are
 `OCCASION READER MEDIA LEASE RETIREMENT / IN-FLIGHT REFUSAL OK` and
 `GUARDED COMMERCE LIBRARY / FREE / PAID OFFLINE / DENIAL / RESTORATION / RETAINED READER REFUSED OK`.
-No phone, Google Play upload or Cloud Shell required for this checkpoint.
+The explicit compile-only flag disables author-content generation only for these exact two tasks; ordinary builds are unchanged. No phone, Google Play upload or Cloud Shell required for this checkpoint.
 The Android host test/build must complete before further production wiring.
 
 ## Next increment

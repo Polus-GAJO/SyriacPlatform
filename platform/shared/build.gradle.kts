@@ -133,11 +133,24 @@ val androidAppRequested =
 val libraryPreviewEnabled = providers.gradleProperty("libraryPreviewOccasionIds").isPresent
 val remoteSandboxDeviceEnabled = providers.gradleProperty("remoteSandboxDevicePreview").orNull == "true"
 
+// Compile the actual reader alongside the remote host contract tests without
+// generating author content or producing/installing an APK. The explicit
+// exact-task guard prevents this from becoming a normal build bypass.
+val readerCompileCheck = providers.gradleProperty("occasionReaderCompileCheck").orNull
+require(readerCompileCheck == null || (readerCompileCheck == "true" &&
+    gradle.startParameter.taskNames.map { it.trimStart(':') } ==
+        listOf("shared:testAndroidHostTest", "androidApp:compileDebugKotlin") &&
+    providers.gradleProperty("remoteCatalogContractTest").orNull == "true" &&
+    commandLineOccasionId == null && !libraryPreviewEnabled && !remoteSandboxDeviceEnabled)) {
+    "Reader compile check requires only the remote catalog host tests and :androidApp:compileDebugKotlin."
+}
+
 val developmentContentEnabled =
-    !libraryPreviewEnabled && !remoteSandboxDeviceEnabled && (androidAppRequested || commandLineOccasionId != null)
+    readerCompileCheck == null && !libraryPreviewEnabled && !remoteSandboxDeviceEnabled &&
+        (androidAppRequested || commandLineOccasionId != null)
 
 if (
-    androidAppRequested && !libraryPreviewEnabled && !remoteSandboxDeviceEnabled &&
+    readerCompileCheck == null && androidAppRequested && !libraryPreviewEnabled && !remoteSandboxDeviceEnabled &&
     configuredOccasionId == null
 ) {
     throw GradleException(
