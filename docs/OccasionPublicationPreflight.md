@@ -474,3 +474,70 @@ wrong public digest/tamper refusal, active/wrong pin refusal, Git/link
 destination refusal, and interrupted backup resume. Windows drive selection
 and copy of the actual author key still require operator execution.
 No change to real content, the release hold, Shhimo or production resources.
+
+### Operator backup accepted and public pin reconciled
+
+The operator reported on the Windows author station
+`ENCRYPTED PUBLISHER BACKUP BYTE-IDENTICAL / NO CATALOG SIGNED / NO CLOUD WRITE`,
+with a separate external E: drive. The public SPKI was returned and the
+agent independently parsed the canonical P-256 public key and recalculated
+the exact previously accepted SHA-256. This confirms the operator-reported
+byte-identical encrypted backup and the public identity; it is not a new
+password-unlock test or independent inspection of the external drive. Keep
+the disk offline, the password separate, and retain the original encryption
+and backups. No further key generation or repeated backup is requested.
+Only the public candidate is recorded in Git:
+`services/occasion-commerce/production-publisher-pin.json`.
+The private key and password have not been received or transferred.
+
+### Offline server-side authenticated catalog history review
+
+Prepare the server-side equivalent of the existing Kotlin authenticated
+catalog/history contract in `services/occasion-commerce/production-catalog-review.mjs`.
+The actual production candidate pin is checked against the accepted
+fingerprint and reserved key ID, canonical P-256 SPKI, and inactive trust flag.
+Use the existing exact domain-separated ECDSA-SHA256 DER signature frame.
+Never accept an envelope's self-declared public key. The production-specific
+review entry point always selects this pinned candidate; the synthetic
+test primitive accepts explicitly provided trusted configuration only.
+
+For this future offline publication pipeline, require exact compact
+UTF-8 JSON emitted by JSON.stringify (not a claim of RFC 8785 canonical
+JSON). This deliberately narrow subset of the Kotlin accepted payloads
+rejects duplicate member names, aliases, trailing data, alternate encodings,
+and invalid UTF-8. Validate complete schema, safe integer bounds, IDs,
+archive metadata, compatibility, access and availability, unique mappings,
+and production exclusion of preview/sandbox package IDs. An accepted
+history must contain contiguous publisher-signed snapshots from an
+explicit trusted initial sequence through a trusted minimum current
+sequence; bounded total bytes, entries and retained identities. Remember
+identity, product mapping, release and content/archive metadata across
+omission/withdrawal, including attempts to reassign an earlier fingerprint.
+Access conversion still requires a separate policy. No signing of the
+current, uncleared author archives. The verifier does not establish its
+own freshness, trusted sequence floor, persistent history, rights review,
+store identity or service authorization. Future production composition
+must supply these from a reviewed server-owned publication state, never
+a client request.
+
+The review exposes immutable authenticated metadata and selects only the
+exact current available FREE archive descriptor. PAID, withdrawn, stale or
+mismatched targets are refused; even the resulting free descriptor has
+grantsDownload=false and no URL, credential, or download authorization.
+This is not a live delivery service. No Android app trust pin, runtime
+startup, Cloud Run/D1/R2 resources, Play product, checkout or route has
+been activated. The operator's backup is accepted and no additional phone,
+Gradle, Cloud Shell or key operation is required for this checkpoint.
+
+Validation: 9 new Node tests with throwaway synthetic signatures passed
+including independent actual public SPKI digest/curve verification, forged
+real-key-ID rejection, exact UTF-8 signature domain, signed malformed
+metadata and duplicate name rejection, production preview-ID exclusion,
+current FREE selection only, monotonic history and retained identity/
+archive/product checks. All 30 tests in the repository's existing
+occasion-commerce service test group (including those 9 new tests)
+passed using synthetic/mocked evidence and fixture assets on Node 24.
+No real signing, purchase, cloud action or author asset was tested by
+the agent. The real archives remain REVIEW ONLY pending third-party
+translation clearance/selection and final app, SKU and release mapping.
+Shhimo remains untouched.
