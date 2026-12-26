@@ -162,3 +162,53 @@ directory. Use the exact run ID:
 
 The repaired Android host test and PowerShell resume still require operator
 execution. No cloud actions or app installation.
+
+## Verified local draft archive checkpoint
+
+The operator reported BUILD SUCCESSFUL for the resumed archive verification
+on 2026-12-26, with both actual archives verified and retained locally.
+The exact anchors for this run are:
+
+| OccN | Proposed access | Archive bytes | Media files | SHA-256 |
+| --- | --- | ---: | ---: | --- |
+| 370 | PAID | 51789439 | 32 | 90d2eac5777dedaed428e6fa388c56ab6d1f280cba68d9c328ed341e98cde572 |
+| 379 | FREE | 100077586 | 43 | 5bf017205fda3d5b2b2227cfed831ff26b1ed9555de524ff1c9c30df2e0e6c31 |
+
+Run: `540eedf6267c4fab89ac7c411e898742`. No upload, APK installation,
+purchase or production entitlement took place. The agent did not receive
+or independently inspect the actual author ZIPs; this checkpoint records
+the operator's successful report.
+
+### Unsigned local catalog review
+
+From the isolated Occasions worktree, run:
+
+```powershell
+node .\tools\prepare-occasion-catalog-draft.mjs
+```
+
+This reads the retained report and the two exact verified ZIPs, checks
+lengths, hashes, package identity, titles, compatibility, content versions,
+file inventory and expanded sizes, then writes one new
+`catalog-review/unsigned-publication-review.json` beside the verified
+archives. It refuses mismatched input or an existing output directory.
+There is no rebuild, upload, signing, Play API call, purchase or app install.
+The review wrapper is not a deployable signed catalog.
+
+Proposed mapping for review only: store app ID `org.syriacplatform`,
+370 package `org.syriacplatform.occasion370`, entitlement `occasion-370`,
+product `occasion_370`, purchase option `occasion-370-buy`;
+379 package `org.syriacplatform.occasion379`, entitlement `occasion-379`,
+no store product. Proposed display order 370 then 379, initial release
+numbers and catalog sequence 1. Neither price nor registration is implied.
+Author approval of final app identity, product bindings, display order,
+content rights and release history remains required before any production
+signing or deployment. Existing production history must be reconciled first.
+The existing synthetic commerce authorities are not production authorities.
+
+Agent validation: four Node tests passed using synthetic archives,
+including tamper and mismatched report rejection, free/paid resolver
+mapping, and stable package identities when the proposed access changes.
+A separate synthetic Java ZipOutputStream round-trip also passed.
+Actual Windows archive review remains to be executed by the operator.
+No change to Shhimo or its branch.

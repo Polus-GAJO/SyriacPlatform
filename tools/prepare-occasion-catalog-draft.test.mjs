@@ -1,0 +1,76 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {deflateRawSync} from 'node:zlib';
+import {prepareCatalogReview} from './prepare-occasion-catalog-draft.mjs';
+import {crc32,packageContentVersion} from './play-commerce-proof/network-library/archive-traceability.mjs';
+
+// Java ZipOutputStream-like ZIP32: UTF8 + signed data descriptors.
+function zip32(files){
+  const locals=[],centrals=[];let offset=0;
+  for(const [name,bytes] of files){
+    const n=Buffer.from(name),z=deflateRawSync(bytes),crc=crc32(bytes);
+    const l=Buffer.alloc(30),d=Buffer.alloc(16),c=Buffer.alloc(46);
+    l.writeUInt32LE(0x04034b50);l.writeUInt16LE(20,4);l.writeUInt16LE(0x808,6);l.writeUInt16LE(8,8);l.writeUInt16LE(n.length,26);
+    d.writeUInt32LE(0x08074b50);d.writeUInt32LE(crc,4);d.writeUInt32LE(z.length,8);d.writeUInt32LE(bytes.length,12);
+    c.writeUInt32LE(0x02014b50);c.writeUInt16LE(20,4);c.writeUInt16LE(20,6);c.writeUInt16LE(0x808,8);c.writeUInt16LE(8,10);
+    c.writeUInt32LE(crc,16);c.writeUInt32LE(z.length,20);c.writeUInt32LE(bytes.length,24);c.writeUInt16LE(n.length,28);c.writeUInt32LE(offset,42);
+    locals.push(l,n,z,d);centrals.push(c,n);offset+=l.length+n.length+z.length+d.length;
+  }
+  const cd=Buffer.concat(centrals),end=Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50);end.writeUInt16LE(files.length,8);end.writeUInt16LE(files.length,10);end.writeUInt32LE(cd.length,12);end.writeUInt32LE(offset,16);
+  return Buffer.concat([...locals,cd,end]);
+}
+function fixture(){
+  const runId='a'.repeat(32),plan={kind:'LOCAL_PUBLICATION_PLAN_ONLY',occasions:[{occasionId:370,proposedAccess:'PAID'},{occasionId:379,proposedAccess:'FREE'}]};
+  const anchor={kind:'OPERATOR_VERIFIED_PUBLICATION_ARCHIVE_ANCHOR',runId,archives:[]};
+  const report={kind:'LOCAL_PUBLICATION_REVIEW_ONLY',runId,archives:[]},archives=new Map();
+  for(const occasionId of [370,379]){
+    const title='Synthetic rite '+occasionId,proposedPackageId='org.syriacplatform.occasion'+occasionId;
+    const files=[['content/occasions.json',Buffer.from(JSON.stringify({items:[{id:occasionId,name:title}]}))],['media/test.bin',Buffer.from([1,2,3])]];
+    const contentVersion=packageContentVersion(files);
+    files.push(['manifest.json',Buffer.from(JSON.stringify({packageId:proposedPackageId,packageName:title,contentVersion,profile:'Occasion',
+      application:{id:'org.syriacplatform'},compatibility:{targetSchemaVersion:'1.0',minimumCoreVersion:'1.0.0'}}))]);
+    files.sort(([a],[b])=>a.localeCompare(b));
+    const zip=zip32(files),hash=createHash('sha256').update(zip).digest('hex'),archiveSha256='sha256:'+hash;
+    const archiveFile='occasion-'+occasionId+'-'+hash+'.zip';
+    const a={occasionId,archiveSha256,downloadSizeBytes:zip.length,mediaFileCount:1};
+    anchor.archives.push(a);report.archives.push({...a,proposedPackageId,title,contentVersion,archiveFile,
+      installedSizeBytes:files.reduce((n,[,b])=>n+b.length,0),targetSchemaVersion:'1.0',minimumCoreVersion:'1.0.0'});
+    archives.set(archiveFile,zip);
+  }
+  return {anchor,plan,report,archives,readArchive:name=>archives.get(name)};
+}
+
+test('provisional real catalog review resolves exactly the paid product and never enables publishing',()=>{
+  const review=prepareCatalogReview(fixture());
+  assert.equal(review.kind,'UNSIGNED_PUBLICATION_CATALOG_REVIEW_ONLY');
+  assert.equal(review.productionEnabled,false);assert.equal(review.publisherSignaturePresent,false);
+  assert.deepEqual(review.catalog.entries.map(e=>[e.revision.occasionId,e.accessType,e.androidProductId??null]),[[370,'PAID','occasion_370'],[379,'FREE',null]]);
+  assert.deepEqual(review.proposedBindings.map(b=>b.occasionId),[370]);
+});
+test('swapping access before publication does not change archive identity or bytes',()=>{
+  const f=fixture(),before=prepareCatalogReview(f);
+  f.plan.occasions[0].proposedAccess='FREE';f.plan.occasions[1].proposedAccess='PAID';
+  const after=prepareCatalogReview(f);
+  assert.deepEqual(after.catalog.entries.map(e=>e.artifact),before.catalog.entries.map(e=>e.artifact));
+  assert.deepEqual(after.catalog.entries.map(e=>e.revision),before.catalog.entries.map(e=>e.revision));
+  assert.deepEqual(after.proposedBindings.map(b=>b.productId),['occasion_379']);
+});
+test('exact operator anchor refuses edited reports, archives and mismatched draft run',()=>{
+  for(const edit of [
+    f=>{f.report.runId='b'.repeat(32);},
+    f=>{f.report.archives[0].archiveSha256='sha256:'+'0'.repeat(64);},
+    f=>{f.report.archives[0].mediaFileCount++;},
+    f=>{f.report.archives[0].archiveFile='../wrong.zip';},
+    f=>{f.archives.get(f.report.archives[0].archiveFile)[60]^=1;}
+  ]){const f=fixture();edit(f);assert.throws(()=>prepareCatalogReview(f));}
+});
+test('manifest and authored title must match the verified local report',()=>{
+  for(const edit of [
+    f=>{f.report.archives[0].title='Other title';},
+    f=>{f.report.archives[0].contentVersion='sha256:'+'a'.repeat(64);},
+    f=>{f.report.archives[0].installedSizeBytes++;},
+    f=>{f.report.archives[0].proposedPackageId='org.syriacplatform.preview.occasion370';}
+  ]){const f=fixture();edit(f);assert.throws(()=>prepareCatalogReview(f));}
+});

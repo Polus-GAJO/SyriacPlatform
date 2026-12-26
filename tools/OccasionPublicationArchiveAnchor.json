@@ -1,0 +1,18 @@
+{
+  "kind": "OPERATOR_VERIFIED_PUBLICATION_ARCHIVE_ANCHOR",
+  "runId": "540eedf6267c4fab89ac7c411e898742",
+  "archives": [
+    {
+      "occasionId": 370,
+      "downloadSizeBytes": 51789439,
+      "mediaFileCount": 32,
+      "archiveSha256": "sha256:90d2eac5777dedaed428e6fa388c56ab6d1f280cba68d9c328ed341e98cde572"
+    },
+    {
+      "occasionId": 379,
+      "downloadSizeBytes": 100077586,
+      "mediaFileCount": 43,
+      "archiveSha256": "sha256:5bf017205fda3d5b2b2227cfed831ff26b1ed9555de524ff1c9c30df2e0e6c31"
+    }
+  ]
+}
