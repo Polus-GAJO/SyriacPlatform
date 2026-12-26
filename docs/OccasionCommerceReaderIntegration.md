@@ -62,5 +62,17 @@ catalog/publisher identity, authoritative runtime, paid media and account-free
 restoration remain separate gates. Do not enable purchase or deploy services
 as part of this checkpoint. Keep Shhimo's separate branch and worktree untouched.
 
-This source change needs actual Android build and device verification. The
-operator's previous successful build applies to the preceding checkpoint.
+## Device acceptance — 26 December 2026
+
+The operator confirmed the Android device test after `3025859`: the free
+synthetic rite downloads/installs, opens from the actual Occasions index,
+and remains available after closing the application and disconnecting the
+internet. This accepts the reported free-reader/offline path. Search,
+favorites, removal and the paid lock were not explicitly reported in this
+acceptance; do not claim those as additional device observations.
+
+The corrected isolated network fixture's paid-path acceptance remains in
+NetworkCommerceCorrectedTransition.md; no repeat purchase is needed.
+The reader remains isolated, with no production trust or access enabled.
+Proceed to OccasionPublicationPreflight.md for actual author-content planning.
+

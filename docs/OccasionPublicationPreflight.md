@@ -1,0 +1,64 @@
+# Occasions — real-content publication preflight
+
+Date: 2026-12-26. Branch: feature/occasions-library.
+Accepted reader source: 30258597d682228e24f3969e0eaa22b41d82874a.
+
+## What is already accepted
+
+- Shared synthetic network path: Google Play license-tester purchase,
+  acknowledgement, private R2 delivery and offline preservation; temporary
+  order-management permission removed by the operator.
+- Actual Occasions reader surface: free synthetic rite install, opening
+  from its index, and persistence after offline restart reported by operator.
+- Actual author-content archive/package pipeline previously tested with
+  local previews and a private sandbox R2 candidate. No production publication
+  follows from those tests.
+
+## Next: select author-owned release candidates
+
+Keep D:\SyriacPlatform-Occasions as the isolated code worktree.
+Existing author exports are locally generated, not committed; the Access
+exporter may still place them in D:\SyriacPlatform\author-database\exports.
+Read the latter without switching its branch or touching the Shhimo app.
+
+Optional inventory on Windows (no Gradle, installation, cloud, or writes):
+
+```powershell
+.\tools\Get-OccasionPublicationInventory.ps1 -SourceRoot D:\SyriacPlatform
+```
+
+The inventory counts selected CSV paths and reads only the Occasion identity
+row. It reports candidate OccN/title/source-file presence, not media coverage,
+export freshness, publishing permission, completed package validation, or
+any price/entitlement. It ignores other folders and refuses symlink/junction
+inputs. Missing exports can be regenerated in Access separately when needed.
+Do not copy all author exports or media into GitHub.
+
+Author chooses the initial actual occasions, their free/paid classification,
+display order, and confirms the corresponding texts, translations and media
+are approved for the intended distribution. Do not infer pricing or expose
+unapproved content. A small initial pair (one free, one paid) is suggested
+only for a local preparation checkpoint; neither is automatically published.
+
+## Subsequent release preparation gates
+
+1. Build a separate author-only candidate for the chosen export(s) with media.
+   The existing builder emits org.syriacplatform.preview.occasion<OccN>.
+   A dedicated reviewed publication build configuration must use stable real
+   package identity, not merely relabel an unsigned SANDBOX catalog. Keep
+   the existing preview pipeline unchanged. Verify complete package,
+   manifest, content fingerprint, archive hash and exact read-back.
+2. Review permanent package/entitlement/store product/purchase-option mapping
+   and release history, including any withdrawn identities. Review prices
+   separately; no product or entitlement is created by inventory.
+3. Before any real delivery, independently approve production publisher
+   identity/pins, service identities, private archive namespace, deployment
+   targets and server catalog bindings. Existing test keys, D1, R2 objects,
+   receipts, checkout permissions and apps must not be used as real authority.
+4. Before enabling paid production access, verify legitimate account-free
+   recovery across installations, refund/cancellation handling,
+   reader/search/playback retirement, and ordinary app regression; review
+   content rights and operational costs. No deployment, new purchase,
+   app publication, permission changes or merge are implied by this plan.
+
+iOS remains a separate later integration. The Shhimo branch is untouched.
