@@ -7,7 +7,12 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Pure common geometry in dp. Angles are physical, independent of interface direction. */
-internal data class ShhimoWheelLabel(val dayId: Long, val width: Float, val height: Float)
+internal data class ShhimoWheelLabel(
+    val dayId: Long,
+    val width: Float,
+    val height: Float,
+    val textHeight: Float = height
+)
 internal data class ShhimoWheelPosition(
     val dayId: Long,
     val x: Float,
@@ -19,13 +24,17 @@ internal data class ShhimoWheelPosition(
 internal data class ShhimoWheelLayout(
     val iconDiameter: Float,
     val labels: List<ShhimoWheelPosition>,
-    val iconCenterY: Float = 0f
+    val iconCenterY: Float = 0f,
+    // The decoration may enter unused touch padding, but never the label text.
+    val artworkDiameter: Float = iconDiameter
 )
 
 private const val radians = 0.017453292519943295
 private const val edge = 2f
 private const val iconGap = 3f
 private const val dayGap = 6f
+private const val maxArtworkGrowth = 6f // radial, in dp
+private const val artworkTextGap = 5f
 
 /**
  * Open upper arc: Sunday starts on the physical right, Saturday ends on the
@@ -38,7 +47,8 @@ internal fun planShhimoWheel(side: Float, labels: List<ShhimoWheelLabel>): Shhim
     if (!side.isFinite() || side <= 0f || labels.isEmpty() ||
         labels.map { it.dayId }.distinct().size != labels.size ||
         labels.any { it.dayId !in 1L..7L || !it.width.isFinite() || !it.height.isFinite() ||
-            it.width < 48f || it.height < 48f }) return null
+            it.width < 48f || it.height < 48f ||
+            !it.textHeight.isFinite() || it.textHeight <= 0f || it.textHeight > it.height }) return null
 
     val ordered = labels.sortedBy { it.dayId }
     val half = side / 2f - edge
@@ -91,10 +101,21 @@ private fun planArcAtRadius(
 
     // Centre the complete asymmetric composition, not just the medallion.
     val shiftY = -(minY + maxY) / 2f
+    // Keep the accepted day positions and 48dp touch targets exactly as they
+    // were. Only enlarge the decorative artwork into known empty padding.
+    // Use the tightest measured label (including at accessibility font sizes)
+    // and keep the circle inside the same square.
+    val textClearance = labels.minOf { iconGap + (it.height - it.textHeight) / 2f }
+    val artworkGrowth = minOf(
+        maxArtworkGrowth,
+        textClearance - artworkTextGap,
+        half - radius - abs(shiftY)
+    ).coerceAtLeast(0f)
     return ShhimoWheelLayout(
         iconDiameter = radius * 2f,
         labels = positions.map { it.copy(y = it.y + shiftY) },
-        iconCenterY = shiftY
+        iconCenterY = shiftY,
+        artworkDiameter = (radius + artworkGrowth) * 2f
     )
 }
 

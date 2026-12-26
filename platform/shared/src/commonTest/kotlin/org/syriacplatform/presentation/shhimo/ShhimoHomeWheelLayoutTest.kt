@@ -56,6 +56,37 @@ class ShhimoHomeWheelLayoutTest {
     }
 
     @Test
+    fun slightlyLargerArtworkKeepsDayPositionsAndMeasuredTextClear() {
+        for (side in listOf(328f, 360f, 400f, 420f)) {
+            val original = assertNotNull(planShhimoWheel(side, labels))
+            val measured = labels.map { it.copy(textHeight = 32f) }
+            val polished = assertNotNull(planShhimoWheel(side, measured))
+            assertEquals(original.labels, polished.labels)
+            assertEquals(original.iconCenterY, polished.iconCenterY)
+            assertEquals(original.iconDiameter, polished.iconDiameter)
+            assertTrue(polished.artworkDiameter > original.artworkDiameter)
+            assertTrue(polished.artworkDiameter <= original.iconDiameter + 12f)
+            val radius = polished.artworkDiameter / 2f
+            assertTrue(abs(polished.iconCenterY) + radius <= side / 2f)
+            for (position in polished.labels) {
+                val angle = position.rotation * 0.017453292519943295
+                val distance = position.x * sin(angle) - (position.y - polished.iconCenterY) * cos(angle)
+                val textHeight = measured.first { it.dayId == position.dayId }.textHeight
+                assertTrue(distance - textHeight / 2f >= radius + 4.9f)
+            }
+        }
+    }
+
+    @Test
+    fun littleOrNoTextPaddingDoesNotEnlargeArtwork() {
+        val measured = labels.map { it.copy(textHeight = 32f) }.toMutableList()
+        measured[3] = measured[3].copy(textHeight = 46f)
+        val plan = assertNotNull(planShhimoWheel(360f, measured))
+        assertEquals(plan.iconDiameter, plan.artworkDiameter)
+        assertNull(planShhimoWheel(360f, measured.map { it.copy(textHeight = 60f) }))
+    }
+
+    @Test
     fun incompleteContentKeepsDayIdentityAndOrder() {
         val missing = assertNotNull(planShhimoWheel(328f, labels.filter { it.dayId != 2L }))
         assertEquals(listOf(1L, 3L, 4L, 5L, 6L, 7L), missing.labels.map { it.dayId })
@@ -79,6 +110,7 @@ class ShhimoHomeWheelLayoutTest {
         assertEquals(3, plan.labels.count { it.x < 0 })
         assertTrue(plan.labels.all { abs(it.rotation) in 1f..12f })
         assertTrue(plan.iconDiameter >= 180f)
+        assertEquals(plan.iconDiameter, plan.artworkDiameter)
         for (day in plan.labels) {
             val angle = day.rotation * 0.017453292519943295
             val halfWidth = abs(cos(angle)) * day.width / 2 + abs(sin(angle)) * day.height / 2

@@ -132,7 +132,8 @@ internal fun ShhimoHomeScreen(
                         ShhimoWheelLabel(
                             day.id,
                             maxOf(48f, text.width.toDp().value + 6f),
-                            maxOf(48f, text.height.toDp().value + 4f)
+                            maxOf(48f, text.height.toDp().value + 4f),
+                            textHeight = text.height.toDp().value
                         )
                     }
                 }
@@ -243,7 +244,7 @@ private fun CoverWheel(
 ) {
     Box(Modifier.size(width, height).semantics { isTraversalGroup = true },
         contentAlignment = Alignment.Center) {
-        HomeMedallion(Modifier.absoluteOffset(y = wheel.iconCenterY.dp).size(wheel.iconDiameter.dp))
+        HomeMedallion(Modifier.absoluteOffset(y = wheel.iconCenterY.dp).size(wheel.artworkDiameter.dp))
         for (position in wheel.labels) {
             val day = labels.first { it.id == position.dayId }
             HomeDayButton(
