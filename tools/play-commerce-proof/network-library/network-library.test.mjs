@@ -65,6 +65,24 @@ function harness(t){
 const raw=(overrides={})=>canonicalBatch({version:1,targetDb,nonce:'a'.repeat(64),at:stamp,
   statements:[{id:'pinSchema',values:[]},{id:'pinInsert',values:['b'.repeat(64)]},{id:'pinRead',values:[]}],...overrides});
 
+test('R2 repair preserves both original trust keys and rejects replacement or reused access ID',async ()=>{
+  const {replaceOnlyR2}=await import('./prepare-r2-repair.mjs');
+  const decision=ec(),sourceKey='d'.repeat(64);
+  const old={decisionPem:decision.privateKey.export({type:'pkcs8',format:'pem'}),sourceKey,
+    r2AccessKeyId:'b'.repeat(32),r2SecretAccessKey:'c'.repeat(64)};
+  const next={accessKeyId:'e'.repeat(32),secretAccessKey:'f'.repeat(64)};
+  const repaired=replaceOnlyR2(old,next,spki(decision),sourceKey);
+  assert.equal(repaired.decisionPem,old.decisionPem);
+  assert.equal(repaired.sourceKey,old.sourceKey);
+  assert.equal(repaired.r2AccessKeyId,next.accessKeyId);
+  assert.equal(repaired.r2SecretAccessKey,next.secretAccessKey);
+  assert.equal(old.r2AccessKeyId,'b'.repeat(32));
+  assert.throws(()=>replaceOnlyR2(old,next,spki(ec()),sourceKey));
+  assert.throws(()=>replaceOnlyR2(old,next,spki(decision),'a'.repeat(64)));
+  assert.throws(()=>replaceOnlyR2(old,{...next,accessKeyId:old.r2AccessKeyId},spki(decision),sourceKey));
+  assert.throws(()=>replaceOnlyR2(old,{...next,secretAccessKey:'invalid'},spki(decision),sourceKey));
+});
+
 test('D1 RPC rejects anonymous, wrong JWT audience/subject, unknown batch, malformed parameters and replay; no SQL strings',async t=>{
   const h=harness(t),body=raw(),a=await audience(body);
   assert.equal((await h.post(body)).status,401);
