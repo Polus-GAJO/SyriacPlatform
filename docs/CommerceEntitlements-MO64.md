@@ -4165,3 +4165,50 @@ cd platform
   not synthesize an offer token or weaken the reviewed option rule.
 - Repeat the same Android host test after updating the branch. No cloud,
   store, app, product or data changes are needed.
+
+
+## MO.6.4D.8(j) — resumed integration authority candidate (2026-12-26)
+
+- Operator reported BUILD SUCCESSFUL in 1m 37s after d709941 (33 tasks,
+  7 executed, 26 up-to-date; configuration cache reused). This accepts the
+  corrected combined checkout/remote catalog Android host-test command.
+  No device checkout was performed by the new shared UI. The offline startup
+  correction is still awaiting the next consolidated device check.
+- Added a single sandbox-only server composition in
+  services/occasion-commerce/sandbox-authority.mjs. It connects the exact
+  signed catalog, independently enrolled installation SPKI, Play V2 reader,
+  D1 purchase/acknowledgement ledger, single-use P-256 proof gates, signed
+  decision issuer, restricted R2 grant and four HTTP routes. Startup refuses
+  mismatched publisher signature/digest, app scope, installation key or
+  catalog mapping. The dedicated D1 primary retains a singleton immutable
+  configuration fingerprint (including source-HMAC identity and decision key);
+  reopening cannot silently reset the trust anchors or acknowledgement budget.
+- Candidate mapping, NOT registered or deployed: app
+  org.syriacplatform.sandbox.commerce, synthetic rites 990011 (free) and
+  990012 (paid), package org.syriacplatform.sandbox.library.990012,
+  entitlement sandbox-library-990012, product fixture_library_990012,
+  purchase option fixture-library-buy. These are isolated test-only design
+  identifiers chosen for the integration candidate, not author-database IDs,
+  a production SKU or a request to create another app yet.
+- Acknowledgement defaults OFF. When explicitly enabled by a future approved
+  deployment, exact TEST evidence + durable per-source reservation precede
+  one additional persistent global attempt reservation. The adapter POSTs the
+  exact Play product/token acknowledgement endpoint with no retry or consume.
+  Only the independent post-write V2 read and committed decision can establish
+  rights. A lost HTTP response is treated as uncertainty, not a grant.
+  Download independently checks the fresh exact source and committed aggregate.
+- Two new executable local tests cover full HTTP challenge/proof/reconciliation,
+  mock acknowledgement (including a deliberately lost response), signed owned
+  decision, 120-second content-addressed private URL, restart, second-token
+  acknowledgement refusal, refund/denial, wrong installation, production
+  observation, admission refusal and immutable trust pin. All provider calls
+  and keys here are local test doubles; no real Play POST, object request,
+  permission change, Cloud Run, Worker, D1 or R2 deployment has been performed.
+- Remaining before shared-UI device test: prepare exact synthetic archives and
+  publisher/authority public pins, Android retained network host and independent
+  keystore fence, authenticated operator enrollment, dedicated verified remote
+  D1 adapter and trusted host admission/rate budget, approved keyless runtime
+  credentials and read-only R2 credential, and explicit fixture deployment
+  and Play test mapping decision. Do not reuse diagnostic DBs or enable writes
+  merely because local tests passed. No user action needed for this source-only
+  checkpoint; combine the next Android checks rather than repeat known passes.
