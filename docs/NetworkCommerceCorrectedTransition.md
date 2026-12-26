@@ -63,3 +63,48 @@ is a fail-safe, not a replacement for closing and removing permission. Verify
 both installed test rites after closing the app and going offline. No real
 purchase rights are created. The revision guard was tested on synthetic
 revision objects; actual Cloud Run changes require operator verification.
+
+## MO.6.4D.8 — corrected end-to-end Android network fixture ACCEPTED
+
+Operator-reported acceptance (26 December 2026), after the checkout health
+phase correction `cec0d15`:
+
+- Signed internal AAB version 3 (1.2-network-internal), retained SHA-256
+  `bafd89043257acb010c802465b248f75d4d4ec112e29de57f57e840119bd46dc`.
+  Installed as a Google Play internal update, preserving the phone installation.
+- Corrected isolated D1 `syriacplatform-commerce-network-fixture-v2`,
+  UUID `445d1ac4-8d31-4160-96bc-540cf79015b6`, Worker
+  `syriac-commerce-network-ledger-v2`; operator deployment output confirmed
+  anonymous HTTP 401 and synthetic R2 archive upload. Corrected read-only
+  Cloud Run revision `syriac-commerce-network-library-00003-tn9` reported
+  healthy, R2 digest verified, anonymous purchase challenge HTTP 403.
+- The operator first confirmed free rite installation and offline reopen.
+  After opening the one approved temporary test checkout, the operator
+  reported completing the paid test steps successfully (mock checkout,
+  verification of ownership and installation). Both synthetic rites remained
+  available after closing the app, disconnecting the network and reopening.
+  The operator confirmed removal of temporary Play order-management
+  permission and completion of the instructed test procedure.
+- This is device acceptance of the isolated shared library network fixture,
+  not a production purchase or entitlement. No purchase tokens, payment
+  credentials, installation keys or secret values are recorded. The close
+  script was instructed and the operator reports the whole procedure
+  completed; its exact output, final Cloud Run traffic and aggregate D1
+  acknowledgement count were not independently retrieved in this turn.
+  Do not reopen checkout or reset any data to repeat the accepted scenario.
+  If cloud closure is ever uncertain, check the traffic and restore the
+  pinned read-only revision; keep Play write permission removed.
+
+### Next boundary
+
+MO.6.4D.8 sandbox end-to-end acceptance is complete. The next implementation
+work is ordinary Android Occasions integration in a separate gated staging
+configuration, preserving the accepted UI and free/local behavior. Review
+existing app/runtime composition and catalog/SKU mapping first. Keep this
+synthetic app, test authority, keys, D1 and R2 namespace isolated; no
+synthetic receipt may unlock real content. Production needs its own reviewed
+publication/key/identity mapping, account-free legitimate restoration across
+installations, cancellation/refund reconciliation and security/operational
+review plus ordinary app regression. No production deployment, purchase,
+permission, real content publication or branch merge is authorized by this
+acceptance. iOS remains a separate subsequent gate.

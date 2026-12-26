@@ -148,3 +148,19 @@ staged local source installation, shared management UI and explicit
 replace/remove lifetime/recovery. See OccasionsLibrary-MO.md for bounded
 steps and pending verification. No actual download, version change,
 release, merge, or alteration to Phase 13/12B ordering.
+
+
+## Corrected network commerce fixture acceptance — 2026-12-26
+
+The author reported the complete internal Android v3 synthetic free and paid
+library checkout/install/offline-reopen scenario successful, and temporary
+Play order-management permission removed. See
+`NetworkCommerceCorrectedTransition.md` for exact build/cloud identity,
+operator evidence and unverified remote closeout details.
+MO.6.4D.8 sandbox end-to-end gate accepted; next review ordinary Occasions
+Android integration under a separate staging configuration. This is not
+production readiness or authorization to publish real content, enable
+ordinary purchases, reuse synthetic entitlements, or merge branches.
+Account-free legitimate restoration, cancellation/refund reconciliation,
+production identity/configuration/security and ordinary app regression remain
+explicit gates. No alteration to the Phase 13/iOS and Phase 12B ordering.
