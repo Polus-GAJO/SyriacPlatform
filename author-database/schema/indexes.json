@@ -379,6 +379,36 @@
     },
     {
       "table": "ExistsInMedia",
+      "name": "QintoExistsInMedia",
+      "primary": false,
+      "unique": false,
+      "required": false,
+      "ignoreNulls": false,
+      "columns": [
+        {
+          "name": "QintoN",
+          "ordinal": 0,
+          "descending": false
+        }
+      ]
+    },
+    {
+      "table": "ExistsInMedia",
+      "name": "QintoN",
+      "primary": false,
+      "unique": false,
+      "required": false,
+      "ignoreNulls": false,
+      "columns": [
+        {
+          "name": "QintoN",
+          "ordinal": 0,
+          "descending": false
+        }
+      ]
+    },
+    {
+      "table": "ExistsInMedia",
       "name": "UX_ExistsInMedia",
       "primary": false,
       "unique": true,
