@@ -31,6 +31,7 @@ import org.syriacplatform.content.library.InstalledOccasionRecord
 import org.syriacplatform.content.library.LocalOccasionLibrary
 import org.syriacplatform.content.library.OccasionLibraryEntry
 import org.syriacplatform.content.library.OccasionPackageSession
+import org.syriacplatform.content.library.OccasionReaderMediaLease
 import org.syriacplatform.content.library.OccasionCatalogRow
 import org.syriacplatform.content.library.OccasionLibraryManager
 import org.syriacplatform.content.library.OccasionPackageRevision
@@ -67,9 +68,17 @@ internal class LibraryPreviewReader(
     val session: OccasionPackageSession,
     val platform: PlatformContext,
     var snapshot: AppSessionState,
+    private val mediaLease: OccasionReaderMediaLease,
     var searchArrival: SearchReadingArrival? = null
 ) {
-    val notationBytes: suspend (String) -> ByteArray? = { path -> session.readDeclaredMediaPath(path) }
+    val notationBytes: suspend (String) -> ByteArray? = { path ->
+        if (!mediaLease.isActive) null else {
+            val bytes = session.readDeclaredMediaPath(path)
+            if (mediaLease.isActive) bytes else null
+        }
+    }
+
+    fun retireMedia() = mediaLease.retire()
 }
 
 internal data class LibraryPreviewState(
@@ -362,12 +371,15 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
         }
     }
 
-    private fun createReader(
+    private suspend fun createReader(
         session: OccasionPackageSession,
         snapshot: AppSessionState,
         arrival: SearchReadingArrival? = null
     ): LibraryPreviewReader {
-        val mediaResolver = requireNotNull(mediaResolvers[session.entry.occasion.id])(session)
+        require(library.isCurrentReadable(session)) { "Occasion is no longer available." }
+        val mediaResolver = OccasionReaderMediaLease(
+            requireNotNull(mediaResolvers[session.entry.occasion.id])(session)
+        )
         // A new backend belongs to this session only. Platform shutdown owns release.
         val backend = AndroidAudioPlayerBackend(context)
         val platform = PlatformBootstrap.create(PlatformDependencies(
@@ -379,8 +391,9 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
         ))
         try {
             platform.navigation.navigateTo(snapshot.destination)
-            return LibraryPreviewReader(session, platform, snapshot, arrival)
+            return LibraryPreviewReader(session, platform, snapshot, mediaResolver, arrival)
         } catch (error: Exception) {
+            mediaResolver.retire()
             platform.shutdown()
             throw error
         }
@@ -598,7 +611,9 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
     private fun withdrawReader(reader: LibraryPreviewReader): Boolean {
         val current = mutableState.value
         if (current.reader !== reader) return false
-        // Withdraw the old context before allowing another entry to open.
+        // Freeze late media callbacks before withdrawing the context.
+        // An already delivered native URI is handled by stop/shutdown below.
+        reader.retireMedia()
         mutableState.value = current.copy(reader = null, opening = true)
         return try {
             try { reader.platform.audio?.stop() } finally { reader.platform.shutdown() }
@@ -613,6 +628,7 @@ internal class OccasionLibraryPreviewModel : ViewModel() {
     }
 
     override fun onCleared() {
+        mutableState.value.reader?.retireMedia()
         try {
             searchController?.close()
             searchSource?.close()

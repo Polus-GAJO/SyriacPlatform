@@ -39,7 +39,7 @@ class OccasionPackageSession internal constructor(
     private val readGate: (suspend () -> Boolean)? = null
 ) {
     internal fun guardedBy(gate: suspend () -> Boolean): OccasionPackageSession =
-        OccasionPackageSession(entry, repository, store, source, gate)
+        OccasionPackageSession(entry, repository.guardedBy(gate), store, source, gate)
 
     /** Exact metadata ownership check before native URI resolution. */
     fun ownsMedia(asset: MediaAsset): Boolean = store.index.mediaAssetsById[asset.id] == asset
@@ -129,8 +129,14 @@ class LocalOccasionLibrary private constructor(
     private suspend fun permits(entry: OccasionLibraryEntry): Boolean =
         accessGate == null || permits(entry.revision())
 
-    private fun guarded(session: OccasionPackageSession): OccasionPackageSession =
-        if (accessGate == null) session else session.guardedBy { permits(session.entry.revision()) }
+    private fun guarded(session: OccasionPackageSession): OccasionPackageSession {
+        if (accessGate == null) return session
+        // Bind all later repository/media reads to the exact published
+        // session, not just a revision that might have been removed.
+        lateinit var published: OccasionPackageSession
+        published = session.guardedBy { isCurrentReadable(published) }
+        return published
+    }
 
     /** Atomic ordered membership for an immutable library-search snapshot. */
     internal suspend fun snapshot(): OccasionLibrarySnapshot = mutex.withLock {
@@ -138,8 +144,11 @@ class LocalOccasionLibrary private constructor(
         OccasionLibrarySnapshot(revision, visible)
     }
 
-    /** The UI owner must retire its reader/audio/search after an authoritative refresh. */
-    internal suspend fun isCurrentReadable(session: OccasionPackageSession): Boolean = mutex.withLock {
+    /**
+     * Recheck exact live membership and current access before opening a reader.
+     * The UI must still retire reader/audio/search handles before rights changes.
+     */
+    suspend fun isCurrentReadable(session: OccasionPackageSession): Boolean = mutex.withLock {
         sessions[session.entry.occasion.id] === session && permits(session.entry)
     }
 

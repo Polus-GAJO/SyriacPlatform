@@ -38,6 +38,43 @@ import org.syriacplatform.user.storage.JsonFavoritesStore
 
 class LocalOccasionLibraryTest {
     @Test
+    fun retiredReaderMediaLeaseNeverResolvesAgain() = runTest {
+        val library = LocalOccasionLibrary()
+        assertIs<Result.Success<OccasionLibraryEntry>>(library.admit("package-a", OccasionId(378), fixture("package-a", 378, "A")))
+        val session = assertIs<Result.Success<OccasionPackageSession>>(library.open(OccasionId(378))).data
+        val media = assertIs<Result.Success<org.syriacplatform.content.models.MediaAsset>>(
+            session.repository.loadMediaAsset(MediaAssetId(701))).data
+        var resolves = 0
+        val delegate = object : org.syriacplatform.audio.contracts.MediaResourceResolver {
+            override fun resolve(mediaAsset: org.syriacplatform.content.models.MediaAsset): Result<org.syriacplatform.audio.models.MediaResource> {
+                resolves++
+                return Result.Success(org.syriacplatform.audio.models.MediaResource(mediaAsset.id, "file:///test.png"))
+            }
+        }
+        val old = OccasionReaderMediaLease(delegate)
+        assertIs<Result.Success<*>>(old.resolve(media))
+        old.retire()
+        old.retire()
+        assertFalse(old.isActive)
+        assertIs<Result.Failure>(old.resolve(media))
+        assertEquals(1, resolves)
+        val next = OccasionReaderMediaLease(delegate)
+        assertIs<Result.Success<*>>(next.resolve(media))
+        assertEquals(2, resolves)
+
+        lateinit var racing: OccasionReaderMediaLease
+        racing = OccasionReaderMediaLease(object : org.syriacplatform.audio.contracts.MediaResourceResolver {
+            override fun resolve(mediaAsset: org.syriacplatform.content.models.MediaAsset): Result<org.syriacplatform.audio.models.MediaResource> {
+                racing.retire()
+                return delegate.resolve(mediaAsset)
+            }
+        })
+        assertIs<Result.Failure>(racing.resolve(media))
+        assertFalse(racing.isActive)
+        println("OCCASION READER MEDIA LEASE RETIREMENT / IN-FLIGHT REFUSAL OK")
+    }
+
+    @Test
     fun separateSourcesResolveSameItemAndMediaIdWithoutMixing() = runTest {
         val library = LocalOccasionLibrary()
         val a = fixture("package-a", 378, "A")

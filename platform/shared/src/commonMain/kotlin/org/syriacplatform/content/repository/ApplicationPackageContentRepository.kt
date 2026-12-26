@@ -39,10 +39,26 @@ import org.syriacplatform.content.runtime.ResolvedLiturgicalItem
  * الحزمة تُحمّل وتُتحقق مرة واحدة ثم تُستخدم
  * لجميع عمليات قراءة المحتوى اللاحقة.
  */
-class ApplicationPackageContentRepository(
+class ApplicationPackageContentRepository private constructor(
     private val loader: ApplicationPackageLoader,
-    private val coreCompatibility: CoreCompatibility
+    private val coreCompatibility: CoreCompatibility,
+    private val delegate: ApplicationPackageContentRepository?,
+    private val readGate: (suspend () -> Boolean)?
 ) : ContentRepository, RuntimeContentSource {
+    constructor(loader: ApplicationPackageLoader, coreCompatibility: CoreCompatibility) :
+        this(loader, coreCompatibility, null, null)
+
+    /**
+     * Share the already validated immutable snapshot without handing its
+     * unguarded repository to an installed-commerce reader. Every content
+     * lookup, including cached runtime store reads, passes through this gate.
+     */
+    internal fun guardedBy(gate: suspend () -> Boolean): ApplicationPackageContentRepository =
+        ApplicationPackageContentRepository(loader, coreCompatibility, this, gate)
+
+    private fun unreadable(): Result.Failure = Result.Failure(PlatformError(
+        ErrorCode.RESOURCE_UNAVAILABLE, "Occasion access is currently unavailable."
+    ))
 
     private val storeMutex = Mutex()
 
@@ -114,7 +130,16 @@ class ApplicationPackageContentRepository(
         }
 
     /** Manifest and runtime store come from the same successful load. */
-    internal suspend fun loadValidatedSnapshot():
+    internal suspend fun loadValidatedSnapshot(): Result<ValidatedPackageSnapshot> {
+        val source = delegate
+        if (source == null) return loadLocalValidatedSnapshot()
+        val gate = requireNotNull(readGate)
+        if (!gate()) return unreadable()
+        val result = source.loadValidatedSnapshot()
+        return if (gate()) result else unreadable()
+    }
+
+    private suspend fun loadLocalValidatedSnapshot():
             Result<ValidatedPackageSnapshot> = storeMutex.withLock {
 
         cachedSnapshot?.let { snapshot ->

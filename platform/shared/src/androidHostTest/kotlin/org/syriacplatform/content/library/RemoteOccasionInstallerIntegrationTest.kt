@@ -121,6 +121,11 @@ class RemoteOccasionInstallerIntegrationTest {
             val paidSession = assertIs<Result.Success<OccasionPackageSession>>(runtime.library.open(OccasionId(379))).data
             assertIs<Result.Success<ByteArray>>(paidSession.readMediaBytes(MediaAssetId(701)))
             assertTrue(runtime.library.isCurrentReadable(paidSession))
+            val retainedRepository = paidSession.repository
+            val freeSession = assertIs<Result.Success<OccasionPackageSession>>(runtime.library.open(OccasionId(370))).data
+            assertIs<Result.Success<*>>(retainedRepository.loadRuntimeStore())
+            assertIs<Result.Success<*>>(retainedRepository.loadLiturgicalItem(org.syriacplatform.common.types.LiturgicalItemId(501)))
+            assertIs<Result.Success<*>>(freeSession.repository.loadRuntimeStore())
 
             val newPaid = fixture(379, "Paid update", release = 2, paid = true)
             val updated = catalog(2, free.entry, newPaid.entry, availablePaid.entry)
@@ -159,6 +164,16 @@ class RemoteOccasionInstallerIntegrationTest {
                 assertEquals(listOf(370L), runtime.library.entries().map { it.occasion.id.value })
                 assertFalse(runtime.library.isCurrentReadable(paidSession))
                 assertIs<Result.Failure>(paidSession.readMediaBytes(MediaAssetId(701)))
+                assertNull(paidSession.readDeclaredMediaPath("media/notation/same.png"))
+                // A retained reader/repository must not bypass the gate by
+                // serving its already cached validated runtime store.
+                assertIs<Result.Failure>(retainedRepository.loadRuntimeStore())
+                assertIs<Result.Failure>(retainedRepository.loadRuntimeContent())
+                assertIs<Result.Failure>(retainedRepository.loadOccasions())
+                assertIs<Result.Failure>(retainedRepository.loadLiturgicalItem(org.syriacplatform.common.types.LiturgicalItemId(501)))
+                assertIs<Result.Failure>(retainedRepository.loadMediaAsset(MediaAssetId(701)))
+                assertIs<Result.Success<*>>(freeSession.repository.loadRuntimeStore())
+                assertIs<Result.Success<ByteArray>>(freeSession.readMediaBytes(MediaAssetId(701)))
                 assertIs<Result.Failure>(search.search(query))
                 assertIs<Result.Failure>(favorites.prepareReading(favorite))
                 assertIs<Result.Failure>(runtime.library.open(OccasionId(379)))
@@ -182,8 +197,16 @@ class RemoteOccasionInstallerIntegrationTest {
             decision(3, PaidEntitlementCheck.CONFIRMED_OWNED)
             restarted.refreshInstalled()
             assertEquals(listOf(370L, 379L), restarted.library.entries().map { it.occasion.id.value })
+            val restored = assertIs<Result.Success<OccasionPackageSession>>(restarted.library.open(OccasionId(379))).data
+            assertIs<Result.Success<*>>(restored.repository.loadRuntimeStore())
+            assertIs<Result.Success<ByteArray>>(restored.readMediaBytes(MediaAssetId(701)))
+            assertIs<Result.Success<InstalledOccasionRecord>>(restarted.remove(paidRecord))
+            assertFalse(restarted.library.isCurrentReadable(restored))
+            assertIs<Result.Failure>(restored.repository.loadRuntimeStore())
+            assertIs<Result.Failure>(restored.readMediaBytes(MediaAssetId(701)))
+            assertEquals(listOf(370L), restarted.library.entries().map { it.occasion.id.value })
             assertEquals(1, stageCalls)
-            println("GUARDED COMMERCE LIBRARY / FREE / PAID OFFLINE / DENIAL / RESTORATION OK")
+            println("GUARDED COMMERCE LIBRARY / FREE / PAID OFFLINE / DENIAL / RESTORATION / RETAINED READER REFUSED OK")
         } finally { cleanup(temp) }
     }
 
