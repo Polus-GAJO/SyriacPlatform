@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.system.Os
 import android.system.OsConstants
@@ -43,8 +42,7 @@ private const val PAID_ID = 990012L
 private const val ROOT = "commerce-network"
 private fun digest(bytes: ByteArray) = entitlementBytesHex(MessageDigest.getInstance("SHA-256").digest(bytes))
 private fun requireNetworkApp(app: Context) {
-    require(app.packageName == OCCASION_COMMERCE_NETWORK_TEST_APP &&
-        app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 &&
+    require(isNetworkCommerceFixtureHost(app) &&
         app.checkSelfPermission(android.Manifest.permission.INTERNET) == PackageManager.PERMISSION_GRANTED &&
         app.checkSelfPermission("com.android.vending.BILLING") == PackageManager.PERMISSION_GRANTED)
 }

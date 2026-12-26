@@ -112,11 +112,18 @@ providers.gradleProperty("occasionCommerceCheckoutHostTest").orNull?.let { flag 
     }
 }
 
-// Only the isolated debug APK may package operator-reviewed public fixture
+// Only the isolated debug APK or explicit internal test AAB may package operator-reviewed public fixture
 // assets. Exact task and explicit out-of-repository input, no author data.
+val networkInternalRelease = providers.gradleProperty("occasionCommerceNetworkInternalRelease").orNull
+require(networkInternalRelease == null ||
+    (networkInternalRelease == "true" && providers.gradleProperty("occasionCommerceNetworkSandbox").orNull == "true")) {
+    "Internal network release must be explicitly enabled with the sandbox flag."
+}
 providers.gradleProperty("occasionCommerceNetworkSandbox").orNull?.let { flag ->
+    val expectedTask = if (networkInternalRelease == "true") "commerceNetworkSandbox:bundleRelease"
+        else "commerceNetworkSandbox:assembleDebug"
     require(flag == "true" &&
-        gradle.startParameter.taskNames.map { it.trimStart(':') } == listOf("commerceNetworkSandbox:assembleDebug") &&
+        gradle.startParameter.taskNames.map { it.trimStart(':') } == listOf(expectedTask) &&
         providers.gradleProperty("occasionCommerceNetworkAssets").isPresent &&
         listOf("occasionCommerceOfflineSandbox", "occasionCommerceCheckoutHostTest", "playBillingReadOnlyHostTest",
             "playBillingReadOnlyDevice", "remoteCatalogContractTest", "occasionId", "libraryPreviewOccasionIds",
@@ -125,7 +132,7 @@ providers.gradleProperty("occasionCommerceNetworkSandbox").orNull?.let { flag ->
             "libraryOccasionA", "libraryOccasionB", "auditPackageDir", "compareOldPackageDir", "compareNewPackageDir",
             "sandboxCandidateId", "sandboxCandidateOccasion", "sandboxDownloadedRunId", "searchBenchmarkPackage")
             .none { providers.gradleProperty(it).isPresent }) {
-        "Network commerce fixture requires only explicit :commerceNetworkSandbox:assembleDebug and public fixture assets."
+        "Network commerce fixture requires the exact isolated debug or internal bundle task and public fixture assets."
     }
     include(":commerceNetworkSandbox")
 }

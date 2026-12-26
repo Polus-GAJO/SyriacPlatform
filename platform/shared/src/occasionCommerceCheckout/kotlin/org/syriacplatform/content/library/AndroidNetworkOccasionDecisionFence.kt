@@ -1,7 +1,6 @@
 package org.syriacplatform.content.library
 
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.security.KeyStore
@@ -37,8 +36,7 @@ internal class AndroidNetworkOccasionDecisionFence(
     }
 
     init {
-        require(context.packageName == OCCASION_COMMERCE_NETWORK_TEST_APP &&
-            context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 &&
+        require(isNetworkCommerceFixtureHost(context) &&
             expected.binding == networkFixtureBinding())
         val key = requireNotNull(AndroidOccasionInstallationKeys.openExisting(DistributionChannel.SANDBOX))
         require(AndroidOccasionInstallationProofCrypto.publicKeyFingerprint(key.publicKeySpki()) ==

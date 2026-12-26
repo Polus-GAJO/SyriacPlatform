@@ -53,7 +53,9 @@ if (providers.gradleProperty("occasionCommerceCheckoutHostTest").orNull == "true
 }
 
 if (providers.gradleProperty("occasionCommerceNetworkSandbox").orNull == "true") {
-    val sandboxBuildRoot = layout.buildDirectory.dir("commerce-network-sandbox")
+    val directory = if (providers.gradleProperty("occasionCommerceNetworkInternalRelease").orNull == "true")
+        "commerce-network-internal" else "commerce-network-sandbox"
+    val sandboxBuildRoot = layout.buildDirectory.dir(directory)
     for (module in listOf("shared", "commerceNetworkSandbox")) {
         project(":$module").layout.buildDirectory.set(sandboxBuildRoot.map { it.dir(module) })
     }

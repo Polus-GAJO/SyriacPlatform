@@ -24,6 +24,18 @@ class AndroidOccasionCheckoutGuardTest {
     }
 
     @Test
+    fun internalReleaseHostRequiresExactPackageMarkerAndPlayInstaller() {
+        val network = OCCASION_COMMERCE_NETWORK_TEST_APP
+        for (pkg in listOf(network, OCCASION_COMMERCE_OFFLINE_APP, "org.syriacplatform.occasions")) {
+            for (debug in listOf(false, true)) for (release in listOf(false, true))
+                for (play in listOf(false, true)) {
+                    assertEquals(pkg == network && (debug || release && play),
+                        isNetworkCommerceFixtureHost(pkg, debug, release, play))
+                }
+        }
+    }
+
+    @Test
     fun exactAuthorityCorrelation() {
         // Independently generated using the Node server's scope.mjs.
         assertEquals("7d53589c488696ca6cec9adf3acf252c201f1b7cc368df727b37917cd07d3cc1",

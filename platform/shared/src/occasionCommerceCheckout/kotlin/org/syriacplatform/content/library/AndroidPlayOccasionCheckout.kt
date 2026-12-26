@@ -2,7 +2,6 @@ package org.syriacplatform.content.library
 
 import android.app.Activity
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import com.android.billingclient.api.BillingClient
@@ -51,7 +50,7 @@ private fun selectNativeOffer(reply: QueryProductDetailsResult, rule: OccasionCh
 /** Compile-only opt-in native bridge for one approved sandbox checkout.
  * The future host supplies a retained current Activity provider and an
  * explicitly reviewed rule (one product/option/test price).
- * Requires Play installer attribution plus foreground resumed debug test app.
+ * Requires Play installer attribution plus foreground resumed isolated test app.
  * A test payment instrument must still be selected by the license tester.
  * Global callbacks invalidate observations, never establish rights or release
  * the durable launch reservation. No SDK acknowledgement/consume or retries. */
@@ -65,8 +64,7 @@ internal class AndroidPlayOccasionCheckout(
     private val reservation = AndroidOccasionCheckoutReservation(app)
 
     init {
-        require(app.packageName == OCCASION_COMMERCE_NETWORK_TEST_APP &&
-            app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 &&
+        require(isNetworkCommerceFixtureHost(app) &&
             rule.binding.product.storeAppId == app.packageName)
     }
 

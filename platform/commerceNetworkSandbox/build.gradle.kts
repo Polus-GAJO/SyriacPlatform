@@ -21,6 +21,8 @@ require(input.isDirectory && input.isAbsolute && input.canonicalFile == input.ab
         asset.isFile && asset.canonicalFile == asset.absoluteFile && asset.length() in 1L..90000L
     }) { "Only the generated public network fixture asset directory outside the repository is permitted." }
 
+val internalRelease = providers.gradleProperty("occasionCommerceNetworkInternalRelease").orNull == "true"
+
 android {
     namespace = "org.syriacplatform.sandbox.commerce"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -28,8 +30,12 @@ android {
         applicationId = "org.syriacplatform.sandbox.commerce"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "1.0-network-test"
+        versionCode = if (internalRelease) 2 else 1
+        versionName = if (internalRelease) "1.1-network-internal" else "1.0-network-test"
+    }
+    buildTypes.getByName("release") {
+        isDebuggable = false
+        isMinifyEnabled = false
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

@@ -1,7 +1,6 @@
 package org.syriacplatform.content.library
 
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.system.Os
 import android.system.OsConstants
 import java.io.FileOutputStream
@@ -111,8 +110,7 @@ internal class AndroidOccasionCheckoutReservation(context: Context) : OccasionCh
     private val marker = root.resolve("occasion-checkout-one-attempt-v1")
 
     init {
-        require(app.packageName == OCCASION_COMMERCE_NETWORK_TEST_APP &&
-            app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0)
+        require(isNetworkCommerceFixtureHost(app))
     }
 
     // Presentation hint only; reserveOneAttempt remains the atomic gate.

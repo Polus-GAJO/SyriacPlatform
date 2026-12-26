@@ -4331,3 +4331,23 @@ cd platform
   exercised. Operator approvals are required for first new cloud
   resources and Play registration; only after readiness, one later
   approved mock purchase test. No previous fixture should be reset.
+
+### Network fixture: internal testing update, not Internal App Sharing
+
+Operator reported the initial v1 registration AAB was installed and launched
+via Google Play internal testing. IAS still refused the isolated debug APK.
+Use the already active internal track instead: build the dedicated nondebug
+v2 AAB with tools/Prepare-NetworkCommerceInternalRelease.ps1. The script
+reuses the existing verified catalog and dedicated TEST upload certificate,
+validates exact fixture asset hashes, manifest and unsigned/signed payload,
+and does not upload. Select the existing network test app and Internal
+testing only; never promote to production.
+
+The explicit internal-release flag is valid only for the isolated bundle
+task, with separate build outputs. The nondebug runtime requires the exact
+sandbox package, dedicated release manifest marker and Play installation
+attribution. Debug behavior remains unchanged; the offline test remains
+debug-only. Checkout's existing Play installer, foreground, independently
+signed readiness, reviewed binding and one-attempt reservation still apply.
+No cloud change, write enablement, content change or real entitlement.
+The new Android build and device run remain operator acceptance gates.

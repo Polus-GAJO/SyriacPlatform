@@ -175,7 +175,7 @@ internal class AndroidCommerceInventory(private val context: Context) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
             val app = context.applicationContext
             val product = scope.binding.product
-            require(app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 &&
+            require(isNetworkCommerceFixtureHost(app) &&
                 product.channel == DistributionChannel.SANDBOX &&
                 product.store == CommerceStore.GOOGLE_PLAY &&
                 product.kind == StorePurchaseKind.NON_CONSUMABLE && product.storeAppId == app.packageName &&

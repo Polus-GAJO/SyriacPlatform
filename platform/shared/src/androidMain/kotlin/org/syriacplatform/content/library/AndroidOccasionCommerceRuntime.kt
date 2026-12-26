@@ -68,8 +68,10 @@ internal class AndroidOccasionCommerceRuntime(
     private val createReconciler: (PaidOccasionInstallationScope) -> OccasionAuthorityReconciliation
 
     init {
-        require(app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 &&
-            app.packageName == storeAppId && isDistributionIdentifier(storeAppId) &&
+        val admittedHost = if (network == null)
+            app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        else isNetworkCommerceFixtureHost(app)
+        require(admittedHost && app.packageName == storeAppId && isDistributionIdentifier(storeAppId) &&
             storeAppId != "org.syriacplatform.commerce.fixture") { "Commerce sandbox host refused." }
         require(storeAppId == if (network == null) OCCASION_COMMERCE_OFFLINE_APP else OCCASION_COMMERCE_NETWORK_TEST_APP) {
             "Offline fixture and network runtime must use different app identities."
