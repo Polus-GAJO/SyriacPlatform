@@ -38,8 +38,37 @@ SELECT
  (SELECT count(*) FROM occasion_commerce_v1_decisions) AS decisions,
  (SELECT count(*) FROM occasion_commerce_v1_decisions d JOIN occasion_commerce_v1_sources s ON d.scope_id=s.scope_id WHERE d.verdict='CONFIRMED_OWNED' AND d.decision_sequence=1 AND s.state='ACKNOWLEDGED' AND s.ack_attempts=1) AS owned;
 "@
-        $reply=& $npx --yes wrangler@4 d1 execute $name --remote --json --command $sql
-        if($LASTEXITCODE -ne 0){throw 'Read-only ledger query failed.'}
+        # Windows npx.cmd passes arguments through cmd.exe. A multiline
+        # here-string can break the native command line. Send one SQL argument,
+        # using the same --command path as the earlier successful D1 checks.
+        $sql=($sql -replace '[\r\n]+',' ').Trim()
+        if($sql -cnotmatch '^SELECT ' -or $sql -match '[\r\n]' -or @($sql.ToCharArray() | Where-Object {$_ -eq ';'}).Count -ne 1 -or -not $sql.EndsWith(';')){
+            throw 'Read-only query shape refused.'
+        }
+        $stderr=Join-Path $temp 'wrangler-query.stderr'
+        $oldPreference=$ErrorActionPreference
+        try {
+            # Native stderr may be represented as an ErrorRecord in Windows
+            # PowerShell 5.1. Capture it separately, then check the exit code.
+            $ErrorActionPreference='Continue'
+            $reply=& $npx --yes wrangler@4 d1 execute $name --remote --json --command $sql 2> $stderr
+            $queryExit=$LASTEXITCODE
+        } finally {$ErrorActionPreference=$oldPreference}
+        if($queryExit -ne 0){
+            # Do not echo arbitrary CLI output: only fixed diagnostic labels.
+            $errText=($reply -join ' ')
+            if(Test-Path -LiteralPath $stderr -PathType Leaf){$errText+=' '+(Get-Content -LiteralPath $stderr -Raw)}
+            $reason='UNCLASSIFIED'
+            if($errText -match '(?i)no such table|does not exist.*table'){$reason='MISSING_TABLE'}
+            elseif($errText -match '(?i)no such column'){$reason='MISSING_COLUMN'}
+            elseif($errText -match '(?i)syntax error|incomplete input|unterminated|not recognized as an internal or external command|unknown argument|not enough arguments'){$reason='SQL_OR_ARGUMENT_SYNTAX'}
+            elseif($errText -match '(?i)unauthorized|authentication|not logged in|invalid access token|\b401\b'){$reason='AUTHENTICATION'}
+            elseif($errText -match '(?i)forbidden|permission|access denied|\b403\b'){$reason='PERMISSION'}
+            elseif($errText -match '(?i)rate limit|\b429\b'){$reason='RATE_LIMIT'}
+            elseif($errText -match '(?i)fetch failed|network|ECONN|ETIMEDOUT|timed out|ENOTFOUND'){$reason='NETWORK'}
+            Write-Host "D1 READ DIAGNOSTIC: $reason / CLI EXIT: $queryExit"
+            throw 'Read-only ledger query failed. No database write performed.'
+        }
         $parsed=($reply -join [Environment]::NewLine) | ConvertFrom-Json
         $rows=@(foreach($item in $parsed){
             if($null -eq $item -or $item -is [array] -or -not $item.PSObject.Properties['success'] -or -not $item.PSObject.Properties['results']){throw 'D1 read response refused.'}
