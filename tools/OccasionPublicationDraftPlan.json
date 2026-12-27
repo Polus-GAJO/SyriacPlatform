@@ -3,11 +3,11 @@
   "occasions": [
     {
       "occasionId": 370,
-      "proposedAccess": "PAID"
+      "proposedAccess": "FREE"
     },
     {
       "occasionId": 379,
-      "proposedAccess": "FREE"
+      "proposedAccess": "PAID"
     }
   ]
 }

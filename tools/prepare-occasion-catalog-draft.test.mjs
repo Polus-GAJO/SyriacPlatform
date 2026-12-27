@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import {deflateRawSync} from 'node:zlib';
-import {prepareCatalogReview} from './prepare-occasion-catalog-draft.mjs';
+import {prepareCatalogReview,catalogReviewDirectoryName} from './prepare-occasion-catalog-draft.mjs';
 import {crc32,packageContentVersion} from './play-commerce-proof/network-library/archive-traceability.mjs';
 
 // Java ZipOutputStream-like ZIP32: UTF8 + signed data descriptors.
@@ -73,4 +74,17 @@ test('manifest and authored title must match the verified local report',()=>{
     f=>{f.report.archives[0].installedSizeBytes++;},
     f=>{f.report.archives[0].proposedPackageId='org.syriacplatform.preview.occasion370';}
   ]){const f=fixture();edit(f);assert.throws(()=>prepareCatalogReview(f));}
+});
+
+test('current author plan resolves only 379 as paid and has distinct review output from old proposal',()=>{
+  const f=fixture(),old=prepareCatalogReview(f);
+  f.plan=JSON.parse(readFileSync(new URL('./OccasionPublicationDraftPlan.json',import.meta.url),'utf8'));
+  const current=prepareCatalogReview(f);
+  assert.deepEqual(current.catalog.entries.map(e=>[e.revision.occasionId,e.accessType,e.androidProductId??null]),[[370,'FREE',null],[379,'PAID','occasion_379']]);
+  assert.deepEqual(current.proposedBindings.map(b=>[b.occasionId,b.productId,b.purchaseOptionId]),[[379,'occasion_379','occasion-379-buy']]);
+  assert.equal(catalogReviewDirectoryName(current),'catalog-review-370-free-379-paid');
+  assert.notEqual(catalogReviewDirectoryName(current),catalogReviewDirectoryName(old));
+  assert.equal(current.productionEnabled,false);
+  assert.equal(current.publisherSignaturePresent,false);
+  assert.throws(()=>catalogReviewDirectoryName({catalog:{entries:[{revision:{occasionId:370},accessType:'../bad'}]}}));
 });

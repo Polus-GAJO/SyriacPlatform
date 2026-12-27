@@ -105,6 +105,15 @@ export function prepareCatalogReview({anchor,plan,report,readArchive}){
     authorApprovalRequired:true,publisherSignaturePresent:false,productionEnabled:false,
     proposedStoreAppId,catalog,proposedBindings:bindings};
 }
+// Keep earlier review artifacts immutable when the author changes the proposal.
+// The suffix is based only on the validated canonical catalog order.
+export function catalogReviewDirectoryName(review){
+  const entries=review?.catalog?.entries;
+  requireCondition(Array.isArray(entries)&&entries.length===ids.length&&
+    entries.every((e,i)=>e.revision?.occasionId===ids[i]&&['FREE','PAID'].includes(e.accessType)),
+    'Invalid review directory identity');
+  return 'catalog-review-'+entries.map(e=>e.revision.occasionId+'-'+e.accessType.toLowerCase()).join('-');
+}
 function run(){
   requireCondition(process.argv.length===2,'No arguments: this checkpoint only accepts the pinned completed run.');
   const tools=dirname(fileURLToPath(import.meta.url)),root=resolve(tools,'..');
@@ -119,7 +128,7 @@ function run(){
     requireCondition(stat.isFile()&&!stat.isSymbolicLink()&&stat.size===size&&size<=128*1024*1024,'Invalid anchored archive');
     return readFileSync(path);
   }});
-  const output=join(runRoot,'catalog-review');
+  const output=join(runRoot,catalogReviewDirectoryName(review));
   mkdirSync(output); // Refuse existing output; no replacement.
   const path=join(output,'unsigned-publication-review.json');
   writeFileSync(path,JSON.stringify(review,null,2)+'\n',{encoding:'utf8',flag:'wx'});

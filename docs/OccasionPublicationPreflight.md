@@ -82,8 +82,9 @@ not yet been verified.
 
 ## Author approval and local draft build
 
-The operator approved 370 as PAID and 379 as FREE for initial preparation,
-with the possibility of changing that choice later. The separate
+The operator originally approved 370 as PAID and 379 as FREE for initial preparation,
+with the possibility of changing that choice later. This original proposal was
+superseded by the author after the translation inventory (see MO.6.5 below). The separate
 `tools/OccasionPublicationDraftPlan.json` is a local proposal, not a catalog
 or price/store binding. Content identity and ZIP bytes do not depend on that
 file. The published catalog contract currently refuses access-type migration:
@@ -167,7 +168,7 @@ execution. No cloud actions or app installation.
 
 The operator reported BUILD SUCCESSFUL for the resumed archive verification
 on 2026-12-26, with both actual archives verified and retained locally.
-The exact anchors for this run are:
+The exact anchors for this run are (access column is the superseded original proposal):
 
 | OccN | Proposed access | Archive bytes | Media files | SHA-256 |
 | --- | --- | ---: | ---: | --- |
@@ -195,7 +196,7 @@ archives. It refuses mismatched input or an existing output directory.
 There is no rebuild, upload, signing, Play API call, purchase or app install.
 The review wrapper is not a deployable signed catalog.
 
-Proposed mapping for review only: store app ID `org.syriacplatform`,
+Historical original mapping (now superseded), for review only: store app ID `org.syriacplatform`,
 370 package `org.syriacplatform.occasion370`, entitlement `occasion-370`,
 product `occasion_370`, purchase option `occasion-370-buy`;
 379 package `org.syriacplatform.occasion379`, entitlement `occasion-379`,
@@ -220,8 +221,9 @@ The operator reported the exact expected successful marker on 2026-12-26:
 The retained local review is
 `buildtools/build/publication-drafts/540eedf6267c4fab89ac7c411e898742/catalog-review/unsigned-publication-review.json`.
 The tool matched both archive byte sizes and accepted the reported SHA-256
-anchors, actual metadata and proposed catalog/store binding. OccN 370 is
-PAID, product `occasion_370`; OccN 379 is FREE, no product.
+anchors, actual metadata and original proposed catalog/store binding. The
+old review has OccN 370 PAID, product `occasion_370`; OccN 379 FREE, no product.
+This original access mapping is superseded; do not use it for a release.
 This establishes local package/catalog preparation, not distribution rights,
 an authenticated publisher, or a live store offering. No rerun of the draft
 builder, review tool, or successful synthetic checkout is requested.
@@ -1326,8 +1328,8 @@ explicit no-traffic revision activation (code checkpoints `a05e3f7`,
 and separate publisher, catalog, real app identity and SKU scope before
 author-approved rollout. Do not reuse the sandbox authority, receipt,
 keys or archive for real content. Keep the original app/other branches
-unchanged. Draft proposed access remains OccN 370 paid and 379 free,
-subject to the author's final decision on content rights (including
+unchanged. The author subsequently confirmed OccN 370 FREE and 379 PAID
+(see the MO.6.5 correction below), subject to content-rights review (including
 third-party English translations) and publication. Offline app-only use
 and practical extraction resistance remain design requirements, not a
 guarantee against all copying. No permission change, real purchase, real
@@ -1361,3 +1363,38 @@ result is a review aid, not a legal clearance or proof of exact archived
 content. Review the metadata and agree how to treat third-party or unknown
 items before creating a new reviewed publication draft. Retain the earlier
 drafts and publisher backup. No change to the Shhimo branch.
+
+### Operator inventory result and corrected access proposal
+
+The operator completed the local inventory: OccN 370 has 132 published
+translation links (61 Arabic, 71 English); OccN 379 has 131 (59 Arabic,
+70 English, 2 French). All links resolve to translations; no unlinked
+translations were reported. Across the two exports, 72 links are
+attributed to Sebastian / Sebastian Brock (70 English and 2 Arabic),
+31 lack a translator name, 87 are attributed to Yaser, 65 to Veronique,
+7 to Polus and 1 to Google Translate. These are counts of linked
+translations per archive candidate, not necessarily distinct works across
+both occasions. The operator still needs to confirm which translations
+are cleared for the contemplated distribution and whether editorial
+Draft status is intended for public display; neither Draft nor Approved
+establishes distribution permission.
+
+The author explicitly corrected the proposed access:
+- OccN 370: FREE, no Android product, stable package and entitlement IDs
+  unchanged (`org.syriacplatform.occasion370`, `occasion-370`).
+- OccN 379: PAID, proposed product `occasion_379`, purchase option
+  `occasion-379-buy`, stable package and entitlement IDs unchanged
+  (`org.syriacplatform.occasion379`, `occasion-379`).
+
+The local draft plan now reflects this correction. Existing verified ZIPs
+and the original unsigned catalog review remain intact; the original
+review is superseded and must not be used for a release. The review tool
+still verifies exact retained anchors and now writes a separate
+access-specific review directory, e.g.
+`catalog-review-370-free-379-paid/unsigned-publication-review.json`,
+refusing any existing output. The revised plan/resolver/path and inventory
+tests passed (11 synthetic Node tests). No real archive or revised review
+has been generated by this change. Do not run a new review against the
+old anchors for publication until the content provenance decision is made;
+a changed content selection needs a fresh verified draft. No source data
+change, signing, upload, product registration, payment or branch merge.
