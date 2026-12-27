@@ -1116,3 +1116,41 @@ of purchase. Keep Play acknowledgement permission removed. Do not uninstall
 the phone app or clear its data. Keep work in the separate Occasions worktree;
 Shhimo remains unchanged.
 
+### Isolated restore seed transport candidate (2026-12-27)
+
+Author confirmed the read-only Windows remote inspection: one v3 source,
+one acknowledged source, one decision, one owned sequence 1. This is a
+shape check, not proof that the original installation/token still match.
+
+A separate version-2 seed RPC now connects the reviewed migration coordinator
+to two bounded D1 adapters. Its proposed Worker endpoint is
+`syriac-commerce-network-restore-ledger`; it has not been deployed. It has
+a fixed legacy SELECT-only batch and a separate identity-pinned target.
+The old primary receives only the four fixed SELECT statements; even
+legacy reads consume a nonce and persistent request budget on the new
+primary. The old worker/wire remains unchanged. The new RPC uses the
+existing verified runtime subject, a Google-signed exact body-bound JWT,
+fresh timestamps, atomic nonces and bounded typed projections. It refuses
+known previous DB IDs, mixed or arbitrary SQL, cross-adapter prepared
+statements, DIRECT initialization (including atomic rollback), unreviewed
+batch patterns, mismatched migration binds, replay and anonymous calls.
+Only schema initialization, one-shot migration, and limited readback
+are available; no ordinary purchase, acknowledgement, entitlement
+association or archive download operations are allowed.
+
+The seed Worker trusts the authenticated runtime as the caller of the
+migration coordinator; it does not independently contact Google or prove
+the original phone's possession. A future reviewed host must authenticate
+the original installation, quiesce the old primary, recompute the exact
+legacy config pin and use the branded fresh Google read before invoking
+the one-shot seed. Keep the existing v3 application/data and all keys in
+place. Do not deploy the migration Worker alone, alter the source ledger,
+or reset the device. The isolated restore host, production of a fresh
+Integrity verdict, and live migration/restore test remain outstanding.
+
+Validation: all eleven migration/transport tests passed using Node
+24.24.0, real SQLite transactions, RSA-signed simulated metadata ID tokens,
+the actual JWT verifier and branded simulated Google reads. This does
+not demonstrate live Cloudflare D1, Google Play or Integrity behavior.
+No cloud configuration, production catalog, Play release, purchase,
+acknowledgement permission or other branch was changed.

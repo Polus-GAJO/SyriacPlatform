@@ -124,3 +124,120 @@ test('legacy state changing during fresh provider read refuses migration',async(
     assert.equal((await m.migrate('original-token')).status,'V3_MIGRATION_REFUSED');assert.equal(f.count(),0);
   }finally{f.close();}
 });
+
+
+// Exercise the exact new wire/worker/client boundary using RSA signed mock
+// metadata tokens, the real verifier, and real SQLite atomic batches.
+import {sign} from 'node:crypto';
+import {createRestoreSeedClients,initializeRestoreSeedTarget} from './restore-seed-client.mjs';
+import {createRestoreSeedWorker} from './restore-seed-worker.mjs';
+import {ENDPOINT,canonicalBatch,audience,LEGACY_PATTERN,SEED_SQL} from './restore-seed-wire.mjs';
+import {IDENTITY_SQL,identityInsert} from './d1-wire.mjs';
+import {RUNTIME_EMAIL} from '../runtime-d1-fixture/wire.mjs';
+const rsa=generateKeyPairSync('rsa',{modulusLength:2048});
+const jwk={...rsa.publicKey.export({format:'jwk'}),kid:'mock',alg:'RS256',use:'sig'};
+const stamp=Date.parse('2026-12-27T12:00:00Z');
+function jwt(aud,sub=SUBJECT){
+  const enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
+  const h=enc({alg:'RS256',kid:'mock',typ:'JWT'}),s=Math.floor(stamp/1000);
+  const c=enc({iss:'https://accounts.google.com',aud,sub,azp:sub,iat:s,exp:s+1800});
+  return h+'.'+c+'.'+sign('RSA-SHA256',Buffer.from(h+'.'+c),rsa.privateKey).toString('base64url');
+}
+function transport(f){
+  f.target.raw.exec('DROP TABLE network_fixture_bridge_identity');
+  for(const s of [...IDENTITY_SQL,identityInsert(NEW,SUBJECT)])f.target.raw.exec(s);
+  const env={RESTORE_DB:f.target,LEGACY_READ_DB:f.old,TARGET_DB:NEW,RUNTIME_SUBJECT:SUBJECT};
+  const worker=createRestoreSeedWorker({now:()=>stamp,fetchImpl:async url=>{
+    assert.equal(url,'https://www.googleapis.com/oauth2/v3/certs');
+    return Response.json({keys:[jwk]});
+  }});
+  const req=(raw,token)=>worker.fetch(new Request(ENDPOINT,{method:'POST',headers:{
+    'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:raw}),env);
+  const clients=createRestoreSeedClients({targetDb:NEW,now:()=>stamp,fetchImpl:async(url,opts)=>{
+    if(url.includes('/default/email'))return new Response(RUNTIME_EMAIL,{headers:{'Metadata-Flavor':'Google'}});
+    if(url.includes('/default/identity?'))return new Response(jwt(new URL(url).searchParams.get('audience')),{headers:{'Metadata-Flavor':'Google'}});
+    assert.equal(url,ENDPOINT);return worker.fetch(new Request(url,opts),env);
+  }});
+  const raw=(kind,statements,extra={})=>canonicalBatch({version:2,targetDb:NEW,kind,nonce:'7'.repeat(64),at:stamp,statements,...extra});
+  const count=()=>f.target.raw.prepare('SELECT batch_count FROM network_fixture_bridge_identity').get().batch_count;
+  return {env,worker,clients,req,raw,count};
+}
+test('authenticated seed bridge migrates exact v3 source via genuine verifier and atomic D1-shaped batches',async()=>{
+  const f=await setup();try{
+    const t=transport(f);
+    // Recreate the new target from an identity-only database.
+    for(const name of ['occasion_commerce_restore_v1_challenges','occasion_commerce_restore_v1_bindings',
+      'occasion_commerce_restore_v1_entitled_bindings','occasion_commerce_restore_v1_origins',
+      'occasion_commerce_v1_decisions','occasion_commerce_v1_sources','occasion_commerce_v1_mode'])f.target.raw.exec('DROP TABLE '+name);
+    await initializeRestoreSeedTarget(t.clients.targetDb);
+    const m=f.make(t.clients);
+    const result=await m.migrate('original-token');
+    assert.equal(result.status,'V3_TEST_SOURCE_MIGRATED');
+    assert.equal(result.grantsEntitlement,false);assert.equal(f.count(),1);
+    const db=t.clients.targetDb;
+    const rows=await db.batch([db.prepare(SQL.sourceRead).bind(f.source),db.prepare(RESTORE_SQL.restoreOriginRead).bind(f.source),
+      db.prepare(SQL.decisionRead).bind(f.old.raw.prepare(SQL.sourceRead).get(f.source).scope_id)]);
+    assert.equal(rows[0].results[0].ack_attempts,1);
+    assert.equal(rows[1].results[0].installation_fingerprint,f.route.scope.installationKeyFingerprint);
+    assert.equal(rows[2].results[0].decision_sequence,1);
+    assert.equal((await m.migrate('original-token')).status,'V3_MIGRATION_REFUSED');
+    assert.equal(f.count(),1);
+    assert.equal(f.old.raw.prepare(SQL.sourceRead).get(f.source).state,'ACKNOWLEDGED');
+    assert.equal(f.old.raw.prepare("SELECT count(*) n FROM sqlite_master WHERE name='occasion_commerce_v3_test_migration'").get().n,0);
+  }finally{f.close();}
+});
+test('seed wire refuses cross-primary statements, direct mode, arbitrary SQL and mismatched source binds',async()=>{
+  const f=await setup();try{
+    const t=transport(f),{legacyDb,targetDb}=t.clients;
+    assert.throws(()=>t.raw('TARGET',LEGACY_PATTERN.map(id=>({id,values:[]}))));
+    await assert.rejects(legacyDb.batch([legacyDb.prepare(SQL.sourceReserve).bind(f.source,'1'.repeat(64))]));
+    await assert.rejects(targetDb.batch([targetDb.prepare(RESTORE_SQL.entitledBindingWrite).bind()]));
+    await assert.rejects(targetDb.batch([targetDb.prepare('DROP TABLE occasion_commerce_v1_sources').bind()]));
+    await assert.rejects(targetDb.batch([legacyDb.prepare(SQL.ledgerModeRead).bind()]));
+    assert.throws(()=>t.raw('TARGET',[{id:'sourceRead',values:[f.source]},{id:'restoreOriginRead',values:['1'.repeat(64)]},{id:'decisionRead',values:['2'.repeat(64)]}]));
+    assert.throws(()=>t.raw('TARGET',[{id:'ledgerModeRead',values:[]}],{targetDb:LEGACY_DB}));
+    assert.equal(t.count(),0);
+  }finally{f.close();}
+});
+test('seed worker pins the request audience, refuses anonymous/wrong subject/stale requests and replay',async()=>{
+  const f=await setup();try{
+    const t=transport(f),raw=t.raw('LEGACY_READ',LEGACY_PATTERN.map(id=>({id,values:[]})));
+    assert.equal((await t.req(raw)).status,401);
+    assert.equal((await t.req(raw,jwt('wrong'))).status,401);
+    const aud=await audience(raw);
+    assert.equal((await t.req(raw,jwt(aud,'123456789012345678901'))).status,401);
+    const stale=t.raw('LEGACY_READ',LEGACY_PATTERN.map(id=>({id,values:[]})),{at:stamp-61000});
+    assert.equal((await t.req(stale,jwt(await audience(stale)))).status,400);
+    assert.equal(t.count(),0);
+    const token=jwt(aud),response=await t.req(raw,token);
+    assert.equal(response.status,200);assert.equal((await response.json()).rows[2].results.length,1);
+    assert.equal(t.count(),1);
+    assert.equal((await t.req(raw,token)).status,503);
+    assert.equal(t.count(),1);
+  }finally{f.close();}
+});
+test('seed worker fails closed on a wrong target identity, wrong legacy identity, multiple rows and atomic import failure',async()=>{
+  for(const change of [
+    f=>f.target.raw.exec("UPDATE network_fixture_bridge_identity SET target_db='wrong'"),
+    f=>f.old.raw.exec("UPDATE network_fixture_bridge_identity SET target_db='wrong'"),
+    f=>f.old.raw.exec("INSERT INTO occasion_commerce_v1_sources VALUES('"+'1'.repeat(64)+"','"+'2'.repeat(64)+"','ACKNOWLEDGED',1)"),
+    f=>f.target.raw.exec("CREATE TRIGGER refuse_origin BEFORE INSERT ON occasion_commerce_restore_v1_origins BEGIN SELECT RAISE(ABORT,'refused'); END")
+  ]){const f=await setup();try{
+    const t=transport(f);change(f);
+    assert.equal((await f.make(t.clients).migrate('original-token')).status,'V3_MIGRATION_REFUSED');
+    assert.equal(f.count(),0);
+    assert.equal(f.target.raw.prepare("SELECT count(*) n FROM sqlite_master WHERE name='occasion_commerce_v3_test_migration'").get().n,0);
+  }finally{f.close();}}
+});
+
+test('seed schema initialization rolls back for a DIRECT or unpinned nonempty target',async()=>{
+  for(const direct of [true,false]){const f=await setup();try{
+    const t=transport(f);
+    f.target.raw.exec('DROP TABLE occasion_commerce_restore_v1_challenges');
+    if(direct)f.target.raw.exec("UPDATE occasion_commerce_v1_mode SET mode='DIRECT'");
+    else f.target.raw.exec("DELETE FROM occasion_commerce_v1_mode; INSERT INTO occasion_commerce_v1_decisions VALUES('other','CONFIRMED_DENIED',1)");
+    await assert.rejects(initializeRestoreSeedTarget(t.clients.targetDb));
+    assert.equal(t.count(),0);
+    assert.equal(f.target.raw.prepare("SELECT count(*) n FROM sqlite_master WHERE name='occasion_commerce_restore_v1_challenges'").get().n,0);
+  }finally{f.close();}}
+});
