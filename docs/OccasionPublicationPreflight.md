@@ -1154,3 +1154,69 @@ the actual JWT verifier and branded simulated Google reads. This does
 not demonstrate live Cloudflare D1, Google Play or Integrity behavior.
 No cloud configuration, production catalog, Play release, purchase,
 acknowledgement permission or other branch was changed.
+
+### Isolated seed and restore host composition candidate (2026-12-27)
+
+The one-shot migration now has an original-installation admission gate:
+a separate signed domain binds the original pinned P-256 installation,
+synthetic SKU, nonce, durable single-use challenge and exact inventory
+token hash. The seed host recomputes the historical authority pin from
+the retained signed corrected catalog, original installation SPKI,
+decision key, source key and bucket/account. It never obtains the pin
+from the old D1 as its expected value. It requires an explicit operator
+confirmation of old-primary quiescence. The token is transported only
+in the signed HTTPS submission, never printed, copied to the operator,
+stored, or included in the response. Migration gives only a redacted
+test status, not a receipt or a download grant. The new challenge
+table resides on the new target, is limited to 16 outstanding challenges,
+has 120-second validity, and refuses new challenges once a source exists.
+
+After a successful migration, replace the seed Worker entrypoint with
+`restore-runtime-worker.mjs` for the same proposed Worker name and new
+target D1; remove the legacy binding altogether. It has a distinct
+body-bound endpoint and RPC version. The atomic nonce guard requires
+the migration marker, RESTORED mode, exactly one existing original
+source/origin and acknowledgement reservation. No legacy reads, seeding,
+new source insertion or acknowledgement reservation can run in this
+mode. The only source-state write is an exact UPDATE of the existing
+migrated source to REVOKED after an authoritative terminal observation.
+Original scope and source identity are immutable. The restore gate
+requires native Integrity, proof of possession of the new key, and a
+fresh Play read against the original correlation; the restored
+association and signed decision precede the exact R2 grant. The grant
+uses a further signed challenge and fresh provider read, never a new
+purchase. Ordinary purchase/readiness endpoints are absent in both
+phases. These are synthetic-only rights.
+
+The isolated Cloud Run entrypoint `restore-phase-server.mjs` and
+`Dockerfile.restore` are separate from the currently deployed host.
+They require an explicitly selected MIGRATION or RUNTIME phase and
+dedicated target ID. No default, production path or acknowledgement
+window is accepted. The runtime configuration receives an exact,
+independently reviewed certificate set (no automatic union/subsets
+and no client-controlled digest). The host checks the retained corrected
+catalog digest, decision key and private R2 object digest. The runtime
+host does not auto-initialize an unseeded ledger. No Docker build or
+actual deploy was performed.
+
+Validation: 74 selected Node tests passed (occasion-commerce services
+and network-library suites) including full simulated flow of original
+phone admission and migration, new-key signed challenge, native
+Integrity decode adapter with mock Google response, real JWT signature
+verification at the Worker boundary, SQLite atomic migration/association,
+signed restored receipt, exact private archive grant, replay refusal,
+unlicensed device refusal, terminal refund propagation and rejection
+of new sources, legacy binding or pre-seed runtime. Also tested request
+size limits and phase separation. These are local integration tests,
+not live Google, Cloudflare, Android or Cloud Run evidence. Existing
+legacy source and authorization data remain untouched.
+
+Remaining before a live test: finish the isolated Android v4 screen
+and original-device migration request path; capture the actual
+Play-delivered v4 certificate-set verdict using a non-granting
+diagnostic; review/provision the new D1 and phased Worker/Cloud Run
+deployment (operator approval for cloud writes required). Recheck
+actual old-primary quiescence, do the authenticated one-time seed,
+then switch to the runtime phase. Do not clear phone data until the
+one-shot seed is confirmed remotely and a safe restore exercise is
+ready. Do not restore Manage orders and subscriptions permission.

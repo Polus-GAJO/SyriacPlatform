@@ -31,3 +31,17 @@ export const V3_MIGRATION_SQL=Object.freeze({
   decisionInsert:`INSERT INTO occasion_commerce_v1_decisions(scope_id,verdict,decision_sequence)
     VALUES(?,'CONFIRMED_OWNED',1)`
 });
+
+// Separate temporary original-installation proof table on the seed target.
+// No public input can select a source; only the one reviewed migration runs.
+export const MIGRATION_CHALLENGE_SQL=Object.freeze({
+  migrationChallengeSchema:`CREATE TABLE IF NOT EXISTS occasion_commerce_v3_migration_challenges(
+    challenge_hash TEXT PRIMARY KEY,binding_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL) STRICT`,
+  migrationExpire:'DELETE FROM occasion_commerce_v3_migration_challenges WHERE expires_at<=?',
+  migrationIssue:`INSERT INTO occasion_commerce_v3_migration_challenges(challenge_hash,binding_hash,expires_at)
+    SELECT ?,?,? WHERE NOT EXISTS(SELECT 1 FROM occasion_commerce_v1_sources)
+      AND (SELECT count(*) FROM occasion_commerce_v3_migration_challenges)<16`,
+  migrationConsume:`DELETE FROM occasion_commerce_v3_migration_challenges
+    WHERE challenge_hash=? AND binding_hash=? AND expires_at>?
+      AND NOT EXISTS(SELECT 1 FROM occasion_commerce_v1_sources)`
+});

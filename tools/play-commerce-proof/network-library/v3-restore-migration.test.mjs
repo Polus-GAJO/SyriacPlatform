@@ -29,7 +29,8 @@ function db(id){
 }
 async function setup(){
   const old=db(LEGACY_DB),target=db(NEW);
-  const originalInstallationSpki=generateKeyPairSync('ec',{namedCurve:'prime256v1'}).publicKey.export({type:'spki',format:'der'}).toString('hex');
+  const originalKey=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+  const originalInstallationSpki=originalKey.publicKey.export({type:'spki',format:'der'}).toString('hex');
   const fingerprint=keyInfo(originalInstallationSpki).fingerprint;
   const catalog={schemaVersion:1,channel:'SANDBOX',catalogSequence:1,entries:[{revision:{packageId:binding.packageId,occasionId:990012,contentVersion:'sha256:'+'1'.repeat(64)},
     entitlementId:binding.entitlementId,androidProductId:binding.productId,accessType:'PAID',availability:'AVAILABLE'}]};
@@ -61,7 +62,7 @@ async function setup(){
   const config={legacyDb:old,targetDb:target,targetDbId:NEW,originalInstallationSpki,expectedLegacyPin:PIN,reader,legacyQuiesced:true,now:()=>time};
   // SQL trace verifies the old DB is only ever used for read-only snapshots.
   const oldBatch=old.batch;old.batch=async statements=>{assert(statements.every(x=>x.sql.startsWith('SELECT ')));return oldBatch(statements);};
-  return {old,target,ledger,route,source:pending.sourceId,config,make:extra=>createV3RestoreMigration({...config,...extra}),
+  return {old,target,ledger,route,originalKey,source:pending.sourceId,config,make:extra=>createV3RestoreMigration({...config,...extra}),
     calls:()=>calls,setState:s=>{state=s;},setCorrelation:s=>{correlation=s;},setTime:t=>{time=t;},
     count:()=>target.raw.prepare('SELECT count(*) AS n FROM occasion_commerce_v1_sources').get().n,
     close:()=>{old.raw.close();target.raw.close();}};
@@ -240,4 +241,212 @@ test('seed schema initialization rolls back for a DIRECT or unpinned nonempty ta
     assert.equal(t.count(),0);
     assert.equal(f.target.raw.prepare("SELECT count(*) n FROM sqlite_master WHERE name='occasion_commerce_restore_v1_challenges'").get().n,0);
   }finally{f.close();}}
+});
+
+// Post-migration RPC, native Integrity decode adapter, signed HTTP result and
+// private archive grant exercised together without real Play or Cloudflare.
+import {createHash,verify} from 'node:crypto';
+import {createRestoreRuntimeClient} from './restore-runtime-client.mjs';
+import {createRestoreRuntimeWorker} from './restore-runtime-worker.mjs';
+import {ENDPOINT as RUNTIME_ENDPOINT,canonicalBatch as runtimeBatch,audience as runtimeAudience} from './restore-runtime-wire.mjs';
+import {composeRestoredSandbox,createRestoreRuntimeHttpServer,validateReviewedCertificateSet} from './restore-runtime-host.mjs';
+import {createSandboxRestoreIntegrityAdmission} from './restore-integrity-google.mjs';
+import {createFixtureAdmission,restrictPlayFetch} from './server.mjs';
+import {restoreRequestInput} from '../../../services/occasion-commerce/purchase-restore.mjs';
+import {restoreIntegrityRequestHash} from '../../../services/occasion-commerce/play-integrity-admission.mjs';
+import {downloadRequestInput} from '../../../services/occasion-commerce/paid-download.mjs';
+import {scopeId} from '../../../services/occasion-commerce/scope.mjs';
+import {HOST} from './d1-wire.mjs';
+import {once} from 'node:events';
+import {request as httpRequest} from 'node:http';
+const sha=v=>createHash('sha256').update(v).digest('hex');
+const cert='8c69246d1cfe1bc8e1cc8178acacd5488e748db29be8bf7d4fad3d04b33a070f';
+function runtimeTransport(f){
+  const env={RESTORE_DB:f.target,TARGET_DB:NEW,RUNTIME_SUBJECT:SUBJECT};
+  const worker=createRestoreRuntimeWorker({now:()=>stamp,fetchImpl:async url=>{
+    assert.equal(url,'https://www.googleapis.com/oauth2/v3/certs');return Response.json({keys:[jwk]});
+  }});
+  const post=(raw,token)=>worker.fetch(new Request(RUNTIME_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json',
+    ...(token?{Authorization:'Bearer '+token}:{})},body:raw}),env);
+  const client=createRestoreRuntimeClient({targetDb:NEW,now:()=>stamp,fetchImpl:async(url,opts)=>{
+    if(url.includes('/default/email'))return new Response(RUNTIME_EMAIL,{headers:{'Metadata-Flavor':'Google'}});
+    if(url.includes('/default/identity?'))return new Response(jwt(new URL(url).searchParams.get('audience')),{headers:{'Metadata-Flavor':'Google'}});
+    assert.equal(url,RUNTIME_ENDPOINT);return worker.fetch(new Request(url,opts),env);
+  }});
+  return {client,post,env};
+}
+function signedCatalog(){
+  const key=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+  const cat={schemaVersion:1,channel:'SANDBOX',catalogSequence:1,entries:[990011,990012].map((id,i)=>({
+    revision:{packageId:'org.syriacplatform.sandbox.library.'+id,occasionId:id,contentVersion:'sha256:'+String(i+1).repeat(64)},
+    entitlementId:'sandbox-library-'+id,title:(i?'Paid':'Free')+' network test rite',displayOrder:id,releaseNumber:1,
+    artifact:{format:'ZIP',archiveSha256:'sha256:'+String(i+3).repeat(64),downloadSizeBytes:100,installedSizeBytes:200},
+    compatibility:{targetSchemaVersion:'1.0',minimumCoreVersion:'1.0.0'},accessType:i?'PAID':'FREE',availability:'AVAILABLE',
+    ...(i?{androidProductId:binding.productId}:{})}))};
+  const payload=Buffer.from(JSON.stringify(cat)),publisherKeyId='mock-publisher';
+  const signature=sign('sha256',Buffer.concat([Buffer.from('SyriacPlatform/Occasions/RemoteCatalog/v1\nSANDBOX\n'+publisherKeyId+'\n'),payload]),key.privateKey);
+  return {cat,catalog:{payload,payloadSha256:sha(payload),publisherKeyId,signature,
+    publisherSpki:key.publicKey.export({type:'spki',format:'der'}).toString('hex')}};
+}
+test('runtime ignores every pre-seed or wrong-mode request; cannot migrate, acknowledge or create a source',async()=>{
+  const f=await setup();try{
+    const seed=transport(f),rt=runtimeTransport(f),q=(sql,...p)=>rt.client.prepare(sql).bind(...p);
+    await assert.rejects(rt.client.batch([q(SQL.ledgerModeRead)]));assert.equal(seed.count(),0);
+    assert.equal((await f.make(seed.clients).migrate('original-token')).status,'V3_TEST_SOURCE_MIGRATED');
+    await assert.rejects(rt.client.batch([q(V3_MIGRATION_SQL.markerSchema)]));
+    await assert.rejects(rt.client.batch([q(SQL.sourceReserve,f.source,f.route.scope.installationKeyFingerprint.slice(7))]));
+    const id=scopeId(f.route.scope),fake='9'.repeat(64);
+    await assert.rejects(rt.client.batch([q(SQL.sourceRead,f.source),q(SQL.sourceWrite,f.source,id,'ACKNOWLEDGED','ACKNOWLEDGED',f.source,id),
+      q(RESTORE_SQL.unifiedDecisionWrite,f.source,id,'ACKNOWLEDGED'),q(SQL.sourceRead,f.source),q(SQL.decisionRead,id)]));
+    const rows=await rt.client.batch([q(SQL.sourceRead,fake),q(SQL.sourceWrite,fake,id,'REVOKED','REVOKED',fake,id),
+      q(RESTORE_SQL.unifiedDecisionWrite,fake,id,'REVOKED'),q(SQL.sourceRead,fake),q(SQL.decisionRead,id)]);
+    assert.equal(rows[1].meta.changes,0);assert.equal(rows[3].results.length,0);assert.equal(f.count(),1);
+    const raw=runtimeBatch({version:3,targetDb:NEW,nonce:'6'.repeat(64),at:stamp,statements:[{id:'ledgerModeRead',values:[]}]});
+    assert.equal((await rt.post(raw)).status,401);
+    const token=jwt(await runtimeAudience(raw));assert.equal((await rt.post(raw,token)).status,200);
+    assert.equal((await rt.post(raw,token)).status,503);
+    rt.env.LEGACY_READ_DB=f.old;assert.equal((await rt.post(raw,token)).status,400);delete rt.env.LEGACY_READ_DB;
+    f.target.raw.exec("UPDATE occasion_commerce_v1_mode SET mode='DIRECT'");
+    await assert.rejects(rt.client.batch([q(SQL.ledgerModeRead)]));
+  }finally{f.close();}
+});
+test('migrated source restores a new installation through authenticated RPC and native decode, then permits exact download; refund revokes',async()=>{
+  const f=await setup();try{
+    const seed=transport(f);
+    assert.equal((await f.make(seed.clients).migrate('original-token')).status,'V3_TEST_SOURCE_MIGRATED');
+    const rt=runtimeTransport(f),{cat,catalog}=signedCatalog(),authority=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),
+      device=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),publicKeySpki=device.publicKey.export({type:'spki',format:'der'}).toString('hex'),
+      fingerprint=keyInfo(publicKeySpki).fingerprint,nonce=()=>sha('nonce-'+ ++serial);
+    let serial=0,playCalls=0,integrityCalls=0,refund=false,verdict;
+    const resolver=createGooglePlayOccasionResolver({channel:'SANDBOX',storeAppId:APP,acceptedCatalog:cat,retainedBindings:[binding]});
+    const scope=resolver.resolve({occasionId:'990012',installationKeyFingerprint:fingerprint,operation:'RECHECK'}).scope;
+    const integrity=createSandboxRestoreIntegrityAdmission({certificateSha256Hex:validateReviewedCertificateSet([cert]),
+      getRuntimeToken:async()=>'mock-runtime',now:()=>stamp,fetchImpl:async(url,opts)=>{
+        assert.equal(opts.method,'POST');
+        if(url.endsWith(':generateAccessToken')){
+          assert.deepEqual(JSON.parse(opts.body).scope,['https://www.googleapis.com/auth/playintegrity']);
+          return Response.json({accessToken:'mock-integrity-access'});
+        }
+        assert(url.endsWith(':decodeIntegrityToken'));assert.equal(opts.headers.Authorization,'Bearer mock-integrity-access');
+        integrityCalls++;return Response.json(verdict);
+      }});
+    const playFetch=restrictPlayFetch({ackUntil:0,now:()=>stamp,fetchImpl:async(url,opts)=>{
+      playCalls++;assert.equal(opts.method,'GET');assert(url.endsWith('/tokens/original-token'));
+      return Response.json({testPurchaseContext:{fopType:'TEST'},obfuscatedExternalAccountId:f.route.correlation,
+        purchaseStateContext:{purchaseState:'PURCHASED'},purchaseCompletionTime:'2026-12-26T10:00:00Z',
+        acknowledgementState:'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',productLineItem:[{productId:binding.productId,
+          productOfferDetails:{purchaseOptionId:binding.purchaseOptionId,quantity:1,refundableQuantity:refund?0:1,
+            consumptionState:'CONSUMPTION_STATE_YET_TO_BE_CONSUMED'}}]});
+    }});
+    const handler=await composeRestoredSandbox({db:rt.client,catalog,keyId:'test-decision',privateKey:authority.privateKey,
+      sourceKey:Buffer.alloc(32,8),r2:{accountId:'a'.repeat(32),bucket:'syriacplatform-sandbox',accessKeyId:'b'.repeat(32),secretAccessKey:'c'.repeat(64)},
+      getAccessToken:async()=>'mock-play',playFetch,integrity,admit:createFixtureAdmission({now:()=>stamp}),now:()=>stamp});
+    const send=async(path,body)=>{const r=await handler(new Request('https://'+HOST+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));
+      return {status:r.status,body:await r.json()};};
+    assert.equal((await send('/v1/purchase/challenge',{})).status,404);
+    const token='original-token',tokenHash=sha(token);
+    const entry=cat.entries[1],target={channel:'SANDBOX',catalogSequence:'1',revision:{...entry.revision,occasionId:'990012'},
+      entitlementId:entry.entitlementId,releaseNumber:'1',archiveSha256:entry.artifact.archiveSha256};
+    async function download(){
+      const requestNonce=nonce(),c=await send('/v1/download/challenge',{target,publicKeySpki,requestNonce,tokenHash});
+      assert.equal(c.status,200);
+      return send('/v1/download/grant',{target,publicKeySpki,requestNonce,token,challenge:c.body.challenge,
+        signature:sign('sha256',downloadRequestInput(scope,target,c.body.challenge,requestNonce,tokenHash),device.privateKey).toString('hex')});
+    }
+    assert.equal((await download()).status,403);assert.equal(playCalls,0);
+    async function restore(licensed=true){
+      const requestNonce=nonce(),c=await send('/v1/restore/challenge',{occasionId:'990012',publicKeySpki,requestNonce,tokenHash});
+      assert.equal(c.status,200);
+      const b={scope,operation:'RESTORE',challenge:c.body.challenge,requestNonce,tokenHash};
+      verdict={tokenPayloadExternal:{requestDetails:{requestPackageName:APP,requestHash:restoreIntegrityRequestHash(b),timestampMillis:String(stamp)},
+        appIntegrity:{packageName:APP,appRecognitionVerdict:'PLAY_RECOGNIZED',versionCode:'4',certificateSha256Digest:[Buffer.from(cert,'hex').toString('base64url')]},
+        accountDetails:{appLicensingVerdict:licensed?'LICENSED':'UNLICENSED'},deviceIntegrity:{deviceRecognitionVerdict:['MEETS_DEVICE_INTEGRITY']}}};
+      const req={occasionId:'990012',publicKeySpki,requestNonce,challenge:c.body.challenge,token,integrityToken:'mock-integrity-token',
+        signature:sign('sha256',restoreRequestInput(b),device.privateKey).toString('hex')};
+      const reply=await send('/v1/restore/submit',req);
+      assert.equal((await send('/v1/restore/submit',req)).body.status,'NO_DECISION');
+      return {reply,requestNonce};
+    }
+    assert.equal((await restore(false)).reply.body.status,'NO_DECISION');assert.equal(playCalls,0);
+    const {reply,requestNonce}=await restore();
+    assert.equal(reply.body.status,'SIGNED_DECISION');assert.equal(playCalls,1);assert.equal(integrityCalls,2);
+    const d=reply.body.signedDecision,payload=Buffer.from(d.payload,'hex');
+    assert(verify('sha256',Buffer.concat([Buffer.from('SyriacPlatform/Occasions/EntitlementDecision/v1\nSANDBOX\ntest-decision\n'),payload]),
+      authority.publicKey,Buffer.from(d.signature,'hex')));
+    assert(payload.toString().endsWith('1\nCONFIRMED_OWNED\n'+requestNonce));assert(payload.toString().includes(fingerprint));
+    const grant=await download();assert.equal(grant.body.status,'DOWNLOAD_GRANTED');
+    assert.equal(new URL(grant.body.grant.url).pathname,'/syriacplatform-sandbox/occasion-990012-'+target.archiveSha256.slice(7)+'.zip');
+    refund=true;const denied=await restore();
+    assert(Buffer.from(denied.reply.body.signedDecision.payload,'hex').toString().endsWith('2\nCONFIRMED_DENIED\n'+denied.requestNonce));
+    assert.equal((await download()).status,403);assert.equal(f.count(),1);
+    assert.equal(f.target.raw.prepare(SQL.sourceRead).get(f.source).ack_attempts,1);
+    assert.equal(f.target.raw.prepare(SQL.sourceRead).get(f.source).state,'REVOKED');
+    assert.equal(f.old.raw.prepare(SQL.sourceRead).get(f.source).state,'ACKNOWLEDGED');
+  }finally{f.close();}
+});
+test('runtime ingress accepts bounded large Integrity submission only on restore route',async()=>{
+  const seen=[],server=createRestoreRuntimeHttpServer(async request=>{
+    seen.push(await request.text());return Response.json({status:'NO_DECISION',signedDecision:null});
+  });
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  const call=(path,body)=>new Promise((resolve,reject)=>{
+    const r=httpRequest({host:'127.0.0.1',port:server.address().port,path,method:'POST',
+      headers:{Host:HOST,'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)}},res=>{
+      res.resume();res.on('end',()=>resolve(res.statusCode));
+    });r.on('error',reject);r.end(body);
+  });
+  try{
+    const body=JSON.stringify({integrityToken:'a'.repeat(16000)});
+    assert.equal(await call('/v1/restore/submit',body),200);
+    assert.equal(await call('/v1/download/grant',body),400);
+    assert.equal(await call('/v1/purchase/reconcile','{}'),400);
+    assert.equal(seen.length,1);
+    assert.throws(()=>validateReviewedCertificateSet(['0'.repeat(64)]));assert.throws(()=>validateReviewedCertificateSet([cert,cert]));
+  }finally{await new Promise(r=>server.close(r));}
+});
+
+import {createRestoreMigrationGate,migrationRequestInput} from './restore-migration-gate.mjs';
+import {createMigrationHttpBoundary} from './restore-migration-host.mjs';
+test('original installation proves possession through migration HTTPS boundary; only one fresh seed and no token leakage',async()=>{
+  const f=await setup();try{
+    const seed=transport(f),publicKeySpki=f.config.originalInstallationSpki,token='original-token',tokenHash=sha(token);
+    const gate=createRestoreMigrationGate({targetDb:seed.clients.targetDb,originalInstallationSpki:publicKeySpki,
+      migration:f.make(seed.clients),now:()=>Math.floor(stamp/1000)});
+    await gate.initialize();
+    const handler=createMigrationHttpBoundary({gate,admit:createFixtureAdmission({now:()=>stamp})});
+    const send=async(path,body)=>{const r=await handler(new Request('https://'+HOST+path,{method:'POST',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));return {status:r.status,body:await r.json()};};
+    const requestNonce=sha('migration-test-nonce'),other=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+    const issue={publicKeySpki,requestNonce,tokenHash};
+    assert.equal((await send('/v1/migration/challenge',{...issue,publicKeySpki:other.publicKey.export({type:'spki',format:'der'}).toString('hex')})).status,403);
+    assert.equal((await send('/v1/restore/challenge',issue)).status,404);
+    const r=await send('/v1/migration/challenge',issue);assert.equal(r.status,200);
+    const challenge=r.body.challenge,proof=migrationRequestInput(publicKeySpki,challenge,requestNonce,tokenHash);
+    const request={publicKeySpki,requestNonce,challenge,token,signature:sign('sha256',proof,f.originalKey.privateKey).toString('hex')};
+    const before=f.calls();
+    assert.equal((await send('/v1/migration/submit',{...request,signature:sign('sha256',proof,other.privateKey).toString('hex')})).body.status,'V3_MIGRATION_REFUSED');
+    assert.equal((await send('/v1/migration/submit',{...request,token:'different-token'})).body.status,'V3_MIGRATION_REFUSED');
+    assert.equal(f.calls(),before);
+    const ok=await send('/v1/migration/submit',request);
+    assert.deepEqual(ok.body,{status:'V3_TEST_SOURCE_MIGRATED',grantsEntitlement:false,permitsAcknowledgement:false,permitsOccasionDownload:false});
+    assert.equal(f.calls(),before+1);assert.equal(f.count(),1);
+    assert.equal((await send('/v1/migration/submit',request)).body.status,'V3_MIGRATION_REFUSED');
+    assert.equal((await send('/v1/migration/challenge',issue)).status,403);
+    assert.equal(f.calls(),before+1);assert.equal(f.old.raw.prepare(SQL.sourceRead).get(f.source).state,'ACKNOWLEDGED');
+  }finally{f.close();}
+});
+
+import {readRestorePhaseConfig} from './restore-phase-server.mjs';
+test('separate phase entrypoint has no default or acknowledgement window and cannot mix migration and runtime trust configuration',()=>{
+  const f={RESTORE_TARGET_DB:NEW,RESTORE_TEST_PHASE:'MIGRATION',RESTORE_LEGACY_QUIESCED:'OPERATOR_VERIFIED_OLD_PRIMARY_QUIESCED',
+    RESTORE_ORIGINAL_SPKI:generateKeyPairSync('ec',{namedCurve:'prime256v1'}).publicKey.export({type:'spki',format:'der'}).toString('hex')};
+  assert.equal(readRestorePhaseConfig(f).options.legacyQuiesced,true);
+  assert.throws(()=>readRestorePhaseConfig({...f,NETWORK_ACK_UNTIL:'1'}));
+  assert.throws(()=>readRestorePhaseConfig({...f,RESTORE_TARGET_DB:LEGACY_DB}));
+  assert.throws(()=>readRestorePhaseConfig({...f,RESTORE_LEGACY_QUIESCED:undefined}));
+  assert.throws(()=>readRestorePhaseConfig({...f,RESTORE_REVIEWED_CERTIFICATE_SET:'[]'}));
+  assert.throws(()=>readRestorePhaseConfig({RESTORE_TARGET_DB:NEW}));
+  const runtime={RESTORE_TEST_PHASE:'RUNTIME',RESTORE_TARGET_DB:NEW,RESTORE_REVIEWED_CERTIFICATE_SET:JSON.stringify([cert])};
+  assert.deepEqual(readRestorePhaseConfig(runtime).options.reviewedCertificateSet,[cert]);
+  assert.throws(()=>readRestorePhaseConfig({...runtime,RESTORE_ORIGINAL_SPKI:f.RESTORE_ORIGINAL_SPKI}));
 });

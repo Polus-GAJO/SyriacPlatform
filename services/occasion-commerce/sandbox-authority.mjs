@@ -28,7 +28,7 @@ const requireTest=(value)=>{if(!value)throw Error('Sandbox authority configurati
 // SPKI, not a client's catalog. Require this fixture's canonical UTF-8 JSON
 // representation (also excludes duplicate members, whitespace/escape aliases).
 // No catalog update or production path in this one-run integration authority.
-function openCatalog({payload,payloadSha256,signature,publisherSpki,publisherKeyId}) {
+export function openSandboxCatalog({payload,payloadSha256,signature,publisherSpki,publisherKeyId}) {
   requireTest(Buffer.isBuffer(payload)&&payload.length>0&&payload.length<=16384&&
     hex(payloadSha256,64)&&sha(payload)===payloadSha256&&
     Buffer.isBuffer(signature)&&signature.length>=8&&signature.length<=80&&keyIdValid(publisherKeyId));
@@ -61,6 +61,13 @@ function openCatalog({payload,payloadSha256,signature,publisherSpki,publisherKey
   return cat; // private parsed copy, not exported or refreshed from the request
 }
 
+// Shared exact historical pin calculation, independently recomputed from
+// the retained authority inputs. Does not read or modify any ledger.
+export function sandboxAuthorityPin({authorityHost,catalog,installationSpki,keyId,decisionSpki,sourceKey,r2}){
+  return sha(JSON.stringify([sandboxApp,sandboxBinding,authorityHost,catalog.payloadSha256,
+    catalog.publisherSpki,catalog.publisherKeyId,keyInfo(installationSpki).fingerprint,keyId,decisionSpki,
+    sha(sourceKey),r2.accountId,r2.bucket]));
+}
 function checkRows(rows,count){
   requireTest(Array.isArray(rows)&&rows.length===count&&rows.every(x=>x?.success===true&&Array.isArray(x.results)));
   return rows;
@@ -81,7 +88,7 @@ export async function createSandboxCommerceAuthority({
     typeof acknowledgementEnabled==='boolean'&&keyIdValid(keyId)&&Buffer.isBuffer(sourceKey)&&sourceKey.length===32&&
     typeof authorityHost==='string'&&/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]{2,63}$/.test(authorityHost)&&
     r2?.bucket==='syriacplatform-sandbox');
-  const accepted=openCatalog(catalog),installation=keyInfo(approvedInstallationSpki);
+  const accepted=openSandboxCatalog(catalog),installation=keyInfo(approvedInstallationSpki);
   const decisionKey=privateKey?.type==='private'?privateKey:createPrivateKey(privateKey);
   requireTest(decisionKey.type==='private'&&decisionKey.asymmetricKeyType==='ec'&&
     decisionKey.asymmetricKeyDetails?.namedCurve==='prime256v1');
@@ -91,9 +98,7 @@ export async function createSandboxCommerceAuthority({
   // Pin all stable identity/trust inputs across cold starts. Source key changes
   // would hide earlier token bindings; a fresh DB or resetting its rows is NOT
   // a migration. Credential rotation for the same read-only R2 bucket is allowed.
-  const pin=sha(JSON.stringify([sandboxApp,sandboxBinding,authorityHost,catalog.payloadSha256,
-    catalog.publisherSpki,catalog.publisherKeyId,installation.fingerprint,keyId,decisionSpki,
-    sha(sourceKey),r2.accountId,r2.bucket]));
+  const pin=sandboxAuthorityPin({authorityHost,catalog,installationSpki:approvedInstallationSpki,keyId,decisionSpki,sourceKey,r2});
   const q=(sql,...params)=>db.prepare(sql).bind(...params);
   const base=createGooglePlayOccasionResolver({channel:'SANDBOX',storeAppId:sandboxApp,
     acceptedCatalog:accepted,retainedBindings:[sandboxBinding]});

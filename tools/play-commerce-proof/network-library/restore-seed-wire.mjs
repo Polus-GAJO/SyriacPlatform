@@ -1,7 +1,7 @@
 // Separate test-only migration RPC. No purchase, acknowledgement, restore
 // association or download operations. Never extend the legacy Worker.
 import {SQL,RESTORE_SQL} from '../../../services/occasion-commerce/commerce-sql.mjs';
-import {LEGACY_DB,V3_MIGRATION_SQL as M} from './v3-restore-migration-sql.mjs';
+import {LEGACY_DB,V3_MIGRATION_SQL as M,MIGRATION_CHALLENGE_SQL as C} from './v3-restore-migration-sql.mjs';
 import {uuid,RUNTIME_SUBJECT} from './d1-wire.mjs';
 import {sha256} from '../runtime-d1-fixture/wire.mjs';
 export const ENDPOINT='https://syriac-commerce-network-restore-ledger.poles-gajuo.workers.dev/batch';
@@ -17,17 +17,20 @@ export const LEGACY_PATTERN=Object.freeze(['legacyIdentity','legacyPin','legacyS
 export const INIT_PATTERN=Object.freeze(['sourcesSchema','sourcesIndex','decisionsSchema','ledgerModeSchema','ledgerModeInsert','restoredModeGuard','ledgerModeRead',
   'restoreOriginSchema','entitledBindingSchema','entitledBindingIndex','restoreBindingSchema','restoreChallengeSchema','restoreChallengeIndex']);
 const MIGRATE=['markerSchema','markerInsert','sourceInsert','originInsert','decisionInsert'];
-const TARGET_PATTERNS=[INIT_PATTERN,MIGRATE,['ledgerModeRead'],['sourceRead','restoreOriginRead','decisionRead']];
+const TARGET_PATTERNS=[INIT_PATTERN,MIGRATE,['ledgerModeRead'],['sourceRead','restoreOriginRead','decisionRead'],
+  ['migrationChallengeSchema'],['migrationExpire','migrationIssue'],['migrationConsume']];
+const seconds=v=>Number.isSafeInteger(v)&&v>=0&&v<=253402300799;
 const params={
   legacyIdentity:[],legacyPin:[],legacySources:[],legacyDecisions:[],
   sourcesSchema:[],sourcesIndex:[],decisionsSchema:[],ledgerModeSchema:[],ledgerModeInsert:[mode,mode],restoredModeGuard:[],ledgerModeRead:[],
   restoreOriginSchema:[],entitledBindingSchema:[],entitledBindingIndex:[],restoreBindingSchema:[],restoreChallengeSchema:[],restoreChallengeIndex:[],
   markerSchema:[],markerInsert:[validTarget,subject],sourceInsert:[hex,hex],originInsert:[hex,hex,fingerprint],decisionInsert:[hex],
-  sourceRead:[hex],restoreOriginRead:[hex],decisionRead:[hex]
+  sourceRead:[hex],restoreOriginRead:[hex],decisionRead:[hex],
+  migrationChallengeSchema:[],migrationExpire:[seconds],migrationIssue:[hex,hex,seconds],migrationConsume:[hex,hex,seconds]
 };
 // A missing or DIRECT mode hits the CHECK constraint before conflict
 // handling, rolling back initialization instead of partially modifying it.
-const all={...SQL,...RESTORE_SQL,...M,restoredModeGuard:`INSERT INTO occasion_commerce_v1_mode(singleton,mode)
+const all={...SQL,...RESTORE_SQL,...M,...C,restoredModeGuard:`INSERT INTO occasion_commerce_v1_mode(singleton,mode)
   VALUES(1,COALESCE((SELECT mode FROM occasion_commerce_v1_mode WHERE singleton=1 AND mode='RESTORED'),'REFUSED'))
   ON CONFLICT(singleton) DO NOTHING`};
 export const SEED_SQL=Object.freeze(Object.fromEntries(Object.keys(params).map(k=>[k,all[k]])));
@@ -54,6 +57,7 @@ export function canonicalBatch(v){
     if(marker[0]!==v.targetDb||source[0]!==origin[0]||source[1]!==origin[1]||source[1]!==decision[0])
       throw Error('Migration binding refused');
   }
+  if(statements[0].id==='migrationExpire'&&statements[1].values[2]!==statements[0].values[0]+120)throw Error('Migration challenge lifetime');
   if(statements[0].id==='sourceRead'&&statements[0].values[0]!==statements[1].values[0])throw Error('Read binding refused');
   return JSON.stringify({version:2,targetDb:v.targetDb,kind:v.kind,nonce:v.nonce,at:v.at,statements});
 }

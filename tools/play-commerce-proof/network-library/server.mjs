@@ -61,7 +61,7 @@ export function restrictPlayFetch({fetchImpl=globalThis.fetch,ackUntil=0,now=Dat
     return fetchImpl(url,opts);
   };
 }
-function readPublicConfig(assets){
+export function readPublicConfig(assets){
   const raw=assets.config.toString('utf8'),cfg=JSON.parse(raw);
   check(exact(cfg,['authorityHost','r2Host','bucket','publisherKeyId','publisherSpki','decisionKeyId','decisionSpki','catalogSha256'])&&
     cfg.authorityHost===HOST&&cfg.bucket==='syriacplatform-sandbox'&&
