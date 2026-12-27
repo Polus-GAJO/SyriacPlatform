@@ -1279,3 +1279,54 @@ old service quiescence, phased Cloud Run deployment and author approval
 for cloud writes remain required. No new cloud resources were created
 and no cloud, Play or actual phone changes were performed here. Do not
 change the unrelated Shhimo worktree.
+
+## MO.6.4 — account-free Android restore fixture: device acceptance (2026-12-27)
+
+Operator-reported results, following the v4 immutable-image rollout and
+explicit no-traffic revision activation (code checkpoints `a05e3f7`,
+`e0dbe0a`):
+
+- Google Play Internal testing v4 (`org.syriacplatform.sandbox.commerce`)
+  was installed over v3; both synthetic packages were retained. The
+  native Play Integrity certificate diagnostic returned the exact three
+  previously reviewed public app-signing certificate fingerprints, and
+  the phone displayed `V3 TEST SOURCE MIGRATED`. No private key or token
+  was sent to the conversation.
+- The dedicated restore D1 `155c7abb-b471-4a74-b1e9-5d9b80135c07`
+  and runtime Worker deployed with only the restore D1 binding. Operator
+  output verified anonymous HTTP 401 and disabled seed endpoint HTTP 400.
+  Prior D1 and Worker were retained. Cloud Run revision
+  `syriac-commerce-network-library-restore-v4-runtime` received 100 percent
+  of traffic, confirmed exact reviewed certificates and anonymous HTTP 403,
+  with checkout closed and no Play write or real entitlement.
+- The operator had no second Android handset. With explicit consent, only
+  the isolated test application (launcher label Occasions — Network Test)
+  was uninstalled, then downloaded and installed again from Google Play
+  Internal testing using the approved account. The operator reported
+  completing fresh initialization, Verify ownership, installation of both
+  free and paid synthetic rites, closing the app, cutting Internet access
+  and reopening it; both rites remained available. No new checkout was
+  required or performed by the operator's reported procedure.
+- This is successful physical-device acceptance of restore after reinstall
+  and offline reopening, not a second-device test or production coverage.
+  The 89 local selected Node tests in the runtime rollout also passed;
+  refund/revocation has mock coverage, not a new live refund in this run.
+  Read-only final aggregate ledger inspection via
+  `tools/Inspect-NetworkRestoreResult.ps1` remains an independent closeout
+  check (not yet executed on the operator's account). It checks the old
+  corrected D1 unchanged and the new D1 has one acknowledged source,
+  one distinct restored entitled scope, two owned decisions and no
+  diagnostic association. It never prints source IDs, fingerprints, tokens
+  or credentials.
+
+**Next implementation boundary:** review the production Occasions wiring
+and separate publisher, catalog, real app identity and SKU scope before
+author-approved rollout. Do not reuse the sandbox authority, receipt,
+keys or archive for real content. Keep the original app/other branches
+unchanged. Draft proposed access remains OccN 370 paid and 379 free,
+subject to the author's final decision on content rights (including
+third-party English translations) and publication. Offline app-only use
+and practical extraction resistance remain design requirements, not a
+guarantee against all copying. No permission change, real purchase, real
+content publication, production deployment, or branch merge authorized
+by this test acceptance.
