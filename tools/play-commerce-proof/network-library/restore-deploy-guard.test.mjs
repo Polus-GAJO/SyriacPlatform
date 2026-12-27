@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {request} from 'node:http';
+import {BASELINE,SERVICE,DB} from './checkout-window.mjs';
+import {assertTraffic,baselineKey,revised,QUIET,MIGRATION,TARGET} from './restore-deploy-guard.mjs';
+import {readRestorePhaseConfig} from './restore-phase-server.mjs';
+import {createRestorePhaseHttpServer} from './restore-runtime-host.mjs';
+import {HOST} from './d1-wire.mjs';
+
+const image='europe-west1-docker.pkg.dev/syriacplatform-commerce-test/cloud-run-source-deploy/'+SERVICE+'@sha256:'+'a'.repeat(64);
+const key='a'.repeat(182);
+const sa='syriac-commerce-runtime@syriacplatform-commerce-test.iam.gserviceaccount.com';
+function rev(phase){
+  const name={BASELINE,QUIESCE:QUIET,MIGRATION}[phase];
+  const inputs=phase==='BASELINE'?{NETWORK_TARGET_DB:DB,NETWORK_INSTALLATION_SPKI:key,NETWORK_ACK_UNTIL:'0',NETWORK_FIXTURE_GENERATION:'2'}:
+    phase==='QUIESCE'?{RESTORE_TEST_PHASE:phase}:{RESTORE_TEST_PHASE:phase,RESTORE_TARGET_DB:TARGET,RESTORE_ORIGINAL_SPKI:key,
+      RESTORE_LEGACY_QUIESCED:'OPERATOR_VERIFIED_OLD_PRIMARY_QUIESCED'};
+  const c={image,ports:[{containerPort:8080}],env:Object.entries(inputs).map(([name,value])=>({name,value}))};
+  const r={metadata:{name,labels:{'serving.knative.dev/service':SERVICE},annotations:{'autoscaling.knative.dev/maxScale':'1'}},spec:{
+    serviceAccountName:sa,timeoutSeconds:240,containerConcurrency:2,containers:[c]},status:{imageDigest:image,conditions:[{type:'Ready',status:'True'}]}};
+  if(phase!=='QUIESCE'){
+    c.volumeMounts=[{name:'s',mountPath:'/run/secrets/network-fixture'}];
+    r.spec.volumes=[{name:'s',secret:{secretName:'syriac-network-library-fixture-v1',items:[{key:'2',path:'config.json'}]}}];
+  }
+  return r;
+}
+test('deployment guard admits only a secret-free quiet revision then same immutable image, known target and retained key/secret',()=>{
+  assert.equal(baselineKey(rev('BASELINE')),key);
+  assert.equal(revised(rev('QUIESCE'),'QUIESCE'),image);
+  assert.equal(revised(rev('MIGRATION'),'MIGRATION',key,image),image);
+  assert.throws(()=>revised(rev('MIGRATION'),'MIGRATION','b'.repeat(182),image));
+  assert.throws(()=>revised(rev('MIGRATION'),'MIGRATION',key,image.replace(/a{64}$/,'b'.repeat(64))));
+  for(const edit of [
+    r=>r.spec.serviceAccountName='wrong',
+    r=>r.metadata.annotations['autoscaling.knative.dev/maxScale']='2',
+    r=>r.spec.containers[0].env.push({name:'NETWORK_ACK_UNTIL',value:'1'}),
+    r=>r.spec.volumes[0].secret.items[0].key='3',
+    r=>r.spec.containers[0].env.find(v=>v.name==='RESTORE_TARGET_DB').value=DB,
+    r=>r.spec.containers[0].command=['node','server.mjs'],
+    r=>r.status.conditions[0].status='False'
+  ]){const r=rev('MIGRATION');edit(r);assert.throws(()=>revised(r,'MIGRATION',key,image));}
+  const quiet=rev('QUIESCE');quiet.spec.volumes=rev('MIGRATION').spec.volumes;
+  assert.throws(()=>revised(quiet,'QUIESCE'));
+});
+test('operator checks both desired and observed traffic, refuses tags, latest and split routing',()=>{
+  function svc(){return {metadata:{name:SERVICE},spec:{traffic:[{revisionName:QUIET,percent:100}]},status:{traffic:[{revisionName:QUIET,percent:100}]}};}
+  assert.doesNotThrow(()=>assertTraffic(svc(),QUIET));
+  for(const edit of [
+    s=>s.spec.traffic[0].latestRevision=true,
+    s=>s.status.traffic.push({revisionName:BASELINE,percent:0,tag:'old'}),
+    s=>s.spec.traffic[0].revisionName=BASELINE,
+    s=>s.status.traffic[0].percent=99
+  ]){const s=svc();edit(s);assert.throws(()=>assertTraffic(s,QUIET));}
+});
+test('quiescent process has no target, no keys, no provider handler and every commerce request refused',async()=>{
+  assert.deepEqual(readRestorePhaseConfig({RESTORE_TEST_PHASE:'QUIESCE'}),{phase:'QUIESCE',options:{}});
+  for(const extra of [{NETWORK_ACK_UNTIL:'1'},{RESTORE_TARGET_DB:TARGET},{RESTORE_ORIGINAL_SPKI:key},
+    {RESTORE_LEGACY_QUIESCED:'OPERATOR_VERIFIED_OLD_PRIMARY_QUIESCED'},{RESTORE_REVIEWED_CERTIFICATE_SET:'[]'}]){
+    assert.throws(()=>readRestorePhaseConfig({RESTORE_TEST_PHASE:'QUIESCE',...extra}));
+  }
+  let called=0;
+  const server=createRestorePhaseHttpServer(async()=>{called++;throw Error('Never');},'QUIESCE');
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  const call=(method,path)=>new Promise((resolve,reject)=>{
+    const r=request({host:'127.0.0.1',port:server.address().port,path,method,
+      headers:{Host:HOST,...(method==='POST'?{'Content-Type':'application/json','Content-Length':2}:{})}},response=>{
+      let body='';response.on('data',v=>body+=v);response.on('end',()=>resolve({code:response.statusCode,body:JSON.parse(body)}));
+    });r.on('error',reject);r.end(method==='POST'?'{}':undefined);
+  });
+  try{
+    assert.deepEqual(await call('GET','/health'),{code:200,body:{status:'RESTORE_TEST_QUIESCENT',testOnly:true,noCheckout:true}});
+    for(const path of ['/v1/purchase/challenge','/v1/purchase/reconcile','/v1/download/challenge','/v1/download/grant','/v1/restore/challenge','/v1/restore/submit','/v1/migration/challenge','/v1/migration/submit','/v1/diagnostic/integrity','/v1/fixture/readiness']){
+      assert.equal((await call('POST',path)).code,400);
+    }
+    assert.equal(called,0);
+  }finally{await new Promise(r=>server.close(r));}
+});

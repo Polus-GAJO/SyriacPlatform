@@ -87,9 +87,9 @@ export function createRestoreRuntimeHttpServer(handler){
   return createRestorePhaseHttpServer(handler,'RUNTIME');
 }
 export function createRestorePhaseHttpServer(handler,phase){
-  check(typeof handler==='function'&&['MIGRATION','RUNTIME'].includes(phase));
+  check(typeof handler==='function'&&['QUIESCE','MIGRATION','RUNTIME'].includes(phase));
   const migration=phase==='MIGRATION';
-  const permitted=migration?new Set(['/v1/migration/challenge','/v1/migration/submit','/v1/diagnostic/integrity']):allowed;
+  const permitted=phase==='QUIESCE'?new Set():migration?new Set(['/v1/migration/challenge','/v1/migration/submit','/v1/diagnostic/integrity']):allowed;
   const respond=(res,status,value)=>{
     if(!res.destroyed&&!res.headersSent){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8',
       'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value));}
@@ -99,7 +99,7 @@ export function createRestorePhaseHttpServer(handler,phase){
       if(req.headers.host!==HOST||req.headers.origin||req.headers['content-encoding']||req.headers['transfer-encoding']){
         req.resume();return respond(res,400,{status:'REQUEST_REFUSED'});
       }
-      if(req.method==='GET'&&req.url==='/health'){req.resume();return respond(res,200,{status:migration?'RESTORE_TEST_MIGRATION_READY':'RESTORE_TEST_RUNTIME_READY',testOnly:true,noCheckout:true});}
+      if(req.method==='GET'&&req.url==='/health'){req.resume();return respond(res,200,{status:phase==='QUIESCE'?'RESTORE_TEST_QUIESCENT':migration?'RESTORE_TEST_MIGRATION_READY':'RESTORE_TEST_RUNTIME_READY',testOnly:true,noCheckout:true});}
       const limit=(!migration&&req.url==='/v1/restore/submit'||migration&&req.url==='/v1/diagnostic/integrity')?81920:8192;
       if(req.method!=='POST'||!permitted.has(req.url)||!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type']??'')||
         !/^[0-9]{1,5}$/.test(req.headers['content-length']??'')||Number(req.headers['content-length'])<1||Number(req.headers['content-length'])>limit){
@@ -117,3 +117,4 @@ export function createRestorePhaseHttpServer(handler,phase){
     }catch{return respond(res,503,{status:'INDETERMINATE'});}
   });
 }
+
