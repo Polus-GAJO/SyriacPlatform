@@ -3,18 +3,18 @@ import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {request} from 'node:http';
 import {BASELINE,SERVICE,DB} from './checkout-window.mjs';
-import {assertTraffic,baselineKey,revised,QUIET,MIGRATION,TARGET} from './restore-deploy-guard.mjs';
+import {assertTraffic,baselineKey,revised,QUIET,MIGRATION,RUNTIME_REV,REVIEWED_CERTIFICATES,TARGET} from './restore-deploy-guard.mjs';
 import {readRestorePhaseConfig} from './restore-phase-server.mjs';
-import {createRestorePhaseHttpServer} from './restore-runtime-host.mjs';
+import {createRestorePhaseHttpServer,validateReviewedCertificateSet} from './restore-runtime-host.mjs';
 import {HOST} from './d1-wire.mjs';
 
 const image='europe-west1-docker.pkg.dev/syriacplatform-commerce-test/cloud-run-source-deploy/'+SERVICE+'@sha256:'+'a'.repeat(64);
 const key='a'.repeat(182);
 const sa='syriac-commerce-runtime@syriacplatform-commerce-test.iam.gserviceaccount.com';
 function rev(phase){
-  const name={BASELINE,QUIESCE:QUIET,MIGRATION}[phase];
+  const name={BASELINE,QUIESCE:QUIET,MIGRATION,RUNTIME:RUNTIME_REV}[phase];
   const inputs=phase==='BASELINE'?{NETWORK_TARGET_DB:DB,NETWORK_INSTALLATION_SPKI:key,NETWORK_ACK_UNTIL:'0',NETWORK_FIXTURE_GENERATION:'2'}:
-    phase==='QUIESCE'?{RESTORE_TEST_PHASE:phase}:{RESTORE_TEST_PHASE:phase,RESTORE_TARGET_DB:TARGET,RESTORE_ORIGINAL_SPKI:key,
+    phase==='QUIESCE'?{RESTORE_TEST_PHASE:phase}:phase==='RUNTIME'?{RESTORE_TEST_PHASE:phase,RESTORE_TARGET_DB:TARGET,RESTORE_REVIEWED_CERTIFICATE_SET:JSON.stringify(REVIEWED_CERTIFICATES)}:{RESTORE_TEST_PHASE:phase,RESTORE_TARGET_DB:TARGET,RESTORE_ORIGINAL_SPKI:key,
       RESTORE_LEGACY_QUIESCED:'OPERATOR_VERIFIED_OLD_PRIMARY_QUIESCED'};
   const c={image,ports:[{containerPort:8080}],env:Object.entries(inputs).map(([name,value])=>({name,value}))};
   const r={metadata:{name,labels:{'serving.knative.dev/service':SERVICE},annotations:{'autoscaling.knative.dev/maxScale':'1'}},spec:{
@@ -98,4 +98,25 @@ test('quiescent process has no target, no keys, no provider handler and every co
     }
     assert.equal(called,0);
   }finally{await new Promise(r=>server.close(r));}
+});
+
+
+test('runtime accepts exact independently reviewed native certificate set and original image, no migration or checkout variables',()=>{
+  assert.deepEqual(validateReviewedCertificateSet(REVIEWED_CERTIFICATES),REVIEWED_CERTIFICATES);
+  assert.equal(revised(rev('RUNTIME'),'RUNTIME',undefined,image),image);
+  assert.deepEqual(readRestorePhaseConfig(Object.fromEntries(rev('RUNTIME').spec.containers[0].env.map(x=>[x.name,x.value]))),
+    {phase:'RUNTIME',options:{targetDb:TARGET,reviewedCertificateSet:REVIEWED_CERTIFICATES}});
+  for(const certs of [[],REVIEWED_CERTIFICATES.slice(1),[...REVIEWED_CERTIFICATES].reverse(),
+    [...REVIEWED_CERTIFICATES,'f'.repeat(64)],[REVIEWED_CERTIFICATES[0],REVIEWED_CERTIFICATES[0],REVIEWED_CERTIFICATES[2]]]){
+    const r=rev('RUNTIME');r.spec.containers[0].env.find(x=>x.name==='RESTORE_REVIEWED_CERTIFICATE_SET').value=JSON.stringify(certs);
+    assert.throws(()=>revised(r,'RUNTIME',undefined,image),/RUNTIME_CERTIFICATES/);
+  }
+  for(const name of ['RESTORE_ORIGINAL_SPKI','RESTORE_LEGACY_QUIESCED','NETWORK_ACK_UNTIL']){
+    const r=rev('RUNTIME');r.spec.containers[0].env.push({name,value:'0'});
+    assert.throws(()=>revised(r,'RUNTIME',undefined,image));
+  }
+  assert.throws(()=>revised(rev('RUNTIME'),'RUNTIME',undefined,image.replace(/a{64}$/,'b'.repeat(64))));
+  const s={metadata:{name:SERVICE},spec:{traffic:[{revisionName:RUNTIME_REV,percent:100}]},status:{traffic:[{revisionName:RUNTIME_REV,percent:100}]}};
+  assert.doesNotThrow(()=>assertTraffic(s,RUNTIME_REV));
+  assert.throws(()=>assertTraffic(s,MIGRATION));
 });
