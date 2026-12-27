@@ -64,6 +64,16 @@ internal class AndroidOccasionCommerceHttps(
 
     override suspend fun submit(body: ByteArray): ByteArray? = post("/v1/download/grant", body)
 
+    /** Separate port so a free request cannot be sent to the paid routes.
+     * Only the opt-in sandbox composition creates this endpoint. */
+    internal fun freeDownloadEndpoint(): FreeOccasionDownloadEndpoint = object : FreeOccasionDownloadEndpoint {
+        override suspend fun challenge(body: ByteArray): String? {
+            val response = post("/v1/free-download/challenge", body) ?: return null
+            return parseCommerceChallenge(response, nowEpochSeconds())
+        }
+        override suspend fun submit(body: ByteArray): ByteArray? = post("/v1/free-download/grant", body)
+    }
+
     // Readiness has no entitlement semantics; only the opt-in fixture can
     // validate its distinct signed proof before a checkout.
     internal suspend fun fixtureReadiness(body: ByteArray): ByteArray? = post("/v1/fixture/readiness", body)
@@ -73,7 +83,8 @@ internal class AndroidOccasionCommerceHttps(
         try {
             require(body.size in 1..MAX_COMMERCE_BYTES)
             require(path in setOf("/v1/purchase/challenge", "/v1/purchase/reconcile",
-                "/v1/download/challenge", "/v1/download/grant", "/v1/fixture/readiness"))
+                "/v1/download/challenge", "/v1/download/grant", "/v1/fixture/readiness",
+                "/v1/free-download/challenge", "/v1/free-download/grant"))
             currentCoroutineContext().ensureActive()
             val http = openConnection(URI("https://$authorityHost$path"))
             connection = http
@@ -178,7 +189,8 @@ internal fun parseCommerceDecision(bytes: ByteArray): OccasionAuthorityWireDecis
     }
 } catch (_: Exception) { null }
 
-/** Only used behind PaidOccasionDownloadGrantClient's strict grant validation.
+/** Shared exact-archive transfer used only behind a strictly validated
+ * free or paid download grant. The class name is retained for existing callers.
  * Independently verify exact host/path before network I/O; the stager verifies
  * archive size, hash, ZIP profile and installed content before publication. */
 internal class AndroidPaidOccasionArchiveTransport(
@@ -224,19 +236,19 @@ internal class AndroidPaidOccasionArchiveTransport(
                 private fun <T> bounded(block: () -> T): T = try {
                     require(System.nanoTime() - started < 300_000_000_000L)
                     block().also { require(System.nanoTime() - started < 300_000_000_000L) }
-                } catch (_: Exception) { throw IOException("Paid archive transfer interrupted.") }
+                } catch (_: Exception) { throw IOException("Archive transfer interrupted.") }
                 override fun read(): Int = bounded { stream.read() }
                 override fun read(bytes: ByteArray, offset: Int, length: Int): Int =
                     bounded { stream.read(bytes, offset, length) }
                 override fun close() {
                     try { super.close() }
-                    catch (_: Exception) { throw IOException("Paid archive stream close failed.") }
+                    catch (_: Exception) { throw IOException("Archive stream close failed.") }
                     finally { try { http.disconnect() } catch (_: Exception) { } }
                 }
             }
         } catch (_: Exception) {
             try { connection?.disconnect() } catch (_: Exception) { }
-            throw IOException("Paid archive HTTPS request refused.")
+            throw IOException("Archive HTTPS request refused.")
         }
     }
 }

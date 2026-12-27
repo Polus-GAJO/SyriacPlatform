@@ -598,3 +598,56 @@ account-free restoration after a new installation remains an independent
 ownership design/verification task; do not weaken the existing
 installation binding to simulate restoration. The real publication hold
 and Shhimo branch remain unchanged.
+
+### Android-side free-delivery composition (still opt-in sandbox)
+
+The common client now uses the distinct FreeDownloadRequest/v1 frame from
+the server, with the configured sandbox store app ID, already enrolled
+installation fingerprint, exact free catalog target, fresh nonce and
+server challenge. It rejects non-FREE selections, production scope,
+changed/missing keys and unsafe wire integers before any outbound request.
+Archive selections now carry the access type from the authenticated
+catalog. No billing, purchase token, receipt or ownership path is involved.
+The response parser shares the existing exact digest-addressed R2 shape
+and 120-second time checks but accepts only FREE_DOWNLOAD_GRANTED on the
+free route and DOWNLOAD_GRANTED on the paid route. It rejects mismatched
+targets, key, nonce, host, path, extra query data and expired grants.
+Cancellation propagates and a failed grant cannot reach the stager.
+
+AndroidOccasionCommerceHttps exposes a separate free-only endpoint on
+the two paths reviewed in the previous checkpoint. The bounded HTTPS
+transport and exact ZIP stager are shared. The sandbox runtime may
+explicitly opt in through usePrivateFreeArchiveDelivery (default false);
+only the corrected isolated network sandbox and sandbox bucket may use it.
+The selected callback is wired into the existing management add/replace
+path. Refusal is terminal for that attempt, never a trigger to fall back
+to the old embedded free ZIP. The existing catalog/ownership check still
+runs at guarded commit, after exact compressed bytes, ZIP inventory and
+installed content have been checked. Existing offline reader and network
+test hosts retain their previously accepted behavior without opt-in.
+No actual app startup, manifest, new fixture configuration, production
+trust, store permission, or server deployment was activated.
+
+Validation: all 39 Node service tests passed locally with mocked/synthetic
+data, including a new fixed wire-frame SHA-256 vector shared with the
+Android host test (sha256:e5c4c6a325beac107fec96a1477c6805ce67275d5d410e58a03e2a545d6e8bee).
+Four new Android host test cases cover the same canonical frame and
+bounds, real throwaway EC installation proof with a mocked authority,
+exact synthetic ZIP staging, refusal/expiry/path/status/nonce/key mismatch,
+paid/missing/replaced key refusal before network, and cancellation.
+The agent environment lacks Gradle, Kotlin compiler and Android SDK, so
+these Android host tests and full Kotlin compilation have NOT yet been
+executed. Run the combined isolated check once on the author's machine
+from the Occasions worktree platform directory:
+
+```powershell
+.\gradlew.bat :shared:testAndroidHostTest :androidApp:compileDebugKotlin -PremoteCatalogContractTest=true -PoccasionReaderCompileCheck=true
+```
+
+This does not install an APK or deploy/pay/download real content. No
+private key, user author files, Shhimo code, old fixture state or production
+resource was accessed/modified. Actual production use still needs the
+independent server admission/current signed publication state, Android
+official-app composition and legitimate reinstall restoration policy,
+plus rights-cleared archives and final product mapping. The old
+installation-bound paid behavior has not been weakened.

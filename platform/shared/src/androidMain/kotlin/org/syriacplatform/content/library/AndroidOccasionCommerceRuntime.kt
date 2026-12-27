@@ -42,7 +42,10 @@ internal data class AndroidOccasionCommerceNetwork(
     val bucket: String,
     val fenceFor: (PaidOccasionInstallationScope) -> OccasionDecisionFence,
     val inventory: suspend (PaidOccasionInstallationScope) -> GooglePlayOccasionVerificationCandidate?,
-    val checkout: AndroidOccasionCheckoutPort? = null
+    val checkout: AndroidOccasionCheckoutPort? = null,
+    // Existing accepted network fixture deliberately keeps its bundled FREE ZIP.
+    // A separately reviewed sandbox host may opt in; never fall back on refusal.
+    val usePrivateFreeArchiveDelivery: Boolean = false
 )
 
 /**
@@ -122,6 +125,7 @@ internal class AndroidOccasionCommerceRuntime(
         rights = RemoteOccasionLibraryRights(channel, CommerceStore.GOOGLE_PLAY, storeAppId, fingerprint, ::owner)
         val signed: OccasionAuthorityTransport
         val paid: PaidOccasionArchiveAcquirer?
+        val free: FreeOccasionArchiveAcquirer?
         if (network != null) {
             val endpoint = AndroidOccasionCommerceHttps(network.authorityHost)
             val archive = AndroidPaidOccasionArchiveTransport(network.r2Host, network.bucket, stager)
@@ -130,12 +134,20 @@ internal class AndroidOccasionCommerceRuntime(
                 { entitlementBytesHex(ByteArray(32).also(random::nextBytes)) }, endpoint, channel,
                 network.r2Host, network.bucket, { System.currentTimeMillis() / 1000 })
             paid = PaidOccasionArchiveAcquirer(grant, inventory, archive::stage)
+            free = if (network.usePrivateFreeArchiveDelivery) {
+                require(correctedNetworkFixture && network.bucket == "syriacplatform-sandbox")
+                val freeGrant = FreeOccasionDownloadGrantClient(storeAppId, fingerprint, keyOpener, crypto,
+                    { entitlementBytesHex(ByteArray(32).also(random::nextBytes)) }, endpoint.freeDownloadEndpoint(),
+                    network.r2Host, network.bucket, { System.currentTimeMillis() / 1000 })
+                FreeOccasionArchiveAcquirer(freeGrant, archive::stage)
+            } else null
         } else {
             signed = OccasionAuthorityTransport { null }
             paid = null
+            free = null
         }
         runtime = RemoteOccasionCommerceLibrary(registry, installer, rights, storage::open, paid) { selection ->
-            freeStage(selection, stager)
+            if (free != null) free.stage(selection) else freeStage(selection, stager)
         }
         createReconciler = { scope -> OccasionAuthorityReconciliation(owner(scope), signed) }
     }

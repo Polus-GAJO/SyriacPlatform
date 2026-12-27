@@ -9,7 +9,7 @@ import kotlinx.serialization.json.put
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
-/** Decimal strings deliberately preserve exact Long values in the JS service. */
+/** Shared free/paid target wire fields; decimal strings preserve exact Long values in JS. */
 internal fun paidDownloadTargetJson(target: RemoteOccasionDownloadTarget): JsonObject = buildJsonObject {
     put("channel", target.channel.name)
     put("catalogSequence", target.catalogSequence.toString())
@@ -121,16 +121,32 @@ internal class PaidOccasionDownloadGrantClient(
 /** TLS-authenticated response, not signed entitlement evidence. Reject unknown
  * fields, mismatched target/device/nonce, alternate hosts/paths and expiry.
  */
-@OptIn(ExperimentalTime::class)
 internal fun verifiedPaidDownloadUrl(
     bytes: ByteArray, target: RemoteOccasionDownloadTarget, fingerprint: String, nonce: String,
     host: String, bucket: String, now: Long
+): String = verifiedExactDownloadUrl(bytes, target, fingerprint, nonce, host, bucket, now, "DOWNLOAD_GRANTED")
+
+/** Same exact R2 response shape, but distinctly authorized by the free endpoint.
+ * A paid status is never accepted here, or vice versa. */
+internal fun verifiedFreeDownloadUrl(
+    bytes: ByteArray, target: RemoteOccasionDownloadTarget, fingerprint: String, nonce: String,
+    host: String, bucket: String, now: Long
+): String {
+    require(target.channel == DistributionChannel.SANDBOX && bucket == "syriacplatform-sandbox")
+    return verifiedExactDownloadUrl(bytes, target, fingerprint, nonce, host, bucket, now, "FREE_DOWNLOAD_GRANTED")
+}
+
+@OptIn(ExperimentalTime::class)
+private fun verifiedExactDownloadUrl(
+    bytes: ByteArray, target: RemoteOccasionDownloadTarget, fingerprint: String, nonce: String,
+    host: String, bucket: String, now: Long, expectedStatus: String
 ): String {
     require(bytes.size in 1..8192)
+    require(now in 1L..(Long.MAX_VALUE - 150))
     val text = bytes.decodeToString(throwOnInvalidSequence = true)
     StrictCatalogJson(text).validate()
     val root = Json.parseToJsonElement(text) as? JsonObject ?: error("Invalid grant.")
-    require(root.keys == setOf("status", "grant") && root["status"] == JsonPrimitive("DOWNLOAD_GRANTED"))
+    require(root.keys == setOf("status", "grant") && root["status"] == JsonPrimitive(expectedStatus))
     val grant = root["grant"] as? JsonObject ?: error("Invalid grant.")
     require(grant.keys == setOf("schemaVersion", "target", "installationKeyFingerprint", "requestNonce",
         "url", "expiresAt", "expiresInSeconds") && grant["schemaVersion"] == JsonPrimitive(1) &&

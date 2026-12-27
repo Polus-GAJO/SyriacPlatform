@@ -27,7 +27,8 @@ internal data class RemoteArchiveLimits(
  */
 internal class RemoteOccasionArchiveSelection private constructor(
     val target: RemoteOccasionDownloadTarget,
-    val artifact: RemoteOccasionArtifact
+    val artifact: RemoteOccasionArtifact,
+    val accessType: OccasionAccessType
 ) {
     companion object {
         fun select(
@@ -37,7 +38,7 @@ internal class RemoteOccasionArchiveSelection private constructor(
             val current = requireNotNull(session.current()) { "No accepted catalog." }
             require(current.downloadTarget(target.revision) == target) { "Stale or unavailable archive target." }
             val entry = current.entries.single { it.revision == target.revision }
-            return RemoteOccasionArchiveSelection(target, entry.artifact)
+            return RemoteOccasionArchiveSelection(target, entry.artifact, entry.accessType)
         }
     }
 }

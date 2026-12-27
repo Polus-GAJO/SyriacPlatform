@@ -141,3 +141,10 @@ test('HTTP free routes disabled by default; isolated path and no-store granted o
   assert.equal((await send(h,path+'grant',proof)).status,403);
   assert.equal((await send(h,'/v1/download/grant',proof)).status,503);
 });
+
+test('fixed Android host-test proof vector is identical to the Node wire and safe integer bounds',()=>{
+  const t=target();
+  const bytes=freeDownloadRequestInput(app,t,sha('c'),'e'.repeat(64),'d'.repeat(64));
+  assert.equal('sha256:'+createHash('sha256').update(bytes).digest('hex'),'sha256:e5c4c6a325beac107fec96a1477c6805ce67275d5d410e58a03e2a545d6e8bee');
+  assert.throws(()=>freeDownloadRequestInput(app,{...t,catalogSequence:'9007199254740992'},sha('c'),'e'.repeat(64),'d'.repeat(64)));
+});
