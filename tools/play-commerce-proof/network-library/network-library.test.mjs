@@ -246,3 +246,14 @@ test('bounded host admission, write-window expiration, HTTP exact host and route
   assert.equal(await call(HOST,'/v1/fixture/readiness','POST','{}'),403);
   assert.equal(await call(HOST,'/v1/fixture/readiness?extra=1','POST','{}'),400);
 });
+
+test('legacy direct RPC permits only DIRECT mode pin and read, never restored or migration statements',()=>{
+  const wrap=statements=>({version:1,targetDb,nonce:'f'.repeat(64),at:stamp,statements:statements.map(([id,values])=>({id,values}))});
+  const init=[['sourcesSchema',[]],['sourcesIndex',[]],['decisionsSchema',[]],
+    ['ledgerModeSchema',[]],['ledgerModeInsert',['DIRECT','DIRECT']],['ledgerModeRead',[]]];
+  assert.doesNotThrow(()=>canonicalBatch(wrap(init)));
+  assert.doesNotThrow(()=>canonicalBatch(wrap([['ledgerModeRead',[]]])));
+  assert.throws(()=>canonicalBatch(wrap(init.map(([id,values])=>[id,id==='ledgerModeInsert'?['RESTORED','RESTORED']:values]))));
+  assert.throws(()=>canonicalBatch(wrap([['restoreOriginSchema',[]]])));
+  assert.throws(()=>canonicalBatch(wrap([['markerSchema',[]]])));
+});

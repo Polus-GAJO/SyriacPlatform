@@ -1060,3 +1060,59 @@ device, freshness, request binding and purchase verification checks.
 The native SDK host test from the preceding commit is still awaiting its
 reported Windows result. No app release, acknowledgement permission, purchase,
 ledger migration or cloud deployment has been performed by this inventory step.
+
+### V3 acknowledged test-source migration candidate (2026-12-27)
+
+Author confirmed the Windows checkout host test on the current native Integrity
+SDK build: BUILD SUCCESSFUL (10s, 33 tasks). The previous v3 app, purchase,
+corrected v2 D1 (`445d1ac4-8d31-4160-96bc-540cf79015b6`) and its active
+read-only service must remain intact.
+
+Add an internal, non-deployed one-shot migration candidate for precisely the
+single acknowledged synthetic source. The old primary is only read; it must
+be independently pinned and quiesced before a future trusted host invokes
+migration. The host must recompute the v3 config pin from the original signed
+catalog, original installation key, stable authority and source key, and
+verify the retained database identity. Refuse multiple sources/decisions,
+unknown/changed legacy pin, any missing acknowledgement reservation, revoked
+source, mismatched original scope or anything except the original owned
+sequence 1. An already authenticated original installation's inventory token
+must produce a fresh branded acknowledged test observation from Google using
+the original correlation, and its source HMAC must exactly match the retained
+row. Re-read the old primary and bound the elapsed verification window.
+
+On a separately provisioned, identity-pinned RESTORED primary only, one
+atomic batch checks the mode and empty source/decision/origin/association/
+challenge state, consumes a singleton migration marker and inserts the exact
+original source, acknowledgement count, origin fingerprint and sequence.
+Any failure rolls the batch back; a repeated import is refused. No Play
+acknowledgement, client-selected source, new purchase, signed decision,
+download grant or production entitlement. Migration does not restore a new
+installation by itself; the separate existing restore gate must still
+authenticate the new device, verify genuine Integrity and re-read Google.
+Future host composition, durable D1 allowlist, old-primary quiescence and
+the actual server-side Integrity certificate set still require review.
+
+The current direct-only network transport was missing the newer common
+ledger's mode-pin initialization/read patterns. Repair those exact patterns
+and permit DIRECT only in that existing wire contract, never RESTORED or
+migration SQL. No deployed worker or Cloud Run service was changed; do not
+redeploy the old services from this branch to test the change.
+
+Validation: 70 selected Node tests across all occasion-commerce services
+and network-library suites passed (six new migration exercises, one new
+legacy RPC check). New tests use real SQLite transactions, branded mock
+Google reads, retained source/ack/sequence checks, wrong source/identity/
+correlation/refund/forgery/expiry, rollback, repeated import refusal,
+race refusal and DIRECT-only wire constraints. No live provider read or
+remote migration was performed.
+
+`tools/Inspect-NetworkRestoreSource.ps1` checks only aggregate counts on
+the exact existing corrected D1, never outputs source ID, token or pin,
+never writes cloud data. The SQL was tested against synthetic ACK/revoked
+rows; Windows PowerShell execution and actual remote counts await author
+confirmation. A successful shape check is not a verified migration or proof
+of purchase. Keep Play acknowledgement permission removed. Do not uninstall
+the phone app or clear its data. Keep work in the separate Occasions worktree;
+Shhimo remains unchanged.
+

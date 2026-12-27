@@ -20,8 +20,9 @@ export const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0
 const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const state=v=>['UNACKNOWLEDGED','ACKNOWLEDGED','REVOKED'].includes(v);
 const time=v=>Number.isSafeInteger(v)&&v>=0&&v<=253402300799;
+const directMode=v=>v==='DIRECT';
 const params={
-  sourcesSchema:[],sourcesIndex:[],decisionsSchema:[],sourceRead:[hex],decisionRead:[hex],
+  sourcesSchema:[],sourcesIndex:[],decisionsSchema:[],ledgerModeSchema:[],ledgerModeInsert:[directMode,directMode],ledgerModeRead:[],sourceRead:[hex],decisionRead:[hex],
   sourceWrite:[hex,hex,state,state,hex,hex],decisionWrite:[hex,hex,hex,hex,state,hex],
   sourceReserve:[hex,hex],purchaseChallengeSchema:[],purchaseChallengeIndex:[],
   purchaseExpire:[time],purchaseIssue:[hex,hex,time],purchaseConsume:[hex,hex,time],
@@ -31,6 +32,7 @@ const params={
 };
 const patterns=[
   ['pinSchema','pinInsert','pinRead'],['sourcesSchema','sourcesIndex','decisionsSchema'],
+  ['sourcesSchema','sourcesIndex','decisionsSchema','ledgerModeSchema','ledgerModeInsert','ledgerModeRead'],['ledgerModeRead'],
   ['purchaseChallengeSchema','purchaseChallengeIndex'],['downloadChallengeSchema','downloadChallengeIndex'],
   ['sourceRead','sourceWrite','decisionWrite','sourceRead','decisionRead'],['sourceReserve'],
   ['sourceRead','decisionRead'],['decisionRead'],['purchaseExpire','purchaseIssue'],['purchaseConsume'],
@@ -82,8 +84,8 @@ export function projectRows(rows,n){
     // Only values of the fixed SQL projections, no provider metadata.
     for(const row of r.results){
       if(!row||Array.isArray(row)||typeof row!=='object'||Object.entries(row).some(([k,v])=>
-        !['config_hash','ack_attempted','source_id','scope_id','state','ack_attempts','verdict','decision_sequence'].includes(k)||
-        !(hex(v)||state(v)||['CONFIRMED_OWNED','CONFIRMED_DENIED'].includes(v)||time(v))))throw Error('D1 projection refused');
+        !['config_hash','ack_attempted','source_id','scope_id','state','ack_attempts','verdict','decision_sequence','mode'].includes(k)||
+        !(k==='mode'?directMode(v):hex(v)||state(v)||['CONFIRMED_OWNED','CONFIRMED_DENIED'].includes(v)||time(v))))throw Error('D1 projection refused');
     }
     return {success:true,results:r.results,meta:{changes:r.meta.changes}};
   });
