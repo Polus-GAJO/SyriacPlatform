@@ -1220,3 +1220,62 @@ actual old-primary quiescence, do the authenticated one-time seed,
 then switch to the runtime phase. Do not clear phone data until the
 one-shot seed is confirmed remotely and a safe restore exercise is
 ready. Do not restore Manage orders and subscriptions permission.
+
+### Restore-only Android v4 candidate and actual certificate diagnostic (2026-12-27)
+
+The opt-in internal release now has version code 4, name
+`1.3-restore-internal`, and a distinct build output root. The existing
+v3 release/build remains unchanged by default. No real content is included.
+On an in-place upgrade the same installation key, corrected config pin,
+catalog history, decision floor and installed synthetic archive roots are
+retained. The one-shot original migration action uses the current Play
+inventory's one acknowledged candidate, the existing keystore signature
+and the distinct server challenge domain. It displays only a migration
+status; nothing is granted locally. On a genuinely blank installation
+only, the user may explicitly initialize a fresh test installation. Missing
+key with retained state, a partial enrollment or incomplete old history is
+refused, not silently reset. The v4 network composition has no checkout
+port and never calls the old purchase/reconciliation endpoint. Its
+existing restore/management path uses the native Integrity provider and
+signed decisions. Old local receipts remain readable offline.
+
+A separate original-key-signed certificate diagnostic is available only
+during the migration host phase. A timestamp, random nonce, sandbox
+package/version and original fingerprint are bound into the native
+standard requestHash. The host verifies the signature, freshness, exact
+hash, app/version, genuine decoded Play recognition, app licensing and
+device integrity. It returns ONLY the actual sorted public SHA-256
+certificate set and a diagnostic-only status; no provider/token data,
+proof, receipt, purchase read/write, entitlement or download grant.
+Diagnostic replay is bounded in memory (not a durable nonce ledger);
+there is also standard Integrity token replay protection and the existing
+host admission budget. The runtime still requires an explicitly reviewed
+exact certificate set, not a union of the console's previous/current keys.
+
+Validation: all 77 selected Node tests passed locally with Node 24.24.0
+(three new diagnostic tests), including exact native decode HTTP schema,
+signature, freshness, replay, package version, licensing, device,
+certificate set and diagnostic-only route separation. Added three Android
+host tests for the canonical migration/diagnostic frame digests and
+strict response parsing. Android/Gradle and PowerShell execution are NOT
+validated here (Windows/Android SDK unavailable). The build/sign script
+uses the same previously verified upload certificate and bundletool,
+checks the actual nondebug manifest and exact fixture assets, and stops
+before upload. It can read the retained bundletool from the original
+worktree without writing there.
+
+First build only, from the separate Windows Occasions worktree:
+```powershell
+cd D:\SyriacPlatform-Occasions
+git fetch origin
+git switch --detach origin/feature/occasions-library
+.\tools\Prepare-NetworkCommerceInternalRelease.ps1 -RestoreV4
+```
+Keep the v3 phone installation and both test packages intact, do not clear
+data, do not create another purchase, and keep Manage orders and
+subscriptions removed. Review the bundle build results before uploading
+to Internal testing (never Production). New target D1/Worker provisioning,
+old service quiescence, phased Cloud Run deployment and author approval
+for cloud writes remain required. No new cloud resources were created
+and no cloud, Play or actual phone changes were performed here. Do not
+change the unrelated Shhimo worktree.

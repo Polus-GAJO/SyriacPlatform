@@ -1,14 +1,16 @@
 #Requires -Version 5.1
-# Build, inspect and sign ONLY the isolated network test update (version 3).
+# Build, inspect and sign ONLY the isolated network test update (v3 or restore-only v4).
 # Existing Debug APK, previous fixtures and cloud services are untouched.
 [CmdletBinding()]
-param([string]$PublicZip=(Join-Path $env:USERPROFILE 'Downloads\syriac-network-public-corrected-v2.zip'))
+param([string]$PublicZip=(Join-Path $env:USERPROFILE 'Downloads\syriac-network-public-corrected-v2.zip'), [switch]$RestoreV4)
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $platform=Join-Path $root 'platform'
-$dir=Join-Path $platform 'build\commerce-network-internal-v3\commerceNetworkSandbox\outputs\bundle\release'
-$destination=Join-Path $dir 'network-commerce-v3-signed.aab'
+$version=if($RestoreV4){'4'}else{'3'}
+$versionName=if($RestoreV4){'1.3-restore-internal'}else{'1.2-network-internal'}
+$dir=Join-Path $platform "build\commerce-network-internal-v$version\commerceNetworkSandbox\outputs\bundle\release"
+$destination=Join-Path $dir "network-commerce-v$version-signed.aab"
 & (Join-Path $PSScriptRoot 'Import-CorrectedNetworkCommerce.ps1') -PublicZip $PublicZip
 $state=Join-Path $env:LOCALAPPDATA 'SyriacPlatform\NetworkCommerceFixture-v2'
 $public=Join-Path $state 'public'
@@ -33,6 +35,12 @@ $key=Join-Path $keyDir 'commerce-fixture-upload.p12'
 $cert=Join-Path $keyDir 'commerce-fixture-upload.cer'
 $certHash='b3c193051c7e9ed441e5007a455fd95a96c93b3f08949b3753679979cc0500cc'
 $jar=Join-Path $platform 'playStoreFixture\app\build\inspection-tools\bundletool-all-1.18.3.jar'
+# The isolated Occasions worktree might not contain the earlier inspection tool.
+# Read the already retained tool from the original worktree, never modify it.
+if($RestoreV4 -and -not (Test-Path -LiteralPath $jar -PathType Leaf)){
+    $retained=Join-Path (Split-Path -Parent $root) 'SyriacPlatform\platform\playStoreFixture\app\build\inspection-tools\bundletool-all-1.18.3.jar'
+    if(Test-Path -LiteralPath $retained -PathType Leaf){$jar=$retained}
+}
 $jarHash='a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29'
 $verifier=Join-Path $PSScriptRoot 'play-commerce-proof\network-library\bootstrap\VerifyFixtureSignature.java'
 foreach($file in @($key,$cert,$jar,$verifier)){
@@ -57,7 +65,9 @@ try {
     & (Join-Path $platform 'gradlew.bat') '-p' $platform ':shared:testAndroidHostTest' '-PremoteCatalogContractTest=true' '-PoccasionCommerceCheckoutHostTest=true' '--console=plain'
     if($LASTEXITCODE -ne 0){throw 'Host tests failed; no AAB build or upload.'}
     Write-Host 'ANDROID HOST TESTS PASSED / BUILD CORRECTED INTERNAL BUNDLE'
-    & (Join-Path $platform 'gradlew.bat') '-p' $platform ':commerceNetworkSandbox:bundleRelease' '-PoccasionCommerceNetworkSandbox=true' '-PoccasionCommerceNetworkInternalRelease=true' "-PoccasionCommerceNetworkAssets=$assets" '--no-build-cache' '--no-configuration-cache' '--console=plain'
+    $buildArgs=@('-p',$platform,':commerceNetworkSandbox:bundleRelease','-PoccasionCommerceNetworkSandbox=true','-PoccasionCommerceNetworkInternalRelease=true',"-PoccasionCommerceNetworkAssets=$assets",'--no-build-cache','--no-configuration-cache','--console=plain')
+    if($RestoreV4){$buildArgs+='-PoccasionCommerceRestoreSdk=true'}
+    & (Join-Path $platform 'gradlew.bat') @buildArgs
     if($LASTEXITCODE -ne 0){throw 'Network fixture bundle build failed.'}
 } finally {
     $env:JAVA_HOME=$oldJava
@@ -111,8 +121,8 @@ $app=$doc.SelectSingleNode('/manifest/application')
 $usesSdk=$doc.SelectSingleNode('/manifest/uses-sdk')
 if($null -eq $app -or $null -eq $usesSdk -or
     $manifest.GetAttribute('package') -cne 'org.syriacplatform.sandbox.commerce' -or
-    $manifest.GetAttribute('versionCode',$ns) -cne '3' -or
-    $manifest.GetAttribute('versionName',$ns) -cne '1.2-network-internal' -or
+    $manifest.GetAttribute('versionCode',$ns) -cne $version -or
+    $manifest.GetAttribute('versionName',$ns) -cne $versionName -or
     $usesSdk.GetAttribute('minSdkVersion',$ns) -cne '26' -or $usesSdk.GetAttribute('targetSdkVersion',$ns) -cne '36' -or
     $manifest.GetAttribute('sharedUserId',$ns) -ne '' -or
     $app.GetAttribute('debuggable',$ns) -cnotin @('','false') -or
@@ -154,7 +164,8 @@ try {
     [IO.File]::Move($pending,$destination)
     Write-Host "NETWORK INTERNAL SIGNED SHA256: $signedHash"
     Write-Host "NETWORK INTERNAL SIGNED AAB: $destination"
-    Write-Host 'INTERNAL TESTING V3 ONLY / NOT UPLOADED / NO PURCHASE'
+    Write-Host "INTERNAL TESTING V$version ONLY / NOT UPLOADED / NO PURCHASE"
+    if($RestoreV4){Write-Host 'RESTORE-ONLY V4 / KEEP EXISTING PHONE DATA / WAIT FOR REVIEW BEFORE UPLOAD'}
 } finally {
     if(Test-Path -LiteralPath $pending){Remove-Item -LiteralPath $pending -Force}
 }

@@ -16,9 +16,7 @@ const check=v=>{if(!v)throw Error('Restore Integrity credential or route refused
  * app, debug APK, or real production project may use this composition.
  * The host must inject the existing dedicated runtime identity-checking
  * metadata token supplier; there is no default or arbitrary account. */
-export function createSandboxRestoreIntegrityAdmission({
-  certificateSha256Hex,fetchImpl=globalThis.fetch,getRuntimeToken,now=Date.now
-}){
+export function createSandboxIntegrityDecodeTransport({fetchImpl=globalThis.fetch,getRuntimeToken}){
   check(typeof fetchImpl==='function'&&typeof getRuntimeToken==='function');
   const getAccessToken=async()=>{
     const access=await getRuntimeToken();check(opaque(access,4096));
@@ -37,6 +35,12 @@ export function createSandboxRestoreIntegrityAdmission({
       opaque(body.integrity_token,32768));
     return fetchImpl(url,opts);
   };
+  return Object.freeze({getAccessToken,decode});
+}
+export function createSandboxRestoreIntegrityAdmission({
+  certificateSha256Hex,fetchImpl=globalThis.fetch,getRuntimeToken,now=Date.now
+}){
+  const {getAccessToken,decode}=createSandboxIntegrityDecodeTransport({fetchImpl,getRuntimeToken});
   return createRestoreIntegrityAdmission({channel:'SANDBOX',storeAppId:APP,certificateSha256Hex,
     allowedVersionCodes:['4'],getAccessToken,fetchImpl:decode,now});
 }

@@ -23,6 +23,9 @@ require(input.isDirectory && input.isAbsolute && input.canonicalFile == input.ab
 
 val internalRelease = providers.gradleProperty("occasionCommerceNetworkInternalRelease").orNull == "true"
 
+val restoreRelease = providers.gradleProperty("occasionCommerceRestoreSdk").orNull == "true"
+require(!restoreRelease || internalRelease)
+
 android {
     namespace = "org.syriacplatform.sandbox.commerce"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -30,8 +33,8 @@ android {
         applicationId = "org.syriacplatform.sandbox.commerce"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = if (internalRelease) 3 else 1
-        versionName = if (internalRelease) "1.2-network-internal" else "1.0-network-test"
+        versionCode = if (restoreRelease) 4 else if (internalRelease) 3 else 1
+        versionName = if (restoreRelease) "1.3-restore-internal" else if (internalRelease) "1.2-network-internal" else "1.0-network-test"
     }
     buildTypes.getByName("release") {
         isDebuggable = false

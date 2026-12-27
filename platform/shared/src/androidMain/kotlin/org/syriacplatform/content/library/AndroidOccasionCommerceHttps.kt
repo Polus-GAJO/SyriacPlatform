@@ -101,6 +101,15 @@ internal class AndroidOccasionCommerceHttps(
         }
     }
 
+    // Migration admission is separate from entitlement/receipt endpoints.
+    internal suspend fun migrationChallenge(body: ByteArray): String? {
+        return parseCommerceChallenge(post("/v1/migration/challenge", body) ?: return null, nowEpochSeconds())
+    }
+
+    internal suspend fun migrationSubmit(body: ByteArray): ByteArray? = post("/v1/migration/submit", body)
+
+    internal suspend fun integrityDiagnostic(body: ByteArray): ByteArray? = post("/v1/diagnostic/integrity", body)
+
     // Readiness has no entitlement semantics; only the opt-in fixture can
     // validate its distinct signed proof before a checkout.
     internal suspend fun fixtureReadiness(body: ByteArray): ByteArray? = post("/v1/fixture/readiness", body)
@@ -108,10 +117,11 @@ internal class AndroidOccasionCommerceHttps(
     private suspend fun post(path: String, body: ByteArray): ByteArray? = withContext(Dispatchers.IO) {
         var connection: HttpsURLConnection? = null
         try {
-            require(body.size in 1..(if (path == "/v1/restore/submit") MAX_RESTORE_REQUEST_BYTES else MAX_COMMERCE_BYTES))
+            require(body.size in 1..(if (path == "/v1/restore/submit" || path == "/v1/diagnostic/integrity") MAX_RESTORE_REQUEST_BYTES else MAX_COMMERCE_BYTES))
             require(path in setOf("/v1/purchase/challenge", "/v1/purchase/reconcile",
                 "/v1/download/challenge", "/v1/download/grant", "/v1/fixture/readiness",
-                "/v1/free-download/challenge", "/v1/free-download/grant", "/v1/restore/challenge", "/v1/restore/submit"))
+                "/v1/free-download/challenge", "/v1/free-download/grant", "/v1/restore/challenge", "/v1/restore/submit",
+                "/v1/migration/challenge", "/v1/migration/submit", "/v1/diagnostic/integrity"))
             currentCoroutineContext().ensureActive()
             val http = openConnection(URI("https://$authorityHost$path"))
             connection = http

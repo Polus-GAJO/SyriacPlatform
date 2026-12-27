@@ -39,7 +39,8 @@ kotlin {
         val checkoutHost = providers.gradleProperty("occasionCommerceCheckoutHostTest").orNull == "true"
         val networkFixture = providers.gradleProperty("occasionCommerceNetworkSandbox").orNull == "true"
         val restoreSdkFlag = providers.gradleProperty("occasionCommerceRestoreSdk").orNull
-        require(restoreSdkFlag == null || (restoreSdkFlag == "true" && networkFixture)) {
+        require(restoreSdkFlag == null || (restoreSdkFlag == "true" && networkFixture &&
+            providers.gradleProperty("occasionCommerceNetworkInternalRelease").orNull == "true")) {
             "Restore SDK requires the isolated network fixture."
         }
         val restoreSdk = checkoutHost || (networkFixture && restoreSdkFlag == "true")
@@ -57,6 +58,7 @@ kotlin {
         }
         if (checkoutHost || networkFixture) {
             getByName("androidMain").kotlin.srcDir("src/occasionCommerceCheckout/kotlin")
+            if (!restoreSdk) getByName("androidMain").kotlin.srcDir("src/occasionCommerceCheckoutNoRestore/kotlin")
         }
         if (playDevice) {
             getByName("androidMain").kotlin.srcDir("src/playBillingReadOnlyDevice/kotlin")
@@ -277,6 +279,7 @@ tasks.withType<Test>().configureEach {
             }
             if (providers.gradleProperty("occasionCommerceCheckoutHostTest").orNull == "true") {
                 filter.includeTestsMatching("org.syriacplatform.content.library.NetworkFixtureReadinessTest")
+                filter.includeTestsMatching("org.syriacplatform.content.library.NetworkFixtureMigrationTest")
                 filter.includeTestsMatching("org.syriacplatform.content.library.AndroidRestoreIntegrityProviderTest")
             }
             filter.includeTestsMatching("org.syriacplatform.content.library.AuthenticatedOccasionEntitlementTest")

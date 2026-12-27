@@ -142,6 +142,11 @@ require(networkInternalRelease == null ||
     (networkInternalRelease == "true" && providers.gradleProperty("occasionCommerceNetworkSandbox").orNull == "true")) {
     "Internal network release must be explicitly enabled with the sandbox flag."
 }
+val restoreSdkFlag = providers.gradleProperty("occasionCommerceRestoreSdk").orNull
+require(restoreSdkFlag == null || (restoreSdkFlag == "true" && networkInternalRelease == "true" &&
+    providers.gradleProperty("occasionCommerceNetworkSandbox").orNull == "true")) {
+    "Restore v4 requires only the isolated internal release."
+}
 providers.gradleProperty("occasionCommerceNetworkSandbox").orNull?.let { flag ->
     val expectedTask = if (networkInternalRelease == "true") "commerceNetworkSandbox:bundleRelease"
         else "commerceNetworkSandbox:assembleDebug"

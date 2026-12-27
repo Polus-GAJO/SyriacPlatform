@@ -132,7 +132,9 @@ internal class AndroidOccasionCommerceRuntime(
         if (network != null) {
             val endpoint = AndroidOccasionCommerceHttps(network.authorityHost)
             val archive = AndroidPaidOccasionArchiveTransport(network.r2Host, network.bucket, stager)
-            signed = SignedOccasionAuthorityTransport(keyOpener, crypto, hash, endpoint)
+            // Restore-only v4 must never contact the old purchase/reconciliation route.
+            signed = if (network.restoreIntegrityProvider != null) OccasionAuthorityTransport { null }
+                else SignedOccasionAuthorityTransport(keyOpener, crypto, hash, endpoint)
             restore = network.restoreIntegrityProvider?.let {
                 require(correctedNetworkFixture && network.bucket == "syriacplatform-sandbox")
                 SignedOccasionRestoreTransport(keyOpener, crypto, hash, it, endpoint.restoreEndpoint())

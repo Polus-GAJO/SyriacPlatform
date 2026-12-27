@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.system.Os
 import android.system.OsConstants
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +27,7 @@ import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.security.MessageDigest
 import java.util.Base64
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -140,7 +143,23 @@ private fun loadNetworkFixture(app: Context): NetworkFixtureConfig {
         envelope, free, requireNotNull(catalog.downloadTarget(free.revision)), archive)
 }
 
-private data class ActiveNetworkFixture(val runtime: AndroidOccasionCommerceRuntime, val publicSpki: String)
+private data class ActiveNetworkFixture(
+    val runtime: AndroidOccasionCommerceRuntime, val publicSpki: String,
+    val migration: NetworkFixtureMigration? = null
+)
+
+@Suppress("DEPRECATION")
+private fun isRestoreVersion(app: Context): Boolean =
+    app.packageManager.getPackageInfo(app.packageName, 0).versionCode == 4 &&
+        app.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE == 0 &&
+        isNetworkCommerceFixtureHost(app)
+
+private fun writeFixturePin(root: java.io.File, pin: java.io.File, digest: String) {
+    require(pin.createNewFile())
+    FileOutputStream(pin).use { it.write(digest.encodeToByteArray()); it.fd.sync() }
+    val dir = Os.open(root.absolutePath, OsConstants.O_RDONLY, 0)
+    try { check(OsConstants.S_ISDIR(Os.fstat(dir).st_mode)); Os.fsync(dir) } finally { Os.close(dir) }
+}
 
 /** Corrected v3 preserves the existing key and separates catalog/registry roots.
  * Old data is read only; any recorded commerce or ambiguous state refuses transition. */
@@ -152,7 +171,7 @@ private object NetworkFixtureOwner {
     fun attach(activity: Activity) { host = WeakReference(activity) }
     fun detach(activity: Activity) { if (host?.get() === activity) host = null }
 
-    suspend fun open(app: Context): ActiveNetworkFixture = withContext(Dispatchers.IO + NonCancellable) {
+    suspend fun open(app: Context, enroll: Boolean = false): ActiveNetworkFixture? = withContext(Dispatchers.IO + NonCancellable) {
         mutex.withLock {
             requireNetworkApp(app)
             check(!failed)
@@ -161,12 +180,27 @@ private object NetworkFixtureOwner {
                 val config = loadNetworkFixture(app)
                 // Corrected v3 is an update to the exact already-enrolled v2.
                 // No new installation key, no reset or reuse of the old catalog history.
-                val installation = requireNotNull(AndroidOccasionInstallationKeys.openExisting(DistributionChannel.SANDBOX))
+                val restoreOnly = isRestoreVersion(app)
+                var installation = AndroidOccasionInstallationKeys.openExisting(DistributionChannel.SANDBOX)
                 val root = app.noBackupFilesDir
                 val pin = root.resolve("occasion-network-fixture-config-v2")
                 val history = AndroidOccasionCatalogHistoryStore(app, DistributionChannel.SANDBOX, true)
                 val existing = history.read()
-                if (existing == null) {
+                if (installation == null) {
+                    require(restoreOnly && existing == null)
+                    // No silent replacement of missing/invalidated keys or partial state.
+                    val names = listOf("occasion-network-fixture-config-v1", "occasion-network-fixture-config-v2",
+                        "occasion-commerce-catalog-v1", "occasion-commerce-catalog-v2",
+                        "occasion-commerce-runtime-sandbox-v1", "occasion-commerce-runtime-sandbox-v2",
+                        "occasion-checkout-one-attempt-v1", "occasion-entitlements-v1")
+                    require(names.all { Files.notExists(root.resolve(it).toPath(), NOFOLLOW_LINKS) } &&
+                        !AndroidNetworkOccasionDecisionFence.hasAnyMarker())
+                    if (!enroll) return@withLock null
+                    AndroidOccasionInstallationKeys.createNew(DistributionChannel.SANDBOX)
+                    installation = requireNotNull(AndroidOccasionInstallationKeys.openExisting(DistributionChannel.SANDBOX))
+                    writeFixturePin(root, pin, config.configDigest)
+                } else if (existing == null) {
+                    require(!restoreOnly) // v4 only upgrades complete v3 state or explicitly enrolls a fresh key.
                     val oldPin = root.resolve("occasion-network-fixture-config-v1")
                     require(Files.isRegularFile(oldPin.toPath(), NOFOLLOW_LINKS) && oldPin.length() == 64L &&
                         oldPin.readText() == config.previousConfigDigest)
@@ -191,23 +225,29 @@ private object NetworkFixtureOwner {
                             it.snapshot().isEmpty() && it.pendingRemovals().isEmpty()
                         })
                     if (Files.notExists(pin.toPath(), NOFOLLOW_LINKS)) {
-                        require(pin.createNewFile())
-                        FileOutputStream(pin).use { it.write(config.configDigest.encodeToByteArray()); it.fd.sync() }
-                        val dir = Os.open(root.absolutePath, OsConstants.O_RDONLY, 0)
-                        try { check(OsConstants.S_ISDIR(Os.fstat(dir).st_mode)); Os.fsync(dir) } finally { Os.close(dir) }
+                        writeFixturePin(root, pin, config.configDigest)
                     }
                 }
                 require(Files.isRegularFile(pin.toPath(), NOFOLLOW_LINKS) && pin.length() == 64L &&
                     pin.readText() == config.configDigest)
+                val key = requireNotNull(installation)
                 val scope = PaidOccasionInstallationScope(networkFixtureBinding(),
-                    AndroidOccasionInstallationProofCrypto.publicKeyFingerprint(installation.publicKeySpki()))
-                val readiness = NetworkFixtureReadiness(config.authorityHost, config.catalogDigest,
-                    config.decisionKeyId, config.decisionVerifier)
-                val network = createAndroidOccasionCheckoutNetwork(app, { host?.get() }, config.authorityHost,
-                    config.r2Host, "syriacplatform-sandbox", { requested ->
-                        require(requested == scope)
-                        AndroidNetworkOccasionDecisionFence(app, requested)
-                    }, OccasionCheckoutRule(scope.binding, "fixture-library-buy", "CHF", 1000000L), readiness::check)
+                    AndroidOccasionInstallationProofCrypto.publicKeyFingerprint(key.publicKeySpki()))
+                val fenceFor: (PaidOccasionInstallationScope) -> OccasionDecisionFence = { requested ->
+                    require(requested == scope)
+                    AndroidNetworkOccasionDecisionFence(app, requested)
+                }
+                val network = if (restoreOnly) {
+                    val inventory = AndroidCommerceInventory(app)
+                    AndroidOccasionCommerceNetwork(config.authorityHost, config.r2Host, "syriacplatform-sandbox",
+                        fenceFor, inventory::candidate, restoreIntegrityProvider = createNativeRestoreIntegrityProvider(app))
+                } else {
+                    val readiness = NetworkFixtureReadiness(config.authorityHost, config.catalogDigest,
+                        config.decisionKeyId, config.decisionVerifier)
+                    createAndroidOccasionCheckoutNetwork(app, { host?.get() }, config.authorityHost,
+                        config.r2Host, "syriacplatform-sandbox", fenceFor,
+                        OccasionCheckoutRule(scope.binding, "fixture-library-buy", "CHF", 1000000L), readiness::check)
+                }
                 val runtime = AndroidOccasionCommerceRuntime(app, OCCASION_COMMERCE_NETWORK_TEST_APP, config.publisher,
                     config.decisionVerifier, 1L, 1L, network, correctedNetworkFixture = true) { selection, stager ->
                     require(selection.target == config.freeTarget && selection.artifact == config.freeEntry.artifact)
@@ -217,7 +257,11 @@ private object NetworkFixtureOwner {
                 val snapshot = runtime.managementSnapshot()
                 require(snapshot.rows.size == 2 &&
                     snapshot.admitted.all { it.occasionId in setOf(FREE_ID, PAID_ID) })
-                ActiveNetworkFixture(runtime, entitlementBytesHex(installation.publicKeySpki())).also { owner = it }
+                val migration = if (restoreOnly && Files.isRegularFile(
+                    root.resolve("occasion-checkout-one-attempt-v1").toPath(), NOFOLLOW_LINKS)) {
+                    NetworkFixtureMigration(app, scope, config.authorityHost, requireNotNull(network.restoreIntegrityProvider))
+                } else null
+                ActiveNetworkFixture(runtime, entitlementBytesHex(key.publicKeySpki()), migration).also { owner = it }
             } catch (failure: Throwable) {
                 failed = true
                 throw failure
@@ -242,9 +286,14 @@ fun NetworkCommerceSandbox(activity: Activity, onClose: () -> Unit) {
     var titles by remember { mutableStateOf<List<String>>(emptyList()) }
     var readFailed by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
-    suspend fun start() {
+    var operationStatus by remember { mutableStateOf<String?>(null) }
+    var operationBusy by remember { mutableStateOf(false) }
+    var migrationConfirmed by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+    val restoreOnly = remember(app) { isRestoreVersion(app) }
+    suspend fun start(enroll: Boolean = false) {
         busy = true
-        try { active = NetworkFixtureOwner.open(app) }
+        try { active = NetworkFixtureOwner.open(app, enroll) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { failed = true }
         finally { busy = false }
@@ -272,13 +321,18 @@ fun NetworkCommerceSandbox(activity: Activity, onClose: () -> Unit) {
             catch (_: Exception) { readFailed = true }
         }
     }
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Occasions — Network Test v3")
-        Text("Synthetic rites only. Use the approved license tester and test card.")
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(if (restoreOnly) "Occasions — Restore Test v4" else "Occasions — Network Test v3")
+        Text(if (restoreOnly) "Synthetic rites only. Restore an existing test purchase. No checkout."
+            else "Synthetic rites only. Use the approved license tester and test card.")
         when {
             busy -> CircularProgressIndicator()
             failed -> Text("Test library refused. Existing data and keys were not reset.")
-            fixture == null -> Text("Existing v2 test installation required.")
+            fixture == null -> {
+                if (restoreOnly) Button(onClick = { coroutineScope.launch { start(true) } }) {
+                    Text("Initialize fresh restore installation")
+                } else Text("Existing v2 test installation required.")
+            }
             else -> {
                 Button(onClick = {
                     val clipboard = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -291,12 +345,36 @@ fun NetworkCommerceSandbox(activity: Activity, onClose: () -> Unit) {
                     else if (titles.isEmpty()) Text("No installed test rite.")
                     else titles.forEach { Text("$it — INSTALLED TEST PACKAGE READ OK") }
                 }
-                Button(enabled = !management, onClick = { titles = emptyList(); management = true }) {
+                if (fixture.migration != null) {
+                    Button(enabled = !management && !operationBusy, onClick = {
+                        operationBusy = true
+                        operationStatus = null
+                        coroutineScope.launch {
+                            try {
+                                val certs = fixture.migration.diagnostic()
+                                operationStatus = if (certs == null) "Integrity diagnostic not confirmed."
+                                    else "V4 INTEGRITY DIAGNOSTIC ONLY\n" + certs.joinToString("\n") + "\nNO REAL ENTITLEMENT"
+                            } finally { operationBusy = false }
+                        }
+                    }) { Text("Read Play Integrity certificates") }
+                    Button(enabled = !management && !operationBusy && !migrationConfirmed, onClick = {
+                        operationBusy = true
+                        operationStatus = null
+                        coroutineScope.launch {
+                            try { migrationConfirmed = fixture.migration.migrate()
+                                operationStatus = if (migrationConfirmed) "V3 TEST SOURCE MIGRATED"
+                                else "Migration not confirmed. Keep this installation and contact the operator." }
+                            finally { operationBusy = false }
+                        }
+                    }) { Text("Migrate existing test purchase") }
+                    operationStatus?.let { Text(it) }
+                }
+                Button(enabled = !management && !operationBusy, onClick = { titles = emptyList(); management = true }) {
                     Text("Manage library")
                 }
             }
         }
-        Button(enabled = !busy && !management, onClick = onClose) { Text("Close") }
+        Button(enabled = !busy && !management && !operationBusy, onClick = onClose) { Text("Close") }
     }
     if (management && fixture != null) {
         AndroidOccasionCommerceManagementDialog(fixture.runtime, retireContentLeases = { titles = emptyList() },
