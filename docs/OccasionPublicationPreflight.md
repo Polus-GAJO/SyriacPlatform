@@ -1311,13 +1311,16 @@ explicit no-traffic revision activation (code checkpoints `a05e3f7`,
   and offline reopening, not a second-device test or production coverage.
   The 89 local selected Node tests in the runtime rollout also passed;
   refund/revocation has mock coverage, not a new live refund in this run.
-  Read-only final aggregate ledger inspection via
-  `tools/Inspect-NetworkRestoreResult.ps1` remains an independent closeout
-  check (not yet executed on the operator's account). It checks the old
-  corrected D1 unchanged and the new D1 has one acknowledged source,
-  one distinct restored entitled scope, two owned decisions and no
-  diagnostic association. It never prints source IDs, fingerprints, tokens
-  or credentials.
+  Independent read-only final aggregate ledger inspection via
+  `tools/Inspect-NetworkRestoreResult.ps1` was executed by the operator
+  and reported `FRESH RESTORE LEDGER VERIFIED / ONE ACKNOWLEDGED PURCHASE /
+  ONE DISTINCT RESTORED INSTALLATION`. Old corrected D1: one acknowledged
+  source, one owned decision at sequence 1. Restore D1: one acknowledged
+  source, one origin, two owned decisions, one restored binding with
+  verified distinct scope. No new purchase, Play write or real entitlement;
+  old D1 retained. The earlier source-shape-only line about fresh Google
+  read is the prerequisite check, not a refusal of the final restore
+  verification. The synthetic restore fixture is accepted and closed.
 
 **Next implementation boundary:** review the production Occasions wiring
 and separate publisher, catalog, real app identity and SKU scope before
@@ -1330,3 +1333,31 @@ and practical extraction resistance remain design requirements, not a
 guarantee against all copying. No permission change, real purchase, real
 content publication, production deployment, or branch merge authorized
 by this test acceptance.
+
+
+### MO.6.5 — local translation provenance inventory (2026-12-27)
+
+Before any real-content signature or upload, inspect only the published
+translation links in the two proposed initial author exports (370 and 379).
+The author has identified third-party English translations as requiring
+a separate publication decision. No automatic rights clearance is inferred
+from an editorial review status or the existence of source metadata.
+
+From the isolated Windows Occasions worktree, against the original author
+data directory:
+
+```powershell
+node .\tools\inspect-occasion-translation-publication.mjs D:\SyriacPlatform
+```
+
+The Node utility checks identity and the three linked translation CSVs,
+reports counts by language, translator and editorial review status, and
+counts missing source metadata; it does not print translation or source
+text, change any exports, generate archives, sign or upload anything.
+It distinguishes old exports without translation CSVs from incomplete ones
+and rejects malformed or inconsistent links. Six synthetic Node tests pass;
+actual author exports have not been accessed from this environment. The
+result is a review aid, not a legal clearance or proof of exact archived
+content. Review the metadata and agree how to treat third-party or unknown
+items before creating a new reviewed publication draft. Retain the earlier
+drafts and publisher backup. No change to the Shhimo branch.
