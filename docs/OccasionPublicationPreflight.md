@@ -651,3 +651,97 @@ independent server admission/current signed publication state, Android
 official-app composition and legitimate reinstall restoration policy,
 plus rights-cleared archives and final product mapping. The old
 installation-bound paid behavior has not been weakened.
+
+
+### Android compile accepted; account-free restoration policy selected
+
+The author reported BUILD SUCCESSFUL (2m 27s, 39 actionable tasks) for the
+combined isolated Android host tests and compile at e44d338. The three
+navigationBarColor deprecation warnings were not compilation failures.
+This is operator-reported host/build acceptance, not a new phone download
+test. In the separate detached Occasions worktree, keep Shhimo's branch
+and the author's original source tree unchanged.
+
+The author explicitly selected automatic Google Play restoration with
+app/device integrity checks, rather than a SyriacPlatform account,
+passkey or recovery code. Preserve non-consumable, no-repurchase
+semantics and offline use without expiry, with authoritative verification
+when online. A reinstall/new phone requires a fresh installation key,
+online verification and a new receipt, not copying a previous receipt.
+Play Billing queryPurchasesAsync provides candidates currently held by
+the store account; an empty/failed query alone must not erase an already
+verified offline right. The store's server purchase read, exact product
+and app mapping, purchase state and original checkout correlation
+continue to be required. Google Play Integrity LICENSED is licensing
+of the application, NOT a buyer identity or proof of purchase of a rite.
+Attestation binds the request to the app/device and reduces arbitrary
+token submission, but cannot independently prove the same buyer or
+prevent all token theft or relays. The selected usability/security
+tradeoff is explicit; do not equate an integrity verdict with ownership.
+
+Restore design for the next isolated phase (not implemented here):
+keep the original source ID and original checkout scope immutable.
+Persist the original binding and its checkout correlation; read the
+same store token under that exact original product/app/environment and
+correlation, not the new installation's derived correlation. Require a
+known committed acknowledged source, fresh authoritative read, a signed
+request by the newly enrolled installation key, one-time durable
+challenge and a fresh verified app/device integrity verdict. Maintain
+separate per-installation associations to the same source, never replace
+the old source binding, duplicate a purchase, or acknowledge it again.
+All future restore/download/recheck decisions must validate the exact
+association, authoritative catalog and state; confirmed source revocation
+must propagate to associated installations on a trustworthy online
+check, without revoking unrelated valid sources. Indeterminate network
+or store responses do not grant new rights and do not erase validated
+offline rights. A disconnected device cannot receive remote revocation.
+The protocol still needs durable replay/race/concurrency, cross-product,
+wrong-account candidate, copied-token, revocation, reinstall and real
+Google Play test coverage before activation. No new arbitrary device
+limit or compulsory user account is chosen.
+
+### Standalone sandbox Google Play Integrity restore admission
+
+Implement play-integrity-admission.mjs as an unconnected server candidate.
+The sole allowed package is org.syriacplatform.sandbox.commerce, in the
+SANDBOX channel only. Require explicit server-owned approved Play App
+Signing certificate digests and version codes. No upload/publisher key
+substitution, no default pins, defaults for production, or client-supplied
+expected verdict. Recompute the restore-specific SHA-256 requestHash from
+the exact canonical scope, RESTORE operation, challenge, client nonce
+and candidate purchase token hash (not a plaintext token in requestHash).
+Use the fixed Google's Play Integrity decodeIntegrityToken HTTPS API,
+a host-provided OAuth token with playintegrity scope, no redirects, a
+15-second HTTP timeout and 64 KiB response cap. Refuse incorrect
+package/hash, stale/future timestamp, classic rather than standard
+request, missing signals, unrecognized app, wrong version or certificate
+set, unlicensed app or absence of MEETS_DEVICE_INTEGRITY. Proposed token
+freshness policy: 120 seconds maximum age and 15 seconds future clock
+skew. Require exact trusted certificate set (app-signing key rotation
+needs reviewed configuration). These are sandbox policies, not a
+production support guarantee. Failure is generic and never echoes secrets
+or provider response bodies. The resulting frozen, in-memory proof is
+bound to the exact request, expires, and can be consumed once by its
+issuing adapter. It explicitly grants no entitlement; it is not a
+durable anti-replay store. Future authenticated host must verify the
+installation signature, resolve trusted scope, enforce issuance limits
+and consume a persisted challenge atomically BEFORE decoding; only then
+may a reviewed restore coordinator check the original purchase and
+ledger. The new admission is not wired into the existing routes,
+Google read/acknowledgement, ledger, Android app or cloud deployment.
+
+Reference contracts (Google official docs):
+- https://developer.android.com/google/play/integrity/standard
+- https://developer.android.com/google/play/integrity/verdicts
+- https://developer.android.com/reference/com/android/billingclient/api/BillingClient
+- https://developer.android.com/google/play/billing/integrate
+
+Validation: 47 Node service tests passed locally, including eight new
+synthetic/mocked integrity tests (canonical frame, exact endpoint and
+body, scope/certificate/version pins, wrong request/package/time,
+device/application licensing, no entitlement, malformed/network
+refusal, proof substitution/replay and expiry). No real Play Integrity
+token, Google OAuth, device call, new D1 table, cloud or production
+operation was tested or performed. No additional operator Gradle build
+or Cloud Shell command is needed at this checkpoint. Rights clearance
+and current real archive publication hold remain unchanged.
