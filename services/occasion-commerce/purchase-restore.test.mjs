@@ -13,6 +13,7 @@ import {createPurchaseRestoreGate,restoreRequestInput} from './purchase-restore.
 import {checkoutCorrelation,scopeId} from './scope.mjs';
 import {createPaidDownloadGate,downloadRequestInput} from './paid-download.mjs';
 import {SQL,RESTORE_SQL} from './commerce-sql.mjs';
+import {createCommerceHttpBoundary} from './http-boundary.mjs';
 
 const APP='org.syriacplatform.sandbox.commerce',T0=1798376000;
 const sha=v=>createHash('sha256').update(v).digest('hex');
@@ -485,5 +486,31 @@ test('restored R2 grant refuses if elapsed provider verification exceeds sandbox
     };
     assert.equal((await gate.submit(dl)).status,'DOWNLOAD_REFUSED');
     assert.equal((await decisionFor(f)).check,'CONFIRMED_OWNED');
+  }finally{f.db.close();}
+});
+
+test('signed restored right through opt-in HTTPS boundary and consumed challenge',async()=>{
+  const f=await setup({enableRestoreEntitlements:true});
+  try {
+    await f.seed('http-test-purchase');
+    const disabled={issue:async()=>null,submit:async()=>{throw Error('Wrong gate');}};
+    const host='restore.example.test';
+    const handler=createCommerceHttpBoundary({authorityHost:host,purchaseGate:disabled,downloadGate:disabled,
+      restoreGate:f.gate,admit:async()=>()=>{}});
+    const post=(path,body)=>handler(new Request('https://'+host+path,{method:'POST',
+      headers:{'content-type':'application/json'},body:JSON.stringify(body)}));
+    const x=await f.make('http-test-purchase',f.newDevice,'990012',{issue:async b=>{
+      const res=await post('/v1/restore/challenge',b);assert.equal(res.status,200);return res.json();
+    }});
+    const result=await post('/v1/restore/submit',x.request);
+    assert.equal(result.status,200);
+    const wire=await result.json();
+    assert.equal(wire.status,'SIGNED_DECISION');
+    assert.deepEqual(Object.keys(wire).sort(),['signedDecision','status']);
+    const statement=wire.signedDecision;
+    assert(verify('sha256',Buffer.concat([Buffer.from('SyriacPlatform/Occasions/EntitlementDecision/v1\nSANDBOX\n'+statement.keyId+'\n'),
+      Buffer.from(statement.payload,'hex')]),f.authority.publicKey,Buffer.from(statement.signature,'hex')));
+    assert.equal((await f.ledger.readCommittedDecision(x.binding.scope)).check,'CONFIRMED_OWNED');
+    assert.deepEqual(await (await post('/v1/restore/submit',x.request)).json(),{status:'NO_DECISION',signedDecision:null});
   }finally{f.db.close();}
 });

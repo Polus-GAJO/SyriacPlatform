@@ -46,7 +46,8 @@ internal enum class OccasionAuthorityOutcome { ACCEPTED, NO_DECISION, REFUSED }
  */
 internal class OccasionAuthorityReconciliation(
     private val coordinator: OccasionEntitlementCoordinator,
-    private val transport: OccasionAuthorityTransport
+    private val transport: OccasionAuthorityTransport,
+    private val restoreTransport: OccasionAuthorityTransport? = null
 ) {
     private val mutex = Mutex()
 
@@ -54,16 +55,32 @@ internal class OccasionAuthorityReconciliation(
         candidate: GooglePlayOccasionVerificationCandidate,
         operation: OccasionAuthorityOperation
     ): OccasionAuthorityOutcome = mutex.withLock {
+        val direct = reconcileOnce(candidate, operation, transport)
+        // A neutral direct response is not evidence of a new installation.
+        // Only an opt-in, acknowledged sandbox inventory candidate may try
+        // the separate restore gate, which verifies the original source.
+        val restore = restoreTransport
+        if (direct == OccasionAuthorityOutcome.NO_DECISION && restore != null &&
+            candidate.reportedAcknowledged && permitsOccasionRestoreScope(candidate.requestedScope))
+            reconcileOnce(candidate, OccasionAuthorityOperation.RECHECK, restore)
+        else direct
+    }
+
+    private suspend fun reconcileOnce(
+        candidate: GooglePlayOccasionVerificationCandidate,
+        operation: OccasionAuthorityOperation,
+        selectedTransport: OccasionAuthorityTransport
+    ): OccasionAuthorityOutcome {
         if (candidate.requestedScope != coordinator.scope ||
             coordinator.scope.binding.product.store != CommerceStore.GOOGLE_PLAY)
-            return@withLock OccasionAuthorityOutcome.REFUSED
+            return OccasionAuthorityOutcome.REFUSED
         var nonce: String? = null
-        try {
+        return try {
             val requestNonce = coordinator.beginOnlineVerification()
             nonce = requestNonce
-            val answer = transport.reconcile(OccasionAuthorityPurchaseRequest(
+            val answer = selectedTransport.reconcile(OccasionAuthorityPurchaseRequest(
                 coordinator.scope, operation, candidate.token, requestNonce
-            )) ?: return@withLock OccasionAuthorityOutcome.NO_DECISION
+            )) ?: return OccasionAuthorityOutcome.NO_DECISION
             coordinator.acceptOnlineDecision(requestNonce, answer.keyId,
                 decodeLowerHex(answer.payload, 1, 2048), decodeLowerHex(answer.signature, 8, 80))
             OccasionAuthorityOutcome.ACCEPTED

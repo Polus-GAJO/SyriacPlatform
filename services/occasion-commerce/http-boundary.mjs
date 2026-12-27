@@ -4,7 +4,7 @@
 // Never trust a client IP header here. Only the existing gates may make decisions.
 import {exact,nonceValid} from './scope.mjs';
 
-const MAX_BODY=8192;
+const MAX_BODY=8192,MAX_RESTORE_BODY=81920;
 const paths=Object.freeze({
   '/v1/purchase/challenge':'purchaseIssue',
   '/v1/purchase/reconcile':'purchaseSubmit',
@@ -12,7 +12,9 @@ const paths=Object.freeze({
   '/v1/download/grant':'downloadSubmit',
   '/v1/free-download/challenge':'freeIssue',
   '/v1/free-download/grant':'freeSubmit',
-  '/v1/fixture/readiness':'fixtureReadiness'
+  '/v1/fixture/readiness':'fixtureReadiness',
+  '/v1/restore/challenge':'restoreIssue',
+  '/v1/restore/submit':'restoreSubmit'
 });
 const response=(status,body)=>new Response(JSON.stringify(body),{status,headers:{
   'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store, private',
@@ -21,16 +23,16 @@ const response=(status,body)=>new Response(JSON.stringify(body),{status,headers:
 const refused=status=>response(status,{status:'REQUEST_REFUSED'});
 const hex=(v,min,max)=>typeof v==='string'&&v.length>=min*2&&v.length<=max*2&&/^(?:[a-f0-9]{2})+$/.test(v);
 
-async function readBody(request) {
+async function readBody(request,limit=MAX_BODY) {
   const length=request.headers.get('content-length');
-  if(length!==null&&(!/^[0-9]{1,5}$/.test(length)||Number(length)<1||Number(length)>MAX_BODY))throw Error('Length');
+  if(length!==null&&(!/^[0-9]{1,5}$/.test(length)||Number(length)<1||Number(length)>limit))throw Error('Length');
   const reader=request.body?.getReader();
   if(!reader)throw Error('Body');
-  const bytes=new Uint8Array(MAX_BODY);let size=0;
+  const bytes=new Uint8Array(limit);let size=0;
   try{
     for(;;){
       const {done,value}=await reader.read();if(done)break;
-      if(size+value.length>MAX_BODY)throw Error('Body limit');
+      if(size+value.length>limit)throw Error('Body limit');
       bytes.set(value,size);size+=value.length;
     }
   }finally{void reader.cancel().catch(()=>{});reader.releaseLock();}
@@ -61,12 +63,13 @@ function decision(v){
  * function, not a request field; false/error -> no gate call. The returned
  * release function accounts for in-flight work until the handler completes.
  * This is NOT the rate limiter implementation or deployed ingress. */
-export function createCommerceHttpBoundary({authorityHost,purchaseGate,downloadGate,admit,fixtureReadiness=null,freeDownloadGate=null}){
+export function createCommerceHttpBoundary({authorityHost,purchaseGate,downloadGate,admit,fixtureReadiness=null,freeDownloadGate=null,restoreGate=null}){
   if(typeof authorityHost!=='string'||!(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]{2,63}$/).test(authorityHost)||
     typeof purchaseGate?.issue!=='function'||typeof purchaseGate?.submit!=='function'||
     typeof downloadGate?.issue!=='function'||typeof downloadGate?.submit!=='function'||typeof admit!=='function'||
     (fixtureReadiness!==null&&typeof fixtureReadiness!=='function')||
-    (freeDownloadGate!==null&&(typeof freeDownloadGate?.issue!=='function'||typeof freeDownloadGate?.submit!=='function')))
+    (freeDownloadGate!==null&&(typeof freeDownloadGate?.issue!=='function'||typeof freeDownloadGate?.submit!=='function'))||
+    (restoreGate!==null&&(typeof restoreGate?.issue!=='function'||typeof restoreGate?.submit!=='function')))
     throw Error('Commerce HTTP configuration invalid');
   return async request=>{
     let release;
@@ -74,7 +77,8 @@ export function createCommerceHttpBoundary({authorityHost,purchaseGate,downloadG
       const url=new URL(request.url);
       const kind=Object.hasOwn(paths,url.pathname)?paths[url.pathname]:null;
       if(url.protocol!=='https:'||url.host!==authorityHost||url.username||url.password||url.search||url.hash||!kind||(kind==='fixtureReadiness'&&!fixtureReadiness)||
-        ((kind==='freeIssue'||kind==='freeSubmit')&&!freeDownloadGate))
+        ((kind==='freeIssue'||kind==='freeSubmit')&&!freeDownloadGate)||
+        ((kind==='restoreIssue'||kind==='restoreSubmit')&&!restoreGate))
         return refused(404);
       if(request.method!=='POST')return refused(405);
       if(!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get('content-type')??'')||
@@ -82,18 +86,18 @@ export function createCommerceHttpBoundary({authorityHost,purchaseGate,downloadG
       const admission=await admit(request,kind);
       if(typeof admission!=='function')return refused(429);
       release=admission;
-      let body;try{body=await readBody(request);}catch{return refused(400);}
+      let body;try{body=await readBody(request,kind==='restoreSubmit'?MAX_RESTORE_BODY:MAX_BODY);}catch{return refused(400);}
       if(kind==='fixtureReadiness'){
         const v=await fixtureReadiness(body);
         return decision(v)?response(200,{status:'FIXTURE_READY',proof:v}):refused(403);
       }
-      if(kind==='purchaseIssue'||kind==='downloadIssue'||kind==='freeIssue'){
-        const gate=kind==='purchaseIssue'?purchaseGate:kind==='freeIssue'?freeDownloadGate:downloadGate;
+      if(kind==='purchaseIssue'||kind==='downloadIssue'||kind==='freeIssue'||kind==='restoreIssue'){
+        const gate=kind==='purchaseIssue'?purchaseGate:kind==='freeIssue'?freeDownloadGate:kind==='restoreIssue'?restoreGate:downloadGate;
         const v=await gate.issue(body);
         return challenge(v)?response(200,v):refused(403);
       }
-      if(kind==='purchaseSubmit'){
-        const result=await purchaseGate.submit(body);
+      if(kind==='purchaseSubmit'||kind==='restoreSubmit'){
+        const result=await (kind==='restoreSubmit'?restoreGate:purchaseGate).submit(body);
         const v=result?.signedDecision;
         // Status from internal gates is deliberately NOT forwarded: only
         // exact signed statements or an explicit neutral no-decision.

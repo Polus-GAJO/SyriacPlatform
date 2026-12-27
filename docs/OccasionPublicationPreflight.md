@@ -923,3 +923,50 @@ inventory, and test the exact phone restore/offline/recheck flow. Real
 publication still awaits rights clearance and final catalog/product
 mapping; the Shhimo branch is untouched.
 
+
+### Sandbox restore HTTP and Android bridge (2026-12-27)
+
+Opt-in transport only: the existing HTTPS boundary can now admit
+`/v1/restore/challenge` and `/v1/restore/submit` via a separately
+supplied restore gate. Both routes return 404 when disabled and use
+the existing trusted admission hook. Only the submit path permits
+an 80 KiB request (to accommodate the bounded, JSON-escaped integrity
+token and purchase token); all existing request and response caps are
+unchanged. No internal status, raw token, provider verdict, source ID,
+or diagnostic restore association crosses the decision response boundary.
+The client uses exact HTTPS paths, the existing TLS/no-redirect/no-store
+transport, and the existing signed-decision verifier.
+
+The common protected-installation transport constructs two distinct
+server-compatible frames for ECDSA and the standard Play Integrity
+requestHash. SHA-256 binds the exact purchase token to both frames;
+the full catalog scope, server challenge and fresh coordinator nonce
+are bound as well. A changed/missing local key or invalid proof refuses
+submission. The new integrity provider is an injected opaque-token
+port, NOT the native Play Integrity SDK or a verified local verdict.
+No host currently opts in. The Android network composition only permits
+that port in the corrected SANDBOX app/bucket, never ordinary apps.
+Using the existing inventory and management verification path, a
+neutral direct response may try restore with a NEW nonce if the exact
+candidate is reported acknowledged. An accepted or refused coordinator
+decision does not trigger another path. No automatic purchase launch,
+acknowledgement, or permission from empty inventory. The same existing
+durable coordinator/fence and paid exact-archive acquirer are reused;
+a server-signed new-installation decision must still pass all local
+scope/order/key checks. This does not implement automatic background
+negative reconciliation after Google stops returning a token.
+
+Validation: all 70 local Node tests pass (68 previous + two HTTP tests),
+including actual signed receipt and replay refusal via the opt-in
+boundary with local SQLite and fake Google HTTP. Added Android host
+coverage of both server golden frame digests, acknowledged candidate
+gating, separate nonces, valid signed restore receipt and offline reopen
+with a synthetic independent fence, unavailable integrity, key
+replacement, wrong app/operation and signed terminal decision.
+Android/Gradle tests require the author's Windows environment; the
+Android SDK/Gradle toolchain was not available here. No native SDK,
+live Play Integrity request, purchase, D1/R2/Cloud Run write or new APK
+has been produced. Next: native standard Integrity provider and
+explicit isolated host composition/deployment, then a phone restore
+test (rather than another real-content publication). Retain the
+production content rights review and separate Shhimo branch.
