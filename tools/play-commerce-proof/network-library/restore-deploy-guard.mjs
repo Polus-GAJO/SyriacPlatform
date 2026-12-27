@@ -29,6 +29,20 @@ export function assertTraffic(s,expected){
     ck(live.length===1&&live[0].revisionName===expected&&live[0].percent===100);
   }
 }
+// No-traffic rollout can leave service-level latestReady pointing to an
+// earlier known revision. Explicit revision routing does not use that alias.
+// The caller must independently validate the new immutable Ready revision
+// (revised(...,'RUNTIME',...)) before invoking this routing guard.
+export function assertRuntimeRouting(s,expected){
+  ck([QUIET,RUNTIME_REV].includes(expected),'RUNTIME_TRAFFIC_TARGET');
+  assertTraffic(s,expected);
+  ck(s.status?.latestCreatedRevisionName===RUNTIME_REV,'LATEST_CREATED');
+  ck(s.spec?.template?.metadata?.name===RUNTIME_REV,'TEMPLATE_REVISION');
+  ck(Number.isSafeInteger(Number(s.metadata?.generation))&&Number(s.metadata.generation)>0&&
+    Number(s.status?.observedGeneration)===Number(s.metadata.generation)&&
+    s.status?.conditions?.some(c=>c.type==='Ready'&&c.status==='True'),'SERVICE_RECONCILIATION');
+  ck([QUIET,MIGRATION,RUNTIME_REV].includes(s.status?.latestReadyRevisionName),'LATEST_READY_UNKNOWN');
+}
 function envOf(r){
   const env=r.spec?.containers?.[0]?.env;
   ck(Array.isArray(env)&&env.every(x=>Object.keys(x).length===2&&typeof x.name==='string'&&typeof x.value==='string'));
@@ -92,6 +106,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     }else{
     const r=JSON.parse(readFileSync(file,'utf8'));
     if(mode==='traffic')assertTraffic(r,arg);
+    else if(mode==='runtime-routing')assertRuntimeRouting(r,arg);
     else if(mode==='baseline')console.log(baselineKey(r));
     else if(mode==='quiet')console.log(revised(r,'QUIESCE',undefined,arg));
     else if(mode==='migration')console.log(revised(r,'MIGRATION',arg,image));

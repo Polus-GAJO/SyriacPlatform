@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {request} from 'node:http';
 import {BASELINE,SERVICE,DB} from './checkout-window.mjs';
-import {assertTraffic,baselineKey,revised,QUIET,MIGRATION,RUNTIME_REV,REVIEWED_CERTIFICATES,TARGET} from './restore-deploy-guard.mjs';
+import {assertTraffic,assertRuntimeRouting,baselineKey,revised,QUIET,MIGRATION,RUNTIME_REV,REVIEWED_CERTIFICATES,TARGET} from './restore-deploy-guard.mjs';
 import {readRestorePhaseConfig} from './restore-phase-server.mjs';
 import {createRestorePhaseHttpServer,validateReviewedCertificateSet} from './restore-runtime-host.mjs';
 import {HOST} from './d1-wire.mjs';
@@ -119,4 +119,25 @@ test('runtime accepts exact independently reviewed native certificate set and or
   const s={metadata:{name:SERVICE},spec:{traffic:[{revisionName:RUNTIME_REV,percent:100}]},status:{traffic:[{revisionName:RUNTIME_REV,percent:100}]}};
   assert.doesNotThrow(()=>assertTraffic(s,RUNTIME_REV));
   assert.throws(()=>assertTraffic(s,MIGRATION));
+});
+
+test('resume explicit known Ready runtime revision despite older service latestReady, never stale or unknown service state',()=>{
+  function svc(){return {metadata:{name:SERVICE,generation:8},spec:{template:{metadata:{name:RUNTIME_REV}},
+    traffic:[{revisionName:QUIET,percent:100}]},status:{observedGeneration:8,
+    conditions:[{type:'Ready',status:'True'}],latestCreatedRevisionName:RUNTIME_REV,latestReadyRevisionName:MIGRATION,
+    traffic:[{revisionName:QUIET,percent:100}]}};}
+  assert.doesNotThrow(()=>assertRuntimeRouting(svc(),QUIET));
+  const active=svc();active.spec.traffic[0].revisionName=RUNTIME_REV;active.status.traffic[0].revisionName=RUNTIME_REV;
+  active.status.latestReadyRevisionName=RUNTIME_REV;
+  assert.doesNotThrow(()=>assertRuntimeRouting(active,RUNTIME_REV));
+  for(const edit of [
+    s=>s.status.latestReadyRevisionName='unknown',
+    s=>s.status.latestCreatedRevisionName=MIGRATION,
+    s=>s.spec.template.metadata.name=MIGRATION,
+    s=>s.status.observedGeneration=7,
+    s=>s.status.conditions[0].status='Unknown',
+    s=>s.status.traffic[0].percent=99,
+    s=>s.spec.traffic.push({revisionName:RUNTIME_REV,percent:0,tag:'direct'}),
+    s=>s.spec.traffic[0].latestRevision=true
+  ]){const s=svc();edit(s);assert.throws(()=>assertRuntimeRouting(s,QUIET));}
 });
