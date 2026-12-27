@@ -198,9 +198,11 @@ internal fun createAndroidOccasionCheckoutNetwork(
     bucket: String,
     fenceFor: (PaidOccasionInstallationScope) -> OccasionDecisionFence,
     rule: OccasionCheckoutRule,
-    ready: suspend (PaidOccasionInstallationScope) -> Boolean
+    ready: suspend (PaidOccasionInstallationScope) -> Boolean,
+    restoreIntegrity: OccasionRestoreIntegrityTokenProvider? = null
 ): AndroidOccasionCommerceNetwork {
     val inventory = AndroidCommerceInventory(context.applicationContext)
     val checkout = AndroidPlayOccasionCheckout(context, currentActivity, rule, ready)
-    return AndroidOccasionCommerceNetwork(authorityHost, r2Host, bucket, fenceFor, inventory::candidate, checkout)
+    return AndroidOccasionCommerceNetwork(authorityHost, r2Host, bucket, fenceFor, inventory::candidate, checkout,
+        restoreIntegrityProvider = restoreIntegrity)
 }

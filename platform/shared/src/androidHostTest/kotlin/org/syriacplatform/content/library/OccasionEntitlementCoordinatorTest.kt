@@ -216,6 +216,42 @@ class OccasionEntitlementCoordinatorTest {
         assertEquals(4, issueCount)
     }
 
+    @Test
+    fun restorePreparationAlwaysPrecedesChallengeAndRefusalNeverUsesServerBudget() = runTest {
+        val f = Fixture()
+        val restored = f.scope.copy(binding = f.scope.binding.copy(product =
+            f.scope.binding.product.copy(storeAppId = "org.syriacplatform.sandbox.commerce")))
+        val token = requireNotNull(GooglePlayOccasionPurchaseToken.parse("synthetic-token"))
+        val events = mutableListOf<String>()
+        var ready = false
+        val integrity = object : OccasionRestoreIntegrityTokenProvider {
+            override suspend fun prepare(): Boolean { events.add("prepare"); return ready }
+            override suspend fun requestToken(requestHash: String): String? { events.add("token"); return null }
+        }
+        val endpoint = object : OccasionRestoreChallengeTransport {
+            override suspend fun challenge(request: OccasionRestoreChallengeRequest): String {
+                events.add("challenge")
+                return "a".repeat(64)
+            }
+            override suspend fun submit(request: OccasionRestoreSignedRequest): OccasionAuthorityWireDecision? {
+                error("No integrity token: submit is forbidden")
+            }
+        }
+        val transport = SignedOccasionRestoreTransport({
+            object : OccasionInstallationKeySigner {
+                override fun publicKeySpki() = f.installed.public.encoded
+                override fun signInstallationProof(message: ByteArray) = sign(f.installed, message)
+            }
+        }, crypto, { java.security.MessageDigest.getInstance("SHA-256").digest(it) }, integrity, endpoint)
+        val request = OccasionAuthorityPurchaseRequest(restored, OccasionAuthorityOperation.RECHECK, token, "b".repeat(64))
+        assertEquals(null, transport.reconcile(request))
+        assertEquals(listOf("prepare"), events)
+        ready = true
+        events.clear()
+        assertEquals(null, transport.reconcile(request))
+        assertEquals(listOf("prepare", "challenge", "token"), events)
+    }
+
     private val crypto = AndroidOccasionInstallationProofCrypto
     private fun keyPair(): KeyPair =
         KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()

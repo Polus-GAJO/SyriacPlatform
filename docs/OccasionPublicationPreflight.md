@@ -970,3 +970,52 @@ has been produced. Next: native standard Integrity provider and
 explicit isolated host composition/deployment, then a phone restore
 test (rather than another real-content publication). Retain the
 production content rights review and separate Shhimo branch.
+
+### Native sandbox Integrity provider and keyless decoder adapter (2026-12-27)
+
+Author confirmed the preceding Android host tests and actual reader compile
+both succeeded (BUILD SUCCESSFUL, 39 tasks). Add the official standard Play
+Integrity SDK 1.6.0 to the checkout host test and to explicitly opted-in
+network fixture builds (`occasionCommerceRestoreSdk=true` requires the
+network fixture mode). Ordinary Occasions/Shhimo, the read-only billing
+fixture and the existing network v3 build do not include this SDK by default.
+Native invocation requires a marked, non-debuggable, Play-installed exact
+`org.syriacplatform.sandbox.commerce` app; it is not called by any currently
+released fixture. The test project number is 686953482788, already used
+by syriacplatform-commerce-test, and the native SDK prepares a provider
+before the one-use restore challenge, then requests a token for the exact
+requestHash. There is no client-side decision, fallback token, automatic
+retry, background warm-up, or token persistence. A local per-owner
+60-second warm-up cooldown and 60/15-second prepare/request timeouts avoid
+repeated SDK work; a failed/expired handle is dropped. If preparation or
+proof fails, no restore submission or local rights mutation is attempted.
+
+The new network fixture Integrity credential adapter requires the host's
+existing dedicated metadata identity-checking supplier, impersonates only
+the verifier service identity in the test project via IAM Credentials,
+requests only the playintegrity OAuth scope for 600 seconds, and restricts
+the subsequent fetch to the exact sandbox application's decodeIntegrityToken
+endpoint. Its allowed app version is the proposed v4 only. Require the
+actual Play App Signing certificate SHA-256 from this sandbox app; never
+use the earlier upload certificate. The independently verified token
+verdict is checked by the existing restore admission gate, not the client.
+Both are opt-in components, not a complete deployed restore authority.
+
+Validation: 72 Node tests pass locally (70 previous + 2 credential/decode
+tests), no actual Google API calls. Added host tests exercising the native
+provider lifecycle, exact hash, refusal, timeout and cooldown, plus
+preparation-before-challenge in the signed transport. The new Android
+SDK code still requires a Windows Gradle compile/host test. Reference:
+https://developer.android.com/google/play/integrity/setup
+and https://developer.android.com/google/play/integrity/standard .
+The operator must link the existing test app to the existing test Cloud
+project via Play Integrity and collect the public App Signing certificate
+digest. If already linked to a different project, stop rather than relink.
+No production app or Cloud resource, test purchase, old ledger or signing
+key modified. The v3 purchase lives in the existing direct-mode D1; the
+new RESTORED ledger deliberately cannot silently adopt it. Before activating
+v4, implement and verify an explicitly bounded migration of an already
+acknowledged test source with its original verified scope/correlation,
+or request approval for a distinct fresh test. Do not erase the app or
+its old ledger, do not open acknowledgement, and do not ask the user to
+purchase again while that decision is unresolved.

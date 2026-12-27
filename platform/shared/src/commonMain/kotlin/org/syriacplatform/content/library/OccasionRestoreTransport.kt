@@ -26,10 +26,11 @@ internal interface OccasionRestoreChallengeTransport {
     suspend fun submit(request: OccasionRestoreSignedRequest): OccasionAuthorityWireDecision?
 }
 
-/** Standard Play Integrity token port. A future native provider must prepare
- * the token provider for the reviewed test project and request an opaque token
- * with this exact requestHash. No local verdict or fake production fallback. */
+/** Standard Play Integrity token port. Prepare BEFORE the short-lived
+ * signed challenge. The native provider uses the reviewed test project and
+ * requests an opaque token for this exact requestHash. No local verdict. */
 internal fun interface OccasionRestoreIntegrityTokenProvider {
+    suspend fun prepare(): Boolean = true
     suspend fun requestToken(requestHash: String): String?
 }
 
@@ -73,6 +74,8 @@ internal class SignedOccasionRestoreTransport(
         val id = request.scope.binding.occasionId.toString()
         val spki = entitlementBytesHex(publicBytes)
         require(Regex("[a-f0-9]{64}").matches(request.requestNonce))
+        if (!integrity.prepare()) return null
+        stillCurrent()
         val challenge = endpoint.challenge(OccasionRestoreChallengeRequest(id, spki,
             request.requestNonce, tokenHash)) ?: return null
         val message = occasionRestoreProofInput(request.scope, challenge, request.requestNonce, tokenHash)

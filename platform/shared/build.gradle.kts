@@ -38,6 +38,14 @@ kotlin {
         val playDevice = providers.gradleProperty("playBillingReadOnlyDevice").orNull == "true"
         val checkoutHost = providers.gradleProperty("occasionCommerceCheckoutHostTest").orNull == "true"
         val networkFixture = providers.gradleProperty("occasionCommerceNetworkSandbox").orNull == "true"
+        val restoreSdkFlag = providers.gradleProperty("occasionCommerceRestoreSdk").orNull
+        require(restoreSdkFlag == null || (restoreSdkFlag == "true" && networkFixture)) {
+            "Restore SDK requires the isolated network fixture."
+        }
+        val restoreSdk = checkoutHost || (networkFixture && restoreSdkFlag == "true")
+        if (restoreSdk) {
+            getByName("androidMain").kotlin.srcDir("src/occasionRestoreIntegrity/kotlin")
+        }
         if (playHost || playDevice || checkoutHost || networkFixture) {
             getByName("androidMain").kotlin.srcDir("src/playBillingReadOnly/kotlin")
         }
@@ -56,6 +64,11 @@ kotlin {
         androidMain.dependencies {
             if (playHost || playDevice || checkoutHost || networkFixture) {
                 implementation(libs.play.billing)
+            }
+            // Neither the previous v3 fixture nor ordinary apps include the SDK
+            // without an explicit new restore build; compile it in host tests.
+            if (restoreSdk) {
+                implementation(libs.play.integrity)
             }
             implementation(libs.compose.uiToolingPreview)
         }
@@ -264,6 +277,7 @@ tasks.withType<Test>().configureEach {
             }
             if (providers.gradleProperty("occasionCommerceCheckoutHostTest").orNull == "true") {
                 filter.includeTestsMatching("org.syriacplatform.content.library.NetworkFixtureReadinessTest")
+                filter.includeTestsMatching("org.syriacplatform.content.library.AndroidRestoreIntegrityProviderTest")
             }
             filter.includeTestsMatching("org.syriacplatform.content.library.AuthenticatedOccasionEntitlementTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.OccasionInstallationProofTest")
