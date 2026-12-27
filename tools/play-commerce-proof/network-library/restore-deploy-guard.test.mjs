@@ -43,6 +43,29 @@ test('deployment guard admits only a secret-free quiet revision then same immuta
   const quiet=rev('QUIESCE');quiet.spec.volumes=rev('MIGRATION').spec.volumes;
   assert.throws(()=>revised(quiet,'QUIESCE'));
 });
+test('observed baseline duplicate secret volume accepted only for same reference with one exact mount',()=>{
+  function duplicate(){
+    const r=rev('BASELINE');
+    r.spec.volumes[0].name='syriac-network-library-fixture-v1-rez-fil';
+    const second=structuredClone(r.spec.volumes[0]);second.name='syriac-network-library-fixture-v1-mix-lac';
+    r.spec.volumes.push(second);
+    r.spec.containers[0].volumeMounts[0].name=second.name;
+    return r;
+  }
+  assert.equal(baselineKey(duplicate()),key);
+  for(const edit of [
+    r=>r.spec.volumes[0].secret.items[0].key='1',
+    r=>r.spec.volumes[0].secret.secretName='another-secret',
+    r=>r.spec.volumes[0].secret.items[0].path='different.json',
+    r=>r.spec.volumes[0].name=r.spec.volumes[1].name,
+    r=>r.spec.volumes[0].secret.optional=true,
+    r=>r.metadata.annotations['run.googleapis.com/secrets']='unexpected:projects/another/secrets/key',
+    r=>r.spec.containers[0].volumeMounts.push({name:r.spec.volumes[0].name,mountPath:'/another'}),
+    r=>r.spec.containers[0].volumeMounts[0].name='absent'
+  ]){const r=duplicate();edit(r);assert.throws(()=>baselineKey(r));}
+  const quiet=rev('QUIESCE');quiet.spec.volumes=duplicate().spec.volumes;
+  assert.throws(()=>revised(quiet,'QUIESCE'),/QUIESCENT_VOLUME_REMAINS/);
+});
 test('operator checks both desired and observed traffic, refuses tags, latest and split routing',()=>{
   function svc(){return {metadata:{name:SERVICE},spec:{traffic:[{revisionName:QUIET,percent:100}]},status:{traffic:[{revisionName:QUIET,percent:100}]}};}
   assert.doesNotThrow(()=>assertTraffic(svc(),QUIET));

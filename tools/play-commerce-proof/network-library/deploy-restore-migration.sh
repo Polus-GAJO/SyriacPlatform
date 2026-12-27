@@ -90,7 +90,7 @@ if [[ "$1" == quiesce ]]; then
   printf '%s\n' "$DB" > "$STATE/target.txt"
   gcloud run deploy "$SERVICE" "${COMMON[@]}" --revision-suffix=restore-v4-quiet \
     --source="$SRC" --build-service-account="projects/$PROJECT/serviceAccounts/$BUILDER" \
-    --set-env-vars=RESTORE_TEST_PHASE=QUIESCE --clear-secrets
+    --set-env-vars=RESTORE_TEST_PHASE=QUIESCE --clear-secrets --clear-volumes --clear-volume-mounts
   describe_revision "$QUIET" "$STAGE/quiet.json"
   IMAGE="$(node "$GUARD" quiet "$STAGE/quiet.json")" || die 'Quiesce revision refused.'
   traffic "$BASELINE" || die 'Traffic changed unexpectedly; do not rerun deployment.'

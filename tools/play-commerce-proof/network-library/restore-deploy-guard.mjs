@@ -9,7 +9,7 @@ const SECRET='syriac-network-library-fixture-v1';
 export const TARGET='155c7abb-b471-4a74-b1e9-5d9b80135c07';
 export const QUIET=SERVICE+'-restore-v4-quiet';
 export const MIGRATION=SERVICE+'-restore-v4-seed';
-const ck=v=>{if(!v)throw Error('Restore deployment guard refused');};
+const ck=(v,why='GENERAL')=>{if(!v)throw Error('RESTORE_GUARD_'+why);};
 const hexKey=v=>typeof v==='string'&&/^[a-f0-9]{182}$/.test(v);
 const digest=v=>typeof v==='string'&&v.startsWith('europe-west1-docker.pkg.dev/'+PROJECT+'/')&&/@sha256:[a-f0-9]{64}$/.test(v);
 export function assertTraffic(s,expected){
@@ -28,19 +28,29 @@ function envOf(r){
 }
 function secretMount(r,required){
   const v=r.spec?.volumes??[],m=r.spec?.containers?.[0]?.volumeMounts??[];
-  ck(Array.isArray(v)&&Array.isArray(m));
-  if(!required){ck(v.length===0&&m.length===0);return;}
-  ck(v.length===1&&m.length===1&&v[0].name===m[0].name&&m[0].mountPath==='/run/secrets/network-fixture'&&
-    v[0].secret?.secretName===SECRET&&v[0].secret.items?.length===1&&
-    String(v[0].secret.items[0].key)==='2'&&v[0].secret.items[0].path==='config.json');
+  ck(Array.isArray(v)&&Array.isArray(m),'VOLUME_SHAPE');
+  if(!required){ck(v.length===0&&m.length===0,'QUIESCENT_VOLUME_REMAINS');return;}
+  ck(!r.metadata?.annotations?.['run.googleapis.com/secrets'],'SECRET_ALIAS');
+  // Observed immutable baseline has TWO references to the identical secret
+  // and version, but exactly one mount. The unmounted reference is harmless
+  // here; it must not be carried into the secret-free quiescent revision.
+  ck(v.length>=1&&v.length<=2&&m.length===1,'VOLUME_COUNT');
+  ck(v.every(x=>typeof x.name==='string'&&x.name.length>0&&
+    Object.keys(x).every(k=>k==='name'||k==='secret'))&&new Set(v.map(x=>x.name)).size===v.length,
+    'VOLUME_IDENTITY');
+  ck(m[0].mountPath==='/run/secrets/network-fixture'&&v.some(x=>x.name===m[0].name),'MOUNT_IDENTITY');
+  ck(v.every(x=>x.secret?.secretName===SECRET&&x.secret.optional!==true&&
+    x.secret.items?.length===1&&String(x.secret.items[0].key)==='2'&&x.secret.items[0].path==='config.json'),
+    'SECRET_REFERENCE');
 }
 function revisionDigest(r){
   const c=r.spec?.containers?.[0],d=r.status?.imageDigest??r.status?.containerStatuses?.[0]?.imageDigest??c?.image;
-  ck(digest(d));return d;
+  ck(digest(d),'IMAGE_DIGEST');return d;
 }
 export function baselineKey(r){
-  checkBaseline(r);secretMount(r,true);
-  ck(Number(r.spec?.timeoutSeconds)===240);
+  try{checkBaseline(r);}catch{ck(false,'LEGACY_BASELINE');}
+  secretMount(r,true);
+  ck(Number(r.spec?.timeoutSeconds)===240,'BASELINE_TIMEOUT');
   const key=envOf(r).NETWORK_INSTALLATION_SPKI;ck(hexKey(key));return key;
 }
 export function revised(r,phase,originalKey,expectedImage){
@@ -48,17 +58,17 @@ export function revised(r,phase,originalKey,expectedImage){
   ck(name&&r.metadata?.name===name&&r.metadata?.labels?.['serving.knative.dev/service']===SERVICE&&
     r.status?.conditions?.some(c=>c.type==='Ready'&&c.status==='True')&&r.spec?.containers?.length===1&&
     r.spec?.serviceAccountName===RUNTIME&&Number(r.spec?.timeoutSeconds)===240&&
-    Number(r.spec?.containerConcurrency)===2&&Number(r.metadata?.annotations?.['autoscaling.knative.dev/maxScale'])===1);
+    Number(r.spec?.containerConcurrency)===2&&Number(r.metadata?.annotations?.['autoscaling.knative.dev/maxScale'])===1,'REVISION_SHAPE');
   const e=envOf(r),c=r.spec.containers[0];
-  ck(c.ports?.length===1&&c.ports[0].containerPort===8080&&!(c.command?.length)&&!(c.args?.length));
-  ck(e.RESTORE_TEST_PHASE===phase&&validTarget(TARGET));
+  ck(c.ports?.length===1&&c.ports[0].containerPort===8080&&!(c.command?.length)&&!(c.args?.length),'CONTAINER_ENTRYPOINT');
+  ck(e.RESTORE_TEST_PHASE===phase&&validTarget(TARGET),'PHASE');
   if(phase==='QUIESCE'){ck(Object.keys(e).length===1);secretMount(r,false);}
   else {
     ck(Object.keys(e).length===4&&e.RESTORE_TARGET_DB===TARGET&&hexKey(originalKey)&&
       e.RESTORE_ORIGINAL_SPKI===originalKey&&e.RESTORE_LEGACY_QUIESCED==='OPERATOR_VERIFIED_OLD_PRIMARY_QUIESCED');
     secretMount(r,true);
   }
-  const d=revisionDigest(r);if(expectedImage!==undefined)ck(d===expectedImage);
+  const d=revisionDigest(r);if(expectedImage!==undefined)ck(d===expectedImage,'IMAGE_CHANGED');
   return d;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
@@ -69,5 +79,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     else if(mode==='quiet')console.log(revised(r,'QUIESCE',undefined,arg));
     else if(mode==='migration')console.log(revised(r,'MIGRATION',arg,image));
     else throw Error('Unknown command');
-  }catch{console.error('RESTORE DEPLOYMENT GUARD REFUSED');process.exitCode=1;}
+  }catch(e){
+    const reason=/^RESTORE_GUARD_[A-Z_]+$/.test(e?.message??'')?e.message:'RESTORE_GUARD_UNCLASSIFIED';
+    console.error('RESTORE DEPLOYMENT GUARD REFUSED: '+reason);process.exitCode=1;
+  }
 }
