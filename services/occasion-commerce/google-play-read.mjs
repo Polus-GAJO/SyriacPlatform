@@ -55,7 +55,22 @@ export function createGooglePlayPurchaseReader({resolver,sourceKey,getAccessToke
   if(typeof resolver?.resolve!=='function'||!Buffer.isBuffer(sourceKey)||sourceKey.length!==32||
     typeof getAccessToken!=='function'||typeof fetchImpl!=='function') throw Error('Invalid Google purchase reader configuration');
   const key=Buffer.from(sourceKey);
-  return Object.freeze({async read(request) {
+  const sourceIdFor=(scope,token)=>createHmac('sha256',key).update(['SyriacPlatform/Occasions/GooglePlaySource/v1',
+    scope.channel,scope.storeAppId,token].join('\n'),'utf8').digest('hex');
+  return Object.freeze({
+    // Internal sandbox lookup only, no provider observation or proof. Never
+    // expose sourceId to the client. The restore gate must first authenticate.
+    locateRestoreSource(request) {
+      try {
+        if(!exact(request,['occasionId','installationKeyFingerprint','operation','token'])||
+            !validToken(request.token)||request.operation!=='RECHECK')return null;
+        const {token,...selection}=request,route=resolver.resolve(selection),scope=route?.scope;
+        if(scope?.channel!=='SANDBOX'||scope.store!=='GOOGLE_PLAY'||
+            scope.storeAppId!=='org.syriacplatform.sandbox.commerce')return null;
+        return Object.freeze({scope,sourceId:sourceIdFor(scope,token)});
+      }catch{return null;}
+    },
+    async read(request) {
     if(!exact(request,['occasionId','installationKeyFingerprint','operation','token'])||!validToken(request.token))return result('REJECTED_INPUT');
     const {token,...selection}=request;
     try {
@@ -71,8 +86,7 @@ export function createGooglePlayPurchaseReader({resolver,sourceKey,getAccessToke
       if(res.status!==200){try{await res.body?.cancel();}catch{}return result('INDETERMINATE');}
       const state=classify(await boundedJson(res),route);
       if(!['PURCHASED_UNACKNOWLEDGED','PURCHASED_ACKNOWLEDGED','CANCELLED','REFUNDED'].includes(state))return result(state);
-      const sourceId=createHmac('sha256',key).update(['SyriacPlatform/Occasions/GooglePlaySource/v1',
-        scope.channel,scope.storeAppId,token].join('\n'),'utf8').digest('hex');
+      const sourceId=sourceIdFor(scope,token);
       const evidence=Object.freeze({scope,sourceId,state});
       verified.add(evidence);
       return Object.freeze({state,evidence});

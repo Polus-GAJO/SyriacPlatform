@@ -745,3 +745,89 @@ token, Google OAuth, device call, new D1 table, cloud or production
 operation was tested or performed. No additional operator Gradle build
 or Cloud Shell command is needed at this checkpoint. Rights clearance
 and current real archive publication hold remain unchanged.
+
+
+### Opt-in durable restore association exercise (no entitlement yet)
+
+Implement the selected account-free Google Play restoration protocol's internal
+association step in purchase-restore.mjs. This is limited to the exact
+SANDBOX app org.syriacplatform.sandbox.commerce. The original per-installation
+ledger remains the authority for the original source. The new opt-in
+enableRestoreOrigins option defaults false; only the pinned sandbox app
+can use it. When an authoritative unacknowledged original receipt is
+recorded, persist its installation fingerprint and original scope ID in
+the same transaction, with source ID as the immutable key. The independent
+HMAC source identity is still computed exactly as before (same persistent
+secret, application, channel and purchase token); the original checkout
+correlation is rederived from the verified original fingerprint and exact
+reviewed scope. No plaintext token, order number or buyer account is
+stored in new tables. Do not infer origins for previously acknowledged
+rows lacking the new evidence; such old rows refuse restoration pending a
+separate reviewed migration. No actual production purchases exist in this
+new candidate. The ordinary source, decision, and download SQL behavior
+is unchanged. New statements are in a separate RESTORE_SQL export so the
+old transport allowlist does not expand by default. No remote adapter is
+configured to use the new statements.
+
+A distinct signed request domain commits to the exact current available
+paid scope, new installation fingerprint, RESTORE operation, server
+challenge, request nonce and SHA-256 of the candidate purchase token.
+Store a 120-second challenge in a separate bounded table and consume it
+atomically before fetching the standard Integrity verdict. Then locate
+the source internally via HMAC, require its known original ACKNOWLEDGED
+state and verified origin, recompute the original scope and require all
+non-installation fields to match. A new installation cannot substitute
+another product, manufacture an already-acknowledged source, or replace
+the original correlation. Re-read Google under the ORIGINAL scope, never
+the new installation correlation; require branded, matching fresh
+observation. Consume the in-process Integrity admission after the read,
+with a proposed maximum 60-second elapsed time from challenge consumption
+to verification completion, and confirm the current mapping again.
+A confirmed terminal cancellation/full refund is recorded against the
+original source, not as a new source. Indeterminate responses yield a
+generic refusal without modifying rights.
+
+The association insert is conditional on the original source and original
+decision being acknowledged/owned, with the matching stored origin;
+insert and read occur in one transaction. Concurrent revocation refuses
+new positive association, and the projection of existing associations
+joins their current original source state. Multiple installs can point to
+one source; repeating the same association cannot duplicate the source
+or reset its acknowledgement counter. The association does not create a
+normal entitlement aggregate, signed receipt, download grant, or write
+to Play. RESTORE_TEST_ASSOCIATED explicitly has signedDecision=null and
+all grant/ack/download flags false. It must not be interpreted as a
+production ownership decision. Different authoritative valid sources
+remain separate. A stale acknowledgement cannot resurrect a revoked
+source. The ordinary ledger stays installation-bound. In particular,
+the new association alone does not allow an R2 download, or issue a
+signed denial to another installation.
+
+Operator chose Play Integrity assisted auto-restore rather than an
+independent user identity or recovery secret. A valid attestation and
+known token reduce risk but cannot independently identify its buyer;
+a leaked genuine purchase token supplied from an otherwise admitted
+app/device remains a residual risk of this policy. Do not promise
+absolute copy protection. Real integration still requires durable
+source-associated entitlement aggregate/sequence and signing,
+protected recheck and paid archive authorization for the new binding,
+current trusted catalog, official app Play Billing and Play Integrity
+implementation, carefully scoped ingress/issuance limits, isolated D1
+allowlist/composition and live Google/license tester validation.
+No real deployment, acknowledgement, publication, Android change,
+author asset or permission change occurs at this checkpoint.
+
+Validation: all 58 Node service tests passed (47 earlier + 11 new)
+using Node 24, real ephemeral EC signatures, synthetic purchases,
+mocked Google HTTP, SQLite transactions and a temporary on-disk restart
+test. Cases cover original correlation, repeated/new-device association,
+idempotence, original ack counter and source immutability, exact proof,
+challenge replay across instances, expiry, scope/token/key substitution,
+app/device/license refusal, unbound or unacknowledged token, absent
+historical origin, wrong product, provider uncertainty, catalog
+withdrawal, terminal revocation projection for multiple installations,
+unrelated source retention, race with concurrent revocation, restart,
+and production/default path refusal. No actual Google service, D1 or
+R2 network request or Play Integrity device token was exercised.
+No Windows build or Cloud Shell action needed. The rights clearance
+hold for real packages and Shhimo branch stay unchanged.

@@ -55,3 +55,43 @@ export const SQL=Object.freeze({
   pinInsert:`INSERT OR IGNORE INTO occasion_commerce_v1_sandbox_authority_pin(singleton,config_hash,ack_attempted) VALUES (1,?,0)`,
   pinRead:`SELECT config_hash,ack_attempted FROM occasion_commerce_v1_sandbox_authority_pin WHERE singleton=1`,
 });
+
+// Separate opt-in allowlist: do not extend the existing transport SQL set.
+export const RESTORE_SQL=Object.freeze({
+  // Opt-in sandbox restore-only tables. Original source and decision identity
+  // cannot be reassigned; no change to normal decision/download SQL.
+  restoreOriginSchema:`CREATE TABLE IF NOT EXISTS occasion_commerce_restore_v1_origins(
+    source_id TEXT PRIMARY KEY, scope_id TEXT NOT NULL, installation_fingerprint TEXT NOT NULL,
+    FOREIGN KEY(source_id) REFERENCES occasion_commerce_v1_sources(source_id)
+  ) STRICT`,
+  restoreOriginWrite:`INSERT OR IGNORE INTO occasion_commerce_restore_v1_origins(source_id,scope_id,installation_fingerprint)
+    SELECT source_id,scope_id,? FROM occasion_commerce_v1_sources
+    WHERE source_id=? AND scope_id=? AND state='UNACKNOWLEDGED'`,
+  restoreOriginRead:`SELECT s.source_id,s.scope_id,s.state,o.installation_fingerprint
+    FROM occasion_commerce_v1_sources s JOIN occasion_commerce_restore_v1_origins o
+    ON o.source_id=s.source_id AND o.scope_id=s.scope_id WHERE s.source_id=?`,
+  restoreBindingSchema:`CREATE TABLE IF NOT EXISTS occasion_commerce_restore_v1_bindings(
+    source_id TEXT NOT NULL, scope_id TEXT NOT NULL, original_scope_id TEXT NOT NULL,
+    PRIMARY KEY(source_id,scope_id), FOREIGN KEY(source_id) REFERENCES occasion_commerce_restore_v1_origins(source_id)
+  ) STRICT`,
+  restoreBindingWrite:`INSERT OR IGNORE INTO occasion_commerce_restore_v1_bindings(source_id,scope_id,original_scope_id)
+    SELECT s.source_id,?,s.scope_id FROM occasion_commerce_v1_sources s
+    JOIN occasion_commerce_restore_v1_origins o ON o.source_id=s.source_id AND o.scope_id=s.scope_id
+    JOIN occasion_commerce_v1_decisions d ON d.scope_id=s.scope_id
+    WHERE s.source_id=? AND s.scope_id=? AND o.installation_fingerprint=?
+      AND s.state='ACKNOWLEDGED' AND d.verdict='CONFIRMED_OWNED'`,
+  restoreBindingRead:`SELECT b.source_id,b.scope_id,b.original_scope_id,s.state
+    FROM occasion_commerce_restore_v1_bindings b
+    JOIN occasion_commerce_v1_sources s ON s.source_id=b.source_id AND s.scope_id=b.original_scope_id
+    JOIN occasion_commerce_restore_v1_origins o ON o.source_id=s.source_id AND o.scope_id=s.scope_id
+    WHERE b.source_id=? AND b.scope_id=?`,
+  restoreChallengeSchema:`CREATE TABLE IF NOT EXISTS occasion_commerce_restore_v1_challenges(
+    challenge_hash TEXT PRIMARY KEY,binding_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL
+  ) STRICT`,
+  restoreChallengeIndex:`CREATE INDEX IF NOT EXISTS occasion_commerce_restore_v1_expiry ON occasion_commerce_restore_v1_challenges(expires_at)`,
+  restoreExpire:`DELETE FROM occasion_commerce_restore_v1_challenges WHERE expires_at<=?`,
+  restoreIssue:`INSERT INTO occasion_commerce_restore_v1_challenges(challenge_hash,binding_hash,expires_at)
+    SELECT ?,?,? WHERE (SELECT count(*) FROM occasion_commerce_restore_v1_challenges)<4096`,
+  restoreConsume:`DELETE FROM occasion_commerce_restore_v1_challenges
+    WHERE challenge_hash=? AND binding_hash=? AND expires_at>?`,
+});

@@ -1,4 +1,4 @@
-import {SQL} from './commerce-sql.mjs';
+import {SQL,RESTORE_SQL} from './commerce-sql.mjs';
 // Durable per-installation non-consumable receipt/aggregate for the new service.
 // Use a separately provisioned channel-specific D1 binding on its primary;
 // no existing synthetic/fixture table is reused. No external HTTP/ack/grant.
@@ -28,24 +28,30 @@ function toDecision(row,scope,id) {
   return Object.freeze({scope,decisionSequence:row.decision_sequence,check:row.verdict});
 }
 const refusal=status=>Object.freeze({status,decision:null});
-export function createOccasionLedger({db,channel}) {
-  if(!channels.includes(channel)||typeof db?.prepare!=='function'||typeof db?.batch!=='function')throw Error('Ledger configuration invalid');
+export function createOccasionLedger({db,channel,enableRestoreOrigins=false}) {
+  if(!channels.includes(channel)||typeof enableRestoreOrigins!=='boolean'||(enableRestoreOrigins&&channel!=='SANDBOX')||typeof db?.prepare!=='function'||typeof db?.batch!=='function')throw Error('Ledger configuration invalid');
   const q=(sql,...p)=>db.prepare(sql).bind(...p);
-  const scoped=value=>{const scope=canonicalScope(value,channel);return {scope,id:scopeId(scope)};};
+  const activeSchema=enableRestoreOrigins?[...schema,RESTORE_SQL.restoreOriginSchema]:schema;
+  const scoped=value=>{const scope=canonicalScope(value,channel);
+    if(enableRestoreOrigins&&(scope.store!=='GOOGLE_PLAY'||scope.storeAppId!=='org.syriacplatform.sandbox.commerce'))
+      throw Error('Wrong restore sandbox scope');
+    return {scope,id:scopeId(scope)};};
   function accepted(e) {
     if(!isVerifiedGoogleObservation(e)||e.scope.channel!==channel)throw Error('Unverified provider observation');
     return scoped(e.scope);
   }
   return Object.freeze({
-    async initialize(){const r=await db.batch(schema.map(sql=>q(sql)));if(r.length!==schema.length)throw Error('Ledger schema invalid');r.forEach(checkedRows);},
+    async initialize(){const r=await db.batch(activeSchema.map(sql=>q(sql)));if(r.length!==activeSchema.length)throw Error('Ledger schema invalid');r.forEach(checkedRows);},
     async record(evidence) {
       try {
         const {scope,id}=accepted(evidence), source=evidence.sourceId, state=stateOf(evidence.state);
         if(!state)return refusal('INDETERMINATE');
         const rows=await db.batch([q(sourceRead,source),q(sourceWrite,source,id,state,state,source,id),
-          q(decisionWrite,id,id,source,id,state,id),q(sourceRead,source),q(decisionRead,id)]);
-        if(rows.length!==5)throw Error('Ledger batch invalid');
+          q(decisionWrite,id,id,source,id,state,id),q(sourceRead,source),q(decisionRead,id),
+          ...(enableRestoreOrigins&&state==='UNACKNOWLEDGED'?[q(RESTORE_SQL.restoreOriginWrite,scope.installationKeyFingerprint,source,id)]:[])]);
+        if(rows.length!==(enableRestoreOrigins&&state==='UNACKNOWLEDGED'?6:5))throw Error('Ledger batch invalid');
         const prior=one(rows[0]),after=one(rows[3]);checkedRows(rows[1]);checkedRows(rows[2]);
+        if(rows.length===6)checkedRows(rows[5]);
         if(prior&&prior.scope_id!==id)return refusal('SOURCE_BINDING_REFUSED');
         if(!after)return refusal('UNBOUND_ACKNOWLEDGED');
         if(after.scope_id!==id||after.source_id!==source)throw Error('Ledger postcondition invalid');
