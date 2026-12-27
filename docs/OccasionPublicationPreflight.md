@@ -1019,3 +1019,44 @@ acknowledged test source with its original verified scope/correlation,
 or request approval for a distinct fresh test. Do not erase the app or
 its old ledger, do not open acknowledgement, and do not ask the user to
 purchase again while that decision is unresolved.
+
+
+### Operator-confirmed sandbox signing certificate inventory (2026-12-27)
+
+The author linked the **Syriac Commerce Network Test** app
+(`org.syriacplatform.sandbox.commerce`, Play Console app ID
+`4972911228917342172`) to the existing **SyriacPlatform Commerce Test**
+Cloud project (`syriacplatform-commerce-test`, number `686953482788`).
+The supplied Console screenshot shows a 10,000/day limit, with app licensing,
+application integrity and device integrity ON. No simulated verdict was requested.
+
+Public SHA-256 Play App Signing certificate fingerprints, normalized from
+the author's Console copies (not upload, installation, content publisher or
+private keys):
+
+| Console source | SHA-256 (hex) |
+| --- | --- |
+| Current classical | `8c69246d1cfe1bc8e1cc8178acacd5488e748db29be8bf7d4fad3d04b33a070f` |
+| Current post-quantum | `a6a9fbcbe800595252634044fc892b6de12116862abdf0491abe0b5af7e96e74` |
+| Additional unique digest in previous app signing keys | `61d8fe25144ed9125982c2834295291dfe54d1b05062e2992f5a934a0190a51d` |
+
+The previous-key section was reported to contain all three values; the two
+current values were repeated. Record the third as an additional candidate,
+not as independently proven active on a specific OS. Google's Play App
+Signing documentation explains the separate classical and hybrid signing
+paths: https://support.google.com/googleplay/android-developer/answer/9842756 .
+
+**Not an active trust configuration.** The current admission code checks an
+exact certificate set, not membership in a union of individual digests.
+Passing the three entries together would require all three simultaneously.
+Before composing the v4 authority, independently verify the applicable set
+from the Play-delivered APK and a genuine decoded standard Integrity verdict
+for that exact sandbox package/version, without granting any entitlement.
+Do not infer the returned digest array from the Console display. If multiple
+device-specific sets are eventually supported, admit explicit reviewed sets
+only; do not accept arbitrary subsets, duplicates, unknown keys or a
+client-selected certificate. Preserve all existing licensing, recognition,
+device, freshness, request binding and purchase verification checks.
+The native SDK host test from the preceding commit is still awaiting its
+reported Windows result. No app release, acknowledgement permission, purchase,
+ledger migration or cloud deployment has been performed by this inventory step.
