@@ -3,7 +3,7 @@ import {SQL,RESTORE_SQL} from './commerce-sql.mjs';
 // Use a separately provisioned channel-specific D1 binding on its primary;
 // no existing synthetic/fixture table is reused. No external HTTP/ack/grant.
 // Only in-process observations branded by the scoped provider reader enter here.
-import {canonicalScope,scopeId,channels} from './scope.mjs';
+import {canonicalScope,scopeId,channels,fields,nonceValid} from './scope.mjs';
 import {isVerifiedGoogleObservation} from './google-play-read.mjs';
 
 export const schema=Object.freeze([SQL.sourcesSchema,SQL.sourcesIndex,SQL.decisionsSchema]);
@@ -28,10 +28,17 @@ function toDecision(row,scope,id) {
   return Object.freeze({scope,decisionSequence:row.decision_sequence,check:row.verdict});
 }
 const refusal=status=>Object.freeze({status,decision:null});
-export function createOccasionLedger({db,channel,enableRestoreOrigins=false}) {
-  if(!channels.includes(channel)||typeof enableRestoreOrigins!=='boolean'||(enableRestoreOrigins&&channel!=='SANDBOX')||typeof db?.prepare!=='function'||typeof db?.batch!=='function')throw Error('Ledger configuration invalid');
+export function createOccasionLedger({db,channel,enableRestoreOrigins=false,enableRestoreEntitlements=false}) {
+  if(!channels.includes(channel)||typeof enableRestoreOrigins!=='boolean'||typeof enableRestoreEntitlements!=='boolean'||(enableRestoreOrigins&&channel!=='SANDBOX')||(enableRestoreEntitlements&&!enableRestoreOrigins)||typeof db?.prepare!=='function'||typeof db?.batch!=='function')throw Error('Ledger configuration invalid');
   const q=(sql,...p)=>db.prepare(sql).bind(...p);
-  const activeSchema=enableRestoreOrigins?[...schema,RESTORE_SQL.restoreOriginSchema]:schema;
+  const mode=enableRestoreEntitlements?'RESTORED':'DIRECT';
+  const baseSchema=[...schema,SQL.ledgerModeSchema];
+  const activeSchema=[...(enableRestoreOrigins?[RESTORE_SQL.restoreOriginSchema]:[]),
+    ...(enableRestoreEntitlements?[RESTORE_SQL.entitledBindingSchema,RESTORE_SQL.entitledBindingIndex]:[])];
+  async function checkMode(){
+    const rows=await db.batch([q(SQL.ledgerModeRead)]);
+    if(rows.length!==1||one(rows[0])?.mode!==mode)throw Error('Ledger mode mismatch');
+  }
   const scoped=value=>{const scope=canonicalScope(value,channel);
     if(enableRestoreOrigins&&(scope.store!=='GOOGLE_PLAY'||scope.storeAppId!=='org.syriacplatform.sandbox.commerce'))
       throw Error('Wrong restore sandbox scope');
@@ -40,14 +47,24 @@ export function createOccasionLedger({db,channel,enableRestoreOrigins=false}) {
     if(!isVerifiedGoogleObservation(e)||e.scope.channel!==channel)throw Error('Unverified provider observation');
     return scoped(e.scope);
   }
+  const sameProduct=(a,b)=>fields.filter(k=>k!=='installationKeyFingerprint').every(k=>a[k]===b[k]);
   return Object.freeze({
-    async initialize(){const r=await db.batch(activeSchema.map(sql=>q(sql)));if(r.length!==activeSchema.length)throw Error('Ledger schema invalid');r.forEach(checkedRows);},
+    restoreEntitlementsEnabled:enableRestoreEntitlements,
+    checkMode,
+    async initialize(){
+      const r=await db.batch([...baseSchema.map(sql=>q(sql)),q(SQL.ledgerModeInsert,mode,mode),q(SQL.ledgerModeRead)]);
+      if(r.length!==baseSchema.length+2)throw Error('Ledger schema invalid');
+      r.forEach(checkedRows);if(one(r.at(-1))?.mode!==mode)throw Error('Ledger mode mismatch');
+      if(activeSchema.length){const extra=await db.batch(activeSchema.map(sql=>q(sql)));
+        if(extra.length!==activeSchema.length)throw Error('Ledger schema invalid');extra.forEach(checkedRows);}
+    },
     async record(evidence) {
       try {
         const {scope,id}=accepted(evidence), source=evidence.sourceId, state=stateOf(evidence.state);
         if(!state)return refusal('INDETERMINATE');
+        await checkMode();
         const rows=await db.batch([q(sourceRead,source),q(sourceWrite,source,id,state,state,source,id),
-          q(decisionWrite,id,id,source,id,state,id),q(sourceRead,source),q(decisionRead,id),
+          (enableRestoreEntitlements?q(RESTORE_SQL.unifiedDecisionWrite,source,id,state):q(decisionWrite,id,id,source,id,state,id)),q(sourceRead,source),q(decisionRead,id),
           ...(enableRestoreOrigins&&state==='UNACKNOWLEDGED'?[q(RESTORE_SQL.restoreOriginWrite,scope.installationKeyFingerprint,source,id)]:[])]);
         if(rows.length!==(enableRestoreOrigins&&state==='UNACKNOWLEDGED'?6:5))throw Error('Ledger batch invalid');
         const prior=one(rows[0]),after=one(rows[3]);checkedRows(rows[1]);checkedRows(rows[2]);
@@ -66,6 +83,7 @@ export function createOccasionLedger({db,channel,enableRestoreOrigins=false}) {
       try {
         const {id}=accepted(evidence);
         if(evidence.state!=='PURCHASED_UNACKNOWLEDGED')return false;
+        await checkMode();
         const rows=await db.batch([q(SQL.sourceReserve,evidence.sourceId,id)]);
         if(rows.length!==1)throw Error('Ledger batch invalid');checkedRows(rows[0]);
         return rows[0].meta?.changes===1;
@@ -76,17 +94,49 @@ export function createOccasionLedger({db,channel,enableRestoreOrigins=false}) {
     async readDownloadDecision(evidence) {
       const {scope,id}=accepted(evidence);
       if(evidence.state!=='PURCHASED_ACKNOWLEDGED')return null;
+      await checkMode();
       const rows=await db.batch([q(sourceRead,evidence.sourceId),q(decisionRead,id)]);
       if(rows.length!==2)throw Error('Ledger batch invalid');
       const source=one(rows[0]),decision=toDecision(one(rows[1]),scope,id);
       return source?.source_id===evidence.sourceId&&source.scope_id===id&&source.state==='ACKNOWLEDGED'&&
         decision?.check==='CONFIRMED_OWNED'?decision:null;
     },
+    // Only an already associated target may use the original token. Called
+    // internally after the new key's signed, consumed download challenge.
+    async resolveDownloadSource(value,sourceId) {
+      if(!enableRestoreEntitlements||!nonceValid(sourceId))return null;
+      const {scope,id}=scoped(value);
+      await checkMode();
+      const rows=await db.batch([q(sourceRead,sourceId),q(RESTORE_SQL.entitledBindingRead,sourceId,id)]);
+      if(rows.length!==2)throw Error('Ledger batch invalid');
+      const source=one(rows[0]),link=one(rows[1]);
+      if(source?.source_id!==sourceId||source.state!=='ACKNOWLEDGED')return null;
+      if(source.scope_id===id)return scope;
+      if(link?.source_id!==sourceId||link.scope_id!==id||link.original_scope_id!==source.scope_id||link.state!=='ACKNOWLEDGED')return null;
+      const original=scoped({...scope,installationKeyFingerprint:link.installation_fingerprint});
+      return original.id===source.scope_id?original.scope:null;
+    },
+    // A branded fresh original observation and the exact entitled association
+    // must agree with the unified current aggregate. A revoked source may
+    // sign only a denial, never ownership from an unrelated active source.
+    async readRestoredDecision(evidence,value) {
+      if(!enableRestoreEntitlements)return null;
+      const original=accepted(evidence),target=scoped(value),state=stateOf(evidence.state);
+      if(!['ACKNOWLEDGED','REVOKED'].includes(state)||!sameProduct(original.scope,target.scope)||original.id===target.id)return null;
+      await checkMode();
+      const rows=await db.batch([q(RESTORE_SQL.entitledBindingRead,evidence.sourceId,target.id),q(decisionRead,target.id)]);
+      if(rows.length!==2)throw Error('Ledger batch invalid');
+      const link=one(rows[0]),decision=toDecision(one(rows[1]),target.scope,target.id);
+      const expected=state==='ACKNOWLEDGED'?'CONFIRMED_OWNED':'CONFIRMED_DENIED';
+      return link?.source_id===evidence.sourceId&&link.scope_id===target.id&&link.original_scope_id===original.id&&
+        link.installation_fingerprint===original.scope.installationKeyFingerprint&&link.state===state&&decision?.check===expected?decision:null;
+    },
     // Server signing adapter, not a public grant endpoint. On uncertain
     // provider refresh the orchestrator must retain the previous local
     // decision without sending a new positive signed response/download.
     async readCommittedDecision(value) {
-      const {scope,id}=scoped(value),rows=await db.batch([q(decisionRead,id)]);
+      const {scope,id}=scoped(value);await checkMode();
+      const rows=await db.batch([q(decisionRead,id)]);
       if(rows.length!==1)throw Error('Ledger batch invalid');
       return toDecision(one(rows[0]),scope,id);
     }

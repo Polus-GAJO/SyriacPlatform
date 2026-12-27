@@ -59,17 +59,23 @@ const check=(rows,n)=>{if(!Array.isArray(rows)||rows.length!==n||rows.some(r=>r?
 
 // Separate domain/table from checkout/reconciliation. A grant is bound to
 // the exact revision, catalog sequence, protected key, nonce and opaque token.
-export function createPaidDownloadGate({channel,db,resolver,currentCatalog,reader,ledger,r2,now=()=>Math.floor(Date.now()/1000)}) {
+export function createPaidDownloadGate({channel,db,resolver,currentCatalog,reader,ledger,r2,enableRestoredDownloads=false,now=()=>Math.floor(Date.now()/1000)}) {
   if(!channels.includes(channel)||typeof db?.prepare!=='function'||typeof db?.batch!=='function'||
     typeof resolver?.resolve!=='function'||typeof currentCatalog!=='function'||typeof reader?.read!=='function'||
     typeof ledger?.record!=='function'||typeof ledger?.readDownloadDecision!=='function')throw Error('Invalid download config');
+  if(typeof enableRestoredDownloads!=='boolean'||(enableRestoredDownloads&&(
+    channel!=='SANDBOX'||r2?.bucket!=='syriacplatform-sandbox'||ledger.restoreEntitlementsEnabled!==true||
+    typeof reader.locateRestoreSource!=='function'||typeof ledger.resolveDownloadSource!=='function'||
+    typeof ledger.readRestoredDecision!=='function')))throw Error('Invalid restored download configuration');
   const presign=createExactR2Signer(r2);
   const q=(sql,...args)=>db.prepare(sql).bind(...args);
   const seconds=()=>{const t=now();if(!Number.isSafeInteger(t)||t<0||t>253402300679)throw Error('Invalid clock');return t;};
   function resolve(request) {
     const target=canonicalTarget(request.target,channel),{key,fingerprint}=keyInfo(request.publicKeySpki);
     if(!nonceValid(request.requestNonce))throw Error('Invalid nonce');
-    return {target,key,fingerprint,...select(currentCatalog(),target,resolver,fingerprint)};
+    const selected=select(currentCatalog(),target,resolver,fingerprint);
+    if(enableRestoredDownloads&&selected.scope.storeAppId!=='org.syriacplatform.sandbox.commerce')throw Error('Wrong restore app');
+    return {target,key,fingerprint,...selected};
   }
   return Object.freeze({
     async initialize(){check(await db.batch([q(SQL.downloadChallengeSchema),
@@ -93,21 +99,36 @@ export function createPaidDownloadGate({channel,db,resolver,currentCatalog,reade
         const selected=resolve(request),{scope,target,key,fingerprint}=selected;
         const message=downloadRequestInput(scope,target,request.challenge,request.requestNonce,digest(request.token));
         if(!verify('sha256',message,key,Buffer.from(request.signature,'hex')))return refuse();
-        const consumed=check(await db.batch([q(SQL.downloadConsume,digest(request.challenge),digest(message),seconds())]),1);
+        const startedAt=seconds();
+        const consumed=check(await db.batch([q(SQL.downloadConsume,digest(request.challenge),digest(message),startedAt)]),1);
         if(consumed[0].meta?.changes!==1)return refuse();
-        const read=await reader.read({occasionId:scope.occasionId,installationKeyFingerprint:fingerprint,operation:'RECHECK',token:request.token});
+        let purchaseScope=scope,sourceId=null;
+        if(enableRestoredDownloads){
+          const candidate=reader.locateRestoreSource({occasionId:scope.occasionId,
+            installationKeyFingerprint:fingerprint,operation:'RECHECK',token:request.token});
+          if(!nonceValid(candidate?.sourceId)||!sameScope(scope,candidate.scope))return refuse();
+          sourceId=candidate.sourceId;
+          purchaseScope=await ledger.resolveDownloadSource(scope,sourceId);
+          if(!purchaseScope)return refuse();
+        }
+        const read=await reader.read({occasionId:purchaseScope.occasionId,
+          installationKeyFingerprint:purchaseScope.installationKeyFingerprint,operation:'RECHECK',token:request.token});
         const e=read?.evidence;
-        if(!isVerifiedGoogleObservation(e)||e.state!==read.state||!sameScope(scope,e.scope))return refuse();
+        if(!isVerifiedGoogleObservation(e)||e.state!==read.state||!sameScope(purchaseScope,e.scope)||
+          (sourceId!==null&&e.sourceId!==sourceId))return refuse();
         // Record terminal revocation even when the catalog changed while reading.
         if(['CANCELLED','REFUNDED'].includes(e.state)){await ledger.record(e);return refuse();}
         if(e.state!=='PURCHASED_ACKNOWLEDGED')return refuse();
         // This path cannot create a receipt or acknowledge. The exact source
         // and aggregate must already be durably owned on the primary.
-        const decision=await ledger.readDownloadDecision(e);
+        const decision=sameScope(scope,purchaseScope)?await ledger.readDownloadDecision(e):
+          await ledger.readRestoredDecision(e,scope);
         if(decision?.check!=='CONFIRMED_OWNED'||!sameScope(scope,decision.scope))return refuse();
         const latest=select(currentCatalog(),target,resolver,fingerprint);
         if(!sameScope(scope,latest.scope)||latest.bytes!==selected.bytes||latest.installed!==selected.installed)return refuse();
-        const issuedAt=seconds(),url=presign(target,issuedAt);
+        const issuedAt=seconds();
+        if(enableRestoredDownloads&&(issuedAt<startedAt||issuedAt-startedAt>60))return refuse();
+        const url=presign(target,issuedAt);
         return Object.freeze({status:'DOWNLOAD_GRANTED',grant:Object.freeze({schemaVersion:1,target,
           installationKeyFingerprint:fingerprint,requestNonce:request.requestNonce,url,
           expiresAt:new Date((issuedAt+ttl)*1000).toISOString(),expiresInSeconds:ttl})});

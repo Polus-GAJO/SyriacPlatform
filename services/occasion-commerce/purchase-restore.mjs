@@ -1,10 +1,11 @@
-// Internal SANDBOX-only restore association exercise. No HTTP route, signed
-// entitlement, acknowledgement, download or change to normal purchase rights.
+// Internal SANDBOX-only restore association and optional test receipt.
+// No HTTP route, acknowledgement, download or production entitlement.
 import {createHash,randomBytes,verify} from 'node:crypto';
 import {canonicalScope,exact,fields,nonceValid,positiveLong,sameScope,scopeId} from './scope.mjs';
 import {keyInfo} from './installation-request.mjs';
 import {restoreIntegrityRequestHash} from './play-integrity-admission.mjs';
 import {isVerifiedGoogleObservation} from './google-play-read.mjs';
+import {createOccasionDecisionIssuer} from './entitlement-decision.mjs';
 import {RESTORE_SQL as SQL} from './commerce-sql.mjs';
 
 const APP='org.syriacplatform.sandbox.commerce';
@@ -38,12 +39,18 @@ export function restoreRequestInput(binding) {
 // Gate consumes a durable challenge before any provider call. Enforce HTTPS,
 // request sizes, deadlines and issuance/admission rate limits at future ingress.
 // No user-supplied route is introduced here.
-export function createPurchaseRestoreGate({channel,db,resolver,reader,ledger,integrity,now=()=>Math.floor(Date.now()/1000)}) {
+export function createPurchaseRestoreGate({channel,db,resolver,reader,ledger,integrity,receiptAuthority=null,now=()=>Math.floor(Date.now()/1000)}) {
   if(channel!=='SANDBOX'||typeof db?.prepare!=='function'||typeof db?.batch!=='function'||
     typeof resolver?.resolve!=='function'||typeof reader?.locateRestoreSource!=='function'||
-    typeof reader?.read!=='function'||typeof ledger?.record!=='function'||
+    typeof reader?.read!=='function'||typeof ledger?.record!=='function'||typeof ledger?.checkMode!=='function'||
     typeof integrity?.verify!=='function'||typeof integrity?.consume!=='function'||typeof now!=='function')
     throw Error('Invalid sandbox restore configuration');
+  const signing=receiptAuthority!==null;
+  if(signing!==(ledger.restoreEntitlementsEnabled===true)||
+    (signing&&(!exact(receiptAuthority,['keyId','privateKey'])||typeof ledger.readRestoredDecision!=='function')))
+    throw Error('Restore receipt configuration mismatch');
+  if(signing)createOccasionDecisionIssuer({channel,keyId:receiptAuthority.keyId,privateKey:receiptAuthority.privateKey,
+    readCommittedDecision:async()=>null}); // validate dedicated test key at startup
   const q=(sql,...params)=>db.prepare(sql).bind(...params);
   const seconds=()=>{const t=now();if(!Number.isSafeInteger(t)||t<0||t>253402300679)throw Error('Invalid clock');return t;};
   function route(occasionId,fingerprint,operation) {
@@ -58,11 +65,22 @@ export function createPurchaseRestoreGate({channel,db,resolver,reader,ledger,int
     const {key,fingerprint}=keyInfo(request.publicKeySpki);
     // CLAIM only selects a currently available reviewed paid mapping. This is
     // NOT an operation that invokes the purchase reader or starts a checkout.
-    return {key,scope:route(request.occasionId,fingerprint,'CLAIM')};
+    return {key,scope:route(request.occasionId,fingerprint,signing?'RECHECK':'CLAIM')};
   }
   const bound=(scope,challenge,requestNonce,tokenHash)=>Object.freeze({scope,operation:'RESTORE',challenge,requestNonce,tokenHash});
+  async function signedResult(scope,evidence,requestNonce,expected) {
+    const issuer=createOccasionDecisionIssuer({channel,keyId:receiptAuthority.keyId,privateKey:receiptAuthority.privateKey,
+      readCommittedDecision:async target=>{
+        const decision=await ledger.readRestoredDecision(evidence,target);
+        return decision?.check===expected?decision:null;
+      }});
+    const signedDecision=await issuer({scope,requestNonce});
+    return signedDecision?Object.freeze({status:expected,signedDecision,testOnly:true,
+      grantsEntitlement:expected==='CONFIRMED_OWNED',permitsAcknowledgement:false,permitsOccasionDownload:false}):refused();
+  }
   return Object.freeze({
     async initialize(){
+      await ledger.checkMode();
       // Origin table is initialized by the separately enabled purchase ledger.
       check(await db.batch([q(SQL.restoreOriginRead,'0'.repeat(64)),q(SQL.restoreBindingSchema),
         q(SQL.restoreChallengeSchema),q(SQL.restoreChallengeIndex)]),4);
@@ -70,6 +88,7 @@ export function createPurchaseRestoreGate({channel,db,resolver,reader,ledger,int
     async issue(request) {
       try {
         if(!exact(request,['occasionId','publicKeySpki','requestNonce','tokenHash'])||!nonceValid(request.tokenHash))return null;
+        await ledger.checkMode();
         const {scope}=resolve(request),t=seconds(),challenge=randomBytes(32).toString('hex');
         const message=restoreRequestInput(bound(scope,challenge,request.requestNonce,request.tokenHash));
         const rows=check(await db.batch([q(SQL.restoreExpire,t),q(SQL.restoreIssue,digest(challenge),digest(message),t+120)]),2);
@@ -84,6 +103,7 @@ export function createPurchaseRestoreGate({channel,db,resolver,reader,ledger,int
         const {scope,key}=resolve(request),b=bound(scope,request.challenge,request.requestNonce,digest(request.token));
         const message=restoreRequestInput(b);
         if(!verify('sha256',message,key,Buffer.from(request.signature,'hex')))return refused();
+        await ledger.checkMode();
         const start=seconds(),consumed=check(await db.batch([q(SQL.restoreConsume,digest(request.challenge),digest(message),start)]),1);
         if(consumed[0].meta?.changes!==1)return refused();
         const admission=await integrity.verify(b,request.integrityToken);
@@ -95,9 +115,17 @@ export function createPurchaseRestoreGate({channel,db,resolver,reader,ledger,int
         const origin=one(check(await db.batch([q(SQL.restoreOriginRead,sourceId)]),1)[0]);
         // Existing unacknowledged, missing historical origin or terminal
         // revoked source must never create an association.
-        if(!origin||origin.source_id!==sourceId||origin.state!=='ACKNOWLEDGED'||!nonceValid(origin.scope_id))return refused();
+        if(!origin||origin.source_id!==sourceId||!nonceValid(origin.scope_id)||!['ACKNOWLEDGED','REVOKED'].includes(origin.state))return refused();
+        if(origin.state==='REVOKED'&&!signing)return refused();
         const original=route(scope.occasionId,origin.installation_fingerprint,'RECHECK'),originalId=scopeId(original);
         if(originalId!==origin.scope_id||!sameProduct(scope,original)||originalId===scopeId(scope))return refused();
+        const id=scopeId(scope);
+        if(origin.state==='REVOKED'){
+          // Already revoked sources may recheck only an EXISTING entitled
+          // association; a new target cannot acquire a right or denial.
+          const previous=one(check(await db.batch([q(SQL.entitledBindingRead,sourceId,id)]),1)[0]);
+          if(previous?.original_scope_id!==originalId||previous.state!=='REVOKED')return refused();
+        }
         const read=await reader.read({occasionId:original.occasionId,
           installationKeyFingerprint:original.installationKeyFingerprint,operation:'RECHECK',token:request.token});
         const e=read?.evidence;
@@ -106,7 +134,10 @@ export function createPurchaseRestoreGate({channel,db,resolver,reader,ledger,int
         const end=seconds();
         if(end<start||end-start>60||!integrity.consume(admission.proof,b))return refused();
         if(['CANCELLED','REFUNDED'].includes(e.state)){
-          await ledger.record(e);return refused(); // terminal; joins see the current source state
+          const recorded=await ledger.record(e);
+          if(signing&&recorded.status==='RECEIPT_COMMITTED')
+            return await signedResult(scope,e,request.requestNonce,'CONFIRMED_DENIED');
+          return refused(); // no denial for a diagnostic or unassociated target
         }
         if(e.state!=='PURCHASED_ACKNOWLEDGED'||
             !sameScope(scope,route(scope.occasionId,scope.installationKeyFingerprint,'CLAIM'))||
@@ -114,7 +145,16 @@ export function createPurchaseRestoreGate({channel,db,resolver,reader,ledger,int
         // Atomic conditional insertion AND read. A concurrent refund prevents
         // a positive result; a later refund invalidates every association via
         // the original source join. No source reassignment or extra ack.
-        const id=scopeId(scope),rows=check(await db.batch([
+        if(signing){
+          await ledger.checkMode();
+          const rows=check(await db.batch([q(SQL.entitledBindingWrite,id,sourceId,originalId,original.installationKeyFingerprint),
+            q(SQL.unifiedDecisionWrite,sourceId,originalId,'ACKNOWLEDGED'),q(SQL.entitledBindingRead,sourceId,id)]),3);
+          const link=one(rows[2]);
+          if(link?.source_id!==sourceId||link.scope_id!==id||link.original_scope_id!==originalId||link.state!=='ACKNOWLEDGED')
+            return refused();
+          return await signedResult(scope,e,request.requestNonce,'CONFIRMED_OWNED');
+        }
+        const rows=check(await db.batch([
           q(SQL.restoreBindingWrite,id,sourceId,originalId,original.installationKeyFingerprint),
           q(SQL.restoreBindingRead,sourceId,id)]),2);
         const link=one(rows[1]);

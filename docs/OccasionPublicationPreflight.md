@@ -831,3 +831,95 @@ and production/default path refusal. No actual Google service, D1 or
 R2 network request or Play Integrity device token was exercised.
 No Windows build or Cloud Shell action needed. The rights clearance
 hold for real packages and Shhimo branch stay unchanged.
+
+
+### Opt-in unified restore receipts and protected archive grant candidate
+
+The sandbox restore association now has a separately explicit entitlement
+mode; default diagnostic association continues returning no signed receipt
+or right. The new ledger flag enableRestoreEntitlements requires
+enableRestoreOrigins and the exact SANDBOX Google Play test app. Pin
+DIRECT versus RESTORED mode in a singleton table before serving ledger
+operations. The RESTORED pin may first be created only on an empty
+source/decision ledger. Existing DIRECT or nonempty unpinned databases
+cannot be silently promoted. Require a separate new sandbox database and
+a consistently configured host; never operate older deployed code on it.
+Three new common fixed SQL statements create/read/insert the immutable
+mode pin (default ledger semantics remain direct-only). The additional
+entitled link and shared aggregate SQL stay in RESTORE_SQL, independent
+of the default SQL set. No remote allowlist or D1 binding is modified.
+
+A distinct entitled association table prevents earlier diagnostic links
+from becoming actual sandbox rights just by changing a flag. The restore
+gate requires explicit receiptAuthority (dedicated P-256 sandbox signing
+key and key ID) and a matching ledger mode. A new or previously restored
+installation must still authenticate its signature, consume a durable
+challenge, satisfy Play Integrity, resolve the exact reviewed scope and
+obtain a fresh verified Google read of the original source. On positive
+restore, insert the entitled association and recompute the affected
+aggregates in the same SQL transaction. Never change the original
+source, re-acknowledge it or create another purchase. Read the exact
+association and aggregate immediately before signing with the existing
+EntitlementDecision/v1 frame, including the new installation's key,
+request nonce and monotonic sequence. A diagnostic link, missing/forged
+evidence, unknown source, or a revoked source cannot create a right.
+Signed results explicitly testOnly=true, SANDBOX scope, no Play write,
+and no immediate archive permission. Future host must use one stable,
+reviewed sandbox authority, separately from production publisher or
+production entitlement keys; key pinning/rotation and actual Android
+trust composition remain deployment tasks.
+
+Within RESTORED mode, a single decision row per scope aggregates direct
+and entitled restored sources, and changes the sequence only when the
+confirmed verdict changes. State updates and all affected original/
+linked aggregates commit atomically. One revoked source cannot deny a
+scope that still has another valid source, and a revoked source cannot
+be used as fresh proof of a different still-valid source. When the
+last valid source is authoritatively revoked, associated scopes are
+denied at the next sequence; a subsequently verified valid source
+returns them to owned at the next sequence. Fresh terminal observations
+may sign a denial only for an existing entitled association whose
+aggregate is denied. The signed restore path may recheck a retained
+withdrawn mapping for a terminal denial but may not grant ownership
+from a withdrawn entry. On uncertainty (network error, missing candidate
+or incomplete/inconsistent provider evidence), no new receipt/grant is
+issued and prior verified offline rights are retained. Actual offline
+receipt consumption and online recheck on Android are not implemented
+by this server-only step.
+
+The paid download gate has a separate enableRestoredDownloads option,
+default false, permitted only in RESTORED mode, SANDBOX, the exact sandbox
+app and sandbox bucket. The existing exact revision/nonce/new-key signed
+challenge remains mandatory. Locate the internal source and require
+either its original scope or the exact existing entitled association;
+a third unassociated key cannot download. Re-read the original scope
+with the purchase token; require matching branded evidence, source,
+association and current confirmed aggregate. Confirm the same current
+catalog target again. Refuse grants when a source is revoked, a refund
+races the final authoritative read, requests replay, mapping changes,
+or elapsed verification exceeds the proposed 60-second sandbox window.
+On terminal observations record the original revocation. The returned
+private R2 URL remains a 120-second exact-content bearer capability
+generated using dummy test credentials in tests; it is not absolute
+DRM or irrevocably linked to the key. A later revocation cannot invalidate
+an already issued bearer URL retroactively or reach a disconnected
+device. Do not weaken the existing offline unlimited-use policy or
+promise independent buyer identity from Play Integrity.
+
+Validation: all 68 Node tests passed locally (58 previous + 10 new).
+Real ephemeral P-256 signatures with verified frames/new-key and nonce,
+unified direct/restored sequence and multiple valid sources, multi-device
+terminal revocation, withdrawn recheck, exact private sandbox URL and
+new-key proof, replay/unassociated key/uncertainty/race refusal, elapsed
+window, durable restart, immutable mode pin and old-database refusal
+are tested against local SQLite and mocked provider HTTP. No real
+provider call, D1, R2 access, purchase, acknowledgement, APK, key
+provisioning or deployment. No production trust nor author assets
+changed. The author need not run Windows or Cloud Shell commands now.
+Before a live test, create a reviewed isolated RESTORED composition,
+explicit allowlist, stable sandbox signing/authentication configuration,
+bounded restore HTTP and Android adapter with Play Integrity + Billing
+inventory, and test the exact phone restore/offline/recheck flow. Real
+publication still awaits rights clearance and final catalog/product
+mapping; the Shhimo branch is untouched.
+

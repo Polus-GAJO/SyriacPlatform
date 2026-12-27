@@ -12,6 +12,16 @@ export const SQL=Object.freeze({
     verdict TEXT NOT NULL CHECK(verdict IN ('CONFIRMED_OWNED','CONFIRMED_DENIED')),
     decision_sequence INTEGER NOT NULL CHECK(decision_sequence BETWEEN 1 AND 9007199254740991)
   ) STRICT`,
+  // Immutable ledger mode. RESTORED may initialize only an empty new ledger;
+  // DIRECT includes the earlier diagnostic origin mode. Never mix hosts.
+  ledgerModeSchema:`CREATE TABLE IF NOT EXISTS occasion_commerce_v1_mode(
+    singleton INTEGER PRIMARY KEY CHECK(singleton=1), mode TEXT NOT NULL CHECK(mode IN ('DIRECT','RESTORED'))
+  ) STRICT`,
+  ledgerModeInsert:`INSERT OR IGNORE INTO occasion_commerce_v1_mode(singleton,mode)
+    SELECT 1,? WHERE ?='DIRECT' OR (
+      NOT EXISTS(SELECT 1 FROM occasion_commerce_v1_sources) AND
+      NOT EXISTS(SELECT 1 FROM occasion_commerce_v1_decisions))`,
+  ledgerModeRead:`SELECT mode FROM occasion_commerce_v1_mode WHERE singleton=1`,
   sourceRead:`SELECT source_id,scope_id,state,ack_attempts FROM occasion_commerce_v1_sources WHERE source_id=?`,
   decisionRead:`SELECT scope_id,verdict,decision_sequence FROM occasion_commerce_v1_decisions WHERE scope_id=?`,
   sourceWrite:`INSERT INTO occasion_commerce_v1_sources(source_id,scope_id,state)
@@ -85,6 +95,47 @@ export const RESTORE_SQL=Object.freeze({
     JOIN occasion_commerce_v1_sources s ON s.source_id=b.source_id AND s.scope_id=b.original_scope_id
     JOIN occasion_commerce_restore_v1_origins o ON o.source_id=s.source_id AND o.scope_id=s.scope_id
     WHERE b.source_id=? AND b.scope_id=?`,
+  // Separate entitled associations: old diagnostic associations are never
+  // automatically promoted. Only the fresh authenticated restore gate links.
+  entitledBindingSchema:`CREATE TABLE IF NOT EXISTS occasion_commerce_restore_v1_entitled_bindings(
+    source_id TEXT NOT NULL, scope_id TEXT NOT NULL, original_scope_id TEXT NOT NULL,
+    PRIMARY KEY(source_id,scope_id), FOREIGN KEY(source_id) REFERENCES occasion_commerce_restore_v1_origins(source_id)
+  ) STRICT`,
+  entitledBindingIndex:`CREATE INDEX IF NOT EXISTS occasion_commerce_restore_v1_entitled_scope ON occasion_commerce_restore_v1_entitled_bindings(scope_id)`,
+  entitledBindingWrite:`INSERT OR IGNORE INTO occasion_commerce_restore_v1_entitled_bindings(source_id,scope_id,original_scope_id)
+    SELECT s.source_id,?,s.scope_id FROM occasion_commerce_v1_sources s
+    JOIN occasion_commerce_restore_v1_origins o ON o.source_id=s.source_id AND o.scope_id=s.scope_id
+    JOIN occasion_commerce_v1_decisions d ON d.scope_id=s.scope_id
+    WHERE s.source_id=? AND s.scope_id=? AND o.installation_fingerprint=?
+      AND s.state='ACKNOWLEDGED' AND d.verdict='CONFIRMED_OWNED'`,
+  entitledBindingRead:`SELECT b.source_id,b.scope_id,b.original_scope_id,s.state,o.installation_fingerprint
+    FROM occasion_commerce_restore_v1_entitled_bindings b
+    JOIN occasion_commerce_v1_sources s ON s.source_id=b.source_id AND s.scope_id=b.original_scope_id
+    JOIN occasion_commerce_restore_v1_origins o ON o.source_id=s.source_id AND o.scope_id=s.scope_id
+    WHERE b.source_id=? AND b.scope_id=?`,
+  // One aggregate/sequence per installation scope, across direct and restored
+  // sources. Run in the same transaction as source state change or link insert.
+  // A mismatched/stale observation cannot refresh any scope.
+  unifiedDecisionWrite:`WITH verified AS (
+    SELECT source_id,scope_id FROM occasion_commerce_v1_sources WHERE source_id=? AND scope_id=? AND state=?
+  ), affected AS (
+    SELECT scope_id FROM verified UNION SELECT b.scope_id FROM occasion_commerce_restore_v1_entitled_bindings b
+    JOIN verified v ON v.source_id=b.source_id AND v.scope_id=b.original_scope_id
+  ), projected AS (
+    SELECT s.scope_id,s.state FROM occasion_commerce_v1_sources s JOIN affected a ON a.scope_id=s.scope_id
+    UNION ALL
+    SELECT b.scope_id,s.state FROM occasion_commerce_restore_v1_entitled_bindings b
+    JOIN affected a ON a.scope_id=b.scope_id
+    JOIN occasion_commerce_v1_sources s ON s.source_id=b.source_id AND s.scope_id=b.original_scope_id
+    JOIN occasion_commerce_restore_v1_origins o ON o.source_id=s.source_id AND o.scope_id=s.scope_id
+  ), aggregate AS (
+    SELECT scope_id,CASE WHEN MAX(state='ACKNOWLEDGED')=1 THEN 'CONFIRMED_OWNED' ELSE 'CONFIRMED_DENIED' END verdict
+    FROM projected WHERE state IN ('ACKNOWLEDGED','REVOKED') GROUP BY scope_id
+  )
+  INSERT INTO occasion_commerce_v1_decisions(scope_id,verdict,decision_sequence)
+    SELECT scope_id,verdict,1 FROM aggregate WHERE 1
+  ON CONFLICT(scope_id) DO UPDATE SET verdict=excluded.verdict,decision_sequence=occasion_commerce_v1_decisions.decision_sequence+1
+    WHERE occasion_commerce_v1_decisions.verdict<>excluded.verdict`,
   restoreChallengeSchema:`CREATE TABLE IF NOT EXISTS occasion_commerce_restore_v1_challenges(
     challenge_hash TEXT PRIMARY KEY,binding_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL
   ) STRICT`,
