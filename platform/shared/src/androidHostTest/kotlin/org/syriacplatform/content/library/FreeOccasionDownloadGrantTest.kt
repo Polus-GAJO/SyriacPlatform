@@ -64,27 +64,33 @@ class FreeOccasionDownloadGrantTest {
 
     private fun hash(bytes: ByteArray) = "sha256:" + entitlementBytesHex(MessageDigest.getInstance("SHA-256").digest(bytes))
 
-    private fun selection(access: OccasionAccessType = OccasionAccessType.FREE): RemoteOccasionArchiveSelection {
+    private fun selection(access: OccasionAccessType = OccasionAccessType.FREE,
+                          distribution: DistributionChannel = channel): RemoteOccasionArchiveSelection {
         val entry = RemoteOccasionEntry(
-            OccasionPackageRevision("org.syriacplatform.sandbox.occasion990101", 990101, "sha256:" + "a".repeat(64)),
-            "synthetic-990101", "Synthetic free fixture", 1, 1,
+            OccasionPackageRevision(if (distribution == DistributionChannel.PRODUCTION)
+                "org.syriacplatform.occasion370" else "org.syriacplatform.sandbox.occasion990101",
+                if (distribution == DistributionChannel.PRODUCTION) 370 else 990101, "sha256:" + "a".repeat(64)),
+            if (distribution == DistributionChannel.PRODUCTION) "occasion-370" else "synthetic-990101", "Synthetic free fixture", 1, 1,
             RemoteOccasionArtifact(OccasionArchiveFormat.ZIP, hash(archive), archive.size.toLong(), content.size.toLong()),
             RemoteOccasionCompatibility("1", "1.0"), access, RemoteOccasionAvailability.AVAILABLE,
             androidProductId = if (access == OccasionAccessType.PAID) "synthetic_paid" else null
         )
-        val catalog = RemoteOccasionCatalog(1, channel, 1, listOf(entry))
+        val catalog = RemoteOccasionCatalog(1, distribution, 1, listOf(entry))
         val publisher = keyPair()
         val keyId = "fixture-publisher"
         val payload = Json.encodeToString(RemoteOccasionCatalog.serializer(), catalog).encodeToByteArray()
-        val signed = sign(publisher, remoteCatalogSigningInput(channel, keyId, payload))
+        val signed = sign(publisher, remoteCatalogSigningInput(distribution, keyId, payload))
         val verifier = AndroidCatalogSignatureVerifier(mapOf(keyId to publisher.public.encoded))
-        val session = AuthenticatedCatalogSession(channel)
-        session.accept(AuthenticatedRemoteCatalog.authenticate(channel, keyId, payload, signed, verifier))
+        val session = AuthenticatedCatalogSession(distribution)
+        session.accept(AuthenticatedRemoteCatalog.authenticate(distribution, keyId, payload, signed, verifier))
         return RemoteOccasionArchiveSelection.select(session, requireNotNull(catalog.downloadTarget(entry.revision)))
     }
 
-    private fun url(target: RemoteOccasionDownloadTarget): String =
-        "https://$host/$bucket/occasion-${target.revision.occasionId}-${target.archiveSha256.removePrefix("sha256:")}.zip?" +
+    private fun url(target: RemoteOccasionDownloadTarget): String = urlForBucket(target,
+        if (target.channel == DistributionChannel.PRODUCTION) OCCASION_PRODUCTION_ARCHIVE_BUCKET else bucket)
+
+    private fun urlForBucket(target: RemoteOccasionDownloadTarget, archiveBucket: String): String =
+        "https://$host/$archiveBucket/occasion-${target.revision.occasionId}-${target.archiveSha256.removePrefix("sha256:")}.zip?" +
             "X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=${"b".repeat(32)}%2F20261223%2Fauto%2Fs3%2Faws4_request" +
             "&X-Amz-Date=20261223T071320Z&X-Amz-Expires=120&X-Amz-SignedHeaders=host&X-Amz-Signature=${"f".repeat(64)}"
 
@@ -132,8 +138,9 @@ class FreeOccasionDownloadGrantTest {
             val proof = (obj["signature"] as JsonPrimitive).content.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
             // Independently reconstruct server field order; no paid scope/token.
             val t = selected.target
-            val frame = listOf("SyriacPlatform/Occasions/FreeDownloadRequest/v1", appId, fingerprint,
-                "SANDBOX", "1", t.revision.packageId, "990101", t.revision.contentVersion,
+            val frame = listOf("SyriacPlatform/Occasions/FreeDownloadRequest/v1",
+                if (t.channel == DistributionChannel.PRODUCTION) "org.syriacplatform" else appId, fingerprint,
+                t.channel.name, "1", t.revision.packageId, t.revision.occasionId.toString(), t.revision.contentVersion,
                 t.entitlementId, "1", t.archiveSha256, challengeHex, nonce).joinToString("\n").encodeToByteArray()
             assertTrue(crypto.verify(installation.public.encoded, frame, proof))
             return answer
@@ -141,9 +148,10 @@ class FreeOccasionDownloadGrantTest {
     }
 
     private fun client(endpoint: FreeOccasionDownloadEndpoint, key: OccasionInstallationKeySigner? = signer,
-                       clock: Long = issued, application: String = appId, targetBucket: String = bucket) =
+                       clock: Long = issued, application: String = appId, targetBucket: String = bucket,
+                       distribution: DistributionChannel = channel) =
         FreeOccasionDownloadGrantClient(application, fingerprint, { key }, crypto, { nonce },
-            endpoint, host, targetBucket, { clock })
+            endpoint, host, targetBucket, { clock }, distribution)
 
     @Test
     fun canonicalFrameAndSafeIntegerBoundsMatchServer() {
@@ -160,6 +168,38 @@ class FreeOccasionDownloadGrantTest {
         assertFails { freeDownloadProofInput(appId, target.copy(channel = DistributionChannel.PRODUCTION), fixedFingerprint, challengeHex, nonce) }
         assertFails { freeDownloadProofInput("org.syriacplatform", target, fixedFingerprint, challengeHex, nonce) }
         assertFails { freeDownloadProofInput(appId, target, fixedFingerprint, "X", nonce) }
+    }
+
+    @Test
+    fun productionFrameAndExactBucketRequireExplicitChannelWithoutActivatingRuntime() = runTest {
+        val prod = DistributionChannel.PRODUCTION
+        val target = RemoteOccasionDownloadTarget(prod, 1,
+            OccasionPackageRevision("org.syriacplatform.occasion370", 370, "sha256:" + "a".repeat(64)),
+            "occasion-370", 1, "sha256:" + "b".repeat(64))
+        val fp = "sha256:" + "c".repeat(64)
+        assertEquals("sha256:3176ebef6200f1f1834fd8b6f98ff90fee0aec1823bb6916347590a66084baa7",
+            hash(freeDownloadProofInput("org.syriacplatform", target, fp, challengeHex, nonce)))
+        assertFails { freeDownloadProofInput(appId, target, fp, challengeHex, nonce) }
+
+        // Synthetic publisher and synthetic endpoint only; not production
+        // catalog trust, account/device admission or an actual R2 transfer.
+        val selected = selection(distribution = prod)
+        val endpoint = MockEndpoint(selected)
+        val production = client(endpoint, application = OCCASION_PRODUCTION_FREE_APP,
+            targetBucket = OCCASION_PRODUCTION_ARCHIVE_BUCKET, distribution = prod)
+        assertFails { client(endpoint).request(selected) }
+        assertFails { client(endpoint, application = OCCASION_PRODUCTION_FREE_APP,
+            targetBucket = bucket, distribution = prod) }
+        assertFails { client(endpoint, application = appId,
+            targetBucket = OCCASION_PRODUCTION_ARCHIVE_BUCKET, distribution = prod) }
+        assertFails { production.request(selection()) }
+        assertFails { production.request(selection(OccasionAccessType.PAID, prod)) }
+        assertEquals(0, endpoint.issueCalls)
+        assertEquals(url(selected.target), production.request(selected))
+        endpoint.answer = response(selected.target, link = urlForBucket(selected.target, bucket))
+        assertFails { production.request(selected) }
+        endpoint.answer = response(selected.target, status = "DOWNLOAD_GRANTED")
+        assertFails { production.request(selected) }
     }
 
     @Test

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {generateKeyPairSync,sign,createHash} from 'node:crypto';
-import {verifySignedCatalogHistory,catalogSigningInput} from './production-catalog-review.mjs';
-import {createFreeDownloadGate,freeDownloadRequestInput} from './free-download.mjs';
+import {verifySignedCatalogHistory,catalogSigningInput,isVerifiedProductionCatalogReview,verifyProductionCatalogReview,readProductionPublisherPinCandidate} from './production-catalog-review.mjs';
+import {createFreeDownloadGate,createProductionFreeDownloadGate,freeDownloadRequestInput,PRODUCTION_FREE_APP,PRODUCTION_ARCHIVE_BUCKET} from './free-download.mjs';
 import {createCommerceHttpBoundary} from './http-boundary.mjs';
 
 const app='org.syriacplatform.sandbox.commerce',keyId='free-fixture',sha=c=>'sha256:'+c.repeat(64);
@@ -147,4 +147,36 @@ test('fixed Android host-test proof vector is identical to the Node wire and saf
   const bytes=freeDownloadRequestInput(app,t,sha('c'),'e'.repeat(64),'d'.repeat(64));
   assert.equal('sha256:'+createHash('sha256').update(bytes).digest('hex'),'sha256:e5c4c6a325beac107fec96a1477c6805ce67275d5d410e58a03e2a545d6e8bee');
   assert.throws(()=>freeDownloadRequestInput(app,{...t,catalogSequence:'9007199254740992'},sha('c'),'e'.repeat(64),'d'.repeat(64)));
+});
+
+test('production proof exact frame, distinct app and bucket; synthetic production verifier cannot activate delivery',async t=>{
+  const productionEntry={...free,revision:{packageId:'org.syriacplatform.occasion370',occasionId:370,contentVersion:sha('a')},
+    entitlementId:'occasion-370'};
+  const productionTarget={...target(productionEntry),channel:'PRODUCTION'};
+  const fp='sha256:'+'c'.repeat(64),challenge='e'.repeat(64),nonce='d'.repeat(64);
+  const input=freeDownloadRequestInput(PRODUCTION_FREE_APP,productionTarget,fp,challenge,nonce);
+  assert.equal(input.toString('ascii'),['SyriacPlatform/Occasions/FreeDownloadRequest/v1','org.syriacplatform',fp,
+    'PRODUCTION','1','org.syriacplatform.occasion370','370',sha('a'),'occasion-370','1',sha('b'),challenge,nonce].join('\n'));
+  assert.equal(createHash('sha256').update(input).digest('hex'),'3176ebef6200f1f1834fd8b6f98ff90fee0aec1823bb6916347590a66084baa7');
+  assert.throws(()=>freeDownloadRequestInput(app,productionTarget,fp,challenge,nonce));
+  assert.throws(()=>freeDownloadRequestInput(PRODUCTION_FREE_APP,target(),fp,challenge,nonce));
+  const prod=reviewed([catalog(1,[productionEntry],'PRODUCTION')],'PRODUCTION');
+  assert.equal(isVerifiedProductionCatalogReview(prod),false);
+  assert.equal(isVerifiedProductionCatalogReview({...prod,productionTrustEnabled:true}),false);
+  const {config,gate}=await setup(t);
+  let called=0;
+  const options={...config,channel:'PRODUCTION',storeAppId:PRODUCTION_FREE_APP,
+    r2:{...r2,bucket:PRODUCTION_ARCHIVE_BUCKET},productionDeliveryApproved:true,
+    currentReview:()=>prod,publicationApproved:()=>{called++;return true;},installationAdmitted:()=>{called++;return true;}};
+  for(const override of [{},{productionDeliveryApproved:false},{r2},{storeAppId:app},{channel:'SANDBOX'},
+    {currentReview:()=>({...prod,productionTrustEnabled:true})},{currentReview:()=>reviewed()}])
+    assert.throws(()=>createProductionFreeDownloadGate({...options,...override}),/disabled/);
+  assert.throws(()=>createFreeDownloadGate(options),/disabled/);
+  assert.equal(await gate.issue(request(productionTarget)),null);
+  const pinned=readProductionPublisherPinCandidate();
+  const payload=Buffer.from(JSON.stringify({schemaVersion:1,channel:'PRODUCTION',catalogSequence:1,entries:[productionEntry]}));
+  const forged={keyId:pinned.keyId,payload,signature:sign('sha256',catalogSigningInput('PRODUCTION',pinned.keyId,payload),publisher.privateKey)};
+  assert.throws(()=>verifyProductionCatalogReview({initialSequence:1,minimumCurrentSequence:1,envelopes:[forged]}),/signature/);
+  assert.throws(()=>verifyProductionCatalogReview({initialSequence:2,minimumCurrentSequence:2,envelopes:[forged]}),/sequence one/);
+  assert.equal(called,0);
 });

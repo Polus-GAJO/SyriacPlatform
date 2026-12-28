@@ -9,18 +9,32 @@ private val freeNoncePattern = Regex("[a-f0-9]{64}")
 private val freeDigestPattern = Regex("sha256:[a-f0-9]{64}")
 private val freeAppPattern = Regex("org\\.syriacplatform\\.(?:sandbox|test)\\.[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*")
 
-private fun requireFreeAppId(storeAppId: String) {
-    require(isDistributionIdentifier(storeAppId) && freeAppPattern.matches(storeAppId))
+internal const val OCCASION_PRODUCTION_FREE_APP = "org.syriacplatform"
+internal const val OCCASION_PRODUCTION_ARCHIVE_BUCKET = "syriacplatform-occasions-production"
+
+private fun requireFreeAppId(storeAppId: String, channel: DistributionChannel) {
+    require(isDistributionIdentifier(storeAppId) && when (channel) {
+        DistributionChannel.SANDBOX -> freeAppPattern.matches(storeAppId)
+        DistributionChannel.PRODUCTION -> storeAppId == OCCASION_PRODUCTION_FREE_APP
+    })
+}
+
+internal fun requireFreeArchiveBucket(channel: DistributionChannel, bucket: String) {
+    require(bucket == when (channel) {
+        DistributionChannel.SANDBOX -> "syriacplatform-sandbox"
+        DistributionChannel.PRODUCTION -> OCCASION_PRODUCTION_ARCHIVE_BUCKET
+    })
 }
 
 /** Exact server FreeDownloadRequest/v1 frame. No purchase scope or token.
- * The free service is sandbox-only; production cannot use this protocol yet. */
+ * Production and sandbox bind distinct channel, app ID and private bucket.
+ * The real host/runtime must be independently configured; no default host. */
 internal fun freeDownloadProofInput(
     storeAppId: String, target: RemoteOccasionDownloadTarget, fingerprint: String,
     challenge: String, nonce: String
 ): ByteArray {
-    requireFreeAppId(storeAppId)
-    require(target.channel == DistributionChannel.SANDBOX &&
+    requireFreeAppId(storeAppId, target.channel)
+    require(
         listOf(target.catalogSequence, target.releaseNumber, target.revision.occasionId)
             .all { it in 1L..MAX_FREE_WIRE_INTEGER } &&
         isDistributionIdentifier(target.revision.packageId) && isDistributionIdentifier(target.entitlementId) &&
@@ -52,19 +66,20 @@ internal class FreeOccasionDownloadGrantClient(
     private val endpoint: FreeOccasionDownloadEndpoint,
     private val expectedR2Host: String,
     private val expectedBucket: String,
-    private val nowEpochSeconds: () -> Long
+    private val nowEpochSeconds: () -> Long,
+    private val channel: DistributionChannel = DistributionChannel.SANDBOX
 ) {
     init {
-        requireFreeAppId(storeAppId)
+        requireFreeAppId(storeAppId, channel)
         require(freeDigestPattern.matches(expectedFingerprint))
         require(Regex("[a-f0-9]{32}\\.r2\\.cloudflarestorage\\.com").matches(expectedR2Host))
-        require(expectedBucket == "syriacplatform-sandbox")
+        requireFreeArchiveBucket(channel, expectedBucket)
     }
 
     suspend fun request(selection: RemoteOccasionArchiveSelection): String {
         try {
             val target = selection.target
-            require(selection.accessType == OccasionAccessType.FREE && target.channel == DistributionChannel.SANDBOX)
+            require(selection.accessType == OccasionAccessType.FREE && target.channel == channel)
             RemoteArchiveLimits().requireArtifact(selection.artifact)
             val signer = requireNotNull(openExistingKey())
             val key = signer.publicKeySpki().copyOf()

@@ -5,8 +5,12 @@ import {readFileSync} from 'node:fs';
 import {exact,identifier} from './scope.mjs';
 
 const verifiedReviews=new WeakSet();
+const verifiedProductionReviews=new WeakSet();
 // Only an actual verified snapshot, never a client-supplied lookalike.
 export const isVerifiedSandboxCatalogReview=value=>verifiedReviews.has(value)&&value.catalog.channel==='SANDBOX';
+// Only the fixed real production pin can create this brand. It still grants
+// no download; independent publication and installation admission are required.
+export const isVerifiedProductionCatalogReview=value=>verifiedProductionReviews.has(value);
 
 const maxPayload=2*1024*1024, maxHistory=64, maxHistoryBytes=32*1024*1024;
 const maxEntries=2048, maxRetained=10000;
@@ -186,8 +190,11 @@ export function verifySignedCatalogHistory({channel,keyId,spki,initialSequence,m
 /** Real backed-up publisher public key; still a review-only entry point.
  * No service route, credentials, signing, or production authorization. */
 export function verifyProductionCatalogReview({initialSequence,minimumCurrentSequence,envelopes}){
+  check(initialSequence===1,'Production history must begin at sequence one.');
   const pin=readProductionPublisherPinCandidate();
   const reviewed=verifySignedCatalogHistory({channel:'PRODUCTION',keyId:pin.keyId,
     spki:Buffer.from(pin.publicKeySpkiHex,'hex'),initialSequence,minimumCurrentSequence,envelopes});
-  return Object.freeze({...reviewed,kind:'AUTHENTICATED_PRODUCTION_CATALOG_REVIEW_ONLY',productionTrustEnabled:false});
+  const result=Object.freeze({...reviewed,kind:'AUTHENTICATED_PRODUCTION_CATALOG_REVIEW_ONLY',productionTrustEnabled:false});
+  verifiedProductionReviews.add(result);
+  return result;
 }

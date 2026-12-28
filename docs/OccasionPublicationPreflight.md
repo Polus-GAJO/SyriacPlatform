@@ -1737,3 +1737,23 @@ git switch --detach origin/feature/occasions-library
 cd platform
 .\gradlew.bat :shared:testAndroidHostTest :androidApp:compileDebugKotlin -PremoteCatalogContractTest=true -PoccasionReaderCompileCheck=true
 ```
+
+### Operator acceptance — catalog history delivery and safe refresh
+The author reported BUILD SUCCESSFUL in 45s, 39 actionable tasks (8 executed, 31 up-to-date), after 7cd35e2. Android host tests and the isolated debug compile succeeded. No real production catalog, phone install or upload was performed.
+
+### MO.6.9 — production free archive proof and readback gate
+
+- Keep the existing sandbox free-download factory sandbox-only. A distinct production candidate requires exact app ID org.syriacplatform, independently approved publication, the fixed real publisher's verified contiguous history from sequence one, the exact current publication readback policy, separately supplied installation admission, and a separate production R2 bucket. Proposed bucket identifier: syriacplatform-occasions-production (not created or configured); retain separate read-only runtime credentials and production-only D1 when eventually deployed. No caller can substitute a generic production-shaped review or arbitrary approval callback for the branded readback policy.
+- Production archive publication policy reads every available exact content-addressed private object through a trusted read-only adapter, checks declared size, bounded streamed byte count and SHA-256, and binds the result to the current verified review, exact target, R2 account and bucket. This is point-in-time verification, not an immutable-object guarantee; actual private R2 adapter, infrastructure, independent installation admission and final publication approval still need configuration. The old test bucket and ledger remain untouched. A newer catalog requires a new matching audit and reviewed owner; no automatic grant on update.
+- Android explicitly distinguishes production and sandbox free proof and exact grant bucket. The default remains sandbox-only. The production grant client path rejects wrong app/channel/bucket, paid selections and wrong response status; no new native startup host or endpoint is configured. Existing release packaging hold remains. A short-lived URL only permits exact archive acquisition, not ownership, and protected installed files remain app-private as before.
+- This is source engineering only: 370 FREE, 379 PAID (occasion_379); real author ZIPs, translation permissions, publisher private key, storage and Play configuration untouched. No staging/actual signed production catalog or real grant was created. Existing real signed content and a reviewed private archive read-back adapter are prerequisites to production admission.
+
+Local execution: all 77 Node commerce tests and 5 release/startup source checks passed. A positive integration test copied the verifier and modules to a disposable directory with an ephemeral synthetic publisher pin, read back synthetic bytes, and issued a synthetic URL; rejected paid, replay, obsolete publication and wrong account. The real pin cannot be overridden by runtime configuration. Android tests compare the exact shared proof vector and exercise synthetic production grant refusal/acceptance without any network. Actual Android host/compile testing is required on Windows.
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git fetch origin
+git switch --detach origin/feature/occasions-library
+cd platform
+.\gradlew.bat :shared:testAndroidHostTest :androidApp:compileDebugKotlin -PremoteCatalogContractTest=true -PoccasionReaderCompileCheck=true
+```

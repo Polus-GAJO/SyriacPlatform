@@ -132,7 +132,7 @@ internal fun verifiedFreeDownloadUrl(
     bytes: ByteArray, target: RemoteOccasionDownloadTarget, fingerprint: String, nonce: String,
     host: String, bucket: String, now: Long
 ): String {
-    require(target.channel == DistributionChannel.SANDBOX && bucket == "syriacplatform-sandbox")
+    requireFreeArchiveBucket(target.channel, bucket)
     return verifiedExactDownloadUrl(bytes, target, fingerprint, nonce, host, bucket, now, "FREE_DOWNLOAD_GRANTED")
 }
 

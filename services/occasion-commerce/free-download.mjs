@@ -1,12 +1,14 @@
-// Test-only delivery candidate. No listener, Play calls, paid rights, actual
+// Free delivery candidates. No listener, Play calls, paid rights, actual
 // credentials or production activation. Stored publication/admission policy
 // must be supplied by the trusted host, never by request fields.
 import {createHash,randomBytes,verify} from 'node:crypto';
 import {exact,identifier,nonceValid,positiveLong} from './scope.mjs';
 import {keyInfo} from './installation-request.mjs';
 import {createExactR2Signer} from './paid-download.mjs';
-import {isVerifiedSandboxCatalogReview} from './production-catalog-review.mjs';
+import {isVerifiedSandboxCatalogReview,isVerifiedProductionCatalogReview} from './production-catalog-review.mjs';
 
+import {PRODUCTION_FREE_APP,PRODUCTION_ARCHIVE_BUCKET,isProductionArchivePublicationPolicy} from './production-archive-publication.mjs';
+export {PRODUCTION_FREE_APP,PRODUCTION_ARCHIVE_BUCKET};
 const ttl=120, hash=v=>createHash('sha256').update(v).digest('hex');
 const sha=v=>typeof v==='string'&&/^sha256:[a-f0-9]{64}$/.test(v);
 const decimal=v=>{
@@ -15,7 +17,7 @@ const decimal=v=>{
 };
 function targetOf(t){
   if(!exact(t,['channel','catalogSequence','revision','entitlementId','releaseNumber','archiveSha256'])||
-    t.channel!=='SANDBOX'||!exact(t.revision,['packageId','occasionId','contentVersion'])||
+    !['SANDBOX','PRODUCTION'].includes(t.channel)||!exact(t.revision,['packageId','occasionId','contentVersion'])||
     !identifier(t.revision.packageId)||!identifier(t.entitlementId)||
     !sha(t.revision.contentVersion)||!sha(t.archiveSha256))throw Error('Invalid free target');
   return Object.freeze({channel:t.channel,catalogSequence:decimal(t.catalogSequence),
@@ -23,14 +25,15 @@ function targetOf(t){
       contentVersion:t.revision.contentVersion}),entitlementId:t.entitlementId,
     releaseNumber:decimal(t.releaseNumber),archiveSha256:t.archiveSha256});
 }
-const appValid=v=>identifier(v)&&/^org\.syriacplatform\.(?:sandbox|test)\.[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/.test(v);
+const sandboxAppValid=v=>identifier(v)&&/^org\.syriacplatform\.(?:sandbox|test)\.[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/.test(v);
+const appValid=(v,channel)=>channel==='PRODUCTION'?v===PRODUCTION_FREE_APP:channel==='SANDBOX'&&sandboxAppValid(v);
 const parts=t=>[t.channel,t.catalogSequence,t.revision.packageId,t.revision.occasionId,
   t.revision.contentVersion,t.entitlementId,t.releaseNumber,t.archiveSha256];
 
 // Distinct domain from paid checkout, reconciliation and download proofs.
 export function freeDownloadRequestInput(storeAppId,raw,fingerprint,challenge,nonce){
   const target=targetOf(raw);
-  if(!appValid(storeAppId)||!sha(fingerprint)||![challenge,nonce].every(nonceValid))throw Error('Free proof input');
+  if(!appValid(storeAppId,target.channel)||!sha(fingerprint)||![challenge,nonce].every(nonceValid))throw Error('Free proof input');
   return Buffer.from(['SyriacPlatform/Occasions/FreeDownloadRequest/v1',storeAppId,fingerprint,
     ...parts(target),challenge,nonce].join('\n'),'ascii');
 }
@@ -54,12 +57,32 @@ const checked=(r,count)=>{
   return r;
 };
 
-export function createFreeDownloadGate({channel,storeAppId,db,currentReview,publicationApproved,
-  installationAdmitted,r2,now=()=>Math.floor(Date.now()/1000)}={}){
-  // A production publisher REVIEW cannot activate this candidate, even if
-  // correctly signed. Production requires a separately approved host/policy.
-  if(channel!=='SANDBOX'||!appValid(storeAppId)||r2?.bucket!=='syriacplatform-sandbox'||
-    typeof db?.prepare!=='function'||typeof db?.batch!=='function'||typeof currentReview!=='function'||
+// Preserve the existing sandbox factory. Production cannot be selected by
+// changing its channel flag, app ID, or storage bucket.
+export function createFreeDownloadGate(config={}){
+  if(config.channel!=='SANDBOX'||!sandboxAppValid(config.storeAppId)||config.r2?.bucket!=='syriacplatform-sandbox')
+    throw Error('Invalid or disabled free delivery configuration');
+  return createGate(config,isVerifiedSandboxCatalogReview);
+}
+
+// Separate, explicit production composition candidate. These are trusted
+// host inputs, not HTTP fields. No default admission or publication approval.
+// Even an authentic signed catalog is NOT an uploaded/approved archive and
+// possession of a self-generated key is NOT app/device admission.
+export function createProductionFreeDownloadGate(config={}){
+  if(config.channel!=='PRODUCTION'||config.storeAppId!==PRODUCTION_FREE_APP||
+    config.r2?.bucket!==PRODUCTION_ARCHIVE_BUCKET||config.productionDeliveryApproved!==true||
+    typeof config.currentReview!=='function')
+    throw Error('Invalid or disabled production free delivery configuration');
+  const runtime=Object.freeze({...config,r2:Object.freeze({...config.r2})});
+  const allowedReview=review=>isVerifiedProductionCatalogReview(review)&&
+    isProductionArchivePublicationPolicy(runtime.publicationApproved,review,runtime.r2.accountId,runtime.r2.bucket);
+  if(!allowedReview(runtime.currentReview()))throw Error('Invalid or disabled production free delivery configuration');
+  return createGate(runtime,allowedReview);
+}
+function createGate({channel,storeAppId,db,currentReview,publicationApproved,
+  installationAdmitted,r2,now=()=>Math.floor(Date.now()/1000)},isVerifiedReview){
+  if(typeof db?.prepare!=='function'||typeof db?.batch!=='function'||typeof currentReview!=='function'||
     typeof publicationApproved!=='function'||typeof installationAdmitted!=='function'||typeof now!=='function')
     throw Error('Invalid or disabled free delivery configuration');
   const presign=createExactR2Signer(r2),q=(sql,...args)=>db.prepare(sql).bind(...args);
@@ -68,18 +91,20 @@ export function createFreeDownloadGate({channel,storeAppId,db,currentReview,publ
   };
   function resolve(request){
     const target=targetOf(request.target),{key,fingerprint}=keyInfo(request.publicKeySpki);
+    if(target.channel!==channel)throw Error('Wrong distribution channel');
     const nonce=request.requestNonce;
     if(!nonceValid(nonce))throw Error('Nonce');
     // The host must own a cached, immutable verified snapshot from its
     // independently maintained current sequence/floor and trusted publisher.
     const review=currentReview();
-    if(!isVerifiedSandboxCatalogReview(review))throw Error('Unverified catalog');
+    if(!isVerifiedReview(review))throw Error('Unverified catalog');
     const selected=review.freeTarget({...target,catalogSequence:Number(target.catalogSequence),
       revision:{...target.revision,occasionId:Number(target.revision.occasionId)},releaseNumber:Number(target.releaseNumber)});
     if(!selected||selected.artifact.downloadSizeBytes<22||selected.artifact.downloadSizeBytes>2147483648||
       selected.artifact.installedSizeBytes>17179869184)throw Error('Unavailable artifact');
     const admission=Object.freeze({channel,storeAppId,installationKeyFingerprint:fingerprint});
-    const publication=Object.freeze({channel,storeAppId,target,artifact:selected.artifact});
+    const publication=Object.freeze({channel,storeAppId,target,artifact:selected.artifact,
+      ...(channel==='PRODUCTION'?{r2AccountId:r2.accountId,bucket:r2.bucket}:{})});
     return {target,key,fingerprint,nonce,review,admission,publication};
   }
   const stillCurrent=s=>currentReview()===s.review;
