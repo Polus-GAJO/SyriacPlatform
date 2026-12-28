@@ -42,6 +42,19 @@ internal class AndroidProductionOccasionRuntimeConfig(
             fenceFor, inventory, checkout = null, usePrivateFreeArchiveDelivery = true, restoreIntegrityProvider = integrity)
     }
 
+    // Not invoked by startup or the display-only price UI.
+    internal fun checkoutReadiness(): SignedProductionCheckoutReadinessClient {
+        val random = SecureRandom()
+        return SignedProductionCheckoutReadinessClient(
+            { AndroidOccasionInstallationKeys.openExisting(DistributionChannel.PRODUCTION) },
+            AndroidOccasionInstallationProofCrypto,
+            { MessageDigest.getInstance("SHA-256").digest(it) },
+            { entitlementBytesHex(ByteArray(32).also(random::nextBytes)) },
+            AndroidOccasionCommerceHttps(network.authorityHost).productionCheckoutReadinessEndpoint(),
+            decisionVerifier, { System.currentTimeMillis() / 1000 },
+            { scope -> AndroidProductionInstallationEnrollment.hasPinnedIdentity(app, playPolicy, scope.installationKeyFingerprint) })
+    }
+
     internal fun admission(fingerprint: String): ProductionOccasionOnlineAdmission {
         val crypto = AndroidOccasionInstallationProofCrypto
         val random = SecureRandom()

@@ -1863,3 +1863,21 @@ cd platform
 .\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true -PoccasionCommerceCheckoutHostTest=true
 .\gradlew.bat :androidApp:compileReleaseKotlin -PoccasionProductionCompileCheck=true
 ```
+
+### Operator acceptance — production native price
+Both checks after d68b21b succeeded: Android host tests 1m 50s (33 tasks, 10 executed, 23 up-to-date), held production compilation 48s (21 tasks, 8 executed, 13 up-to-date). No live pricing or production transaction was exercised.
+
+### MO.6.10h — signed production checkout readiness, held
+- Default production composition exposes neither readiness route. Explicit separate checkout-readiness approval, acknowledgement approval and live windows are required. The host checks the immutable authority/ledger identity, current authenticated catalog and archive, exact reviewed paid product and buy option, admitted installation and no existing direct source, decision or restored association for that installation scope. Any known prior state conservatively blocks a new checkout; repurchase policy remains to be reviewed.
+- The server issues a 60-second, one-use, bounded D1 challenge. The protected installation signs a canonical frame binding the complete paid scope, exact catalog/revision/ZIP digest, reviewed buy option, challenge and nonce. A consumed challenge cannot be reused after the window closes/reopens, and parallel submits produce at most one response. The distinct authority signature binds the request hash and a 30-second interval. No Google purchase read/write, entitlement, receipt, object grant or actual checkout is performed by this protocol. It is a readiness snapshot, not a reservation or a guarantee of purchase eligibility. Native fresh inventory, re-quote/confirmation and durable launch/correlation/reconciliation still need review.
+- The held Android config can construct the matching production-only client with the existing key, local pin/identity check, bounded exchange, exact HTTPS paths, strict signed-response schema, verified request hash, time interval and distinct authority-signing domain. No invocation from runtime startup or price UI; no persisted response, checkout approval or native checkout port. Release launcher and packaging remain blocked. No real configuration, deployment, catalogue signing/upload, new purchase, permission changes or real entitlement. 370 FREE / 379 PAID (occasion_379); other branches unchanged.
+- Local verification: 83 Node commerce tests and 16 production startup/compile/backup source checks passed; isolated SQLite/synthetic signatures only. New selected Android host tests check the cross-language wire vector, real synthetic ECDSA validation, wrong domain/digest/signer/expiry, exact request and local installation-key changes. Android host execution and guarded release compilation still require the Windows SDK. Cloud D1 behavior and actual Android device behavior not yet validated for this production-only protocol.
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git fetch origin
+git switch --detach origin/feature/occasions-library
+cd platform
+.\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true -PoccasionCommerceCheckoutHostTest=true
+.\gradlew.bat :androidApp:compileReleaseKotlin -PoccasionProductionCompileCheck=true
+```

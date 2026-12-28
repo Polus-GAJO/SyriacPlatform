@@ -125,6 +125,15 @@ internal class AndroidOccasionCommerceHttps(
             }
         }
 
+    /** Held production readiness: independent of purchase and receipt routes. */
+    internal fun productionCheckoutReadinessEndpoint(): ProductionCheckoutReadinessEndpoint =
+        object : ProductionCheckoutReadinessEndpoint {
+            override suspend fun challenge(body: ByteArray): String? {
+                return parseCommerceChallenge(post("/v1/checkout-ready/challenge", body) ?: return null, nowEpochSeconds())
+            }
+            override suspend fun submit(body: ByteArray): ByteArray? = post("/v1/checkout-ready/check", body)
+        }
+
     // Migration admission is separate from entitlement/receipt endpoints.
     internal suspend fun migrationChallenge(body: ByteArray): String? {
         return parseCommerceChallenge(post("/v1/migration/challenge", body) ?: return null, nowEpochSeconds())
@@ -146,7 +155,8 @@ internal class AndroidOccasionCommerceHttps(
                 "/v1/download/challenge", "/v1/download/grant", "/v1/fixture/readiness",
                 "/v1/free-download/challenge", "/v1/free-download/grant", "/v1/restore/challenge", "/v1/restore/submit",
                 "/v1/migration/challenge", "/v1/migration/submit", "/v1/diagnostic/integrity",
-                "/v1/installation/challenge", "/v1/installation/admit"))
+                "/v1/installation/challenge", "/v1/installation/admit",
+                "/v1/checkout-ready/challenge", "/v1/checkout-ready/check"))
             currentCoroutineContext().ensureActive()
             val http = openConnection(URI("https://$authorityHost$path"))
             connection = http

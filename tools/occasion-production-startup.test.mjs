@@ -178,3 +178,25 @@ test('production price display uses the fixed reviewed native read port and neve
   assert.doesNotMatch(priceDialog,/confirmQuote|launchCheckout/);
   assert.match(read('platform/shared/build.gradle.kts'),/filter\.includeTestsMatching\("org\.syriacplatform\.content\.library\.ProductionOccasionPriceReaderTest"\)/);
 });
+
+test('production checkout readiness is isolated from UI launch and receipt decisions',()=>{
+  const path='platform/shared/src/androidMain/kotlin/org/syriacplatform/content/library/';
+  const config=read(path+'AndroidProductionOccasionRuntimeConfig.kt');
+  const runtime=read(path+'AndroidOccasionCommerceRuntime.kt');
+  const client=read('platform/shared/src/commonMain/kotlin/org/syriacplatform/content/library/OccasionProductionCheckoutReadiness.kt');
+  const https=read(path+'AndroidOccasionCommerceHttps.kt');
+  const authority=read('services/occasion-commerce/production-authority.mjs');
+  const gate=read('services/occasion-commerce/production-checkout-readiness.mjs');
+  assert.match(config,/internal fun checkoutReadiness\(\): SignedProductionCheckoutReadinessClient/);
+  assert.match(config,/productionCheckoutReadinessEndpoint\(\)/);
+  assert.match(config,/decisionVerifier, \{ System.currentTimeMillis\(\) \/ 1000 \}/);
+  assert.doesNotMatch(runtime,/\.checkoutReadiness\(/);
+  assert.match(client,/withTimeoutOrNull\(20_000L\)/);
+  assert.match(client,/expires == issued \+ 30L && now >= issued && now < expires/);
+  assert.match(client,/crypto\.verify\(publicBytes, input, signature\)/);
+  assert.doesNotMatch(client,/launchBillingFlow|OccasionCheckoutApproval\(|forAuthorityTransport|reconcile\(/);
+  assert.match(https,/post\("\/v1\/checkout-ready\/check", body\)/);
+  assert.match(authority,/checkoutReadinessApproved=false,checkoutWindowOpen=null/);
+  assert.match(gate,/consumed\.meta\?\.changes!==1\|\|!await allowed\(selected\)/);
+  assert.match(read('platform/shared/build.gradle.kts'),/filter\.includeTestsMatching\("org\.syriacplatform\.content\.library\.OccasionProductionCheckoutReadinessTest"\)/);
+});

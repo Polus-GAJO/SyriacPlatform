@@ -13,6 +13,7 @@ import {createProductionRestoreIntegrityAdmission,createProductionInstallationIn
 import {createProductionInstallationAdmission} from './production-installation-admission.mjs';
 import {createProductionPurchaseRestoreGate} from './purchase-restore.mjs';
 import {createCommerceHttpBoundary} from './http-boundary.mjs';
+import {createProductionCheckoutReadiness} from './production-checkout-readiness.mjs';
 import {isProductionPaidPolicy,assertProductionReceiptAuthority,PRODUCTION_STORE_APP} from './production-paid-policy.mjs';
 import {isProductionArchivePublicationPolicy} from './production-archive-publication.mjs';
 
@@ -53,6 +54,7 @@ export async function createProductionCommerceAuthority({
     authorityApproved,authorityHost,databaseId,db,policy,publicationPolicy,receiptAuthority,sourceKey,r2,
     installationAllowed,admit,getPublisherAccessToken,fetchPublisher,getIntegrityAccessToken,fetchIntegrity,
     certificateSha256Hex,allowedVersionCodes,acknowledgementApproved=false,acknowledgePurchase=null,acknowledgementWindowOpen=null,
+    checkoutReadinessApproved=false,checkoutWindowOpen=null,
     now=()=>Math.floor(Date.now()/1000)
   }={}){
   check(authorityApproved===true&&hostValid(authorityHost)&&idValid(databaseId)&&
@@ -64,7 +66,9 @@ export async function createProductionCommerceAuthority({
     [installationAllowed,admit,getPublisherAccessToken,fetchPublisher,getIntegrityAccessToken,fetchIntegrity].every(x=>typeof x==='function')&&
     typeof acknowledgementApproved==='boolean'&&
     (acknowledgementApproved?typeof acknowledgePurchase==='function'&&typeof acknowledgementWindowOpen==='function':
-      acknowledgePurchase===null&&acknowledgementWindowOpen===null));
+      acknowledgePurchase===null&&acknowledgementWindowOpen===null)&&
+    typeof checkoutReadinessApproved==='boolean'&&
+    (checkoutReadinessApproved?acknowledgementApproved&&typeof checkoutWindowOpen==='function':checkoutWindowOpen===null));
   const authority=assertProductionReceiptAuthority(receiptAuthority);
   const key=Buffer.from(sourceKey);
   const pin=digest(JSON.stringify(['production-authority-installation-v1',channel,PRODUCTION_STORE_APP,authorityHost,databaseId,policy.accountId,policy.bucket,
@@ -129,8 +133,12 @@ export async function createProductionCommerceAuthority({
       return await restoreAdmission(request)?result:denied();
     }
   });
+  const checkoutReadiness=checkoutReadinessApproved?createProductionCheckoutReadiness({
+    policy,db,ledger,receiptAuthority:authority,live,installationAdmitted:admitted,now,
+    windowOpen:async selected=>await windowOpen()&&await checkoutWindowOpen(selected)===true&&await windowOpen()
+  }):null;
   const handler=createCommerceHttpBoundary({authorityHost,purchaseGate,downloadGate:paidGate,freeDownloadGate:freeGate,
-    restoreGate,installationGate,admit:async(request,kind)=>{
+    restoreGate,installationGate,checkoutReadiness,admit:async(request,kind)=>{
       // Budget admission before parsing body or contacting storage/providers.
       const release=await admit(request,kind);
       if(typeof release!=='function')return null;
@@ -148,6 +156,7 @@ export async function createProductionCommerceAuthority({
   await freeGate.initialize();
   await restore.initialize();
   await installationGate.initialize();
+  if(checkoutReadiness)await checkoutReadiness.initialize();
   check(await live());
   // Also suppress a response if the independently maintained policy changes
   // while a request is in flight. No fixture readiness endpoint is exposed.

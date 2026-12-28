@@ -34,6 +34,7 @@ test('synthetic isolated publisher: full readback then paid purchase, restored b
   const {createProductionPaidPolicy}=await load('production-paid-policy.mjs');
   const {createProductionCommerceAuthority}=await load('production-authority.mjs');
   const {installationRequestInput}=await load('installation-request.mjs');
+  const {productionCheckoutReadyRequestInput,productionCheckoutReadyResponseInput,productionCheckoutReadyPayload}=await load('production-checkout-readiness.mjs');
   const {freeDownloadRequestInput}=await load('free-download.mjs');
   const {createProductionGooglePlayPurchaseReader,createGooglePlayPurchaseReader}=await load('google-play-read.mjs');
   const {createProductionOccasionLedger,createOccasionLedger}=await load('occasion-ledger.mjs');
@@ -264,10 +265,67 @@ test('synthetic isolated publisher: full readback then paid purchase, restored b
     allowBudget=false;const before=playReads;
     assert.equal((await invoke('/v1/purchase/challenge',{...claimReq,operation:'RECHECK'})).status,429);
     allowBudget=true;assert.equal(playReads,before);
+    // Readiness is a separate opt-in, not a claim or ownership observation.
+    const readyPath='/v1/checkout-ready/challenge',checkPath='/v1/checkout-ready/check';
+    const readyReq={target,publicKeySpki:original.spki,purchaseOptionId:binding.purchaseOptionId,requestNonce:nonce()};
+    assert.equal((await invoke(readyPath,readyReq)).status,404);
+    assert.equal((await invoke(checkPath,{})).status,404);
+    await assert.rejects(()=>createProductionCommerceAuthority({...hostConfig,checkoutReadinessApproved:true,checkoutWindowOpen:()=>true}));
+    let checkoutOpen=false;
+    const readyHost={...hostConfig,acknowledgementApproved:true,acknowledgePurchase:ackAdapter,
+      acknowledgementWindowOpen:async()=>writeWindow,checkoutReadinessApproved:true,
+      checkoutWindowOpen:async selected=>{assert.deepEqual(selected.scope,scope(original));assert.deepEqual(selected.target,target);
+        assert.equal(selected.purchaseOptionId,binding.purchaseOptionId);return checkoutOpen;}};
+    host=await createProductionCommerceAuthority(readyHost);
+    const proofFor=async (req={...readyReq,requestNonce:nonce()})=>{
+      const c=await json(readyPath,req);
+      const input=productionCheckoutReadyRequestInput(scope(original),req.target,req.purchaseOptionId,c.challenge,req.requestNonce);
+      return {...req,challenge:c.challenge,signature:sign('sha256',input,original.key.privateKey).toString('hex')};
+    };
+    assert.equal((await invoke(readyPath,readyReq)).status,403);
+    writeWindow=true;
+    assert.equal((await invoke(readyPath,readyReq)).status,403);
+    checkoutOpen=true;
+    const readyReads=playReads,readyIntegrity=hostIntegrityCalls;
+    for(const bad of [{...readyReq,purchaseOptionId:'wrong-buy'},{...readyReq,target:{...target,catalogSequence:'2'}},
+      {...readyReq,target:{...target,archiveSha256:hash(Buffer.from('wrong'))}},
+      {...readyReq,publicKeySpki:unassociated.spki},{...readyReq,token:'not allowed'}]){
+      assert.equal((await invoke(readyPath,bad)).status,403);
+    }
+    const readyProof=await proofFor();
+    assert.equal((await invoke(checkPath,{...readyProof,requestNonce:nonce()})).status,403);
+    assert.equal((await invoke(checkPath,{...readyProof,signature:sign('sha256',Buffer.from('wrong'),original.key.privateKey).toString('hex')})).status,403);
+    const race=await Promise.all([invoke(checkPath,readyProof),invoke(checkPath,readyProof)]);
+    assert.deepEqual(race.map(r=>r.status).sort(),[200,403]);
+    const reply=await race.find(r=>r.status===200).json();
+    assert.equal(reply.status,'CHECKOUT_READY');
+    const input=productionCheckoutReadyRequestInput(scope(original),target,binding.purchaseOptionId,readyProof.challenge,readyProof.requestNonce);
+    const payload=Buffer.from(reply.proof.payload,'hex');
+    assert.deepEqual(payload,productionCheckoutReadyPayload(input,hostNow));
+    assert.equal(verify('sha256',productionCheckoutReadyResponseInput(reply.proof.keyId,payload),
+      config.receiptAuthority.privateKey,
+      Buffer.from(reply.proof.signature,'hex')),true);
+    const closedProof=await proofFor();checkoutOpen=false;
+    assert.equal((await invoke(checkPath,closedProof)).status,403);checkoutOpen=true;
+    assert.equal((await invoke(checkPath,closedProof)).status,403);
+    const stoppedProof=await proofFor();writeWindow=false;
+    assert.equal((await invoke(checkPath,stoppedProof)).status,403);writeWindow=true;
+    assert.equal((await invoke(checkPath,stoppedProof)).status,403);
+    const expired=await proofFor();hostNow+=60;
+    assert.equal((await invoke(checkPath,expired)).status,403);
+    assert.equal(playReads,readyReads);assert.equal(hostIntegrityCalls,readyIntegrity);assert.equal(acks,0);
+    assert.equal(hostDb.sql.prepare('SELECT count(*) n FROM occasion_commerce_v1_sources').get().n,0);
+    assert.equal(hostDb.sql.prepare('SELECT count(*) n FROM occasion_commerce_v1_decisions').get().n,0);
+    writeWindow=false;checkoutOpen=false;
+    host=await createProductionCommerceAuthority(hostConfig);
     const readOnly=await checkout('RECHECK');
     assert.equal((await json('/v1/purchase/reconcile',readOnly)).status,'NO_DECISION');
     assert.equal(acks,0);
     assert.equal(hostDb.sql.prepare('SELECT ack_attempts FROM occasion_commerce_v1_sources').get().ack_attempts,0);
+    host=await createProductionCommerceAuthority(readyHost);
+    writeWindow=true;checkoutOpen=true;
+    assert.equal((await invoke(readyPath,{...readyReq,requestNonce:nonce()})).status,403);
+    writeWindow=false;checkoutOpen=false;
     // Changing stable source identity, signing key or authority host cannot
     // silently replace an existing ledger. Explicit ack approval isn't a rekey.
     await assert.rejects(()=>createProductionCommerceAuthority({...hostConfig,sourceKey:Buffer.alloc(32,7)}),/pin mismatch/);

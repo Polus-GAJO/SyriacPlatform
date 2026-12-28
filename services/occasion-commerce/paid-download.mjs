@@ -16,7 +16,7 @@ const revisionKeys=['packageId','occasionId','contentVersion'];
 const tokenValid=v=>typeof v==='string'&&/^[\x21-\x7e]{1,4096}$/.test(v)&&!['.','..'].includes(v)&&!v.startsWith('GPA.');
 const decimal=v=>{if(typeof v!=='string')throw Error('Expected decimal string');return positiveLong(v);};
 const ttl=120;
-function canonicalTarget(t,channel) {
+export function canonicalTarget(t,channel) {
   if(!exact(t,targetKeys)||t.channel!==channel||!channels.includes(channel)||!exact(t.revision,revisionKeys)||
     !identifier(t.revision.packageId)||!identifier(t.entitlementId)||!sha(t.revision.contentVersion)||!sha(t.archiveSha256))
     throw Error('Invalid download target');
@@ -24,7 +24,7 @@ function canonicalTarget(t,channel) {
     revision:Object.freeze({packageId:t.revision.packageId,occasionId:decimal(t.revision.occasionId),contentVersion:t.revision.contentVersion}),
     entitlementId:t.entitlementId,releaseNumber:decimal(t.releaseNumber),archiveSha256:t.archiveSha256});
 }
-const targetParts=t=>[t.channel,t.catalogSequence,t.revision.packageId,t.revision.occasionId,t.revision.contentVersion,
+export const targetParts=t=>[t.channel,t.catalogSequence,t.revision.packageId,t.revision.occasionId,t.revision.contentVersion,
   t.entitlementId,t.releaseNumber,t.archiveSha256];
 const sameTarget=(a,b)=>targetParts(a).every((v,i)=>v===targetParts(b)[i]);
 export function downloadRequestInput(scope,target,challenge,nonce,tokenHash) {
@@ -35,7 +35,7 @@ export function downloadRequestInput(scope,target,challenge,nonce,tokenHash) {
     challenge,nonce,tokenHash].join('\n'),'ascii');
 }
 
-function select(catalog,target,resolver,fingerprint) {
+export function selectPaidOccasionTarget(catalog,target,resolver,fingerprint) {
   if(catalog?.schemaVersion!==1||catalog.channel!==target.channel||
     positiveLong(catalog.catalogSequence)!==target.catalogSequence||!Array.isArray(catalog.entries)||catalog.entries.length>2048)
     throw Error('Stale catalog target');
@@ -54,7 +54,7 @@ function select(catalog,target,resolver,fingerprint) {
   if(scope.store!=='GOOGLE_PLAY'||scope.installationKeyFingerprint!==fingerprint||
     scope.occasionId!==target.revision.occasionId||scope.packageId!==target.revision.packageId||
     scope.entitlementId!==target.entitlementId||scope.productId!==e.androidProductId)throw Error('Reviewed mapping mismatch');
-  return {scope,bytes,installed,artifact:a};
+  return {scope,bytes,installed,artifact:a,purchaseOptionId:route.purchaseOptionId};
 }
 const refuse=()=>Object.freeze({status:'DOWNLOAD_REFUSED',grant:null});
 const check=(rows,n)=>{if(!Array.isArray(rows)||rows.length!==n||rows.some(r=>r?.success!==true))throw Error('Challenge storage');return rows;};
@@ -86,7 +86,7 @@ function createGate({channel,db,resolver,currentCatalog,reader,ledger,r2,enableR
   function resolve(request) {
     const target=canonicalTarget(request.target,channel),{key,fingerprint}=keyInfo(request.publicKeySpki);
     if(!nonceValid(request.requestNonce))throw Error('Invalid nonce');
-    const selected=select(currentCatalog(),target,resolver,fingerprint);
+    const selected=selectPaidOccasionTarget(currentCatalog(),target,resolver,fingerprint);
     if(policy?(!policy.acceptsScope(selected.scope)||!policy.permitsArchive(target,selected.artifact)):
       enableRestoredDownloads&&selected.scope.storeAppId!=='org.syriacplatform.sandbox.commerce')throw Error('Wrong restore app or unverified archive');
     return {target,key,fingerprint,...selected};
@@ -145,7 +145,7 @@ function createGate({channel,db,resolver,currentCatalog,reader,ledger,r2,enableR
         const decision=sameScope(scope,purchaseScope)?await ledger.readDownloadDecision(e):
           await ledger.readRestoredDecision(e,scope);
         if(decision?.check!=='CONFIRMED_OWNED'||!sameScope(scope,decision.scope))return refuse();
-        const latest=select(currentCatalog(),target,resolver,fingerprint);
+        const latest=selectPaidOccasionTarget(currentCatalog(),target,resolver,fingerprint);
         if(!sameScope(scope,latest.scope)||latest.bytes!==selected.bytes||latest.installed!==selected.installed)return refuse();
         if(policy&&(!policy.permitsArchive(target,latest.artifact)||!await admitted(selected)))return refuse();
         const issuedAt=seconds();
