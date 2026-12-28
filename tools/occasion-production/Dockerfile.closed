@@ -1,0 +1,9 @@
+FROM node:24-bookworm-slim
+WORKDIR /app
+COPY services/occasion-commerce/ ./services/occasion-commerce/
+COPY tools/occasion-production/ ./tools/occasion-production/
+RUN chmod -R a=rX /app
+USER node
+ENV PORT=8080
+EXPOSE 8080
+CMD ["node","tools/occasion-production/closed-host.mjs"]

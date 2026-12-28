@@ -26,7 +26,7 @@ export function wranglerConfig(){
     r2_buckets:[{binding:'PRODUCTION_ARCHIVES',bucket_name:p.bucket}]};
 }
 // Shared read-only checks; schema checks belong to each phase.
-export async function verifyHeldResources(api){
+export async function verifyHeldResources(api,phase=p.phase){
     for(const [name,id] of Object.entries({...old,[p.databaseName]:p.databaseId})){
       const db=await api('/d1/database/'+id);
       const ids=[db?.uuid,db?.id,db?.database_id].filter(x=>x!=null);
@@ -48,7 +48,7 @@ export async function verifyHeldResources(api){
       const ids=[db?.database_id,db?.id].filter(x=>x!=null);
       requireOk(db?.type==='d1'&&ids.length&&ids.every(x=>x===p.databaseId)&&
         r2Binding?.type==='r2_bucket'&&r2Binding.bucket_name===p.bucket,'Held Worker storage binding differs.');
-      for(const [name,text] of Object.entries(wranglerConfig().vars)){
+      for(const [name,text] of Object.entries({...wranglerConfig().vars,PRODUCTION_PHASE:phase})){
         const v=byName(name);requireOk(v?.type==='plain_text'&&v.text===text,'Held Worker variable differs.');
       }
     }

@@ -25,7 +25,7 @@ export function policyState(value,kind){
   }
   return has?'PRESENT':'ABSENT';
 }
-export function validateService(value){
+export function validateService(value,{phaseValue=p.phase,additionalMount=null}={}){
   const spec=value?.spec,template=spec?.template?.spec,containers=template?.containers,c=containers?.[0];
   const env=c?.env??[],volumes=template?.volumes??[];
   const mount=c?.volumeMounts??[];
@@ -33,7 +33,7 @@ export function validateService(value){
   const authorityMount=mount.filter(v=>v.mountPath==='/run/secrets/occasion-authority');
   const authorityVolume=volumes.filter(v=>v.name===authorityMount[0]?.name);
   if(value?.metadata?.name!==p.service||template?.serviceAccountName!==p.runtimeEmail||
-    containers?.length!==1||phase.length!==1||phase[0].value!==p.phase||
+    containers?.length!==1||phase.length!==1||phase[0].value!==phaseValue||
     authorityMount.length!==1||authorityVolume.length!==1||authorityVolume[0]?.secret?.secretName!==p.secret||
     authorityVolume[0]?.secret?.items?.length!==1||
     authorityVolume[0].secret.items[0].key!=='1'||authorityVolume[0].secret.items[0].path!=='config.json'||
@@ -42,6 +42,14 @@ export function validateService(value){
     value.status.latestReadyRevisionName!==value.status.latestCreatedRevisionName||
     value.status?.traffic?.length!==1||value.status.traffic[0].percent!==100||
     value.status.traffic[0].revisionName!==value.status.latestReadyRevisionName)refuse();
+  if(additionalMount){
+    const extra=mount.filter(v=>v.mountPath===additionalMount.path);
+    const vols=volumes.filter(v=>v.name===extra[0]?.name);
+    if(env.length!==1||mount.length!==2||extra.length!==1||vols.length!==1||
+      extra[0].name===authorityMount[0].name||vols[0]?.secret?.secretName!==additionalMount.secret||
+      vols[0].secret.items?.length!==1||vols[0].secret.items[0].key!=='1'||
+      vols[0].secret.items[0].path!=='config.json')refuse();
+  }
   const url=value.status.url;
   if(typeof url!=='string'||!/^https:\/\/syriac-occasion-production-(?:[a-z0-9]+-ew\.a|879756913301\.europe-west1)\.run\.app$/.test(url))refuse();
   return url;

@@ -12,13 +12,13 @@ import {gateTable,gateSchema,nonceTable,nonceSchema,nonceIndex} from './rpc-work
 import {rpcPhase} from './rpc-contract.mjs';
 
 const check=(ok,message)=>{if(!ok)throw Error(message);};
-const gateRow=Object.freeze({singleton:1,target_db:p.databaseId,runtime_subject:p.runtimeSubject,
+export const gateRow=Object.freeze({singleton:1,target_db:p.databaseId,runtime_subject:p.runtimeSubject,
   authority_sha256:p.authoritySha256,phase:rpcPhase,enabled:0});
 // Values are compile-time constants, not operator input.
 const gateInsert='INSERT INTO '+gateTable+' VALUES(1,'+
   [p.databaseId,p.runtimeSubject,p.authoritySha256,rpcPhase].map(v=>"'"+v+"'").join(',')+',0)';
 export const inventory="SELECT name,type,tbl_name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND name <> '_cf_KV' ORDER BY name";
-const gateRead='SELECT * FROM '+gateTable,nonceRead='SELECT count(*) AS n FROM '+nonceTable;
+export const gateRead='SELECT * FROM '+gateTable,nonceRead='SELECT count(*) AS n FROM '+nonceTable;
 export const mutations=Object.freeze([gateSchema,gateInsert,nonceSchema,nonceIndex]);
 const queries=[inventory,identityRead,gateRead,nonceRead];
 const normalize=rows=>JSON.stringify(rows.map(row=>[row.name,row.type,row.tbl_name,row.sql?.replace(/\s+/g,' ').trim()]));
@@ -35,8 +35,14 @@ function prefixes(){
   }finally{db.close();}
 }
 const expected=prefixes();
-const receiptValue=phase=>({kind:'OCCASION_PRODUCTION_CLOSED_LEDGER_V1',databaseId:p.databaseId,authoritySha256:p.authoritySha256,phase});
+export const receiptValue=phase=>({kind:'OCCASION_PRODUCTION_CLOSED_LEDGER_V1',databaseId:p.databaseId,authoritySha256:p.authoritySha256,phase});
 
+export async function verifyClosedSchema(query){
+  check(identityMatches(await query(identityRead)),'Production sentinel differs.');
+  check(normalize(await query(inventory))===expected[4],'Closed schema differs.');
+  const rows=await query(gateRead),n=await query(nonceRead);
+  check(rows.length===1&&matches(rows[0],gateRow)&&n.length===1&&n[0].n===0,'Closed gate or nonce state differs.');
+}
 export async function prepareClosedLedger({receipt,heldReceipt,api,query,load,save,ask,anonymous,log=console.log}){
   check(matches(receipt,exactReceipt)&&matches(heldReceipt,stateValue('READY')),'Existing production receipts not confirmed.');
   async function inspect(){
@@ -78,10 +84,10 @@ export async function prepareClosedLedger({receipt,heldReceipt,api,query,load,sa
   log('PRODUCTION LEDGER GATE CLOSED / D1 SCHEMA VERIFIED / ZERO NONCES / NO COMMERCE TABLES');
 }
 
-export function makeLedgerQuery(token,fetchImpl=globalThis.fetch){
+export function makeLedgerQuery(token,fetchImpl=globalThis.fetch,{readOnly=false}={}){
   check(typeof token==='string'&&token.length>=20&&token.length<=8192&&!/[\s\x00-\x1f]/.test(token),'Wrangler authentication refused.');
   return async sql=>{
-    check([...queries,...mutations].includes(sql),'Unexpected SQL refused.');
+    check((readOnly?queries:[...queries,...mutations]).includes(sql),'Unexpected SQL refused.');
     const r=await fetchImpl('https://api.cloudflare.com/client/v4/accounts/'+p.accountId+'/d1/database/'+p.databaseId+'/query',
       {method:'POST',headers:{Authorization:'Bearer '+token,Accept:'application/json','Content-Type':'application/json'},
         body:JSON.stringify({sql}),redirect:'error',signal:AbortSignal.timeout(30000)});

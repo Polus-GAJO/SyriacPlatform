@@ -2,7 +2,7 @@ import {randomBytes} from 'node:crypto';
 import {production as p,heldHealth} from './deployment-identity.mjs';
 import {canonicalProbe,boundedText,audience,exact} from './held-wire.mjs';
 const META='http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/';
-async function meta(fetchImpl,suffix){
+export async function meta(fetchImpl,suffix){
   const r=await fetchImpl(META+suffix,{method:'GET',headers:{'Metadata-Flavor':'Google'},redirect:'error',signal:AbortSignal.timeout(5000)});
   if(r.status!==200||r.headers.get('Metadata-Flavor')!=='Google'){try{await r.body?.cancel();}catch{}throw Error('Metadata refused.');}
   return boundedText(r.body,8192);

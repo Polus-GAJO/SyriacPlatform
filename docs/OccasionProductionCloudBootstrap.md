@@ -309,3 +309,72 @@ configuration. No Android rebuild is needed for this server-only stage.
 Author content remains local: 370 FREE and 379 PAID (`occasion_379`).
 Final translation review/author publication approval precedes signing or
 upload of real archives.
+
+## MO.6.11f — connect the closed production bridge and private runtime
+
+Operator acceptance: `PRODUCTION LEDGER GATE CLOSED / D1 SCHEMA VERIFIED /
+ZERO NONCES / NO COMMERCE TABLES`. No cloud deployment or IAM/R2/Play write
+was made by the migration.
+
+The existing production Worker gains an authenticated, body-bound `/closed`
+read-only probe, keeps the previous `/probe` compatible with the original
+private Cloud Run revision, and hosts the reviewed typed `/batch` route.
+The exact database gate stays at zero. Typed commerce batches are rejected
+atomically by that gate, including their nonce write. The new operator
+preflight and readback require the exact closed schema and all existing
+storage/identity bindings, disabled public R2 access and anonymous refusal.
+No gate-opening SQL is included in this operation.
+
+On the isolated Windows worktree:
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git fetch origin
+git switch --detach origin/feature/occasions-library
+node .\tools\occasion-production\deploy-closed-bridge.mjs
+```
+
+Confirm `DEPLOY CLOSED PRODUCTION BRIDGE`. Expected
+`PRODUCTION CLOSED BRIDGE READY / GATE CLOSED / ANONYMOUS HTTP 401 /
+NO COMMERCE TABLES`. The original test Workers and D1 databases are not
+updated. If deployment is interrupted, the recorded intent is verified
+against the live new phase; it is never blindly redeployed.
+
+Then in the existing Google Cloud Shell checkout:
+
+```bash
+cd ~/syriac-network-library-src
+git pull --ff-only origin feature/occasions-library
+bash tools/occasion-production/deploy-closed-google.sh
+```
+
+Confirm `DEPLOY CLOSED PRODUCTION HOST`. The script validates the existing
+operator receipts, dedicated service accounts, existing project/secret IAM,
+authority version and runtime secret digest/version, old private service
+identity and new Worker route refusals. It grants only the runtime service
+account access to the individual runtime config secret if not already granted
+and deploys one private revision of the existing production service named
+`syriac-occasion-production-closed-v1`. This replaces traffic on the existing
+private readiness-only service, retaining the preceding revision. No public
+invoker is added. The host mounts both exact secret version-1 files; it
+validates the production authority key pin, authenticates to the closed
+bridge using its Google runtime identity, checks that the gate is disabled and
+the replay table empty, and independently checks the actual read-only R2
+credential on the exact empty production bucket. Anonymous access and
+authenticated catalog/download/purchase routes are refused. No purchase
+authority, content or entitlement is served, and no Play permissions or R2
+write credentials are granted. The previous revision remains available for
+review/rollback; failed or ambiguous deployments must be inspected rather
+than blindly retried. The private service update serves only readiness
+traffic, not any production customers. Cloud usage may incur charges.
+
+Acceptance:
+`PRODUCTION CLOSED HOST READY / GATE CLOSED / RUNTIME R2 READ VERIFIED /
+AUTHORITY VERIFIED` and `PRIVATE CLOUD RUN / DOWNLOAD AND CHECKOUT CLOSED /
+NO PLAY WRITE / NO REAL ENTITLEMENT`.
+
+Local tests simulate authenticated Google tokens, D1 transactions, provider
+responses and the operator CLI. They do not verify the actual cloud deploy.
+Real content still requires the final author-approved translation/content
+review, signed catalog and private archive readback. No mobile build or
+changes to Shhimo are needed at this stage.
