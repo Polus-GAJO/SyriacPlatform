@@ -378,3 +378,95 @@ responses and the operator CLI. They do not verify the actual cloud deploy.
 Real content still requires the final author-approved translation/content
 review, signed catalog and private archive readback. No mobile build or
 changes to Shhimo are needed at this stage.
+
+## MO.6.12a — production private staging tools; author approval still required
+
+Operator reported that `syriac-occasion-production-closed-v1` is serving
+100% of traffic. Confirmed exact production D1 identity, authority pin,
+empty R2, gate disabled, zero nonces, real runtime read-only R2 credential,
+private Cloud Run and all commerce routes closed. No real entitlement or
+Play write. The cloud readiness layer has passed; this is not a public
+library or working real Play product.
+
+The final author archives must be rebuilt from the updated local exports
+once editorial/translation and rights review is complete. Preserve Draft
+translations as the author requested; the draft status is not a rights
+determination. Retain Sebastian Brock's translations locally pending the
+author's planned written confirmation before release. No source content
+modification is made by the following tools.
+
+A single **local-only** Windows command now builds both real draft packages,
+fully verifies both archives, creates the unsigned catalog review and
+prepares the exact unsigned signing request:
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git fetch origin
+git switch --detach origin/feature/occasions-library
+.\tools\Prepare-OccasionPublicationDrafts.ps1 -SourceRoot D:\SyriacPlatform -PrepareSigningRequest
+```
+
+Run only when the author wants to review the current exports. It does not
+access the publisher private key, sign, install an APK, upload, or change
+the source checkout. Return the short DRAFT lines, exact run ID and catalog
+payload SHA-256. A different final export must produce a new verified run;
+do not sign an earlier draft. The current selected mapping is 370 FREE,
+379 PAID (`occasion_379`), catalog sequence and release number 1. Actual
+Windows execution has not been verified by the agent.
+
+**Later, only after the author's exact content and rights approval and
+confirmation of no prior production publication**, the existing interactive
+Windows signing command will consume the run ID, both archive hashes and
+payload SHA-256. The preserved signing reservation prevents silently
+changing the first signed payload; do not sign prematurely. The new staging
+tool is intentionally not invoked now. The following documents its interface
+for the later reviewed operation:
+
+- `node .\tools\occasion-production\stage-publication.mjs --inspect RUN_ID SHA370 SHA379 PAYLOAD_SHA256`
+  reconstructs the local review and authenticates the signed envelope with
+  the fixed backed-up publisher pin; it reads only exact archive bytes and
+  reports the private object names, size and catalog payload/envelope
+  digests, no cloud access.
+- `--upload` with the same exact arguments requires the signatures and
+  existing production resource receipts, Wrangler authentication, exact
+  closed D1 schema, current Worker bindings and private R2 access. It uses a
+  **separate temporary** account R2 Object Read & Write token scoped only to
+  the production bucket, entered without echo. The runtime's read-only
+  credential and source key are not reused or changed. The author must
+  confirm `STAGE APPROVED PRODUCTION ARCHIVES`. Actual author content is
+  transferred to private R2, not published. The two content-addressed ZIPs
+  are created first, then the signed envelope under
+  `catalog-v1-<payload-sha256>-<envelope-sha256>.json`. Each PUT uses an
+  authenticated If-None-Match: * condition; a 412 requires full byte
+  readback before acceptance. No overwrite or delete is implemented.
+  Local intent receipt precedes any PUT; only exact existing bytes can
+  resume a recorded partial stage. Unexpected/unrecorded content refuses
+  staging. Verify exact object inventory and full SHA-256 on all three
+  objects. The write credential is not persisted; revoke it after staging
+  verification. The provider token itself may allow other writes/deletes,
+  so its dashboard scope and short lifetime are essential.
+- The read-only Cloud Shell audit
+  `node tools/occasion-production/audit-staged-publication.mjs PAYLOAD_SHA256 ENVELOPE_SHA256`
+  verifies the exact original runtime secret version and local digest,
+  authenticates the catalog using the real publisher pin, checks the full
+  SHA-256 of both archived packages using the production private GET
+  adapter and confirms exact three-object inventory. This uses the same
+  read-only storage credentials as the service, in an operator process;
+  it does not deploy or claim that the live service has read the archives.
+  No private key or credential is printed.
+
+Important transition: the currently deployed private `/health` contract
+requires an EMPTY bucket. It will deliberately refuse after the first object
+is staged. That is an expected maintenance hold, not a reason to delete
+objects or reopen the gate. Do not run the old empty-bucket initialization
+or credential setup after staging. Review and deploy the subsequent
+catalog-bound readiness/runtime revision before making any content
+available. No customer is using the private readiness service. Staged
+bytes alone grant no license, do not change D1 and cannot serve catalog,
+downloads or checkout. No Play product or app publication implied.
+
+Local automated tests use synthetic bytes, a disposable test-only publisher
+pin/module copy and mocked R2. They cover create-once conditional writes,
+partial recovery, wrong object/key/bucket, all-byte digests, signing and
+mapping, and independent runtime-credential audit. No real author file,
+cloud credential or actual R2 object was accessed by the agent.

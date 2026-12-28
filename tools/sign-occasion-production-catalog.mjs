@@ -8,6 +8,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
 import {spawnSync} from 'node:child_process';
 import {loadCatalogReview,parseReviewArguments,catalogReviewDirectoryName} from './prepare-occasion-catalog-draft.mjs';
+import {validateFirstMapping} from './occasion-production/publication-envelope.mjs';
 import {readProductionPublisherPinCandidate,verifyProductionCatalogReview,validateUnsignedFirstProductionPayload} from '../services/occasion-commerce/production-catalog-review.mjs';
 
 const keyId='occasion-production-publisher-v1';
@@ -46,7 +47,7 @@ export function firstCatalogPayload(retained,reconstructed){
     'Unexpected first production catalog mapping.');
   const payload=Buffer.from(JSON.stringify(reconstructed.catalog),'utf8');
   check(payload.length>0&&payload.length<=2*1024*1024,'Catalog size refused.');
-  validateUnsignedFirstProductionPayload(payload);
+  validateFirstMapping(validateUnsignedFirstProductionPayload(payload));
   return payload;
 }
 export function signingArguments(args){

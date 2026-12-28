@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory = $true, ParameterSetName = 'Build')][string]$SourceRoot,
     [Parameter(ParameterSetName = 'Build')][string]$MediaLibraryRoot,
     [Parameter(Mandatory = $true, ParameterSetName = 'Resume')][string]$ResumeRunId,
-    [switch]$PrepareCatalogReview
+    [switch]$PrepareCatalogReview,
+    [switch]$PrepareSigningRequest
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -114,8 +115,13 @@ foreach ($id in @(370,379)) {
 Write-Host "DRAFT ARTIFACT REPORT: $reportPath"
 Write-Host 'TWO LOCAL DRAFT ARCHIVES VERIFIED / NO UPLOAD / NO APP INSTALL / NO PURCHASE'
 
-if ($PrepareCatalogReview) {
+if ($PrepareCatalogReview -or $PrepareSigningRequest) {
     $node = Get-Command node -CommandType Application -ErrorAction Stop
     & $node.Source (Join-Path $PSScriptRoot 'prepare-occasion-catalog-draft.mjs') '--local-verified-run' $runId $verifiedHashes[370] $verifiedHashes[379]
     if ($LASTEXITCODE -ne 0) { throw 'Local unsigned catalog review failed. Verified archives retained; no publish.' }
+    if ($PrepareSigningRequest) {
+        & $node.Source (Join-Path $PSScriptRoot 'sign-occasion-production-catalog.mjs') '--prepare' $runId $verifiedHashes[370] $verifiedHashes[379]
+        if ($LASTEXITCODE -ne 0) { throw 'Local signing request failed. Verified archives and unsigned review retained; no signing or publish.' }
+    }
 }
+

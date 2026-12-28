@@ -82,6 +82,15 @@ function readVersion(){
   assertSecretVersions(readJson(['secrets','versions','list',secretName,'--format=json']));
   return validateRuntimeConfig(JSON.parse(gcloud(['secrets','versions','access','1','--secret='+secretName])));
 }
+// Operator-side independent staging audit, after the bucket is no longer
+// empty. Preserve the exact original secret version and source key.
+export function readVerifiedRuntimeConfig(receipt){
+  verifyProject();
+  if(inventory()!==1)throw Error('Runtime secret missing');
+  const reviewed=readVersion();
+  if(hash(JSON.stringify(reviewed))!==readFileSync(receipt,'utf8').trim())throw Error('Runtime secret identity changed');
+  return reviewed;
+}
 async function main(){
   const mode=process.argv[2],receipt=process.argv[3];
   if(!['create','verify'].includes(mode)||!receipt||process.argv.length!==4)throw Error('Invalid invocation');
@@ -103,9 +112,7 @@ async function main(){
     if(JSON.stringify(checked)!==data)throw Error('Runtime secret readback refused');
     writeFileSync(receipt,hash(data)+'\n',{mode:0o600,flag:'wx'});
   }else{
-    if(count!==1)throw Error('Runtime secret missing');
-    const reviewed=readVersion();
-    if(hash(JSON.stringify(reviewed))!==readFileSync(receipt,'utf8').trim())throw Error('Runtime secret identity changed');
+    const reviewed=readVerifiedRuntimeConfig(receipt);
     await verifyEmptyR2(reviewed.r2.accessKeyId,reviewed.r2.secretAccessKey);
   }
   console.log('PRODUCTION RUNTIME SECRET VERSION 1 VERIFIED / R2 EMPTY READ OK / SOURCE KEY RETAINED');
