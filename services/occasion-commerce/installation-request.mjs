@@ -31,9 +31,9 @@ function checked(r,count) {
   if(!Array.isArray(r)||r.length!==count||r.some(x=>x?.success!==true))throw Error('Challenge persistence unavailable');
   return r;
 }
-export function createInstallationRequestGate({channel,db,resolver,reconcile,now=()=>Math.floor(Date.now()/1000)}) {
+export function createInstallationRequestGate({channel,db,resolver,reconcile,scopeAdmitted=null,now=()=>Math.floor(Date.now()/1000)}) {
   if(!channels.includes(channel)||typeof db?.prepare!=='function'||typeof db?.batch!=='function'||
-    typeof resolver?.resolve!=='function'||typeof reconcile!=='function'||typeof now!=='function')
+    typeof resolver?.resolve!=='function'||typeof reconcile!=='function'||typeof now!=='function'||(scopeAdmitted!==null&&typeof scopeAdmitted!=='function'))
     throw Error('Invalid request gate configuration');
   const q=(sql,...params)=>db.prepare(sql).bind(...params);
   function seconds(){const t=now();if(!Number.isSafeInteger(t)||t<0||t>Number.MAX_SAFE_INTEGER-120)throw Error('Invalid clock');return t;}
@@ -53,7 +53,9 @@ export function createInstallationRequestGate({channel,db,resolver,reconcile,now
       try {
         if(!exact(request,['occasionId','publicKeySpki','operation','requestNonce','tokenHash'])||
           !nonceValid(request.tokenHash))return null;
-        const {scope}=resolve(request),t=seconds(),challenge=randomBytes(32).toString('hex'),expiresAt=t+120;
+        const {scope}=resolve(request);
+        if(scopeAdmitted&&await scopeAdmitted(scope,request.operation)!==true)return null;
+        const t=seconds(),challenge=randomBytes(32).toString('hex'),expiresAt=t+120;
         const message=installationRequestInput(scope,request.operation,challenge,request.requestNonce,request.tokenHash);
         // Bound anonymous storage, remove only expired challenges. Admission
         // is atomic across instances; no caller can choose a challenge ID.
@@ -77,7 +79,7 @@ export function createInstallationRequestGate({channel,db,resolver,reconcile,now
         // different challenge cannot replay an earlier signed statement
         // into another client coordinator's fresh request.
         const rows=checked(await db.batch([q(SQL.purchaseConsume,digest(request.challenge),digest(message),seconds())]),1);
-        if(rows[0].meta?.changes!==1)return refuse('REQUEST_REFUSED');
+        if(rows[0].meta?.changes!==1||(scopeAdmitted&&await scopeAdmitted(scope,request.operation)!==true))return refuse('REQUEST_REFUSED');
         return await reconcile({...claim,token:request.token,requestNonce:request.requestNonce});
       }catch{return refuse('REQUEST_REFUSED');}
     }

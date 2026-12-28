@@ -2,9 +2,11 @@ package org.syriacplatform.content.library
 
 internal fun permitsOccasionRestoreScope(scope: PaidOccasionInstallationScope): Boolean =
     scope.binding.product.let {
-        it.channel == DistributionChannel.SANDBOX && it.store == CommerceStore.GOOGLE_PLAY &&
-            it.kind == StorePurchaseKind.NON_CONSUMABLE &&
-            it.storeAppId == "org.syriacplatform.sandbox.commerce"
+        it.store == CommerceStore.GOOGLE_PLAY && it.kind == StorePurchaseKind.NON_CONSUMABLE &&
+            ((it.channel == DistributionChannel.SANDBOX &&
+                it.storeAppId == "org.syriacplatform.sandbox.commerce") ||
+                (it.channel == DistributionChannel.PRODUCTION &&
+                    it.storeAppId == "org.syriacplatform"))
     }
 
 /** No token, account identity, or client verdict in the challenge request. */
@@ -27,7 +29,7 @@ internal interface OccasionRestoreChallengeTransport {
 }
 
 /** Standard Play Integrity token port. Prepare BEFORE the short-lived
- * signed challenge. The native provider uses the reviewed test project and
+ * signed challenge. The explicitly configured native provider
  * requests an opaque token for this exact requestHash. No local verdict. */
 internal fun interface OccasionRestoreIntegrityTokenProvider {
     suspend fun prepare(): Boolean = true
@@ -59,10 +61,14 @@ internal class SignedOccasionRestoreTransport(
     private val crypto: OccasionInstallationProofCrypto,
     private val sha256: (ByteArray) -> ByteArray,
     private val integrity: OccasionRestoreIntegrityTokenProvider,
-    private val endpoint: OccasionRestoreChallengeTransport
+    private val endpoint: OccasionRestoreChallengeTransport,
+    // The existing test host remains sandbox-only. A future production owner
+    // must explicitly supply its distinct provider and channel.
+    private val expectedChannel: DistributionChannel = DistributionChannel.SANDBOX
 ) : OccasionAuthorityTransport {
     override suspend fun reconcile(request: OccasionAuthorityPurchaseRequest): OccasionAuthorityWireDecision? {
-        require(request.operation == OccasionAuthorityOperation.RECHECK && permitsOccasionRestoreScope(request.scope))
+        require(request.operation == OccasionAuthorityOperation.RECHECK && permitsOccasionRestoreScope(request.scope) &&
+            request.scope.binding.product.channel == expectedChannel)
         val signer = requireNotNull(openExistingKey())
         val publicBytes = signer.publicKeySpki().copyOf()
         require(publicBytes.size == 91 &&

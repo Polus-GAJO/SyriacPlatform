@@ -3,7 +3,7 @@
 // audited private archive publication can create the production policy.
 import {createGooglePlayOccasionResolver} from './catalog-binding.mjs';
 import {exact,identifier,positiveLong,canonicalScope,sameScope} from './scope.mjs';
-import {createPrivateKey,createPublicKey} from 'node:crypto';
+import {createHash,createPrivateKey,createPublicKey} from 'node:crypto';
 import {isVerifiedProductionCatalogReview,readProductionPublisherPinCandidate} from './production-catalog-review.mjs';
 import {PRODUCTION_FREE_APP,PRODUCTION_ARCHIVE_BUCKET,isProductionArchivePublicationPolicy} from './production-archive-publication.mjs';
 
@@ -39,7 +39,15 @@ export function createProductionPaidPolicy({review,publicationPolicy,retainedBin
   }
   const resolver=createGooglePlayOccasionResolver({channel:'PRODUCTION',storeAppId:PRODUCTION_STORE_APP,
     acceptedCatalog:review.catalog,retainedBindings});
-  const policy=Object.freeze({review,resolver,accountId,bucket,storeAppId:PRODUCTION_STORE_APP,
+  // First host composition deliberately pins this exact reviewed snapshot.
+  // Updating the host's ledger/catalog pin will require a reviewed transition.
+  const configurationDigest=createHash('sha256').update(JSON.stringify([
+    review.catalog,review.retainedAndroidPaid,retainedBindings.map(b=>[
+      String(b.occasionId),b.packageId,b.entitlementId,b.productId,b.purchaseOptionId
+    ]).sort((a,b)=>a[0].localeCompare(b[0],'en'))
+  ])).digest('hex');
+  const policy=Object.freeze({review,resolver,accountId,bucket,storeAppId:PRODUCTION_STORE_APP,configurationDigest,
+    isCurrent:()=>currentReview()===review,
     acceptsScope(value){
       try{
         const s=restoreScope(value);

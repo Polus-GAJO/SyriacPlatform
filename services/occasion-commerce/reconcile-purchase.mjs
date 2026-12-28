@@ -7,10 +7,11 @@ import {isVerifiedGoogleObservation} from './google-play-read.mjs';
 import {createOccasionDecisionIssuer} from './entitlement-decision.mjs';
 
 const output=(status,signedDecision=null)=>Object.freeze({status,signedDecision});
-export function createGooglePlayPurchaseReconciler({reader,ledger,channel,keyId,privateKey,acknowledge=null}) {
+export function createGooglePlayPurchaseReconciler({reader,ledger,channel,keyId,privateKey,acknowledge=null,acknowledgeAllowed=null}) {
   if(typeof reader?.read!=='function'||typeof ledger?.record!=='function'||
     typeof ledger?.reserveAcknowledgement!=='function'||typeof ledger?.readCommittedDecision!=='function'||
-    (acknowledge!==null&&typeof acknowledge!=='function'))throw Error('Invalid reconciliation configuration');
+    (acknowledge!==null&&typeof acknowledge!=='function')||
+    (acknowledgeAllowed!==null&&(typeof acknowledgeAllowed!=='function'||acknowledge===null)))throw Error('Invalid reconciliation configuration');
   return async function reconcile(request) {
     if(!exact(request,['occasionId','installationKeyFingerprint','operation','token','requestNonce'])||
       !nonceValid(request.requestNonce))return output('REJECTED_INPUT');
@@ -30,11 +31,12 @@ export function createGooglePlayPurchaseReconciler({reader,ledger,channel,keyId,
       let r=await observe();
       if(r.status!=='RECEIPT_COMMITTED')return output(r.status);
       if(r.evidence.state==='PURCHASED_UNACKNOWLEDGED') {
-        if(!acknowledge)return output('ACK_REQUIRED');
+        if(!acknowledge||(acknowledgeAllowed&&await acknowledgeAllowed(r.evidence.scope)!==true))return output('ACK_REQUIRED');
         // Re-read after durable receipt, then reserve a single attempt.
         r=await observe();
         if(r.status!=='RECEIPT_COMMITTED')return output(r.status);
         if(r.evidence.state==='PURCHASED_UNACKNOWLEDGED') {
+          if(acknowledgeAllowed&&await acknowledgeAllowed(r.evidence.scope)!==true)return output('ACK_REQUIRED');
           if(!await ledger.reserveAcknowledgement(r.evidence))return output('ACK_RECONCILIATION_REQUIRED');
           try{await acknowledge({scope:r.evidence.scope,token:claim.token});}catch{} // external status never grants
           r=await observe();

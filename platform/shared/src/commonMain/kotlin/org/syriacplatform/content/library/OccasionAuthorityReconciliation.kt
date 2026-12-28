@@ -57,7 +57,7 @@ internal class OccasionAuthorityReconciliation(
     ): OccasionAuthorityOutcome = mutex.withLock {
         val direct = reconcileOnce(candidate, operation, transport)
         // A neutral direct response is not evidence of a new installation.
-        // Only an opt-in, acknowledged sandbox inventory candidate may try
+        // Only an opt-in, acknowledged, exactly scoped inventory candidate may try
         // the separate restore gate, which verifies the original source.
         val restore = restoreTransport
         if (direct == OccasionAuthorityOutcome.NO_DECISION && restore != null &&

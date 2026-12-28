@@ -122,3 +122,14 @@ test('admission expires before later use; failed credentials and invalid scope n
   const bad=createRestoreIntegrityAdmission(config(async()=>{throw Error('unreachable')},{getAccessToken:async()=>null}));
   assert.deepEqual(await bad.verify(binding(),'synthetic'),denied);
 });
+
+test('production restore hash matches the Kotlin host vector and sandbox provider refuses its scope',async()=>{
+  const scope={channel:'PRODUCTION',store:'GOOGLE_PLAY',storeAppId:'org.syriacplatform',productId:'occasion_379',
+    kind:'NON_CONSUMABLE',packageId:'org.syriacplatform.occasion.379',occasionId:'379',entitlementId:'occasion-379',
+    installationKeyFingerprint:'sha256:'+'a'.repeat(64)};
+  const request={scope,operation:'RESTORE',challenge:'b'.repeat(64),requestNonce:'c'.repeat(64),tokenHash:'d'.repeat(64)};
+  assert.equal(restoreIntegrityRequestHash(request),'79171ce0ed3c70a4ee6ea91c7705f75dd9d4560530f9bbf02ecb6011a382ba07');
+  const sandbox=createRestoreIntegrityAdmission(config(async()=>assert.fail('Wrong environment reached provider')));
+  assert.deepEqual(await sandbox.verify(request,'synthetic'),denied);
+  assert.throws(()=>restoreIntegrityRequestHash({...request,scope:{...scope,channel:'SANDBOX'}}));
+});
