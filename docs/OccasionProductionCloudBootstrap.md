@@ -596,3 +596,22 @@ worktree and execute the staged bridge deployment in step 1 above. Only
 continue to step 2 after reviewing its actual acceptance output. Keep the
 production commerce gate closed; no D1, R2 or Play write, public release,
 checkout, download or genuine entitlement is authorized by this step.
+
+#### MO.6.12b — live staged bridge acceptance (2026-12-29)
+
+The operator confirmed the explicit `DEPLOY STAGED PRODUCTION BRIDGE`
+operation from the isolated Windows worktree and returned:
+
+```text
+PRODUCTION STAGED BRIDGE READY / ANONYMOUS HTTP 401 / GATE CLOSED
+OLD CLOSED ROUTES RETAINED / NO D1 WRITE / NO R2 WRITE / NO PLAY WRITE
+```
+
+This satisfies the live Worker acceptance step: the exact staging receipt,
+existing resource identities and closed D1 schema passed the deployment
+checks; the existing Worker was updated and all four anonymous routes
+refused. No stage upload or new credential is needed. The new live Cloud Run
+revision and its authenticated full archive readback are not yet verified.
+Next: synchronize the existing Cloud Shell occasions clone and run step 2
+(`bash tools/occasion-production/deploy-staged-google.sh`), preserving the
+closed gate, previous revision, private IAM and both version-1 secrets.
