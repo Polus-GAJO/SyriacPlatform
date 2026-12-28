@@ -1,9 +1,10 @@
 // Offline-engineered production authority candidate. No listener, credentials,
-// acknowledgement transport, deployment, or startup hook is installed.
+// deployment, or startup hook is installed. The acknowledgement HTTP adapter
+// is held by default and requires separate explicit runtime approval.
 // Independently verified installation admission is constructed here. The
 // trusted host supplies primary D1, current policy, additional deny and budget gates.
 import {createHash,createPublicKey} from 'node:crypto';
-import {createProductionGooglePlayPurchaseReader} from './google-play-read.mjs';
+import {createProductionGooglePlayPurchaseReader,validGooglePlayToken} from './google-play-read.mjs';
 import {createProductionOccasionLedger} from './occasion-ledger.mjs';
 import {createGooglePlayPurchaseReconciler} from './reconcile-purchase.mjs';
 import {createInstallationRequestGate,keyInfo} from './installation-request.mjs';
@@ -45,15 +46,15 @@ export const PRODUCTION_AUTHORITY_SQL=Object.freeze({
  * public endpoint, dedicated keys, private archive policy, Google credentials
  * and installation admission; injected adapters are server-owned.
  *
- * The optional acknowledgement adapter is NOT implemented/connected here.
- * It may only be supplied together with a separate explicit approval. Its
- * result is never proof of ownership, and the durable reservation prevents
- * duplicate attempts. A fresh Play read after the call is still mandatory.
+ * The fixed Google acknowledgement POST is opt-in and uses a dedicated
+ * server credential supplier and transport. No arbitrary acknowledgement
+ * callback. A fresh Play read after every attempt remains mandatory.
  */
 export async function createProductionCommerceAuthority({
     authorityApproved,authorityHost,databaseId,db,policy,publicationPolicy,receiptAuthority,sourceKey,r2,
     installationAllowed,admit,getPublisherAccessToken,fetchPublisher,getIntegrityAccessToken,fetchIntegrity,
-    certificateSha256Hex,allowedVersionCodes,acknowledgementApproved=false,acknowledgePurchase=null,acknowledgementWindowOpen=null,
+    certificateSha256Hex,allowedVersionCodes,acknowledgementApproved=false,acknowledgePurchase=null,
+    getAcknowledgementAccessToken=null,fetchAcknowledgement=null,acknowledgementWindowOpen=null,
     checkoutReadinessApproved=false,checkoutWindowOpen=null,
     now=()=>Math.floor(Date.now()/1000)
   }={}){
@@ -64,9 +65,9 @@ export async function createProductionCommerceAuthority({
     r2?.accountId===policy.accountId&&r2.bucket===policy.bucket&&
     Buffer.isBuffer(sourceKey)&&sourceKey.length===32&&typeof now==='function'&&
     [installationAllowed,admit,getPublisherAccessToken,fetchPublisher,getIntegrityAccessToken,fetchIntegrity].every(x=>typeof x==='function')&&
-    typeof acknowledgementApproved==='boolean'&&
-    (acknowledgementApproved?typeof acknowledgePurchase==='function'&&typeof acknowledgementWindowOpen==='function':
-      acknowledgePurchase===null&&acknowledgementWindowOpen===null)&&
+    typeof acknowledgementApproved==='boolean'&&acknowledgePurchase===null&&
+    (acknowledgementApproved?[getAcknowledgementAccessToken,fetchAcknowledgement,acknowledgementWindowOpen].every(x=>typeof x==='function'):
+      getAcknowledgementAccessToken===null&&fetchAcknowledgement===null&&acknowledgementWindowOpen===null)&&
     typeof checkoutReadinessApproved==='boolean'&&
     (checkoutReadinessApproved?acknowledgementApproved&&typeof checkoutWindowOpen==='function':checkoutWindowOpen===null));
   const authority=assertProductionReceiptAuthority(receiptAuthority);
@@ -79,7 +80,7 @@ export async function createProductionCommerceAuthority({
   const pinMatches=row=>row?.results?.length===1&&row.results[0].config_hash===pin;
   const reader=createProductionGooglePlayPurchaseReader({policy,sourceKey:key,getAccessToken:getPublisherAccessToken,fetchImpl:fetchPublisher});
   key.fill(0);
-  const ledger=createProductionOccasionLedger({db,policy});
+  const ledger=createProductionOccasionLedger({db,policy,now});
   const integrity=createProductionRestoreIntegrityAdmission({policy,channel,storeAppId:PRODUCTION_STORE_APP,
     certificateSha256Hex,allowedVersionCodes,getAccessToken:getIntegrityAccessToken,fetchImpl:fetchIntegrity,now:()=>now()*1000});
   async function live(){
@@ -100,11 +101,27 @@ export async function createProductionCommerceAuthority({
     (operation!=='CLAIM'||await windowOpen())&&await admitted(Object.freeze({
       channel,storeAppId:PRODUCTION_STORE_APP,installationKeyFingerprint:scope.installationKeyFingerprint
     }));
-  const acknowledge=acknowledgementApproved?async({scope,token})=>{
-    // The reconciler has already read fresh matching production evidence and
-    // consumed the per-source reservation. Never hand an arbitrary client URL,
-    // product, operation, or credential to the separately reviewed adapter.
-    if(await scopeAdmitted(scope,'RECHECK')&&await windowOpen())await acknowledgePurchase(Object.freeze({scope,token}));
+  const acknowledge=acknowledgementApproved?async({scope,token,reservation})=>{
+    // The reconciler has independently read exact production evidence twice
+    // and committed the reservation. Never send a client-provided URL, raw
+    // response, developer payload, unrelated product or sandbox app.
+    const started=reservation?.at;
+    if(!Number.isSafeInteger(started)||started<=0||!validGooglePlayToken(token)||
+      !await scopeAdmitted(scope,'RECHECK')||!await windowOpen())return;
+    const auth=await getAcknowledgementAccessToken();
+    if(!validGooglePlayToken(auth)||!await scopeAdmitted(scope,'RECHECK')||!await windowOpen())return;
+    // Do not start a late request after a delayed token/admission lookup.
+    // The POST's 15-second transport deadline is shorter than the cooldown.
+    const elapsed=now()-started;
+    if(!Number.isSafeInteger(elapsed)||elapsed<0||elapsed>30)return;
+    const url='https://androidpublisher.googleapis.com/androidpublisher/v3/applications/'+
+      encodeURIComponent(PRODUCTION_STORE_APP)+'/purchases/products/'+
+      encodeURIComponent(scope.productId)+'/tokens/'+encodeURIComponent(token)+':acknowledge';
+    const response=await fetchAcknowledgement(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
+      headers:{Authorization:'Bearer '+auth,'Content-Type':'application/json'},body:'{}'});
+    // The POST response (even HTTP 2xx) never grants a right. No response
+    // body or provider error is returned, stored or logged.
+    try{await response.body?.cancel();}catch{}
   }:null;
   const reconcile=createGooglePlayPurchaseReconciler({reader,ledger,channel,keyId:authority.keyId,
     privateKey:authority.privateKey,acknowledge,

@@ -9,7 +9,7 @@ const verified=new WeakSet(), productionReaders=new WeakMap(), productionEvidenc
 export const isProductionPurchaseReader=(reader,policy)=>isProductionPaidPolicy(policy)&&productionReaders.get(reader)===policy;
 export const isProductionGoogleObservation=(e,policy)=>isProductionPaidPolicy(policy)&&productionEvidence.get(e)===policy;
 export const isVerifiedGoogleObservation=v=>v!==null&&typeof v==='object'&&verified.has(v);
-const validToken=t=>typeof t==='string'&&/^[\x21-\x7e]{1,4096}$/.test(t)&&!['.','..'].includes(t)&&!t.startsWith('GPA.');
+export const validGooglePlayToken=t=>typeof t==='string'&&/^[\x21-\x7e]{1,4096}$/.test(t)&&!['.','..'].includes(t)&&!t.startsWith('GPA.');
 const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const has=(o,k)=>Object.hasOwn(o,k);
 const result=state=>Object.freeze({state,evidence:null});
@@ -72,7 +72,7 @@ function createReader({resolver,sourceKey,getAccessToken,fetchImpl=globalThis.fe
     locateRestoreSource(request) {
       try {
         if(!exact(request,['occasionId','installationKeyFingerprint','operation','token'])||
-            !validToken(request.token)||request.operation!=='RECHECK')return null;
+            !validGooglePlayToken(request.token)||request.operation!=='RECHECK')return null;
         const {token,...selection}=request,route=resolver.resolve(selection),scope=route?.scope;
         const selected=restoreScope(scope);
         if(policy?!policy.acceptsScope(selected):selected.channel!=='SANDBOX')return null;
@@ -80,14 +80,14 @@ function createReader({resolver,sourceKey,getAccessToken,fetchImpl=globalThis.fe
       }catch{return null;}
     },
     async read(request) {
-    if(!exact(request,['occasionId','installationKeyFingerprint','operation','token'])||!validToken(request.token))return result('REJECTED_INPUT');
+    if(!exact(request,['occasionId','installationKeyFingerprint','operation','token'])||!validGooglePlayToken(request.token))return result('REJECTED_INPUT');
     const {token,...selection}=request;
     try {
       const route=resolver.resolve(selection);
       if(!route||(policy&&!policy.acceptsScope(route.scope)))return result('UNAVAILABLE_BINDING');
       const {scope}=route;
       const auth=await getAccessToken();
-      if(!validToken(auth))return result('INDETERMINATE');
+      if(!validGooglePlayToken(auth))return result('INDETERMINATE');
       const url='https://androidpublisher.googleapis.com/androidpublisher/v3/applications/'+
         encodeURIComponent(scope.storeAppId)+'/purchases/productsv2/tokens/'+encodeURIComponent(token);
       const res=await fetchImpl(url,{method:'GET',redirect:'error',signal:AbortSignal.timeout(15000),

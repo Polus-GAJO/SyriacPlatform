@@ -32,13 +32,16 @@ export function createGooglePlayPurchaseReconciler({reader,ledger,channel,keyId,
       if(r.status!=='RECEIPT_COMMITTED')return output(r.status);
       if(r.evidence.state==='PURCHASED_UNACKNOWLEDGED') {
         if(!acknowledge||(acknowledgeAllowed&&await acknowledgeAllowed(r.evidence.scope)!==true))return output('ACK_REQUIRED');
-        // Re-read after durable receipt, then reserve a single attempt.
+        // Re-read after durable receipt, then reserve one attempt for this request.
+        // The ledger alone defines its channel-specific retry policy.
         r=await observe();
         if(r.status!=='RECEIPT_COMMITTED')return output(r.status);
         if(r.evidence.state==='PURCHASED_UNACKNOWLEDGED') {
           if(acknowledgeAllowed&&await acknowledgeAllowed(r.evidence.scope)!==true)return output('ACK_REQUIRED');
-          if(!await ledger.reserveAcknowledgement(r.evidence))return output('ACK_RECONCILIATION_REQUIRED');
-          try{await acknowledge({scope:r.evidence.scope,token:claim.token});}catch{} // external status never grants
+          const reservation=await ledger.reserveAcknowledgement(r.evidence);
+          if(!reservation)return output('ACK_RECONCILIATION_REQUIRED');
+          try{await acknowledge({scope:r.evidence.scope,token:claim.token,
+            ...(reservation===true?{}:{reservation})});}catch{} // external status never grants
           r=await observe();
           if(r.status!=='RECEIPT_COMMITTED')return output(r.status);
           if(r.evidence.state==='PURCHASED_UNACKNOWLEDGED')return output('ACK_NOT_CONFIRMED');

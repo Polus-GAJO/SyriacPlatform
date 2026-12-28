@@ -1,4 +1,4 @@
-import {SQL,RESTORE_SQL} from './commerce-sql.mjs';
+import {SQL,RESTORE_SQL,PRODUCTION_LEDGER_SQL} from './commerce-sql.mjs';
 // Durable per-installation non-consumable receipt/aggregate for the new service.
 // Use a separately provisioned channel-specific D1 binding on its primary;
 // no existing synthetic/fixture table is reused. No external HTTP/ack/grant.
@@ -33,16 +33,17 @@ function toDecision(row,scope,id) {
 }
 const refusal=status=>Object.freeze({status,decision:null});
 export function createOccasionLedger(config){return createLedger(config,null);}
-export function createProductionOccasionLedger({db,policy}={}){
-  if(!isProductionPaidPolicy(policy))throw Error('Production ledger disabled');
-  const ledger=createLedger({db,channel:'PRODUCTION',enableRestoreOrigins:true,enableRestoreEntitlements:true},policy);
+export function createProductionOccasionLedger({db,policy,now=()=>Math.floor(Date.now()/1000)}={}){
+  if(!isProductionPaidPolicy(policy)||typeof now!=='function')throw Error('Production ledger disabled');
+  const ledger=createLedger({db,channel:'PRODUCTION',enableRestoreOrigins:true,enableRestoreEntitlements:true,now},policy);
   productionLedgers.set(ledger,{policy,db});return ledger;
 }
-function createLedger({db,channel,enableRestoreOrigins=false,enableRestoreEntitlements=false},policy) {
+function createLedger({db,channel,enableRestoreOrigins=false,enableRestoreEntitlements=false,now=null},policy) {
   if(!channels.includes(channel)||typeof enableRestoreOrigins!=='boolean'||typeof enableRestoreEntitlements!=='boolean'||(enableRestoreOrigins&&channel!=='SANDBOX'&&!policy)||(enableRestoreEntitlements&&!enableRestoreOrigins)||typeof db?.prepare!=='function'||typeof db?.batch!=='function')throw Error('Ledger configuration invalid');
   const q=(sql,...p)=>db.prepare(sql).bind(...p);
   const mode=policy?'PRODUCTION_RESTORED':enableRestoreEntitlements?'RESTORED':'DIRECT';
-  const baseSchema=[...schema,policy?SQL.productionLedgerModeSchema:SQL.ledgerModeSchema];
+  const baseSchema=policy?[PRODUCTION_LEDGER_SQL.productionSourcesSchema,SQL.sourcesIndex,SQL.decisionsSchema,SQL.productionLedgerModeSchema,PRODUCTION_LEDGER_SQL.productionAckSchemaCheck]:
+    [...schema,SQL.ledgerModeSchema];
   const activeSchema=[...(enableRestoreOrigins?[RESTORE_SQL.restoreOriginSchema]:[]),
     ...(enableRestoreEntitlements?[RESTORE_SQL.entitledBindingSchema,RESTORE_SQL.entitledBindingIndex]:[])];
   async function checkMode(){
@@ -87,16 +88,20 @@ function createLedger({db,channel,enableRestoreOrigins=false,enableRestoreEntitl
       } catch {return refusal('LEDGER_REFUSED_OR_UNAVAILABLE');}
     },
     // Only after a fresh authoritative unacknowledged read AND the durable
-    // receipt. One reservation, not proof that the external call ran. If its
-    // outcome is ambiguous, reconcile provider state; never blindly repeat.
+    // receipt. Sandbox permits one reservation. Production permits another
+    // only after 60 seconds and another independently verified observation.
+    // No reservation is proof that the external call ran.
     async reserveAcknowledgement(evidence) {
       try {
         const {id}=accepted(evidence);
         if(evidence.state!=='PURCHASED_UNACKNOWLEDGED')return false;
         await checkMode();
-        const rows=await db.batch([q(SQL.sourceReserve,evidence.sourceId,id)]);
+        const time=policy?now():null;
+        if(policy&&(!Number.isSafeInteger(time)||time<=0))return false;
+        const rows=await db.batch([policy?q(PRODUCTION_LEDGER_SQL.productionSourceReserve,time,evidence.sourceId,id,time-60):
+          q(SQL.sourceReserve,evidence.sourceId,id)]);
         if(rows.length!==1)throw Error('Ledger batch invalid');checkedRows(rows[0]);
-        return rows[0].meta?.changes===1;
+        return rows[0].meta?.changes===1?(policy?Object.freeze({at:time}):true):false;
       }catch{return false;}
     },
     // Read the particular source AND aggregate on the primary in one batch.

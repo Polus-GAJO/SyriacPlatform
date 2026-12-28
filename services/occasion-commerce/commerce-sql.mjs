@@ -69,6 +69,27 @@ export const SQL=Object.freeze({
   pinRead:`SELECT config_hash,ack_attempted FROM occasion_commerce_v1_sandbox_authority_pin WHERE singleton=1`,
 });
 
+// Separate production-only SQL set; not visible to the existing fixture RPC.
+export const PRODUCTION_LEDGER_SQL=Object.freeze({
+  // Production only: retry a still-unacknowledged source after a cooldown.
+  // Separate schema; sandbox's single durable attempt remains unchanged.
+  productionSourcesSchema:`CREATE TABLE IF NOT EXISTS occasion_commerce_v1_sources (
+    source_id TEXT PRIMARY KEY, scope_id TEXT NOT NULL,
+    state TEXT NOT NULL CHECK(state IN ('UNACKNOWLEDGED','ACKNOWLEDGED','REVOKED')),
+    ack_attempts INTEGER NOT NULL DEFAULT 0 CHECK(ack_attempts BETWEEN 0 AND 9007199254740991),
+    ack_last_attempt INTEGER NOT NULL DEFAULT 0 CHECK(ack_last_attempt BETWEEN 0 AND 9007199254740991),
+    CHECK((ack_attempts=0 AND ack_last_attempt=0) OR (ack_attempts>0 AND ack_last_attempt>0))
+  ) STRICT`,
+  productionAckSchemaCheck:`SELECT ack_last_attempt FROM occasion_commerce_v1_sources LIMIT 0`,
+  // The atomic reservation is committed before any provider POST.
+  // A fresh provider read and a new signed request are required EVERY time.
+  productionSourceReserve:`UPDATE occasion_commerce_v1_sources
+    SET ack_attempts=ack_attempts+1,ack_last_attempt=?
+    WHERE source_id=? AND scope_id=? AND state='UNACKNOWLEDGED'
+      AND ack_attempts<9007199254740991
+      AND (ack_attempts=0 OR ack_last_attempt<=?)`,
+});
+
 // Separate opt-in allowlist: do not extend the existing transport SQL set.
 export const RESTORE_SQL=Object.freeze({
   // Opt-in sandbox restore-only tables. Original source and decision identity

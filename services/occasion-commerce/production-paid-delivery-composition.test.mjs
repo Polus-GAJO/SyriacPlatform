@@ -86,11 +86,24 @@ test('synthetic isolated publisher: full readback then paid purchase, restored b
     }}),async batch(ops){sql.exec('BEGIN IMMEDIATE');try{const r=ops.map(fn=>fn());sql.exec('COMMIT');return r;}
       catch(e){sql.exec('ROLLBACK');throw e;}}};
   };
-  const db=sqlite(),ledger=createProductionOccasionLedger({db,policy:paidPolicy});
+  const db=sqlite(),ledger=createProductionOccasionLedger({db,policy:paidPolicy,now:()=>1798376000});
   await ledger.initialize();
   await assert.rejects(()=>createOccasionLedger({db,channel:'SANDBOX',enableRestoreOrigins:true,enableRestoreEntitlements:true}).initialize());
   const old=sqlite();await createOccasionLedger({db:old,channel:'SANDBOX',enableRestoreOrigins:true,enableRestoreEntitlements:true}).initialize();
   await assert.rejects(()=>createProductionOccasionLedger({db:old,policy:paidPolicy}).initialize());
+  await t.test('retry schema refuses the earlier single-attempt production candidate without migration',async()=>{
+    const preRetry=sqlite(),{SQL}=await load('commerce-sql.mjs');
+    preRetry.sql.exec(SQL.sourcesSchema);
+    preRetry.sql.exec(SQL.decisionsSchema);
+    preRetry.sql.exec(SQL.productionLedgerModeSchema);
+    preRetry.sql.exec("INSERT INTO occasion_commerce_v1_mode(singleton,mode) VALUES(1,'PRODUCTION_RESTORED')");
+    preRetry.sql.prepare("INSERT INTO occasion_commerce_v1_sources(source_id,scope_id,state,ack_attempts) VALUES(?,?,'UNACKNOWLEDGED',1)")
+      .run('a'.repeat(64),'b'.repeat(64));
+    const snapshot=preRetry.sql.prepare('SELECT * FROM occasion_commerce_v1_sources').all();
+    await assert.rejects(()=>createProductionOccasionLedger({db:preRetry,policy:paidPolicy}).initialize());
+    assert.deepEqual(preRetry.sql.prepare('SELECT * FROM occasion_commerce_v1_sources').all(),snapshot);
+    assert.equal(preRetry.sql.prepare("SELECT count(*) n FROM pragma_table_info('occasion_commerce_v1_sources') WHERE name='ack_last_attempt'").get().n,0);
+  });
   const device=()=>{
     const key=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
     const spki=key.publicKey.export({format:'der',type:'spki'}).toString('hex');
@@ -119,7 +132,7 @@ test('synthetic isolated publisher: full readback then paid purchase, restored b
   assert.equal((await ledger.record((await generic.read({...selection(original),token})).evidence)).status,'LEDGER_REFUSED_OR_UNAVAILABLE');
   const unack=(await read()).evidence;
   assert.equal((await ledger.record(unack)).status,'RECEIPT_COMMITTED');
-  assert.equal(await ledger.reserveAcknowledgement(unack),true);assert.equal(await ledger.reserveAcknowledgement(unack),false);
+  assert.deepEqual(await ledger.reserveAcknowledgement(unack),{at:1798376000});assert.equal(await ledger.reserveAcknowledgement(unack),false);
   state='ACK';assert.equal((await ledger.record((await read()).evidence)).status,'RECEIPT_COMMITTED');
   const t0=1798376000,cert=Buffer.alloc(32,0xc2),authority=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
   let verdict,integrityCalls=0,admit=true;
@@ -144,12 +157,12 @@ test('synthetic isolated publisher: full readback then paid purchase, restored b
   const nonce=()=>hash(Buffer.from('nonce-'+ ++serial)).slice(7);
   const tokenHash=hash(Buffer.from(token)).slice(7);
   const scope=d=>paidPolicy.resolver.resolve(selection(d)).scope;
-  const restore=async (d,issue=request=>gate.issue(request))=>{
+  const restore=async (d,issue=request=>gate.issue(request),at=t0)=>{
     const req={occasionId:'379',publicKeySpki:d.spki,requestNonce:nonce(),tokenHash};
     const challenge=await issue(req);assert(challenge);
     const b={scope:scope(d),operation:'RESTORE',challenge:challenge.challenge,requestNonce:req.requestNonce,tokenHash};
     verdict={tokenPayloadExternal:{requestDetails:{requestPackageName:app,requestHash:restoreIntegrityRequestHash(b),
-      timestampMillis:String(t0*1000)},appIntegrity:{packageName:app,appRecognitionVerdict:'PLAY_RECOGNIZED',
+      timestampMillis:String(at*1000)},appIntegrity:{packageName:app,appRecognitionVerdict:'PLAY_RECOGNIZED',
       certificateSha256Digest:[cert.toString('base64url')],versionCode:'17'},accountDetails:{appLicensingVerdict:'LICENSED'},
       deviceIntegrity:{deviceRecognitionVerdict:['MEETS_DEVICE_INTEGRITY']}}};
     const {tokenHash:ignored,...rest}=req;
@@ -190,10 +203,10 @@ test('synthetic isolated publisher: full readback then paid purchase, restored b
   const denied=await gate.submit(await restore(restored));assert.equal(denied.status,'CONFIRMED_DENIED');
   assert.equal((await gate.submit(await restore(unassociated))).status,'RESTORE_REFUSED');
   let host;
-  await t.test('production composition: isolated pin, read-only default, explicit mock ack, both downloads and fresh restore over HTTPS',async()=>{
+  await t.test('production composition: isolated pin, read-only default, fixed acknowledgement POST, recovery, both downloads and fresh restore over HTTPS',async()=>{
     const hostDb=sqlite(),databaseId='d616d62b-c5c1-4c57-b6ff-1a63653997a1';
     hostDb.databaseId=databaseId;
-    let acks=0,admissions=0,releases=0,allowBudget=true,writeWindow=false,hostNow=t0,hostIntegrityCalls=0;
+    let acks=0,ackTokenReads=0,ackMode='NO_CHANGE',admissions=0,releases=0,allowBudget=true,writeWindow=false,hostNow=t0,hostIntegrityCalls=0;
     state='UNACK';
     const hostConfig={authorityApproved:true,authorityHost:'commerce.example.invalid',databaseId,db:hostDb,
       policy:paidPolicy,publicationPolicy:policy,receiptAuthority:config.receiptAuthority,sourceKey:readConfig.sourceKey,r2,
@@ -223,11 +236,33 @@ test('synthetic isolated publisher: full readback then paid purchase, restored b
       return {...rest,challenge:c.challenge,token,signature:sign('sha256',
         installationRequestInput(scope(original),operation,c.challenge,req.requestNonce,tokenHash),original.key.privateKey).toString('hex')};
     };
-    const ackAdapter=async({scope:originalScope,token:observed})=>{
-      assert.deepEqual(originalScope,scope(original));assert.equal(observed,token);acks++;state='ACK';
+    const getAcknowledgementAccessToken=async()=>{
+      ackTokenReads++;
+      if(ackMode==='CLOSE')writeWindow=false;
+      if(ackMode==='LATE')hostNow+=31;
+      return 'mock-dedicated-write-token';
     };
+    const fetchAcknowledgement=async(url,options)=>{
+      assert.equal(url,'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/'+app+
+        '/purchases/products/occasion_379/tokens/'+token+':acknowledge');
+      assert.equal(options.method,'POST');assert.equal(options.redirect,'error');
+      assert.deepEqual(options.headers,{Authorization:'Bearer mock-dedicated-write-token','Content-Type':'application/json'});
+      assert.equal(options.body,'{}');assert(options.signal instanceof AbortSignal);assert(!options.signal.aborted);
+      assert.equal(state,'UNACK');assert(writeWindow);
+      assert.equal(hostDb.sql.prepare('SELECT ack_last_attempt FROM occasion_commerce_v1_sources').get().ack_last_attempt,hostNow);
+      acks++;
+      if(ackMode==='LOST_RESPONSE'){state='ACK';throw Error('synthetic response lost after provider accepted');}
+      if(ackMode==='FAIL')throw Error('synthetic transport failure before provider accepted');
+      assert.equal(ackMode,'NO_CHANGE');
+      return new Response(null,{status:204});
+    };
+    const writeConfig={acknowledgementApproved:true,getAcknowledgementAccessToken,fetchAcknowledgement,
+      acknowledgementWindowOpen:async()=>writeWindow};
     await assert.rejects(()=>createProductionCommerceAuthority({...hostConfig,authorityApproved:false}));
-    await assert.rejects(()=>createProductionCommerceAuthority({...hostConfig,acknowledgePurchase:ackAdapter}));
+    await assert.rejects(()=>createProductionCommerceAuthority({...hostConfig,acknowledgePurchase:async()=>{}}));
+    await assert.rejects(()=>createProductionCommerceAuthority({...hostConfig,...writeConfig,acknowledgePurchase:async()=>{}}));
+    await assert.rejects(()=>createProductionCommerceAuthority({...hostConfig,getAcknowledgementAccessToken}));
+    await assert.rejects(()=>createProductionCommerceAuthority({...hostConfig,...writeConfig,acknowledgementApproved:false}));
     await assert.rejects(()=>createProductionCommerceAuthority({...hostConfig,acknowledgementApproved:true}));
     await assert.rejects(()=>createProductionCommerceAuthority({...hostConfig,databaseId:'a616d62b-c5c1-4c57-b6ff-1a63653997a1'}));
     host=await createProductionCommerceAuthority(hostConfig);
@@ -272,8 +307,7 @@ test('synthetic isolated publisher: full readback then paid purchase, restored b
     assert.equal((await invoke(checkPath,{})).status,404);
     await assert.rejects(()=>createProductionCommerceAuthority({...hostConfig,checkoutReadinessApproved:true,checkoutWindowOpen:()=>true}));
     let checkoutOpen=false;
-    const readyHost={...hostConfig,acknowledgementApproved:true,acknowledgePurchase:ackAdapter,
-      acknowledgementWindowOpen:async()=>writeWindow,checkoutReadinessApproved:true,
+    const readyHost={...hostConfig,...writeConfig,checkoutReadinessApproved:true,
       checkoutWindowOpen:async selected=>{assert.deepEqual(selected.scope,scope(original));assert.deepEqual(selected.target,target);
         assert.equal(selected.purchaseOptionId,binding.purchaseOptionId);return checkoutOpen;}};
     host=await createProductionCommerceAuthority(readyHost);
@@ -332,26 +366,61 @@ test('synthetic isolated publisher: full readback then paid purchase, restored b
     await assert.rejects(()=>createProductionCommerceAuthority({...hostConfig,receiptAuthority:{...config.receiptAuthority,
       privateKey:generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey}}),/pin mismatch/);
     await assert.rejects(()=>createProductionCommerceAuthority({...hostConfig,authorityHost:'another.example.invalid'}),/pin mismatch/);
-    host=await createProductionCommerceAuthority({...hostConfig,acknowledgementApproved:true,
-      acknowledgePurchase:ackAdapter,acknowledgementWindowOpen:async()=>writeWindow});
+    host=await createProductionCommerceAuthority({...hostConfig,...writeConfig});
     assert.equal((await invoke('/v1/purchase/challenge',{...claimReq,requestNonce:nonce()})).status,403);
     assert.equal((await json('/v1/purchase/reconcile',await checkout('RECHECK'))).status,'NO_DECISION');
     assert.equal(hostDb.sql.prepare('SELECT ack_attempts FROM occasion_commerce_v1_sources').get().ack_attempts,0);
     writeWindow=true;
-    // Production recovers after a process restart or lost callback through RECHECK.
-    const purchase=await checkout('RECHECK');
-    assert.equal((await json('/v1/purchase/reconcile',purchase)).status,'SIGNED_DECISION');
-    assert.equal(acks,1);
+    // Only genuine production evidence may reserve an acknowledgement.
+    testContext=true;
+    assert.equal((await json('/v1/purchase/reconcile',await checkout('RECHECK'))).status,'NO_DECISION');
+    testContext=false;
+    assert.equal(acks,0);assert.equal(ackTokenReads,0);
+    const ackRow=()=>hostDb.sql.prepare('SELECT state,ack_attempts,ack_last_attempt FROM occasion_commerce_v1_sources').get();
+    // Concurrent requests reserve at most one attempt. Even HTTP 204
+    // without matching fresh acknowledged state cannot sign ownership.
+    const purchase=await checkout('RECHECK'),other=await checkout('RECHECK');
+    const firstAttempt=hostNow;
+    const responses=await Promise.all([purchase,other].map(proof=>json('/v1/purchase/reconcile',proof)));
+    assert(responses.every(r=>r.status==='NO_DECISION'));assert.equal(acks,1);assert.equal(ackTokenReads,1);
+    assert.deepEqual({...ackRow()},{state:'UNACKNOWLEDGED',ack_attempts:1,ack_last_attempt:firstAttempt});
+    assert.equal(hostDb.sql.prepare('SELECT count(*) n FROM occasion_commerce_v1_decisions').get().n,0);
     assert.equal((await json('/v1/purchase/reconcile',purchase)).status,'NO_DECISION');
+    // Restart the same authority; the retry cooldown persists in D1.
+    host=await createProductionCommerceAuthority({...hostConfig,...writeConfig});
+    hostNow+=59;
+    assert.equal((await json('/v1/purchase/reconcile',await checkout('RECHECK'))).status,'NO_DECISION');
+    assert.equal(acks,1);assert.equal(ackTokenReads,1);
+    hostNow++;
+    ackMode='FAIL';
+    assert.equal((await json('/v1/purchase/reconcile',await checkout('RECHECK'))).status,'NO_DECISION');
+    assert.equal(acks,2);assert.equal(ackRow().ack_attempts,2);
+    // Stop accepting acknowledgement while obtaining credentials.
+    hostNow+=60;ackMode='CLOSE';
+    assert.equal((await json('/v1/purchase/reconcile',await checkout('RECHECK'))).status,'NO_DECISION');
+    assert.equal(acks,2);assert.equal(ackRow().ack_attempts,3);
+    assert.equal(writeWindow,false);
+    hostNow+=60;writeWindow=true;ackMode='LATE';
+    assert.equal((await json('/v1/purchase/reconcile',await checkout('RECHECK'))).status,'NO_DECISION');
+    assert.equal(acks,2);assert.equal(ackRow().ack_attempts,4);
+    // A later fresh RECHECK can repair the same purchase without a new charge:
+    // the provider accepts the POST, but its response never reaches the host.
+    hostNow+=29;ackMode='LOST_RESPONSE';
+    const recovery=await checkout('RECHECK');
+    assert.equal((await json('/v1/purchase/reconcile',recovery)).status,'SIGNED_DECISION');
+    assert.equal(acks,3);assert.equal(ackTokenReads,5);
+    assert.deepEqual({...ackRow()},{state:'ACKNOWLEDGED',ack_attempts:5,ack_last_attempt:hostNow});
+    assert.equal((await json('/v1/purchase/reconcile',recovery)).status,'NO_DECISION');
+    hostNow+=60;
     assert.equal((await json('/v1/purchase/reconcile',await checkout('RECHECK'))).status,'SIGNED_DECISION');
-    assert.equal(acks,1);
+    assert.equal(acks,3);
     writeWindow=false;
     assert.equal((await invoke('/v1/purchase/challenge',{...claimReq,requestNonce:nonce()})).status,403);
     // Fresh installation: same token, new app/device integrity and signed
     // association, then exact private paid grant. Never a duplicate ack.
     assert.equal((await invoke('/v1/restore/challenge',{occasionId:'379',publicKeySpki:restored.spki,requestNonce:nonce(),tokenHash})).status,403);
     assert.equal((await json('/v1/installation/admit',await enrollment(restored))).status,'INSTALLATION_ADMITTED');
-    const rp=await restore(restored,request=>json('/v1/restore/challenge',request));
+    const rp=await restore(restored,request=>json('/v1/restore/challenge',request),hostNow);
     assert.equal((await json('/v1/restore/submit',rp)).status,'SIGNED_DECISION');
     assert.equal((await json('/v1/restore/submit',rp)).status,'NO_DECISION');
     const req={target,publicKeySpki:restored.spki,requestNonce:nonce(),tokenHash};
@@ -368,10 +437,10 @@ test('synthetic isolated publisher: full readback then paid purchase, restored b
       freeDownloadRequestInput(app,freeTarget,restored.fingerprint,fc.challenge,freeReq.requestNonce),restored.key.privateKey).toString('hex')};
     assert.equal((await json('/v1/free-download/grant',freeProof)).status,'FREE_DOWNLOAD_GRANTED');
     admit=false;assert.equal((await invoke('/v1/free-download/challenge',{...freeReq,requestNonce:nonce()})).status,403);admit=true;
-    assert.equal(acks,1);assert.equal(hostDb.sql.prepare('SELECT count(*) n FROM occasion_commerce_v1_sources').get().n,1);
+    assert.equal(acks,3);assert.equal(hostDb.sql.prepare('SELECT count(*) n FROM occasion_commerce_v1_sources').get().n,1);
     assert.equal(admissions,releases+1); // one budget refusal, no release acquired
     state='REFUND';assert.equal((await json('/v1/purchase/reconcile',await checkout('RECHECK'))).status,'SIGNED_DECISION');
-    assert.equal(acks,1);
+    assert.equal(acks,3);
     // Admission expiry blocks new requests only, never rewrites ownership.
     const decisionsBefore=hostDb.sql.prepare('SELECT * FROM occasion_commerce_v1_decisions ORDER BY scope_id').all();
     hostNow+=900;
