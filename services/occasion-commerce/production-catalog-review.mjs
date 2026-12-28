@@ -182,7 +182,13 @@ export function verifySignedCatalogHistory({channel,keyId,spki,initialSequence,m
     return freeze({channel,catalogSequence:catalog.catalogSequence,revision:e.revision,entitlementId:e.entitlementId,
       releaseNumber:e.releaseNumber,artifact:e.artifact,grantsDownload:false});
   }
-  const reviewed=Object.freeze({catalog,freeTarget,grantsDownload:false});
+  // Keep every historical Android paid identity even after omission.
+  // Options are separately reviewed store configuration, not signed prices.
+  const retainedAndroidPaid=freeze([...byId.values()]
+    .filter(e=>e.accessType==='PAID'&&e.androidProductId!=null)
+    .map(e=>({occasionId:e.revision.occasionId,packageId:e.revision.packageId,
+      entitlementId:e.entitlementId,productId:e.androidProductId})));
+  const reviewed=Object.freeze({catalog,freeTarget,retainedAndroidPaid,grantsDownload:false});
   verifiedReviews.add(reviewed);
   return reviewed;
 }

@@ -1,0 +1,192 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash,generateKeyPairSync,sign,verify} from 'node:crypto';
+import {mkdtempSync,readdirSync,copyFileSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {DatabaseSync} from 'node:sqlite';
+import {Readable} from 'node:stream';
+
+// Exercise the positive production-shaped composition under an ephemeral
+// test publisher in a disposable module directory. The real pin and actual
+// modules are never modified, no real publisher key or service is accessed.
+// The production API has no substitute-key argument or test switch.
+test('synthetic isolated publisher: full readback then paid purchase, restored binding, private grant, refund and stale review refused',async t=>{
+  const scratch=mkdtempSync(join(tmpdir(),'syriac-prod-paid-'));
+  t.after(()=>rmSync(scratch,{recursive:true,force:true}));
+  const source=fileURLToPath(new URL('./',import.meta.url));
+  for(const name of readdirSync(source)){
+    if((name.endsWith('.mjs')&&!name.endsWith('.test.mjs'))||name==='production-publisher-pin.json')
+      copyFileSync(join(source,name),join(scratch,name));
+  }
+  const publisher=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),spki=publisher.publicKey.export({format:'der',type:'spki'});
+  const hash=b=>'sha256:'+createHash('sha256').update(b).digest('hex');
+  const pinFile=join(scratch,'production-publisher-pin.json'),pin=JSON.parse(readFileSync(pinFile,'utf8'));
+  const verifierFile=join(scratch,'production-catalog-review.mjs');
+  const originalVerifier=readFileSync(verifierFile,'utf8');
+  assert.equal(originalVerifier.split(pin.spkiSha256).length,2);
+  writeFileSync(verifierFile,originalVerifier.replace(pin.spkiSha256,hash(spki)));
+  writeFileSync(pinFile,JSON.stringify({...pin,publicKeySpkiHex:spki.toString('hex'),spkiSha256:hash(spki)}));
+  const load=name=>import(pathToFileURL(join(scratch,name)).href);
+  const {verifyProductionCatalogReview,catalogSigningInput}=await load('production-catalog-review.mjs');
+  const {prepareProductionArchivePublication,PRODUCTION_ARCHIVE_BUCKET}=await load('production-archive-publication.mjs');
+  const {createProductionPaidPolicy}=await load('production-paid-policy.mjs');
+  const {createProductionGooglePlayPurchaseReader,createGooglePlayPurchaseReader}=await load('google-play-read.mjs');
+  const {createProductionOccasionLedger,createOccasionLedger}=await load('occasion-ledger.mjs');
+  const {createProductionRestoreIntegrityAdmission,restoreIntegrityRequestHash}=await load('play-integrity-admission.mjs');
+  const {createProductionPurchaseRestoreGate,restoreRequestInput}=await load('purchase-restore.mjs');
+  const {createProductionPaidDownloadGate,createPaidDownloadGate,downloadRequestInput}=await load('paid-download.mjs');
+
+  const app='org.syriacplatform',channel='PRODUCTION',accountId='a'.repeat(32);
+  const data=Buffer.from('Synthetic TEST ONLY object archive bytes.');
+  const e=(id,paid)=>({revision:{packageId:'org.syriacplatform.occasion'+id,occasionId:id,contentVersion:hash(Buffer.from('content'+id))},
+    entitlementId:'occasion-'+id,title:'Synthetic test fixture '+id,displayOrder:id,releaseNumber:1,
+    artifact:{format:'ZIP',archiveSha256:hash(data),downloadSizeBytes:data.length,installedSizeBytes:100},
+    compatibility:{targetSchemaVersion:'1.0',minimumCoreVersion:'1.0.0'},accessType:paid?'PAID':'FREE',availability:'AVAILABLE',
+    ...(paid?{androidProductId:'occasion_'+id}:{})});
+  const free=e(370,false),paid=e(379,true);
+  const envelope=(sequence,entries)=>{
+    const payload=Buffer.from(JSON.stringify({schemaVersion:1,channel,catalogSequence:sequence,entries}));
+    return {keyId:pin.keyId,payload,signature:sign('sha256',catalogSigningInput(channel,pin.keyId,payload),publisher.privateKey)};
+  };
+  const first=envelope(1,[free,paid]);
+  let review=verifyProductionCatalogReview({initialSequence:1,minimumCurrentSequence:1,envelopes:[first]});
+  let reads=0;
+  const openPrivateObject=async req=>{
+    reads++;assert.equal(req.accountId,accountId);assert.equal(req.bucket,PRODUCTION_ARCHIVE_BUCKET);
+    assert.match(req.objectKey,/^occasion-(370|379)-[a-f0-9]{64}\.zip$/);
+    return {objectKey:req.objectKey,declaredBytes:data.length,body:Readable.from([data])};
+  };
+  const policy=await prepareProductionArchivePublication({review,authorPublicationApproved:true,
+    accountId,bucket:PRODUCTION_ARCHIVE_BUCKET,openPrivateObject});
+  assert.equal(reads,2);
+
+  const binding={occasionId:'379',packageId:paid.revision.packageId,entitlementId:paid.entitlementId,
+    productId:'occasion_379',purchaseOptionId:'fixture-test-buy'};
+  const makePolicy={review,publicationPolicy:policy,retainedBindings:[binding],accountId,bucket:PRODUCTION_ARCHIVE_BUCKET,
+    productionCommerceApproved:true,currentReview:()=>review};
+  assert.throws(()=>createProductionPaidPolicy({...makePolicy,productionCommerceApproved:false}));
+  assert.throws(()=>createProductionPaidPolicy({...makePolicy,publicationPolicy:()=>true}));
+  assert.throws(()=>createProductionPaidPolicy({...makePolicy,retainedBindings:[{...binding,productId:'fixture_library_990012'}]}));
+  assert.throws(()=>createProductionPaidPolicy({...makePolicy,retainedBindings:[]}));
+  assert.throws(()=>createProductionPaidPolicy({...makePolicy,retainedBindings:[binding,binding]}));
+  const paidPolicy=createProductionPaidPolicy(makePolicy);
+  assert.equal(paidPolicy.resolver.resolve({occasionId:'370',installationKeyFingerprint:hash(data),operation:'CLAIM'}),null);
+  const sqlite=()=>{
+    const sql=new DatabaseSync(':memory:');t.after(()=>sql.close());
+    return {sql,prepare:s=>({bind:(...args)=>()=>{
+      const stmt=sql.prepare(s);
+      return stmt.columns().length?{success:true,results:stmt.all(...args),meta:{changes:0}}:
+        {success:true,results:[],meta:{changes:Number(stmt.run(...args).changes)}};
+    }}),async batch(ops){sql.exec('BEGIN IMMEDIATE');try{const r=ops.map(fn=>fn());sql.exec('COMMIT');return r;}
+      catch(e){sql.exec('ROLLBACK');throw e;}}};
+  };
+  const db=sqlite(),ledger=createProductionOccasionLedger({db,policy:paidPolicy});
+  await ledger.initialize();
+  await assert.rejects(()=>createOccasionLedger({db,channel:'SANDBOX',enableRestoreOrigins:true,enableRestoreEntitlements:true}).initialize());
+  const old=sqlite();await createOccasionLedger({db:old,channel:'SANDBOX',enableRestoreOrigins:true,enableRestoreEntitlements:true}).initialize();
+  await assert.rejects(()=>createProductionOccasionLedger({db:old,policy:paidPolicy}).initialize());
+  const device=()=>{
+    const key=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+    const spki=key.publicKey.export({format:'der',type:'spki'}).toString('hex');
+    return {key,spki,fingerprint:hash(Buffer.from(spki,'hex'))};
+  };
+  const original=device(),restored=device(),unassociated=device();
+  const selection=d=>({occasionId:'379',installationKeyFingerprint:d.fingerprint,operation:'RECHECK'});
+  const route=paidPolicy.resolver.resolve(selection(original)),token='synthetic-not-a-real-purchase-token';
+  let state='UNACK',playReads=0,testContext=false;
+  const mockPurchase=()=>({...(testContext?{testPurchaseContext:{fopType:'TEST'}}:{}),
+    obfuscatedExternalAccountId:route.correlation,purchaseStateContext:{purchaseState:'PURCHASED'},
+    productLineItem:[{productId:route.scope.productId,productOfferDetails:{purchaseOptionId:route.purchaseOptionId,
+      quantity:1,refundableQuantity:state==='REFUND'?0:1,consumptionState:'CONSUMPTION_STATE_YET_TO_BE_CONSUMED'}}],
+    purchaseCompletionTime:'2026-12-23T10:10:00Z',
+    acknowledgementState:state==='UNACK'?'ACKNOWLEDGEMENT_STATE_PENDING':'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED'});
+  const readConfig={policy:paidPolicy,sourceKey:Buffer.alloc(32,5),getAccessToken:async()=>'mock-play',
+    fetchImpl:async(url,options)=>{
+      playReads++;assert.equal(options.method,'GET');
+      assert.equal(url,'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/'+app+'/purchases/productsv2/tokens/'+token);
+      return new Response(JSON.stringify(mockPurchase()));
+    }};
+  const reader=createProductionGooglePlayPurchaseReader(readConfig);
+  const generic=createGooglePlayPurchaseReader({...readConfig,resolver:paidPolicy.resolver});
+  const read=()=>reader.read({...selection(original),token});
+  testContext=true;assert.equal((await read()).state,'ENVIRONMENT_MISMATCH');testContext=false;
+  assert.equal((await ledger.record((await generic.read({...selection(original),token})).evidence)).status,'LEDGER_REFUSED_OR_UNAVAILABLE');
+  const unack=(await read()).evidence;
+  assert.equal((await ledger.record(unack)).status,'RECEIPT_COMMITTED');
+  assert.equal(await ledger.reserveAcknowledgement(unack),true);assert.equal(await ledger.reserveAcknowledgement(unack),false);
+  state='ACK';assert.equal((await ledger.record((await read()).evidence)).status,'RECEIPT_COMMITTED');
+  const t0=1798376000,cert=Buffer.alloc(32,0xc2),authority=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+  let verdict,integrityCalls=0,admit=true;
+  const integrity=createProductionRestoreIntegrityAdmission({policy:paidPolicy,channel,storeAppId:app,
+    certificateSha256Hex:[cert.toString('hex')],allowedVersionCodes:['17'],getAccessToken:async()=>'mock-integrity',
+    now:()=>t0*1000,fetchImpl:async(url,options)=>{
+      integrityCalls++;assert.equal(url,'https://playintegrity.googleapis.com/v1/'+app+':decodeIntegrityToken');
+      assert.equal(options.method,'POST');return new Response(JSON.stringify(verdict));
+    }});
+  const config={policy:paidPolicy,db,reader,ledger,integrity,receiptAuthority:{keyId:'occasion-production-entitlement-v1',privateKey:authority.privateKey},now:()=>t0};
+  assert.throws(()=>createProductionPurchaseRestoreGate({...config,reader:generic}));
+  assert.throws(()=>createProductionPurchaseRestoreGate({...config,receiptAuthority:{...config.receiptAuthority,privateKey:publisher.privateKey}}));
+  const gate=createProductionPurchaseRestoreGate(config);await gate.initialize();
+  const r2={accountId,bucket:PRODUCTION_ARCHIVE_BUCKET,accessKeyId:'b'.repeat(32),secretAccessKey:'c'.repeat(64)};
+  const downloadConfig={policy:paidPolicy,db,reader,ledger,r2,now:()=>t0,
+    installationAdmitted:async a=>admit&&a.channel===channel&&a.storeAppId===app&&[original,restored,unassociated].some(d=>a.installationKeyFingerprint===d.fingerprint)};
+  assert.throws(()=>createProductionPaidDownloadGate({...downloadConfig,r2:{...r2,bucket:'syriacplatform-sandbox'}}));
+  assert.throws(()=>createProductionPaidDownloadGate({...downloadConfig,policy:{...paidPolicy}}));
+  assert.throws(()=>createPaidDownloadGate({channel:'PRODUCTION'}));
+  const download=createProductionPaidDownloadGate(downloadConfig);await download.initialize();
+  let serial=0;
+  const nonce=()=>hash(Buffer.from('nonce-'+ ++serial)).slice(7);
+  const tokenHash=hash(Buffer.from(token)).slice(7);
+  const scope=d=>paidPolicy.resolver.resolve(selection(d)).scope;
+  const restore=async d=>{
+    const req={occasionId:'379',publicKeySpki:d.spki,requestNonce:nonce(),tokenHash};
+    const challenge=await gate.issue(req);assert(challenge);
+    const b={scope:scope(d),operation:'RESTORE',challenge:challenge.challenge,requestNonce:req.requestNonce,tokenHash};
+    verdict={tokenPayloadExternal:{requestDetails:{requestPackageName:app,requestHash:restoreIntegrityRequestHash(b),
+      timestampMillis:String(t0*1000)},appIntegrity:{packageName:app,appRecognitionVerdict:'PLAY_RECOGNIZED',
+      certificateSha256Digest:[cert.toString('base64url')],versionCode:'17'},accountDetails:{appLicensingVerdict:'LICENSED'},
+      deviceIntegrity:{deviceRecognitionVerdict:['MEETS_DEVICE_INTEGRITY']}}};
+    const {tokenHash:ignored,...rest}=req;
+    return {...rest,challenge:challenge.challenge,token,integrityToken:'synthetic-integrity',
+      signature:sign('sha256',restoreRequestInput(b),d.key.privateKey).toString('hex')};
+  };
+  const target={channel,catalogSequence:'1',revision:{...paid.revision,occasionId:'379'},
+    entitlementId:paid.entitlementId,releaseNumber:'1',archiveSha256:paid.artifact.archiveSha256};
+  const grant=async d=>{
+    const req={target,publicKeySpki:d.spki,requestNonce:nonce(),tokenHash};
+    const c=await download.issue(req);assert(c);
+    const {tokenHash:ignored,...rest}=req;
+    return download.submit({...rest,challenge:c.challenge,token,signature:sign('sha256',
+      downloadRequestInput(scope(d),target,c.challenge,req.requestNonce,tokenHash),d.key.privateKey).toString('hex')});
+  };
+  assert.equal((await grant(original)).status,'DOWNLOAD_GRANTED');
+  const readsBefore=playReads;assert.equal((await grant(unassociated)).grant,null);assert.equal(playReads,readsBefore);
+  const wrong=await restore(restored);verdict.tokenPayloadExternal.appIntegrity.packageName='org.syriacplatform.sandbox.commerce';
+  assert.equal((await gate.submit(wrong)).status,'RESTORE_REFUSED');
+  const proof=await restore(restored),receipt=await gate.submit(proof);
+  assert.equal(receipt.status,'CONFIRMED_OWNED');assert.equal(receipt.testOnly,false);
+  assert.equal(receipt.permitsAcknowledgement,false);assert.equal(receipt.permitsOccasionDownload,false);
+  const signed=receipt.signedDecision;
+  assert(verify('sha256',Buffer.concat([Buffer.from('SyriacPlatform/Occasions/EntitlementDecision/v1\nPRODUCTION\n'+signed.keyId+'\n'),Buffer.from(signed.payload,'hex')]),
+    authority.publicKey,Buffer.from(signed.signature,'hex')));
+  assert.equal((await gate.submit(proof)).status,'RESTORE_REFUSED');
+  assert.equal(integrityCalls,2);
+  const granted=await grant(restored);
+  assert.equal(granted.status,'DOWNLOAD_GRANTED');assert.equal(granted.grant.expiresInSeconds,120);
+  assert.equal(new URL(granted.grant.url).pathname,'/'+PRODUCTION_ARCHIVE_BUCKET+'/occasion-379-'+paid.artifact.archiveSha256.slice(7)+'.zip');
+  assert.equal((await ledger.readCommittedDecision(scope(restored))).check,'CONFIRMED_OWNED');
+  assert.equal(db.sql.prepare('SELECT count(*) n FROM occasion_commerce_v1_sources').get().n,1);
+  assert.equal(db.sql.prepare('SELECT ack_attempts FROM occasion_commerce_v1_sources').get().ack_attempts,1);
+  admit=false;assert.equal(await download.issue({target,publicKeySpki:restored.spki,requestNonce:nonce(),tokenHash}),null);admit=true;
+  state='REFUND';assert.equal((await grant(restored)).grant,null);
+  assert.equal((await ledger.readCommittedDecision(scope(restored))).check,'CONFIRMED_DENIED');
+  assert.equal((await ledger.readCommittedDecision(scope(original))).check,'CONFIRMED_DENIED');
+  const denied=await gate.submit(await restore(restored));assert.equal(denied.status,'CONFIRMED_DENIED');
+  assert.equal((await gate.submit(await restore(unassociated))).status,'RESTORE_REFUSED');
+  review=verifyProductionCatalogReview({initialSequence:1,minimumCurrentSequence:2,envelopes:[first,envelope(2,[free])]});
+  assert.deepEqual(review.retainedAndroidPaid,[{occasionId:379,packageId:paid.revision.packageId,entitlementId:paid.entitlementId,productId:'occasion_379'}]);
+  assert.equal(await download.issue({target,publicKeySpki:restored.spki,requestNonce:nonce(),tokenHash}),null);
+  assert.equal(await gate.issue({occasionId:'379',publicKeySpki:restored.spki,requestNonce:nonce(),tokenHash}),null);
+});

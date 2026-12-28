@@ -4,7 +4,10 @@
 import {createHmac} from 'node:crypto';
 import {exact} from './scope.mjs';
 
-const verified=new WeakSet();
+import {isProductionPaidPolicy,restoreScope} from './production-paid-policy.mjs';
+const verified=new WeakSet(), productionReaders=new WeakMap(), productionEvidence=new WeakMap();
+export const isProductionPurchaseReader=(reader,policy)=>isProductionPaidPolicy(policy)&&productionReaders.get(reader)===policy;
+export const isProductionGoogleObservation=(e,policy)=>isProductionPaidPolicy(policy)&&productionEvidence.get(e)===policy;
 export const isVerifiedGoogleObservation=v=>v!==null&&typeof v==='object'&&verified.has(v);
 const validToken=t=>typeof t==='string'&&/^[\x21-\x7e]{1,4096}$/.test(t)&&!['.','..'].includes(t)&&!t.startsWith('GPA.');
 const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
@@ -51,22 +54,28 @@ async function boundedJson(res) {
  * App-side correlation is not a portable account identifier; new-device restore
  * needs a separately reviewed proof protocol, not a bypass of this check.
  */
-export function createGooglePlayPurchaseReader({resolver,sourceKey,getAccessToken,fetchImpl=globalThis.fetch}) {
+export function createGooglePlayPurchaseReader(config) {return createReader(config,null);}
+export function createProductionGooglePlayPurchaseReader({policy,sourceKey,getAccessToken,fetchImpl}={}) {
+  if(!isProductionPaidPolicy(policy)||typeof fetchImpl!=='function')throw Error('Production reader disabled');
+  const reader=createReader({resolver:policy.resolver,sourceKey,getAccessToken,fetchImpl},policy);
+  productionReaders.set(reader,policy);return reader;
+}
+function createReader({resolver,sourceKey,getAccessToken,fetchImpl=globalThis.fetch},policy) {
   if(typeof resolver?.resolve!=='function'||!Buffer.isBuffer(sourceKey)||sourceKey.length!==32||
     typeof getAccessToken!=='function'||typeof fetchImpl!=='function') throw Error('Invalid Google purchase reader configuration');
   const key=Buffer.from(sourceKey);
   const sourceIdFor=(scope,token)=>createHmac('sha256',key).update(['SyriacPlatform/Occasions/GooglePlaySource/v1',
     scope.channel,scope.storeAppId,token].join('\n'),'utf8').digest('hex');
   return Object.freeze({
-    // Internal sandbox lookup only, no provider observation or proof. Never
+    // Internal scoped lookup only, no provider observation or proof. Never
     // expose sourceId to the client. The restore gate must first authenticate.
     locateRestoreSource(request) {
       try {
         if(!exact(request,['occasionId','installationKeyFingerprint','operation','token'])||
             !validToken(request.token)||request.operation!=='RECHECK')return null;
         const {token,...selection}=request,route=resolver.resolve(selection),scope=route?.scope;
-        if(scope?.channel!=='SANDBOX'||scope.store!=='GOOGLE_PLAY'||
-            scope.storeAppId!=='org.syriacplatform.sandbox.commerce')return null;
+        const selected=restoreScope(scope);
+        if(policy?!policy.acceptsScope(selected):selected.channel!=='SANDBOX')return null;
         return Object.freeze({scope,sourceId:sourceIdFor(scope,token)});
       }catch{return null;}
     },
@@ -75,7 +84,7 @@ export function createGooglePlayPurchaseReader({resolver,sourceKey,getAccessToke
     const {token,...selection}=request;
     try {
       const route=resolver.resolve(selection);
-      if(!route)return result('UNAVAILABLE_BINDING');
+      if(!route||(policy&&!policy.acceptsScope(route.scope)))return result('UNAVAILABLE_BINDING');
       const {scope}=route;
       const auth=await getAccessToken();
       if(!validToken(auth))return result('INDETERMINATE');
@@ -88,7 +97,7 @@ export function createGooglePlayPurchaseReader({resolver,sourceKey,getAccessToke
       if(!['PURCHASED_UNACKNOWLEDGED','PURCHASED_ACKNOWLEDGED','CANCELLED','REFUNDED'].includes(state))return result(state);
       const sourceId=sourceIdFor(scope,token);
       const evidence=Object.freeze({scope,sourceId,state});
-      verified.add(evidence);
+      verified.add(evidence);if(policy)productionEvidence.set(evidence,policy);
       return Object.freeze({state,evidence});
     }catch{return result('INDETERMINATE');} // redact tokens, credentials, provider URL/body and exceptions
   }});

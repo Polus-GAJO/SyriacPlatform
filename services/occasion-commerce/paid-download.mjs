@@ -5,7 +5,9 @@ import {SQL} from './commerce-sql.mjs';
 import {createHash,createHmac,randomBytes,verify} from 'node:crypto';
 import {channels,canonicalScope,exact,fields,identifier,nonceValid,positiveLong,sameScope} from './scope.mjs';
 import {keyInfo} from './installation-request.mjs';
-import {isVerifiedGoogleObservation} from './google-play-read.mjs';
+import {isVerifiedGoogleObservation,isProductionPurchaseReader} from './google-play-read.mjs';
+import {isProductionPaidPolicy} from './production-paid-policy.mjs';
+import {isProductionOccasionLedger} from './occasion-ledger.mjs';
 
 const digest=v=>createHash('sha256').update(v).digest('hex');
 const sha=v=>typeof v==='string'&&/^sha256:[a-f0-9]{64}$/.test(v);
@@ -52,19 +54,30 @@ function select(catalog,target,resolver,fingerprint) {
   if(scope.store!=='GOOGLE_PLAY'||scope.installationKeyFingerprint!==fingerprint||
     scope.occasionId!==target.revision.occasionId||scope.packageId!==target.revision.packageId||
     scope.entitlementId!==target.entitlementId||scope.productId!==e.androidProductId)throw Error('Reviewed mapping mismatch');
-  return {scope,bytes,installed};
+  return {scope,bytes,installed,artifact:a};
 }
 const refuse=()=>Object.freeze({status:'DOWNLOAD_REFUSED',grant:null});
 const check=(rows,n)=>{if(!Array.isArray(rows)||rows.length!==n||rows.some(r=>r?.success!==true))throw Error('Challenge storage');return rows;};
 
 // Separate domain/table from checkout/reconciliation. A grant is bound to
 // the exact revision, catalog sequence, protected key, nonce and opaque token.
-export function createPaidDownloadGate({channel,db,resolver,currentCatalog,reader,ledger,r2,enableRestoredDownloads=false,now=()=>Math.floor(Date.now()/1000)}) {
+export function createPaidDownloadGate(config) {
+  if(config?.channel!=='SANDBOX')throw Error('Production paid download requires reviewed policy');
+  return createGate(config,null,null);
+}
+export function createProductionPaidDownloadGate({policy,db,reader,ledger,r2,installationAdmitted,now}={}){
+  if(!isProductionPaidPolicy(policy)||!isProductionOccasionLedger(ledger,policy,db)||!isProductionPurchaseReader(reader,policy)||
+    r2?.accountId!==policy.accountId||r2?.bucket!==policy.bucket||typeof installationAdmitted!=='function')
+    throw Error('Production paid download disabled');
+  return createGate({channel:'PRODUCTION',db,resolver:policy.resolver,currentCatalog:()=>policy.review.catalog,
+    reader,ledger,r2,enableRestoredDownloads:true,now},policy,installationAdmitted);
+}
+function createGate({channel,db,resolver,currentCatalog,reader,ledger,r2,enableRestoredDownloads=false,now=()=>Math.floor(Date.now()/1000)},policy,installationAdmitted) {
   if(!channels.includes(channel)||typeof db?.prepare!=='function'||typeof db?.batch!=='function'||
     typeof resolver?.resolve!=='function'||typeof currentCatalog!=='function'||typeof reader?.read!=='function'||
     typeof ledger?.record!=='function'||typeof ledger?.readDownloadDecision!=='function')throw Error('Invalid download config');
   if(typeof enableRestoredDownloads!=='boolean'||(enableRestoredDownloads&&(
-    channel!=='SANDBOX'||r2?.bucket!=='syriacplatform-sandbox'||ledger.restoreEntitlementsEnabled!==true||
+    (!policy&&(channel!=='SANDBOX'||r2?.bucket!=='syriacplatform-sandbox'))||ledger.restoreEntitlementsEnabled!==true||
     typeof reader.locateRestoreSource!=='function'||typeof ledger.resolveDownloadSource!=='function'||
     typeof ledger.readRestoredDecision!=='function')))throw Error('Invalid restored download configuration');
   const presign=createExactR2Signer(r2);
@@ -74,16 +87,23 @@ export function createPaidDownloadGate({channel,db,resolver,currentCatalog,reade
     const target=canonicalTarget(request.target,channel),{key,fingerprint}=keyInfo(request.publicKeySpki);
     if(!nonceValid(request.requestNonce))throw Error('Invalid nonce');
     const selected=select(currentCatalog(),target,resolver,fingerprint);
-    if(enableRestoredDownloads&&selected.scope.storeAppId!=='org.syriacplatform.sandbox.commerce')throw Error('Wrong restore app');
+    if(policy?(!policy.acceptsScope(selected.scope)||!policy.permitsArchive(target,selected.artifact)):
+      enableRestoredDownloads&&selected.scope.storeAppId!=='org.syriacplatform.sandbox.commerce')throw Error('Wrong restore app or unverified archive');
     return {target,key,fingerprint,...selected};
   }
+  const admitted=async selected=>!policy||await installationAdmitted(Object.freeze({
+    channel,storeAppId:selected.scope.storeAppId,installationKeyFingerprint:selected.fingerprint
+  }))===true;
   return Object.freeze({
-    async initialize(){check(await db.batch([q(SQL.downloadChallengeSchema),
+    async initialize(){if(policy)await ledger.checkMode();check(await db.batch([q(SQL.downloadChallengeSchema),
       q(SQL.downloadChallengeIndex)]),2);},
     async issue(request) {
       try {
         if(!exact(request,['target','publicKeySpki','requestNonce','tokenHash'])||!nonceValid(request.tokenHash))return null;
-        const {scope,target}=resolve(request),t=seconds(),challenge=randomBytes(32).toString('hex');
+        const selected=resolve(request),{scope,target}=selected;
+        if(policy)await ledger.checkMode();
+        if(!await admitted(selected))return null;
+        const t=seconds(),challenge=randomBytes(32).toString('hex');
         const bytes=downloadRequestInput(scope,target,challenge,request.requestNonce,request.tokenHash);
         const rows=check(await db.batch([q(SQL.downloadExpire,t),
           q(SQL.downloadIssue,
@@ -99,9 +119,10 @@ export function createPaidDownloadGate({channel,db,resolver,currentCatalog,reade
         const selected=resolve(request),{scope,target,key,fingerprint}=selected;
         const message=downloadRequestInput(scope,target,request.challenge,request.requestNonce,digest(request.token));
         if(!verify('sha256',message,key,Buffer.from(request.signature,'hex')))return refuse();
+        if(policy)await ledger.checkMode();
         const startedAt=seconds();
         const consumed=check(await db.batch([q(SQL.downloadConsume,digest(request.challenge),digest(message),startedAt)]),1);
-        if(consumed[0].meta?.changes!==1)return refuse();
+        if(consumed[0].meta?.changes!==1||!await admitted(selected))return refuse();
         let purchaseScope=scope,sourceId=null;
         if(enableRestoredDownloads){
           const candidate=reader.locateRestoreSource({occasionId:scope.occasionId,
@@ -126,6 +147,7 @@ export function createPaidDownloadGate({channel,db,resolver,currentCatalog,reade
         if(decision?.check!=='CONFIRMED_OWNED'||!sameScope(scope,decision.scope))return refuse();
         const latest=select(currentCatalog(),target,resolver,fingerprint);
         if(!sameScope(scope,latest.scope)||latest.bytes!==selected.bytes||latest.installed!==selected.installed)return refuse();
+        if(policy&&(!policy.permitsArchive(target,latest.artifact)||!await admitted(selected)))return refuse();
         const issuedAt=seconds();
         if(enableRestoredDownloads&&(issuedAt<startedAt||issuedAt-startedAt>60))return refuse();
         const url=presign(target,issuedAt);

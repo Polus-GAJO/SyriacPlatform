@@ -17,6 +17,9 @@ export const SQL=Object.freeze({
   ledgerModeSchema:`CREATE TABLE IF NOT EXISTS occasion_commerce_v1_mode(
     singleton INTEGER PRIMARY KEY CHECK(singleton=1), mode TEXT NOT NULL CHECK(mode IN ('DIRECT','RESTORED'))
   ) STRICT`,
+  productionLedgerModeSchema:`CREATE TABLE IF NOT EXISTS occasion_commerce_v1_mode(
+    singleton INTEGER PRIMARY KEY CHECK(singleton=1), mode TEXT NOT NULL CHECK(mode='PRODUCTION_RESTORED')
+  ) STRICT`,
   ledgerModeInsert:`INSERT OR IGNORE INTO occasion_commerce_v1_mode(singleton,mode)
     SELECT 1,? WHERE ?='DIRECT' OR (
       NOT EXISTS(SELECT 1 FROM occasion_commerce_v1_sources) AND

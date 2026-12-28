@@ -1,14 +1,15 @@
-// Internal SANDBOX-only restore association and optional test receipt.
-// No HTTP route, acknowledgement, download or production entitlement.
+// Internal restore association and scoped signed receipt. Production requires
+// separately branded, reviewed policy; no new HTTP route or acknowledgement.
 import {createHash,randomBytes,verify} from 'node:crypto';
-import {canonicalScope,exact,fields,nonceValid,positiveLong,sameScope,scopeId} from './scope.mjs';
+import {exact,fields,nonceValid,positiveLong,sameScope,scopeId} from './scope.mjs';
 import {keyInfo} from './installation-request.mjs';
-import {restoreIntegrityRequestHash} from './play-integrity-admission.mjs';
-import {isVerifiedGoogleObservation} from './google-play-read.mjs';
+import {restoreIntegrityRequestHash,isProductionRestoreIntegrityAdmission} from './play-integrity-admission.mjs';
+import {isVerifiedGoogleObservation,isProductionPurchaseReader} from './google-play-read.mjs';
 import {createOccasionDecisionIssuer} from './entitlement-decision.mjs';
 import {RESTORE_SQL as SQL} from './commerce-sql.mjs';
 
-const APP='org.syriacplatform.sandbox.commerce';
+import {restoreScope,isProductionPaidPolicy,assertProductionReceiptAuthority} from './production-paid-policy.mjs';
+import {isProductionOccasionLedger} from './occasion-ledger.mjs';
 const digest=v=>createHash('sha256').update(v).digest('hex');
 const tokenValid=v=>typeof v==='string'&&/^[\x21-\x7e]{1,4096}$/.test(v)&&!['.','..'].includes(v)&&!v.startsWith('GPA.');
 const integrityTokenValid=v=>typeof v==='string'&&/^[\x21-\x7e]{1,32768}$/.test(v);
@@ -17,11 +18,7 @@ const output=status=>Object.freeze({status,signedDecision:null,grantsEntitlement
 const refused=()=>output('RESTORE_REFUSED');
 const check=(rows,count)=>{if(!Array.isArray(rows)||rows.length!==count||rows.some(r=>r?.success!==true||!Array.isArray(r.results)))throw Error('Invalid restore storage result');return rows;};
 const one=r=>{if(r.results.length>1)throw Error('Non-unique restore row');return r.results[0];};
-function sandboxScope(value) {
-  const s=canonicalScope(value,'SANDBOX');
-  if(s.store!=='GOOGLE_PLAY'||s.storeAppId!==APP)throw Error('Wrong restore scope');
-  return s;
-}
+
 const sameProduct=(a,b)=>fields.filter(k=>k!=='installationKeyFingerprint').every(k=>a[k]===b[k]);
 
 // Independent signing domain. The standard Integrity request hash commits to
@@ -29,7 +26,7 @@ const sameProduct=(a,b)=>fields.filter(k=>k!=='installationKeyFingerprint').ever
 // The client never supplies a trusted scope, source id or original key.
 export function restoreRequestInput(binding) {
   restoreIntegrityRequestHash(binding); // exact validation of canonical fields
-  const scope=sandboxScope(binding.scope);
+  const scope=restoreScope(binding.scope);
   return Buffer.from(['SyriacPlatform/Occasions/GooglePlayRestoreRequest/v1',...fields.map(k=>scope[k]),
     'RESTORE',binding.challenge,binding.requestNonce,binding.tokenHash].join('\n'),'ascii');
 }
@@ -39,8 +36,19 @@ export function restoreRequestInput(binding) {
 // Gate consumes a durable challenge before any provider call. Enforce HTTPS,
 // request sizes, deadlines and issuance/admission rate limits at future ingress.
 // No user-supplied route is introduced here.
-export function createPurchaseRestoreGate({channel,db,resolver,reader,ledger,integrity,receiptAuthority=null,now=()=>Math.floor(Date.now()/1000)}) {
-  if(channel!=='SANDBOX'||typeof db?.prepare!=='function'||typeof db?.batch!=='function'||
+export function createPurchaseRestoreGate(config){
+  if(config?.channel!=='SANDBOX')throw Error('Invalid sandbox restore configuration');
+  return createRestoreGate(config,null);
+}
+export function createProductionPurchaseRestoreGate({policy,db,reader,ledger,integrity,receiptAuthority,now}={}){
+  if(!isProductionPaidPolicy(policy)||!isProductionOccasionLedger(ledger,policy,db)||
+    !isProductionPurchaseReader(reader,policy)||!isProductionRestoreIntegrityAdmission(integrity,policy))
+    throw Error('Production restore disabled');
+  receiptAuthority=assertProductionReceiptAuthority(receiptAuthority);
+  return createRestoreGate({channel:'PRODUCTION',db,resolver:policy.resolver,reader,ledger,integrity,receiptAuthority,now},policy);
+}
+function createRestoreGate({channel,db,resolver,reader,ledger,integrity,receiptAuthority=null,now=()=>Math.floor(Date.now()/1000)},policy) {
+  if(typeof db?.prepare!=='function'||typeof db?.batch!=='function'||
     typeof resolver?.resolve!=='function'||typeof reader?.locateRestoreSource!=='function'||
     typeof reader?.read!=='function'||typeof ledger?.record!=='function'||typeof ledger?.checkMode!=='function'||
     typeof integrity?.verify!=='function'||typeof integrity?.consume!=='function'||typeof now!=='function')
@@ -50,12 +58,13 @@ export function createPurchaseRestoreGate({channel,db,resolver,reader,ledger,int
     (signing&&(!exact(receiptAuthority,['keyId','privateKey'])||typeof ledger.readRestoredDecision!=='function')))
     throw Error('Restore receipt configuration mismatch');
   if(signing)createOccasionDecisionIssuer({channel,keyId:receiptAuthority.keyId,privateKey:receiptAuthority.privateKey,
-    readCommittedDecision:async()=>null}); // validate dedicated test key at startup
+    readCommittedDecision:async()=>null}); // validate dedicated authority key at startup
   const q=(sql,...params)=>db.prepare(sql).bind(...params);
   const seconds=()=>{const t=now();if(!Number.isSafeInteger(t)||t<0||t>253402300679)throw Error('Invalid clock');return t;};
   function route(occasionId,fingerprint,operation) {
     const selected=resolver.resolve({occasionId:positiveLong(occasionId),installationKeyFingerprint:fingerprint,operation});
-    const scope=sandboxScope(selected?.scope);
+    const scope=restoreScope(selected?.scope);
+    if(scope.channel!==channel||(policy&&!policy.acceptsScope(scope)))throw Error('Wrong restore scope');
     if(scope.occasionId!==positiveLong(occasionId)||scope.installationKeyFingerprint!==fingerprint)
       throw Error('Restore mapping changed');
     return scope;
@@ -75,7 +84,7 @@ export function createPurchaseRestoreGate({channel,db,resolver,reader,ledger,int
         return decision?.check===expected?decision:null;
       }});
     const signedDecision=await issuer({scope,requestNonce});
-    return signedDecision?Object.freeze({status:expected,signedDecision,testOnly:true,
+    return signedDecision?Object.freeze({status:expected,signedDecision,testOnly:channel==='SANDBOX',
       grantsEntitlement:expected==='CONFIRMED_OWNED',permitsAcknowledgement:false,permitsOccasionDownload:false}):refused();
   }
   return Object.freeze({

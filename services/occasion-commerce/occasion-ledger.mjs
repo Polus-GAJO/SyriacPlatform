@@ -4,7 +4,11 @@ import {SQL,RESTORE_SQL} from './commerce-sql.mjs';
 // no existing synthetic/fixture table is reused. No external HTTP/ack/grant.
 // Only in-process observations branded by the scoped provider reader enter here.
 import {canonicalScope,scopeId,channels,fields,nonceValid} from './scope.mjs';
-import {isVerifiedGoogleObservation} from './google-play-read.mjs';
+import {isVerifiedGoogleObservation,isProductionGoogleObservation} from './google-play-read.mjs';
+import {isProductionPaidPolicy} from './production-paid-policy.mjs';
+const productionLedgers=new WeakMap();
+export const isProductionOccasionLedger=(ledger,policy,db)=>isProductionPaidPolicy(policy)&&
+  productionLedgers.get(ledger)?.policy===policy&&productionLedgers.get(ledger)?.db===db;
 
 export const schema=Object.freeze([SQL.sourcesSchema,SQL.sourcesIndex,SQL.decisionsSchema]);
 const sourceRead=SQL.sourceRead;
@@ -28,11 +32,17 @@ function toDecision(row,scope,id) {
   return Object.freeze({scope,decisionSequence:row.decision_sequence,check:row.verdict});
 }
 const refusal=status=>Object.freeze({status,decision:null});
-export function createOccasionLedger({db,channel,enableRestoreOrigins=false,enableRestoreEntitlements=false}) {
-  if(!channels.includes(channel)||typeof enableRestoreOrigins!=='boolean'||typeof enableRestoreEntitlements!=='boolean'||(enableRestoreOrigins&&channel!=='SANDBOX')||(enableRestoreEntitlements&&!enableRestoreOrigins)||typeof db?.prepare!=='function'||typeof db?.batch!=='function')throw Error('Ledger configuration invalid');
+export function createOccasionLedger(config){return createLedger(config,null);}
+export function createProductionOccasionLedger({db,policy}={}){
+  if(!isProductionPaidPolicy(policy))throw Error('Production ledger disabled');
+  const ledger=createLedger({db,channel:'PRODUCTION',enableRestoreOrigins:true,enableRestoreEntitlements:true},policy);
+  productionLedgers.set(ledger,{policy,db});return ledger;
+}
+function createLedger({db,channel,enableRestoreOrigins=false,enableRestoreEntitlements=false},policy) {
+  if(!channels.includes(channel)||typeof enableRestoreOrigins!=='boolean'||typeof enableRestoreEntitlements!=='boolean'||(enableRestoreOrigins&&channel!=='SANDBOX'&&!policy)||(enableRestoreEntitlements&&!enableRestoreOrigins)||typeof db?.prepare!=='function'||typeof db?.batch!=='function')throw Error('Ledger configuration invalid');
   const q=(sql,...p)=>db.prepare(sql).bind(...p);
-  const mode=enableRestoreEntitlements?'RESTORED':'DIRECT';
-  const baseSchema=[...schema,SQL.ledgerModeSchema];
+  const mode=policy?'PRODUCTION_RESTORED':enableRestoreEntitlements?'RESTORED':'DIRECT';
+  const baseSchema=[...schema,policy?SQL.productionLedgerModeSchema:SQL.ledgerModeSchema];
   const activeSchema=[...(enableRestoreOrigins?[RESTORE_SQL.restoreOriginSchema]:[]),
     ...(enableRestoreEntitlements?[RESTORE_SQL.entitledBindingSchema,RESTORE_SQL.entitledBindingIndex]:[])];
   async function checkMode(){
@@ -40,11 +50,11 @@ export function createOccasionLedger({db,channel,enableRestoreOrigins=false,enab
     if(rows.length!==1||one(rows[0])?.mode!==mode)throw Error('Ledger mode mismatch');
   }
   const scoped=value=>{const scope=canonicalScope(value,channel);
-    if(enableRestoreOrigins&&(scope.store!=='GOOGLE_PLAY'||scope.storeAppId!=='org.syriacplatform.sandbox.commerce'))
-      throw Error('Wrong restore sandbox scope');
+    if(policy?!policy.acceptsScope(scope):enableRestoreOrigins&&(scope.store!=='GOOGLE_PLAY'||scope.storeAppId!=='org.syriacplatform.sandbox.commerce'))
+      throw Error('Wrong restore scope');
     return {scope,id:scopeId(scope)};};
   function accepted(e) {
-    if(!isVerifiedGoogleObservation(e)||e.scope.channel!==channel)throw Error('Unverified provider observation');
+    if(!isVerifiedGoogleObservation(e)||e.scope.channel!==channel||(policy&&!isProductionGoogleObservation(e,policy)))throw Error('Unverified provider observation');
     return scoped(e.scope);
   }
   const sameProduct=(a,b)=>fields.filter(k=>k!=='installationKeyFingerprint').every(k=>a[k]===b[k]);
