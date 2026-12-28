@@ -1881,3 +1881,20 @@ cd platform
 .\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true -PoccasionCommerceCheckoutHostTest=true
 .\gradlew.bat :androidApp:compileReleaseKotlin -PoccasionProductionCompileCheck=true
 ```
+
+### Operator acceptance — production signed readiness
+Both Windows checks after 70faad7 succeeded: 1m 31s (33 tasks, 11 executed, 22 up-to-date) and 27s (21 tasks, 8 executed, 13 up-to-date). This is host/compile acceptance only.
+
+### MO.6.10i — held native checkout and purchase recovery
+- Extend the isolated production native owner with a default-off checkout port; an explicitly approved composition must provide a foreground Activity. The existing price display remains available when no checkout port is configured. Reuse the reviewed regular non-consumable option and fresh Play price for a distinct localized confirmation. Before launching, require an unchanged exact current target, unknown access, freshly matching localized price and option, complete empty matching inventory, protected installation, signed authority readiness and a resumed Activity. No fallback price or cached SDK details.
+- Write a small scope-specific private durable attempt marker before opening the Play UI. The production correlation is the same canonical SHA-256 value as the server read adapter. SDK callbacks are notification only, not evidence of payment or ownership; one fresh inventory read after launch can enter signed RECHECK. A subsequent explicit Verify action can recover a single exact unacknowledged or acknowledged candidate; pending, ambiguous and failed observations do not create rights. Explicit fresh complete empty inventory may remove the local uncertainty hold so the author can initiate a new quote; it does not revoke ownership or prove that a prior payment cannot complete later. Google Play remains the authority for non-consumable inventory. Paid archive delivery still requires acknowledged inventory and fresh server authorization. No client acknowledgement, consumption or automatic repeated checkout.
+- Local verification: 100 Node tests passed, including the production authority composition recovery through RECHECK and release/startup/backup source checks. New selected Kotlin tests cover exact confirmation binding, price change, inventory refusal, attempt hold, recovery and shared server correlation vector. Actual Kotlin compilation and Android host execution still require the Windows SDK; native checkout and lifecycle behavior remain untested on a real production device. The release launcher, actual acknowledgement transport and recovery after a failed acknowledgement reservation, production configuration, deployment and catalog publication remain held. No real purchase, Google Play permission/write, cloud write or app install. 370 FREE / 379 PAID (occasion_379); no changes to Shhimo or other branches.
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git fetch origin
+git switch --detach origin/feature/occasions-library
+cd platform
+.\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true -PoccasionCommerceCheckoutHostTest=true
+.\gradlew.bat :androidApp:compileReleaseKotlin -PoccasionProductionCompileCheck=true
+```

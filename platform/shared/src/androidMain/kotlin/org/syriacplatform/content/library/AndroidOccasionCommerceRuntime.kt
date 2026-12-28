@@ -311,13 +311,19 @@ internal class AndroidOccasionCommerceRuntime(
         }
 
     private suspend fun reconcileLocked(revision: OccasionPackageRevision,
-                                        operation: OccasionAuthorityOperation): OccasionAuthorityOutcome {
+                                        operation: OccasionAuthorityOperation,
+                                        allowEmptyReset: Boolean = true): OccasionAuthorityOutcome {
         if (production != null && operation != OccasionAuthorityOperation.RECHECK) return OccasionAuthorityOutcome.REFUSED
         readerMedia.retire()
         val owner = rights.coordinator(revision) ?: return OccasionAuthorityOutcome.REFUSED
         if (!allowOnlineAction()) return OccasionAuthorityOutcome.REFUSED
         val scope = owner.scope
-        val candidate = inventory(scope) ?: return OccasionAuthorityOutcome.NO_DECISION
+        // Explicit production recovery accepts a fresh exact UNACKNOWLEDGED
+        // candidate for server RECHECK only. The paid download path still uses
+        // the acknowledged-only inventory port. No callback grants a right.
+        val recovery = production?.checkoutPort
+        val candidate = (if (recovery != null) recovery.recover(scope, allowEmptyReset) else inventory(scope))
+            ?: return OccasionAuthorityOutcome.NO_DECISION
         val worker = reconciliation.getOrPut(scope) { createReconciler(scope) }
         val result = worker.reconcile(candidate, operation)
         runtime.refreshInstalled()
@@ -326,23 +332,27 @@ internal class AndroidOccasionCommerceRuntime(
 
     private suspend fun managementSnapshotLocked(): OccasionCommerceManagementSnapshot {
         val rows = runtime.rows().map(::commerceManagementRow).map { row ->
-            // The production owner is read/restore-only until a separate
-            // signed checkout-readiness protocol and Billing port are approved.
+            // Production uses RECHECK for both purchase recovery and restore.
+            // Server independently validates token, source and correlation.
             if (production == null) row else row.copy(verify = row.verify?.copy(operation = OccasionAuthorityOperation.RECHECK))
         }
         val admitted = runtime.library.entries().map {
             OccasionPackageRevision(it.packageId, it.occasion.id.value, it.contentVersion)
         }.toSet()
         val checkout = if (production == null) activeNetwork?.checkout else null
-        val checkoutTargets = if (checkout == null) emptySet() else rows.mapNotNull { row ->
-            commerceCheckoutTarget(row.source)?.takeIf {
-                row.source.purchaseMetadata?.binding?.let(checkout::supports) == true
-            }
+        val productionCheckout = production?.checkoutPort
+        val checkoutTargets = rows.mapNotNull { row ->
+            val target = commerceCheckoutTarget(row.source) ?: return@mapNotNull null
+            val binding = row.source.purchaseMetadata?.binding ?: return@mapNotNull null
+            if (productionCheckout != null) {
+                val scope = rights.coordinator(target.revision)?.scope ?: return@mapNotNull null
+                target.takeIf { scope.binding == binding && productionCheckout.supports(scope) }
+            } else target.takeIf { checkout?.supports(binding) == true }
         }.toSet()
         val priceReader = production?.priceReader
         val priceTargets = if (priceReader == null) emptySet() else rows.mapNotNull { row ->
             commerceCheckoutTarget(row.source)?.takeIf {
-                row.source.purchaseMetadata?.binding?.let(priceReader::supports) == true
+                it !in checkoutTargets && row.source.purchaseMetadata?.binding?.let(priceReader::supports) == true
             }
         }.toSet()
         return OccasionCommerceManagementSnapshot(rows, admitted, checkoutTargets, priceTargets)
@@ -389,13 +399,15 @@ internal class AndroidOccasionCommerceRuntime(
             lock.withLock {
                 requireReady()
                 pendingCheckout = null
-                if (production != null) return@withLock null
-                val port = activeNetwork?.checkout ?: return@withLock null
                 val row = checkoutRowLocked(target) ?: return@withLock null
                 val metadata = row.source.purchaseMetadata ?: return@withLock null
                 val scope = rights.coordinator(target.revision)?.scope ?: return@withLock null
                 if (scope.binding != metadata.binding) return@withLock null
-                val price = port.quote(scope) ?: return@withLock null
+                val price = if (production != null) {
+                    if (production.checkoutPort?.supports(scope) != true || !allowOnlineAction()) return@withLock null
+                    production.priceReader.read(scope)
+                } else activeNetwork?.checkout?.quote(scope)
+                if (price == null || checkoutRowLocked(target) == null) return@withLock null
                 OccasionCommerceCheckoutQuote(target, OccasionCheckoutApproval(scope, price)).also {
                     pendingCheckout = it
                 }
@@ -408,14 +420,31 @@ internal class AndroidOccasionCommerceRuntime(
                 requireReady()
                 if (pendingCheckout !== quote) return@withLock OccasionCheckoutLaunchOutcome.REFUSED
                 pendingCheckout = null
-                if (production != null) return@withLock OccasionCheckoutLaunchOutcome.REFUSED
-                val port = activeNetwork?.checkout ?: return@withLock OccasionCheckoutLaunchOutcome.REFUSED
                 val row = checkoutRowLocked(quote.target) ?: return@withLock OccasionCheckoutLaunchOutcome.REFUSED
                 val metadata = row.source.purchaseMetadata ?: return@withLock OccasionCheckoutLaunchOutcome.REFUSED
                 val scope = rights.coordinator(quote.target.revision)?.scope ?: return@withLock OccasionCheckoutLaunchOutcome.REFUSED
                 if (scope != quote.approval.scope || scope.binding != metadata.binding)
                     return@withLock OccasionCheckoutLaunchOutcome.REFUSED
-                port.launch(quote.approval, metadata, row.source.access)
+                if (production == null) {
+                    val port = activeNetwork?.checkout ?: return@withLock OccasionCheckoutLaunchOutcome.REFUSED
+                    return@withLock port.launch(quote.approval, metadata, row.source.access)
+                }
+                val port = production.checkoutPort ?: return@withLock OccasionCheckoutLaunchOutcome.REFUSED
+                if (!allowOnlineAction()) return@withLock OccasionCheckoutLaunchOutcome.REFUSED
+                val readiness = production.checkoutReadiness()
+                val launched = port.launch(quote, metadata, row.source.access) {
+                    withContext(Dispatchers.IO) {
+                        checkoutRowLocked(quote.target) != null &&
+                            readiness.check(scope, quote.target, quote.approval.price.optionId)
+                    }
+                }
+                if (launched != OccasionCheckoutLaunchOutcome.REFUSED) {
+                    // A single fresh recovery query after checkout. Never
+                    // reopen Google Play automatically. On cancellation/process
+                    // death the explicit Verify action performs the same RECHECK.
+                    reconcileLocked(quote.target.revision, OccasionAuthorityOperation.RECHECK, allowEmptyReset = false)
+                }
+                launched
             }
         }
 

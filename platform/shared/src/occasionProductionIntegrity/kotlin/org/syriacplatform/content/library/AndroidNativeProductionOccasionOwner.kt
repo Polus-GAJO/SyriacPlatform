@@ -1,10 +1,11 @@
 package org.syriacplatform.content.library
 
 import android.content.Context
+import android.app.Activity
 
 /** Compiled only by the explicit production non-packaging check. The reviewed
  * release owner will supply real configuration and retain one runtime.
- * No Play Billing launch, permission change, SDK warm-up on cold start,
+ * Checkout opt-in only; no permission change, SDK warm-up on cold start,
  * account or implicit installation key creation. */
 internal fun createNativeProductionOccasionOwner(
     context: Context,
@@ -15,16 +16,21 @@ internal fun createNativeProductionOccasionOwner(
     authorityHost: String,
     r2Host: String,
     receiptSpki: ByteArray,
-    receiptSpkiSha256: String
+    receiptSpkiSha256: String,
+    checkoutApproved: Boolean = false,
+    currentActivity: (() -> Activity?)? = null
 ): AndroidOccasionCommerceRuntime {
     val app = requireNotNull(context.applicationContext)
+    require(checkoutApproved == (currentActivity != null))
     val integrity = createStandardOccasionIntegrityProvider(app, playPolicy.cloudProjectNumber) {
         isReviewedProductionOccasionHost(app, playPolicy)
     }
     val inventory = AndroidProductionOccasionInventory(app, playPolicy)
     val price = AndroidProductionOccasionPrice(app, playPolicy, pricePolicy)
+    val checkout = if (checkoutApproved) AndroidProductionOccasionCheckout(app, playPolicy, pricePolicy,
+        requireNotNull(currentActivity), inventory) else null
     val production = AndroidProductionOccasionRuntimeConfig(app, playPolicy, minimumCatalogSequence,
-        catalogHost, authorityHost, r2Host, receiptSpki, receiptSpkiSha256, inventory::candidate, integrity, price)
+        catalogHost, authorityHost, r2Host, receiptSpki, receiptSpkiSha256, inventory::candidate, integrity, price, checkout)
     return AndroidOccasionCommerceRuntime(app, OCCASION_PRODUCTION_FREE_APP, publisher = null,
         decisionVerifier = null, initialCatalogSequence = 1, minimumCurrentSequence = minimumCatalogSequence,
         network = null, production = production) { _, _ -> error("No production bundled archive fallback.") }

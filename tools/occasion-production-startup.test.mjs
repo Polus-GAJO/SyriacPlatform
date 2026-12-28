@@ -30,7 +30,7 @@ test('Android catalog review and local signing use the same dedicated publisher 
   assert.match(java,/APPROVE FIRST PRODUCTION CATALOG/);
 });
 
-test('production owner is separately configured, denies checkout, gates online actions, never gates local reading/removal',()=>{
+test('production owner is separately configured, checkout off by default, gates online actions, never gates local reading/removal',()=>{
   const path='platform/shared/src/androidMain/kotlin/org/syriacplatform/content/library/';
   const runtime=read(path+'AndroidOccasionCommerceRuntime.kt');
   const config=read(path+'AndroidProductionOccasionRuntimeConfig.kt');
@@ -49,9 +49,11 @@ test('production owner is separately configured, denies checkout, gates online a
   assert.match(runtime,/readerMedia\.retire\(\); downloadLocked\(target\)/);
   assert.match(runtime,/readerMedia\.retire\(\); updateLocked\(previous, target\)/);
   assert.match(runtime,/if \(production != null && operation != OccasionAuthorityOperation\.RECHECK\) return OccasionAuthorityOutcome\.REFUSED/);
-  assert.match(runtime,/if \(!allowOnlineAction\(\)\) return OccasionAuthorityOutcome\.REFUSED[\s\S]*?val candidate = inventory\(scope\)/);
-  assert.match(runtime,/if \(production != null\) return@withLock null\s*val port = activeNetwork\?\.checkout/);
-  assert.match(runtime,/if \(production != null\) return@withLock OccasionCheckoutLaunchOutcome\.REFUSED/);
+  assert.match(runtime,/if \(!allowOnlineAction\(\)\) return OccasionAuthorityOutcome\.REFUSED[\s\S]*?recovery\.recover\(scope, allowEmptyReset\) else inventory\(scope\)/);
+  assert.match(native,/checkoutApproved: Boolean = false/);
+  assert.match(native,/require\(checkoutApproved == \(currentActivity != null\)\)/);
+  assert.match(native,/val checkout = if \(checkoutApproved\) AndroidProductionOccasionCheckout/);
+  assert.match(runtime,/val port = production\.checkoutPort \?: return@withLock OccasionCheckoutLaunchOutcome\.REFUSED/);
   assert.match(runtime,/else \{\s*check\(production == null\) \{ "Production requires a private free grant."/);
   const start=runtime.slice(runtime.indexOf('suspend fun start('),runtime.indexOf('suspend fun accept('));
   assert.match(start,/stored == null -> \{[\s\S]*?productionCatalog\?\.fetchExtension\(emptyList\(\)\)/);
@@ -142,7 +144,7 @@ test('production price display uses the fixed reviewed native read port and neve
   const reader=read(path+'ProductionOccasionPriceReader.kt');
   assert.match(owner,/pricePolicy: ProductionOccasionPricePolicy/);
   assert.match(owner,/val price = AndroidProductionOccasionPrice\(app, playPolicy, pricePolicy\)/);
-  assert.match(owner,/inventory::candidate, integrity, price\)/);
+  assert.match(owner,/inventory::candidate, integrity, price, checkout\)/);
   assert.match(config,/internal val priceReader: ProductionOccasionPricePort/);
   assert.match(reader,/options\.toMap\(\)/);
   assert.match(reader,/binding\.product\.channel == DistributionChannel\.PRODUCTION/);
@@ -179,7 +181,7 @@ test('production price display uses the fixed reviewed native read port and neve
   assert.match(read('platform/shared/build.gradle.kts'),/filter\.includeTestsMatching\("org\.syriacplatform\.content\.library\.ProductionOccasionPriceReaderTest"\)/);
 });
 
-test('production checkout readiness is isolated from UI launch and receipt decisions',()=>{
+test('production checkout readiness only invoked from confirmed launch, not price or startup',()=>{
   const path='platform/shared/src/androidMain/kotlin/org/syriacplatform/content/library/';
   const config=read(path+'AndroidProductionOccasionRuntimeConfig.kt');
   const runtime=read(path+'AndroidOccasionCommerceRuntime.kt');
@@ -190,7 +192,12 @@ test('production checkout readiness is isolated from UI launch and receipt decis
   assert.match(config,/internal fun checkoutReadiness\(\): SignedProductionCheckoutReadinessClient/);
   assert.match(config,/productionCheckoutReadinessEndpoint\(\)/);
   assert.match(config,/decisionVerifier, \{ System.currentTimeMillis\(\) \/ 1000 \}/);
-  assert.doesNotMatch(runtime,/\.checkoutReadiness\(/);
+  const launch=runtime.slice(runtime.indexOf('suspend fun launchCheckout'),runtime.indexOf('suspend fun performManagementAction'));
+  assert.match(launch,/pendingCheckout !== quote/);
+  assert.match(launch,/val readiness = production\.checkoutReadiness\(\)/);
+  assert.match(launch,/readiness\.check\(scope, quote\.target, quote\.approval\.price\.optionId\)/);
+  assert.match(launch,/reconcileLocked\(quote\.target\.revision, OccasionAuthorityOperation\.RECHECK, allowEmptyReset = false\)/);
+  assert.doesNotMatch(runtime.slice(0,runtime.indexOf('suspend fun launchCheckout')),/\.checkoutReadiness\(/);
   assert.match(client,/withTimeoutOrNull\(20_000L\)/);
   assert.match(client,/expires == issued \+ 30L && now >= issued && now < expires/);
   assert.match(client,/crypto\.verify\(publicBytes, input, signature\)/);
@@ -199,4 +206,28 @@ test('production checkout readiness is isolated from UI launch and receipt decis
   assert.match(authority,/checkoutReadinessApproved=false,checkoutWindowOpen=null/);
   assert.match(gate,/consumed\.meta\?\.changes!==1\|\|!await allowed\(selected\)/);
   assert.match(read('platform/shared/build.gradle.kts'),/filter\.includeTestsMatching\("org\.syriacplatform\.content\.library\.OccasionProductionCheckoutReadinessTest"\)/);
+});
+
+test('held native production checkout requires explicit configuration, fresh inventory, exact price and local recovery hold',()=>{
+  const path='platform/shared/src/androidMain/kotlin/org/syriacplatform/content/library/';
+  const guarded='platform/shared/src/occasionProductionIntegrity/kotlin/org/syriacplatform/content/library/';
+  const port=read(path+'ProductionOccasionCheckout.kt');
+  const native=read(guarded+'AndroidProductionOccasionCheckout.kt');
+  const runtime=read(path+'AndroidOccasionCommerceRuntime.kt');
+  assert.match(native,/foreground\(\) == null \|\| !withContext\(Dispatchers.IO\) \{ supports\(scope\) \}/);
+  assert.match(native,/projectProductionPrice\(reply\)/);
+  assert.match(native,/projected\.price != quote\.approval\.price/);
+  assert.match(native,/queryPurchasesAsync/);
+  assert.match(native,/observation != GooglePlayOccasionObservation\.NoMatchingInventory/);
+  assert.match(native,/!ready\(\)/);
+  assert.match(native,/invokeProductionCheckoutOnce[\s\S]*?setObfuscatedAccountId\(correlation\)[\s\S]*?launchBillingFlow\(host, params\)/);
+  assert.match(native,/marker\.createNewFile\(\)/);
+  assert.match(native,/FileOutputStream\(marker, true\)\.use \{ it\.fd\.sync\(\) \}/);
+  assert.match(native,/Os\.fsync\(directory\)/);
+  assert.match(port,/if \(allowEmptyReset\) attempts\.clearAfterEmpty\(scope\)/);
+  assert.match(port,/if \(!\(try \{ attempts\.reserve\(scope\) \}/);
+  assert.match(port,/fresh\.price != quote\.approval\.price/);
+  assert.match(runtime,/paid = PaidOccasionArchiveAcquirer\(grant, inventory, archive::stage\)/);
+  assert.doesNotMatch(native,/acknowledgePurchase\(|consumeAsync|enableAutoServiceReconnection/);
+  assert.match(read('platform/shared/build.gradle.kts'),/filter\.includeTestsMatching\("org\.syriacplatform\.content\.library\.ProductionOccasionCheckoutTest"\)/);
 });

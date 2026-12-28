@@ -7,7 +7,7 @@ import java.security.SecureRandom
 /** Explicit release-owned candidate. The actual project, hosts, receipt pin,
  * native store inventory and price policy must be separately
  * reviewed and supplied. The production OS decision fence is fixed here. No defaults, no fixture input, no key generation,
- * no checkout port. A production owner is NOT created by the release launcher. */
+ * checkout off by default. A production owner is NOT created by the release launcher. */
 internal class AndroidProductionOccasionRuntimeConfig(
     context: Context,
     val playPolicy: ProductionOccasionPlayPolicy,
@@ -19,7 +19,8 @@ internal class AndroidProductionOccasionRuntimeConfig(
     receiptSpkiSha256: String,
     inventory: suspend (PaidOccasionInstallationScope) -> GooglePlayOccasionVerificationCandidate?,
     integrity: OccasionRestoreIntegrityTokenProvider,
-    internal val priceReader: ProductionOccasionPricePort
+    internal val priceReader: ProductionOccasionPricePort,
+    internal val checkoutPort: ProductionOccasionCheckoutPort? = null
 ) {
     private val app = requireNotNull(context.applicationContext)
     private val pin = receiptSpki.copyOf()
@@ -42,7 +43,7 @@ internal class AndroidProductionOccasionRuntimeConfig(
             fenceFor, inventory, checkout = null, usePrivateFreeArchiveDelivery = true, restoreIntegrityProvider = integrity)
     }
 
-    // Not invoked by startup or the display-only price UI.
+    // Constructed only for an explicitly confirmed production launch.
     internal fun checkoutReadiness(): SignedProductionCheckoutReadinessClient {
         val random = SecureRandom()
         return SignedProductionCheckoutReadinessClient(

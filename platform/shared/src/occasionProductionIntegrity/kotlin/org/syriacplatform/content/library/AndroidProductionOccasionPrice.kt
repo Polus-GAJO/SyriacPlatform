@@ -31,7 +31,7 @@ internal class AndroidProductionOccasionPrice(
 /** Strict initial policy: exactly one returned base buy option, no rental,
  * preorder, promotion or restricted offer. Do not retain ProductDetails or
  * offer tokens. An absent/ambiguous option has NO displayable price. */
-private fun projectProductionPrice(reply: QueryProductDetailsResult): ProductionPlayPriceReply? = try {
+internal fun projectProductionPrice(reply: QueryProductDetailsResult): ProductionPlayPriceReply? = try {
     val detail = reply.productDetailsList.singleOrNull()
     val options = detail?.oneTimePurchaseOfferDetailsList
     val option = if (options == null) detail?.oneTimePurchaseOfferDetails else options.singleOrNull()

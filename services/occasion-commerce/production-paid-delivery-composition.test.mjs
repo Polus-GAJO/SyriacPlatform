@@ -338,7 +338,8 @@ test('synthetic isolated publisher: full readback then paid purchase, restored b
     assert.equal((await json('/v1/purchase/reconcile',await checkout('RECHECK'))).status,'NO_DECISION');
     assert.equal(hostDb.sql.prepare('SELECT ack_attempts FROM occasion_commerce_v1_sources').get().ack_attempts,0);
     writeWindow=true;
-    const purchase=await checkout('CLAIM');
+    // Production recovers after a process restart or lost callback through RECHECK.
+    const purchase=await checkout('RECHECK');
     assert.equal((await json('/v1/purchase/reconcile',purchase)).status,'SIGNED_DECISION');
     assert.equal(acks,1);
     assert.equal((await json('/v1/purchase/reconcile',purchase)).status,'NO_DECISION');

@@ -25,6 +25,9 @@ internal class AndroidProductionOccasionInventory(context: Context, policy: Prod
 
     suspend fun candidate(scope: PaidOccasionInstallationScope): GooglePlayOccasionVerificationCandidate? =
         withContext(Dispatchers.Main.immediate) { reader.candidate(scope) }
+
+    suspend fun observe(scope: PaidOccasionInstallationScope): GooglePlayOccasionObservation? =
+        withContext(Dispatchers.Main.immediate) { reader.observe(scope) }
 }
 
 private class NativeProductionInventorySession(context: Context, invalidated: () -> Unit) : ProductionPlayInventorySession {

@@ -23,8 +23,8 @@ internal fun interface ProductionPlayInventoryFactory {
 /** Testable production lifecycle. Native caller runs on the main dispatcher.
  * Exact signed-catalog scope and current protected installation supplied by
  * runtime; a store result is ONLY a candidate for authority verification.
- * For this restore-only stage unacknowledged purchases are intentionally not
- * forwarded. A new checkout and acknowledgement flow needs separate review. */
+ * Ordinary inventory candidates stay acknowledged-only. The explicitly
+ * enabled checkout recovery port may use the complete observation for RECHECK. */
 internal class ProductionOccasionInventoryReader(
     private val admitted: suspend (PaidOccasionInstallationScope) -> Boolean,
     private val factory: ProductionPlayInventoryFactory
@@ -40,6 +40,12 @@ internal class ProductionOccasionInventoryReader(
     }
 
     suspend fun candidate(scope: PaidOccasionInstallationScope): GooglePlayOccasionVerificationCandidate? =
+        (observe(scope) as? GooglePlayOccasionObservation.NeedsAuthorityVerification)
+            ?.takeUnless { it.alsoPending }?.candidates?.singleOrNull()?.takeIf { it.reportedAcknowledged }
+
+    // Explicit checkout recovery needs the distinction between empty, pending,
+    // unacknowledged and failed inventory. The archive path stays acknowledged-only.
+    suspend fun observe(scope: PaidOccasionInstallationScope): GooglePlayOccasionObservation? =
         mutex.withLock {
             val callbackLock = Any()
             var dirty = false
@@ -87,11 +93,9 @@ internal class ProductionOccasionInventoryReader(
                     val (code, rows) = reply.await()
                     if (isDirty() || !allowed(scope) || isDirty()) return@withTimeoutOrNull null
                     val expected = GooglePlayOccasionContext(DistributionChannel.PRODUCTION, OCCASION_PRODUCTION_FREE_APP)
-                    val result = GooglePlayOccasionPurchaseContract(expected, scope).observe(
+                    if (code != GooglePlayOccasionResponseCode.OK || rows == null) return@withTimeoutOrNull null
+                    GooglePlayOccasionPurchaseContract(expected, scope).observe(
                         GooglePlayOccasionObservationSource.INVENTORY_QUERY, expected, code, rows)
-                    (result as? GooglePlayOccasionObservation.NeedsAuthorityVerification)
-                        ?.takeUnless { it.alsoPending }?.candidates?.singleOrNull()
-                        ?.takeIf { it.reportedAcknowledged }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
