@@ -44,6 +44,14 @@ kotlin {
             "Restore SDK requires the isolated network fixture."
         }
         val restoreSdk = checkoutHost || (networkFixture && restoreSdkFlag == "true")
+        // Settings restrict this to the exact non-packaging release compile task.
+        val productionSdk = providers.gradleProperty("occasionProductionCompileCheck").orNull == "true"
+        if (restoreSdk || productionSdk) {
+            getByName("androidMain").kotlin.srcDir("src/occasionIntegritySdk/kotlin")
+        }
+        if (productionSdk) {
+            getByName("androidMain").kotlin.srcDir("src/occasionProductionIntegrity/kotlin")
+        }
         if (restoreSdk) {
             getByName("androidMain").kotlin.srcDir("src/occasionRestoreIntegrity/kotlin")
         }
@@ -67,9 +75,9 @@ kotlin {
             if (playHost || playDevice || checkoutHost || networkFixture) {
                 implementation(libs.play.billing)
             }
-            // Neither the previous v3 fixture nor ordinary apps include the SDK
-            // without an explicit new restore build; compile it in host tests.
-            if (restoreSdk) {
+            // Ordinary debug apps do not include the SDK. Production SDK is
+            // compile-only; the sandbox retains its own explicit SDK path.
+            if (restoreSdk || productionSdk) {
                 implementation(libs.play.integrity)
             }
             implementation(libs.compose.uiToolingPreview)
@@ -295,6 +303,9 @@ tasks.withType<Test>().configureEach {
             filter.includeTestsMatching("org.syriacplatform.content.library.RemoteOccasionInstallerIntegrationTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.PaidOccasionDownloadGrantTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.AndroidOccasionCommerceBoundaryTest")
+            filter.includeTestsMatching("org.syriacplatform.content.library.OccasionProductionRestoreWireTest")
+            filter.includeTestsMatching("org.syriacplatform.content.library.OccasionProductionInstallationAdmissionTest")
+            filter.includeTestsMatching("org.syriacplatform.content.library.ProductionOccasionOnlineAdmissionTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.OccasionCommerceManagementTest")
             testLogging.showStandardStreams = true
             outputs.upToDateWhen { false }

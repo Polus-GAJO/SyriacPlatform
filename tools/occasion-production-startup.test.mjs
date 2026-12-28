@@ -29,3 +29,36 @@ test('Android catalog review and local signing use the same dedicated publisher 
   assert.match(java,/StandardOpenOption\.CREATE_NEW/);
   assert.match(java,/APPROVE FIRST PRODUCTION CATALOG/);
 });
+
+test('production owner is separately configured, denies checkout, gates online actions, never gates local reading/removal',()=>{
+  const path='platform/shared/src/androidMain/kotlin/org/syriacplatform/content/library/';
+  const runtime=read(path+'AndroidOccasionCommerceRuntime.kt');
+  const config=read(path+'AndroidProductionOccasionRuntimeConfig.kt');
+  const native=read('platform/shared/src/occasionProductionIntegrity/kotlin/org/syriacplatform/content/library/AndroidNativeProductionOccasionOwner.kt');
+  assert.match(native,/createStandardOccasionIntegrityProvider\(app, playPolicy\.cloudProjectNumber\)/);
+  assert.match(native,/publisher = null,\s*decisionVerifier = null/);
+  assert.match(native,/network = null, production = production/);
+  assert.match(config,/digest == receiptSpkiSha256 && digest != AndroidProductionOccasionCatalog\.SPKI_SHA256/);
+  assert.match(config,/OCCASION_PRODUCTION_ARCHIVE_BUCKET,\s*fenceFor, inventory, checkout = null, usePrivateFreeArchiveDelivery = true/);
+  assert.match(runtime,/production != null -> "occasion-commerce-runtime-production-v1"/);
+  assert.match(runtime,/AndroidProductionOccasionCatalog\.history\(minimumCurrentSequence\)/);
+  assert.match(runtime,/private suspend fun downloadLocked[\s\S]*?if \(!allowOnlineAction\(\)\) onlineRefused\(\) else runtime\.add\(target\)/);
+  assert.match(runtime,/private suspend fun updateLocked[\s\S]*?if \(!allowOnlineAction\(\)\) onlineRefused\(\) else runtime\.replace\(previous, target\)/);
+  assert.match(runtime,/Download -> downloadLocked\(action\.target\)/);
+  assert.match(runtime,/Update -> updateLocked\(action\.previous, action\.target\)/);
+  assert.match(runtime,/readerMedia\.retire\(\); downloadLocked\(target\)/);
+  assert.match(runtime,/readerMedia\.retire\(\); updateLocked\(previous, target\)/);
+  assert.match(runtime,/if \(production != null && operation != OccasionAuthorityOperation\.RECHECK\) return OccasionAuthorityOutcome\.REFUSED/);
+  assert.match(runtime,/if \(!allowOnlineAction\(\)\) return OccasionAuthorityOutcome\.REFUSED[\s\S]*?val candidate = inventory\(scope\)/);
+  assert.match(runtime,/if \(production != null\) return@withLock null\s*val port = activeNetwork\?\.checkout/);
+  assert.match(runtime,/if \(production != null\) return@withLock OccasionCheckoutLaunchOutcome\.REFUSED/);
+  assert.match(runtime,/else \{\s*check\(production == null\) \{ "Production requires a private free grant."/);
+  const start=runtime.slice(runtime.indexOf('suspend fun start('),runtime.indexOf('suspend fun accept('));
+  assert.match(start,/stored == null -> \{[\s\S]*?productionCatalog\?\.fetchExtension\(emptyList\(\)\)/);
+  assert.match(start,/initialHistory == null -> stored/);
+  assert.doesNotMatch(start,/allowOnlineAction|onlineAdmission.*allow/);
+  const offline=runtime.slice(runtime.indexOf('suspend fun remove(previous'));
+  assert.doesNotMatch(offline,/allowOnlineAction|onlineAdmission.*allow/);
+  assert.match(offline,/runtime\.remove\(previous\)/);
+  assert.match(read(path+'AndroidProductionOccasionHost.kt'),/cloudProjectNumber != 686953482788L/);
+});

@@ -35,3 +35,12 @@ test('Occasions APK and AAB packaging tasks depend on an unconditional failing g
   assert.ok(tasks.every(name=>!name.includes('Debug')&&!name.includes('compile')&&!name.includes('Manifest')));
   assert.match(block,/if \(name in heldOccasionsReleaseTasks\) \{\s*dependsOn\(refuseOccasionsReleasePackaging\)/);
 });
+
+test('native production Integrity SDK included only in guarded compile; both prior wire tests actually selected',()=>{
+  assert.match(shared,/val productionSdk = providers\.gradleProperty\("occasionProductionCompileCheck"\)\.orNull == "true"/);
+  assert.match(shared,/if \(restoreSdk \|\| productionSdk\) \{\s*getByName\("androidMain"\)\.kotlin\.srcDir\("src\/occasionIntegritySdk\/kotlin"\)/);
+  assert.match(shared,/if \(productionSdk\) \{\s*getByName\("androidMain"\)\.kotlin\.srcDir\("src\/occasionProductionIntegrity\/kotlin"\)/);
+  assert.match(shared,/if \(restoreSdk \|\| productionSdk\) \{\s*implementation\(libs\.play\.integrity\)/);
+  for(const name of ['OccasionProductionRestoreWireTest','OccasionProductionInstallationAdmissionTest','ProductionOccasionOnlineAdmissionTest'])
+    assert.ok(shared.includes('filter.includeTestsMatching("org.syriacplatform.content.library.'+name+'")'));
+});

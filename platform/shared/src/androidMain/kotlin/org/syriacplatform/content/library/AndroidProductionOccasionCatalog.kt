@@ -46,6 +46,9 @@ internal object AndroidProductionOccasionCatalog {
         return OccasionCatalogEnvelope(id, hex(payload, 1, 2 * 1024 * 1024), hex(signature, 8, 80))
     }
 
+    internal fun history(minimumCurrentSequence: Long): OccasionCatalogHistory =
+        OccasionCatalogHistory(DistributionChannel.PRODUCTION, verifier, 1L, minimumCurrentSequence)
+
     /** The minimum sequence must come from trusted release/owner policy, not
      * from the envelopes. This prepares authenticated content metadata only. */
     internal fun authenticateExtension(

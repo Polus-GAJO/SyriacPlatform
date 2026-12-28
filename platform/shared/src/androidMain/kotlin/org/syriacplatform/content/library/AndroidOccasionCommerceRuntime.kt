@@ -13,6 +13,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.syriacplatform.common.result.Result
+import org.syriacplatform.common.types.ErrorCode
+import org.syriacplatform.common.types.PlatformError
 
 internal const val OCCASION_COMMERCE_OFFLINE_APP = "org.syriacplatform.commerceoffline"
 internal const val OCCASION_COMMERCE_NETWORK_TEST_APP = "org.syriacplatform.sandbox.commerce"
@@ -47,7 +49,7 @@ internal data class AndroidOccasionCommerceNetwork(
 )
 
 /**
- * Single Android commerce composition owner, sandbox-only and opt-in.
+ * Single Android commerce composition owner, sandbox or explicit held production candidate.
  * App startup/UI must retain ONE instance and provide the reviewed independent
  * decision fence, store inventory port, publisher pins, authority host and
  * private R2 configuration. No default credentials, new key enrollment,
@@ -56,63 +58,85 @@ internal data class AndroidOccasionCommerceNetwork(
 internal class AndroidOccasionCommerceRuntime(
     context: Context,
     private val storeAppId: String,
-    publisher: CatalogSignatureVerifier,
-    decisionVerifier: EntitlementDecisionSignatureVerifier,
+    publisher: CatalogSignatureVerifier?,
+    decisionVerifier: EntitlementDecisionSignatureVerifier?,
     initialCatalogSequence: Long,
     minimumCurrentSequence: Long,
     private val network: AndroidOccasionCommerceNetwork?,
     correctedNetworkFixture: Boolean = false,
+    private val production: AndroidProductionOccasionRuntimeConfig? = null,
     freeStage: suspend (RemoteOccasionArchiveSelection, RemoteOccasionArchiveStager) -> StagedOccasionSnapshot
 ) {
     private val app = requireNotNull(context.applicationContext)
-    private val channel = DistributionChannel.SANDBOX
+    private val channel = if (production == null) DistributionChannel.SANDBOX else DistributionChannel.PRODUCTION
+    private val activeNetwork = production?.network ?: network
+    // Refuse a crossed environment before constructing any local storage.
+    init {
+        if (production != null) {
+            require(network == null && publisher == null && decisionVerifier == null && !correctedNetworkFixture &&
+                initialCatalogSequence == 1L && minimumCurrentSequence == production.minimumCatalogSequence &&
+                storeAppId == OCCASION_PRODUCTION_FREE_APP && isReviewedProductionOccasionHost(app, production.playPolicy))
+        } else {
+            require(publisher != null && decisionVerifier != null)
+        }
+    }
     private val lock = Mutex()
     private var started = false
     private var poisoned = false
     private var pendingCheckout: OccasionCommerceCheckoutQuote? = null
     private var envelopes: List<OccasionCatalogEnvelope> = emptyList()
-    private val history = OccasionCatalogHistory(channel, publisher, initialCatalogSequence, minimumCurrentSequence)
+    private val history = if (production != null) AndroidProductionOccasionCatalog.history(minimumCurrentSequence)
+        else OccasionCatalogHistory(channel, requireNotNull(publisher), initialCatalogSequence, minimumCurrentSequence)
+    private val productionCatalog = production?.let { AndroidProductionCatalogTransport(it.catalogHost, minimumCurrentSequence) }
     private val historyStore = AndroidOccasionCatalogHistoryStore(app, channel, correctedNetworkFixture)
     private val crypto = AndroidOccasionInstallationProofCrypto
-    private val root: Path = app.noBackupFilesDir.resolve(if (correctedNetworkFixture)
-        "occasion-commerce-runtime-sandbox-v2" else "occasion-commerce-runtime-sandbox-v1").toPath()
+    private val root: Path = app.noBackupFilesDir.resolve(when {
+        production != null -> "occasion-commerce-runtime-production-v1"
+        correctedNetworkFixture -> "occasion-commerce-runtime-sandbox-v2"
+        else -> "occasion-commerce-runtime-sandbox-v1"
+    }).toPath()
     private val storage = DirectoryOccasionSnapshotStorage(root.resolve("library"))
     private val registry = InstalledOccasionRegistry(DirectoryInstalledOccasionRegistryPersistence(root.resolve("library")))
     private val installer = LocalOccasionInstaller(registry)
     private val stager = RemoteOccasionArchiveStager(root.resolve("transfers"), storage)
     private val inventory: suspend (PaidOccasionInstallationScope) -> GooglePlayOccasionVerificationCandidate? =
-        network?.inventory ?: { null }
+        activeNetwork?.inventory ?: { null }
     private val random = SecureRandom()
     private val owners = mutableMapOf<PaidOccasionInstallationScope, OccasionEntitlementCoordinator>()
     private val reconciliation = mutableMapOf<PaidOccasionInstallationScope, OccasionAuthorityReconciliation>()
     private val runtime: RemoteOccasionCommerceLibrary
     private val rights: RemoteOccasionLibraryRights
     private val readerMedia: InstalledOccasionReaderMedia
+    private val onlineAdmission: ProductionOccasionOnlineAdmission?
     private val createReconciler: (PaidOccasionInstallationScope) -> OccasionAuthorityReconciliation
 
     init {
-        val admittedHost = if (network == null) isOfflineCommerceFixtureHost(app)
-        else isNetworkCommerceFixtureHost(app) && storeAppId == OCCASION_COMMERCE_NETWORK_TEST_APP
+        val admittedHost = when {
+            production != null -> isReviewedProductionOccasionHost(app, production.playPolicy)
+            activeNetwork == null -> isOfflineCommerceFixtureHost(app)
+            else -> isNetworkCommerceFixtureHost(app) && storeAppId == OCCASION_COMMERCE_NETWORK_TEST_APP
+        }
         require(admittedHost && app.packageName == storeAppId && isDistributionIdentifier(storeAppId) &&
-            storeAppId != "org.syriacplatform.commerce.fixture") { "Commerce sandbox host refused." }
-        require(!correctedNetworkFixture || network != null && storeAppId == OCCASION_COMMERCE_NETWORK_TEST_APP)
+            storeAppId != "org.syriacplatform.commerce.fixture") { "Commerce host refused." }
+        require(!correctedNetworkFixture || activeNetwork != null && storeAppId == OCCASION_COMMERCE_NETWORK_TEST_APP)
         val installation = requireNotNull(AndroidOccasionInstallationKeys.openExisting(channel)) {
             "Explicit installation enrollment required."
         }
         val fingerprint = crypto.publicKeyFingerprint(installation.publicKeySpki())
         val keyOpener = { AndroidOccasionInstallationKeys.openExisting(channel) }
+        onlineAdmission = production?.admission(app, fingerprint)
         val hash: (ByteArray) -> ByteArray = { MessageDigest.getInstance("SHA-256").digest(it) }
         // No authority exists in the offline fixture. Reject ALL entitlement
         // signatures (including catalog signatures), and never publish a
         // decision floor. This is not a substitute for a real independent
         // fence; the network mode always supplies its reviewed device fence.
-        val verifier = if (network != null) decisionVerifier else object : EntitlementDecisionSignatureVerifier {
+        val verifier = production?.decisionVerifier ?: if (activeNetwork != null) requireNotNull(decisionVerifier) else object : EntitlementDecisionSignatureVerifier {
             override fun verify(keyId: String, signedBytes: ByteArray, signature: ByteArray) = false
         }
         fun owner(scope: PaidOccasionInstallationScope): OccasionEntitlementCoordinator =
             synchronized(owners) {
                 owners.getOrPut(scope) {
-                    val fence = network?.fenceFor?.invoke(scope) ?: object : OccasionDecisionFence {
+                    val fence = activeNetwork?.fenceFor?.invoke(scope) ?: object : OccasionDecisionFence {
                         override fun readFloor(): OccasionDecisionFloor? = null
                         override fun publish(statement: AuthenticatedOccasionEntitlement): Unit =
                             error("Offline fixture has no decision authority.")
@@ -126,25 +150,25 @@ internal class AndroidOccasionCommerceRuntime(
         val restore: OccasionAuthorityTransport?
         val paid: PaidOccasionArchiveAcquirer?
         val free: FreeOccasionArchiveAcquirer?
-        if (network != null) {
-            val endpoint = AndroidOccasionCommerceHttps(network.authorityHost)
-            val archive = AndroidPaidOccasionArchiveTransport(network.r2Host, network.bucket, stager)
+        if (activeNetwork != null) {
+            val endpoint = AndroidOccasionCommerceHttps(activeNetwork.authorityHost)
+            val archive = AndroidPaidOccasionArchiveTransport(activeNetwork.r2Host, activeNetwork.bucket, stager)
             // Restore-only v4 must never contact the old purchase/reconciliation route.
-            signed = if (network.restoreIntegrityProvider != null) OccasionAuthorityTransport { null }
+            signed = if (production == null && activeNetwork.restoreIntegrityProvider != null) OccasionAuthorityTransport { null }
                 else SignedOccasionAuthorityTransport(keyOpener, crypto, hash, endpoint)
-            restore = network.restoreIntegrityProvider?.let {
-                require(correctedNetworkFixture && network.bucket == "syriacplatform-sandbox")
-                SignedOccasionRestoreTransport(keyOpener, crypto, hash, it, endpoint.restoreEndpoint())
+            restore = activeNetwork.restoreIntegrityProvider?.let {
+                require(production != null || correctedNetworkFixture && activeNetwork.bucket == "syriacplatform-sandbox")
+                SignedOccasionRestoreTransport(keyOpener, crypto, hash, it, endpoint.restoreEndpoint(), expectedChannel = channel)
             }
             val grant = PaidOccasionDownloadGrantClient(keyOpener, crypto, hash,
                 { entitlementBytesHex(ByteArray(32).also(random::nextBytes)) }, endpoint, channel,
-                network.r2Host, network.bucket, { System.currentTimeMillis() / 1000 })
+                activeNetwork.r2Host, activeNetwork.bucket, { System.currentTimeMillis() / 1000 })
             paid = PaidOccasionArchiveAcquirer(grant, inventory, archive::stage)
-            free = if (network.usePrivateFreeArchiveDelivery) {
-                require(correctedNetworkFixture && network.bucket == "syriacplatform-sandbox")
+            free = if (activeNetwork.usePrivateFreeArchiveDelivery) {
+                require(production != null || correctedNetworkFixture && activeNetwork.bucket == "syriacplatform-sandbox")
                 val freeGrant = FreeOccasionDownloadGrantClient(storeAppId, fingerprint, keyOpener, crypto,
                     { entitlementBytesHex(ByteArray(32).also(random::nextBytes)) }, endpoint.freeDownloadEndpoint(),
-                    network.r2Host, network.bucket, { System.currentTimeMillis() / 1000 })
+                    activeNetwork.r2Host, activeNetwork.bucket, { System.currentTimeMillis() / 1000 }, channel = channel)
                 FreeOccasionArchiveAcquirer(freeGrant, archive::stage)
             } else null
         } else {
@@ -154,9 +178,13 @@ internal class AndroidOccasionCommerceRuntime(
             free = null
         }
         runtime = RemoteOccasionCommerceLibrary(registry, installer, rights, storage::open, paid) { selection ->
-            if (free != null) free.stage(selection) else freeStage(selection, stager)
+            if (free != null) free.stage(selection)
+            else {
+                check(production == null) { "Production requires a private free grant." }
+                freeStage(selection, stager)
+            }
         }
-        readerMedia = InstalledOccasionReaderMedia(runtime.library, registry, rights, allowPaid = network != null) { record, asset ->
+        readerMedia = InstalledOccasionReaderMedia(runtime.library, registry, rights, allowPaid = activeNetwork != null) { record, asset ->
             storage.resolveInstalledMedia(record.rootToken, asset.path)?.let { Uri.fromFile(it.toFile()).toString() }
         }
         createReconciler = { scope -> OccasionAuthorityReconciliation(owner(scope), signed, restore) }
@@ -174,7 +202,12 @@ internal class AndroidOccasionCommerceRuntime(
             try {
                 val stored = historyStore.read()
                 val source = when {
-                    stored == null -> requireNotNull(initialHistory).also { require(registry.snapshot().isEmpty()) }
+                    stored == null -> {
+                        require(registry.snapshot().isEmpty())
+                        // First install may fetch signed metadata; existing local
+                        // history always starts offline without a network call.
+                        requireNotNull(initialHistory ?: productionCatalog?.fetchExtension(emptyList()))
+                    }
                     initialHistory == null -> stored
                     else -> initialHistory
                 }
@@ -205,7 +238,7 @@ internal class AndroidOccasionCommerceRuntime(
         }
     }
 
-    /** Explicit full-history update on the same sandbox owner; no automatic
+    /** Explicit full-history update on the same owner; no automatic
      * download, checkout or network endpoint is enabled by this method. */
     suspend fun acceptHistory(candidate: List<OccasionCatalogEnvelope>) = withContext(Dispatchers.IO) {
         lock.withLock {
@@ -232,6 +265,30 @@ internal class AndroidOccasionCommerceRuntime(
         }
     }
 
+    /** Explicit metadata-only update. No installation admission and no
+     * purchase/download; failure preserves the persisted catalog and rights. */
+    suspend fun refreshProductionCatalog(): Boolean = withContext(Dispatchers.IO) {
+        lock.withLock {
+            requireReady()
+            val transport = productionCatalog ?: return@withLock false
+            val next = transport.fetchExtension(envelopes) ?: return@withLock false
+            acceptHistoryLocked(next)
+            true
+        }
+    }
+
+    private suspend fun allowOnlineAction(): Boolean =
+        if (production == null) true else requireNotNull(onlineAdmission).allow()
+
+    private fun onlineRefused(): Result<InstalledOccasionRecord> =
+        Result.Failure(PlatformError(ErrorCode.RESOURCE_UNAVAILABLE, "Installation admission refused."))
+
+    private suspend fun downloadLocked(target: RemoteOccasionDownloadTarget): Result<InstalledOccasionRecord> =
+        if (!allowOnlineAction()) onlineRefused() else runtime.add(target)
+
+    private suspend fun updateLocked(previous: InstalledOccasionRecord, target: RemoteOccasionDownloadTarget): Result<InstalledOccasionRecord> =
+        if (!allowOnlineAction()) onlineRefused() else runtime.replace(previous, target)
+
     suspend fun rows() = withContext(Dispatchers.IO) { lock.withLock { requireReady(); runtime.rows() } }
 
     /** Read current native inventory; no local purchase hint can directly
@@ -248,8 +305,10 @@ internal class AndroidOccasionCommerceRuntime(
 
     private suspend fun reconcileLocked(revision: OccasionPackageRevision,
                                         operation: OccasionAuthorityOperation): OccasionAuthorityOutcome {
+        if (production != null && operation != OccasionAuthorityOperation.RECHECK) return OccasionAuthorityOutcome.REFUSED
         readerMedia.retire()
         val owner = rights.coordinator(revision) ?: return OccasionAuthorityOutcome.REFUSED
+        if (!allowOnlineAction()) return OccasionAuthorityOutcome.REFUSED
         val scope = owner.scope
         val candidate = inventory(scope) ?: return OccasionAuthorityOutcome.NO_DECISION
         val worker = reconciliation.getOrPut(scope) { createReconciler(scope) }
@@ -259,11 +318,15 @@ internal class AndroidOccasionCommerceRuntime(
     }
 
     private suspend fun managementSnapshotLocked(): OccasionCommerceManagementSnapshot {
-        val rows = runtime.rows().map(::commerceManagementRow)
+        val rows = runtime.rows().map(::commerceManagementRow).map { row ->
+            // The production owner is read/restore-only until a separate
+            // signed checkout-readiness protocol and Billing port are approved.
+            if (production == null) row else row.copy(verify = row.verify?.copy(operation = OccasionAuthorityOperation.RECHECK))
+        }
         val admitted = runtime.library.entries().map {
             OccasionPackageRevision(it.packageId, it.occasion.id.value, it.contentVersion)
         }.toSet()
-        val checkout = network?.checkout
+        val checkout = if (production == null) activeNetwork?.checkout else null
         val checkoutTargets = if (checkout == null) emptySet() else rows.mapNotNull { row ->
             commerceCheckoutTarget(row.source)?.takeIf {
                 row.source.purchaseMetadata?.binding?.let(checkout::supports) == true
@@ -291,7 +354,8 @@ internal class AndroidOccasionCommerceRuntime(
             lock.withLock {
                 requireReady()
                 pendingCheckout = null
-                val port = network?.checkout ?: return@withLock null
+                if (production != null) return@withLock null
+                val port = activeNetwork?.checkout ?: return@withLock null
                 val row = checkoutRowLocked(target) ?: return@withLock null
                 val metadata = row.source.purchaseMetadata ?: return@withLock null
                 val scope = rights.coordinator(target.revision)?.scope ?: return@withLock null
@@ -309,7 +373,8 @@ internal class AndroidOccasionCommerceRuntime(
                 requireReady()
                 if (pendingCheckout !== quote) return@withLock OccasionCheckoutLaunchOutcome.REFUSED
                 pendingCheckout = null
-                val port = network?.checkout ?: return@withLock OccasionCheckoutLaunchOutcome.REFUSED
+                if (production != null) return@withLock OccasionCheckoutLaunchOutcome.REFUSED
+                val port = activeNetwork?.checkout ?: return@withLock OccasionCheckoutLaunchOutcome.REFUSED
                 val row = checkoutRowLocked(quote.target) ?: return@withLock OccasionCheckoutLaunchOutcome.REFUSED
                 val metadata = row.source.purchaseMetadata ?: return@withLock OccasionCheckoutLaunchOutcome.REFUSED
                 val scope = rights.coordinator(quote.target.revision)?.scope ?: return@withLock OccasionCheckoutLaunchOutcome.REFUSED
@@ -337,8 +402,8 @@ internal class AndroidOccasionCommerceRuntime(
                     }
                     else -> {
                         val result = when (action) {
-                            is OccasionCommerceManagementAction.Download -> runtime.add(action.target)
-                            is OccasionCommerceManagementAction.Update -> runtime.replace(action.previous, action.target)
+                            is OccasionCommerceManagementAction.Download -> downloadLocked(action.target)
+                            is OccasionCommerceManagementAction.Update -> updateLocked(action.previous, action.target)
                             is OccasionCommerceManagementAction.Remove -> runtime.remove(action.previous)
                             else -> error("Unsupported management action.")
                         }
@@ -350,10 +415,10 @@ internal class AndroidOccasionCommerceRuntime(
         }
 
     suspend fun add(target: RemoteOccasionDownloadTarget) =
-        withContext(Dispatchers.IO) { lock.withLock { requireReady(); readerMedia.retire(); runtime.add(target) } }
+        withContext(Dispatchers.IO) { lock.withLock { requireReady(); readerMedia.retire(); downloadLocked(target) } }
 
     suspend fun replace(previous: InstalledOccasionRecord, target: RemoteOccasionDownloadTarget) =
-        withContext(Dispatchers.IO) { lock.withLock { requireReady(); readerMedia.retire(); runtime.replace(previous, target) } }
+        withContext(Dispatchers.IO) { lock.withLock { requireReady(); readerMedia.retire(); updateLocked(previous, target) } }
 
     suspend fun remove(previous: InstalledOccasionRecord) =
         withContext(Dispatchers.IO) { lock.withLock { requireReady(); readerMedia.retire(); runtime.remove(previous) } }
@@ -369,10 +434,14 @@ internal class AndroidOccasionCommerceRuntime(
 
     // The original offline management APK has no reader host. The guarded
     // network runtime can prepare owned media, but no new UI factory or
-    // production application is enabled by this capability.
+    // production launcher is enabled by this capability.
     private fun requireReaderHost() {
-        require(if (network == null) storeAppId == OCCASION_COMMERCE_READER_TEST_APP
-            else storeAppId == OCCASION_COMMERCE_NETWORK_TEST_APP)
+        require(when {
+            production != null -> storeAppId == OCCASION_PRODUCTION_FREE_APP &&
+                isReviewedProductionOccasionHost(app, production.playPolicy)
+            activeNetwork == null -> storeAppId == OCCASION_COMMERCE_READER_TEST_APP
+            else -> storeAppId == OCCASION_COMMERCE_NETWORK_TEST_APP
+        })
     }
 
     /** Exact registered snapshot, authenticated FREE or locally OWNED access
