@@ -1469,3 +1469,76 @@ exports, Gradle build and Android host verification must still be run by
 the operator; the agent did not inspect the corrected author content.
 No branch switch in the normal author checkout, cloud write, real
 purchase, app installation or production signing occurred.
+
+
+### Operator acceptance — fresh local draft and catalog review
+
+The operator reported BUILD SUCCESSFUL in 2m 10s for fresh run
+`aaba63e28bad47adbc700b0fcbd5de9e`, with the host verifier reopening
+both archives (32 and 43 declared media assets), independent local
+verification, corrected FREE/PAID mapping and explicit local-only unsigned
+review. Exact operator-reported anchors for this draft checkpoint:
+
+| OccN | Proposed access | Files | Media | Expanded bytes | Archive bytes | Archive SHA-256 |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| 370 | FREE | 49 | 32 | 52604159 | 51789443 | 48416c605b9137b9f7eaf63aded9927c818dd02520c408f94e8c6af5edde8fd9 |
+| 379 | PAID | 60 | 43 | 102534812 | 100077701 | 077481d19ff94c8f1a587d679f3f224d13b723a5b5de2823bcb836f3cf1f5c02 |
+
+Content versions respectively:
+`sha256:ba25d4ff1e6bb4e8e78dd5703d3727be2d4d1e28c584a1a44c27b84311b1ed21`
+and
+`sha256:b0b1c389508e93c453793de31d2f4a85b471a2caf182d807c768b1fb2d1e1918`.
+The retained catalog is
+`buildtools/build/publication-drafts/aaba63e28bad47adbc700b0fcbd5de9e/catalog-review-370-free-379-paid/unsigned-publication-review.json`.
+It reported LOCAL_BUILD_VERIFICATION_ONLY, AUTHOR APPROVAL REQUIRED,
+370 FREE / no SKU, 379 PAID / occasion_379, NO SIGNATURE OR UPLOAD /
+NO PURCHASE. Earlier draft anchors remain historical; no additional
+draft build or checkout is needed for this engineering checkpoint.
+The actual ZIPs and review are not in Git; the agent did not inspect
+the exact files. The author will refine translations and content before
+launch and will rebuild/review the final exports then. No sign or upload.
+
+### MO.6.6 — production Occasions Android backup isolation
+
+The ordinary Occasions release variant previously inherited allowBackup=true
+with no explicit transfer rules. Add release-only manifest/resource rules
+in platform/androidApp/src/release. Do not apply them to Shhimo, debug
+preview or isolated fixture variants. Legacy Android fullBackupContent
+and Android 12+ dataExtractionRules both use exact file allowlists.
+The latter explicitly defines both cloud-backup and device-transfer
+with the same two files:
+- sharedpref/syriacplatform.user.preferences.v1.xml (language/font settings)
+- file/favorites-v1.json (favorite targets and display snapshots, not packages).
+
+No directory or broad wildcard is included, so protected package bytes,
+temporary archives, installation keys, receipts, entitlement records and
+catalog/history are outside these allowlists. The isolated Android
+commerce runtime, checkout marker, catalog history and entitlement
+decision stores already use noBackupFilesDir; keep this when composing
+the real release. The allowlist preserves existing user's favorites and
+UI settings without relying on Android backup for purchase portability.
+Restoration of rights/content continues via store verification and
+app-controlled re-download, not a transferred installation secret.
+No change to ordinary offline use or screenshot behavior. This is a
+standard Android backup policy, not DRM or a promise against third-party
+device/root extraction. Android-to-iOS migration is not configured here
+and requires separate review before iOS release.
+
+Reference: Android Developers, Auto Backup include/exclude and
+platform-specific data extraction rules:
+https://developer.android.com/identity/data/autobackup
+
+Three Node source-contract tests passed against the exact checked
+source files and all three XML files were parsed successfully. The
+tests are in tools/occasion-release-backup-policy.test.mjs.
+This source change still requires Android build/merged manifest and
+resource validation and a representative real backup/restore check
+before release. The optional source-only check on Windows is:
+```powershell
+node --test .\tools\occasion-release-backup-policy.test.mjs
+```
+Do not assemble/install the current release as if it were the
+production commerce app: its standard MainActivity has not yet been
+composed with the reviewed production download and ownership authority.
+The author-content hold, all existing fixture resources and keys,
+and the Shhimo branch remain unchanged.

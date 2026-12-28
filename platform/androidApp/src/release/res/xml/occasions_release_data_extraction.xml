@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: independently allowlist both cloud and device-to-device transfer.
+     Never include a directory, installation proof, receipts, content or media. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="syriacplatform.user.preferences.v1.xml" />
+        <include domain="file" path="favorites-v1.json" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="syriacplatform.user.preferences.v1.xml" />
+        <include domain="file" path="favorites-v1.json" />
+    </device-transfer>
+</data-extraction-rules>

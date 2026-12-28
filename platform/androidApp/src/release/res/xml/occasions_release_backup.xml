@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Legacy Android backup: only device-independent user UI data. -->
+<full-backup-content>
+    <include domain="sharedpref" path="syriacplatform.user.preferences.v1.xml" />
+    <include domain="file" path="favorites-v1.json" />
+</full-backup-content>
