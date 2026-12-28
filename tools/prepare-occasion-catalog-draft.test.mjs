@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {deflateRawSync} from 'node:zlib';
-import {prepareCatalogReview,catalogReviewDirectoryName} from './prepare-occasion-catalog-draft.mjs';
+import {prepareCatalogReview,catalogReviewDirectoryName,localDraftAnchor,parseReviewArguments} from './prepare-occasion-catalog-draft.mjs';
 import {crc32,packageContentVersion} from './play-commerce-proof/network-library/archive-traceability.mjs';
 
 // Java ZipOutputStream-like ZIP32: UTF8 + signed data descriptors.
@@ -87,4 +87,29 @@ test('current author plan resolves only 379 as paid and has distinct review outp
   assert.equal(current.productionEnabled,false);
   assert.equal(current.publisherSignaturePresent,false);
   assert.throws(()=>catalogReviewDirectoryName({catalog:{entries:[{revision:{occasionId:370},accessType:'../bad'}]}}));
+});
+
+test('fresh local run uses independently checked hashes and remains unsigned review only',()=>{
+  const f=fixture(),hashes=f.anchor.archives.map(a=>a.archiveSha256.slice(7));
+  const options=parseReviewArguments(['--local-verified-run',f.report.runId,...hashes]);
+  assert.equal(options.historical,false);
+  const anchor=localDraftAnchor({...options,report:f.report});
+  assert.equal(anchor.kind,'LOCAL_VERIFIED_DRAFT_ANCHOR_ONLY');
+  const review=prepareCatalogReview({...f,anchor});
+  assert.equal(review.reviewEvidence,'LOCAL_BUILD_VERIFICATION_ONLY');
+  assert.equal(review.authorApprovalRequired,true);
+  assert.equal(review.publisherSignaturePresent,false);
+  assert.equal(review.productionEnabled,false);
+  assert.equal(review.runId,f.report.runId);
+  assert.throws(()=>localDraftAnchor({...options,hashes:[hashes[1],hashes[0]],report:f.report}));
+  assert.throws(()=>localDraftAnchor({...options,runId:'b'.repeat(32),report:f.report}));
+  assert.throws(()=>localDraftAnchor({...options,report:{...f.report,archives:[f.report.archives[0]]}}));
+  const tampered=structuredClone(f.report);tampered.archives[0].archiveSha256='sha256:'+'0'.repeat(64);
+  assert.throws(()=>localDraftAnchor({...options,report:tampered}));
+});
+test('no implicit historical fallback or unsafe run path',()=>{
+  assert.throws(()=>parseReviewArguments([]));
+  assert.throws(()=>parseReviewArguments(['--local-verified-run','../outside','0'.repeat(64),'0'.repeat(64)]));
+  assert.throws(()=>parseReviewArguments(['--local-verified-run','a'.repeat(32),'0'.repeat(64)]));
+  assert.equal(parseReviewArguments(['--historical-checkpoint']).historical,true);
 });

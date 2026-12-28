@@ -4,7 +4,8 @@
 param(
     [Parameter(Mandatory = $true, ParameterSetName = 'Build')][string]$SourceRoot,
     [Parameter(ParameterSetName = 'Build')][string]$MediaLibraryRoot,
-    [Parameter(Mandatory = $true, ParameterSetName = 'Resume')][string]$ResumeRunId
+    [Parameter(Mandatory = $true, ParameterSetName = 'Resume')][string]$ResumeRunId,
+    [switch]$PrepareCatalogReview
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -87,6 +88,7 @@ $report = Get-Content -LiteralPath $reportPath -Encoding UTF8 -Raw | ConvertFrom
 if ($report.kind -cne 'LOCAL_PUBLICATION_REVIEW_ONLY' -or $report.runId -cne $runId -or @($report.archives).Count -ne 2) {
     throw 'Unexpected draft artifact report.'
 }
+$verifiedHashes = @{}
 foreach ($id in @(370,379)) {
     $matchesForId = @($report.archives | Where-Object { $_.occasionId -eq $id })
     if ($matchesForId.Count -ne 1) { throw "Missing unique archive for OccN $id." }
@@ -105,8 +107,15 @@ foreach ($id in @(370,379)) {
         (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne $hash) {
         throw "Independent archive verification failed for OccN $id."
     }
+    $verifiedHashes[$id] = $hash
     $proposed = ($plan.occasions | Where-Object { $_.occasionId -eq $id }).proposedAccess
     Write-Host "DRAFT OccN=$id proposedAccess=$proposed archiveBytes=$($entry.downloadSizeBytes) mediaFiles=$($entry.mediaFileCount) SHA256=$hash"
 }
 Write-Host "DRAFT ARTIFACT REPORT: $reportPath"
 Write-Host 'TWO LOCAL DRAFT ARCHIVES VERIFIED / NO UPLOAD / NO APP INSTALL / NO PURCHASE'
+
+if ($PrepareCatalogReview) {
+    $node = Get-Command node -CommandType Application -ErrorAction Stop
+    & $node.Source (Join-Path $PSScriptRoot 'prepare-occasion-catalog-draft.mjs') '--local-verified-run' $runId $verifiedHashes[370] $verifiedHashes[379]
+    if ($LASTEXITCODE -ne 0) { throw 'Local unsigned catalog review failed. Verified archives retained; no publish.' }
+}

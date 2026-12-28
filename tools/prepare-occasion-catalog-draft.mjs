@@ -63,7 +63,7 @@ function readZipMetadata(zip,record){
 }
 
 export function prepareCatalogReview({anchor,plan,report,readArchive}){
-  requireCondition(anchor?.kind==='OPERATOR_VERIFIED_PUBLICATION_ARCHIVE_ANCHOR'&&revisionPattern.test(anchor.runId)&&exactlyTwo(anchor.archives),'Invalid operator archive anchor');
+  requireCondition(['OPERATOR_VERIFIED_PUBLICATION_ARCHIVE_ANCHOR','LOCAL_VERIFIED_DRAFT_ANCHOR_ONLY'].includes(anchor?.kind)&&revisionPattern.test(anchor.runId)&&exactlyTwo(anchor.archives),'Invalid archive anchor');
   requireCondition(plan?.kind==='LOCAL_PUBLICATION_PLAN_ONLY'&&exactlyTwo(plan.occasions)&&plan.occasions.every(e=>['FREE','PAID'].includes(e.proposedAccess)),'Invalid local access plan');
   requireCondition(report?.kind==='LOCAL_PUBLICATION_REVIEW_ONLY'&&report.runId===anchor.runId&&exactlyTwo(report.archives),'Invalid Android draft verification report');
   const bindings=[],entries=[];
@@ -103,6 +103,7 @@ export function prepareCatalogReview({anchor,plan,report,readArchive}){
   // Deliberately a review wrapper, NOT a deployable catalog payload or authority config.
   return {kind:'UNSIGNED_PUBLICATION_CATALOG_REVIEW_ONLY',runId:anchor.runId,
     authorApprovalRequired:true,publisherSignaturePresent:false,productionEnabled:false,
+    reviewEvidence:anchor.kind==='LOCAL_VERIFIED_DRAFT_ANCHOR_ONLY'?'LOCAL_BUILD_VERIFICATION_ONLY':'HISTORICAL_OPERATOR_ANCHOR_ONLY',
     proposedStoreAppId,catalog,proposedBindings:bindings};
 }
 // Keep earlier review artifacts immutable when the author changes the proposal.
@@ -114,15 +115,40 @@ export function catalogReviewDirectoryName(review){
     'Invalid review directory identity');
   return 'catalog-review-'+entries.map(e=>e.revision.occasionId+'-'+e.accessType.toLowerCase()).join('-');
 }
+// A new run must be explicit and independently hashed by the local build script.
+// This anchor is deliberately ephemeral and is NOT publisher or rights approval.
+export function localDraftAnchor({runId,hashes,report}){
+  requireCondition(typeof runId==='string'&&revisionPattern.test(runId)&&
+    Array.isArray(hashes)&&hashes.length===2&&hashes.every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/.test(h)),
+    'Invalid local verified run or archive digests');
+  requireCondition(report?.kind==='LOCAL_PUBLICATION_REVIEW_ONLY'&&report.runId===runId&&exactlyTwo(report.archives),
+    'Invalid local verification report');
+  return {kind:'LOCAL_VERIFIED_DRAFT_ANCHOR_ONLY',runId,archives:ids.map((id,index)=>{
+    const r=report.archives.find(e=>e.occasionId===id);
+    requireCondition(r.archiveSha256==='sha256:'+hashes[index]&&positive(r.downloadSizeBytes,2**31)&&
+      positive(r.mediaFileCount,20000),'Local verified archive digest or metadata mismatch for OccN '+id);
+    return {occasionId:id,downloadSizeBytes:r.downloadSizeBytes,mediaFileCount:r.mediaFileCount,
+      archiveSha256:'sha256:'+hashes[index]};
+  })};
+}
+export function parseReviewArguments(args){
+  if(args.length===1&&args[0]==='--historical-checkpoint')return {historical:true};
+  requireCondition(args.length===4&&args[0]==='--local-verified-run'&&revisionPattern.test(args[1])&&
+    args.slice(2).every(h=>/^[a-f0-9]{64}$/.test(h)),
+    'Use the current draft build with -PrepareCatalogReview, or explicitly request --historical-checkpoint.');
+  return {historical:false,runId:args[1],hashes:args.slice(2)};
+}
 function run(){
-  requireCondition(process.argv.length===2,'No arguments: this checkpoint only accepts the pinned completed run.');
+  const options=parseReviewArguments(process.argv.slice(2));
   const tools=dirname(fileURLToPath(import.meta.url)),root=resolve(tools,'..');
-  const anchor=readJsonFile(join(tools,'OccasionPublicationArchiveAnchor.json'));
-  requireCondition(anchor?.kind==='OPERATOR_VERIFIED_PUBLICATION_ARCHIVE_ANCHOR'&&revisionPattern.test(anchor.runId),'Invalid run anchor');
+  const historical=options.historical?readJsonFile(join(tools,'OccasionPublicationArchiveAnchor.json')):null;
+  if(options.historical)requireCondition(historical?.kind==='OPERATOR_VERIFIED_PUBLICATION_ARCHIVE_ANCHOR'&&revisionPattern.test(historical.runId),'Invalid historical run anchor');
+  const runId=options.historical?historical.runId:options.runId;
   const plan=readJsonFile(join(tools,'OccasionPublicationDraftPlan.json'));
-  const runRoot=join(root,'buildtools','build','publication-drafts',anchor.runId),verified=join(runRoot,'verified');
+  const runRoot=join(root,'buildtools','build','publication-drafts',runId),verified=join(runRoot,'verified');
   for(const p of [runRoot,verified]){const stat=lstatSync(p);requireCondition(stat.isDirectory()&&!stat.isSymbolicLink(),'Invalid retained draft directory');}
   const report=readJsonFile(join(verified,'draft-artifacts.json'));
+  const anchor=options.historical?historical:localDraftAnchor({runId,hashes:options.hashes,report});
   const review=prepareCatalogReview({anchor,plan,report,readArchive:(name,size)=>{
     const path=join(verified,name),stat=lstatSync(path);
     requireCondition(stat.isFile()&&!stat.isSymbolicLink()&&stat.size===size&&size<=128*1024*1024,'Invalid anchored archive');
@@ -133,6 +159,7 @@ function run(){
   const path=join(output,'unsigned-publication-review.json');
   writeFileSync(path,JSON.stringify(review,null,2)+'\n',{encoding:'utf8',flag:'wx'});
   for(const e of review.catalog.entries)console.log('REVIEW OccN='+e.revision.occasionId+' access='+e.accessType+' SKU='+(e.androidProductId??'NONE')+' bytes='+e.artifact.downloadSizeBytes);
+  console.log('REVIEW EVIDENCE: '+review.reviewEvidence+' / AUTHOR APPROVAL REQUIRED');
   console.log('UNSIGNED REVIEW: '+path);
   console.log('CATALOG REVIEW READY / EXACT ARCHIVES VERIFIED / NO SIGNATURE OR UPLOAD / NO PURCHASE');
 }
