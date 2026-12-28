@@ -14,15 +14,15 @@ internal fun createNativeProductionOccasionOwner(
     authorityHost: String,
     r2Host: String,
     receiptSpki: ByteArray,
-    receiptSpkiSha256: String,
-    inventory: suspend (PaidOccasionInstallationScope) -> GooglePlayOccasionVerificationCandidate?
+    receiptSpkiSha256: String
 ): AndroidOccasionCommerceRuntime {
     val app = requireNotNull(context.applicationContext)
     val integrity = createStandardOccasionIntegrityProvider(app, playPolicy.cloudProjectNumber) {
         isReviewedProductionOccasionHost(app, playPolicy)
     }
+    val inventory = AndroidProductionOccasionInventory(app, playPolicy)
     val production = AndroidProductionOccasionRuntimeConfig(app, playPolicy, minimumCatalogSequence,
-        catalogHost, authorityHost, r2Host, receiptSpki, receiptSpkiSha256, inventory, integrity)
+        catalogHost, authorityHost, r2Host, receiptSpki, receiptSpkiSha256, inventory::candidate, integrity)
     return AndroidOccasionCommerceRuntime(app, OCCASION_PRODUCTION_FREE_APP, publisher = null,
         decisionVerifier = null, initialCatalogSequence = 1, minimumCurrentSequence = minimumCatalogSequence,
         network = null, production = production) { _, _ -> error("No production bundled archive fallback.") }

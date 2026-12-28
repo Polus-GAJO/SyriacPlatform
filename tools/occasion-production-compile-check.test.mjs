@@ -44,3 +44,11 @@ test('native production Integrity SDK included only in guarded compile; both pri
   for(const name of ['OccasionProductionRestoreWireTest','OccasionProductionInstallationAdmissionTest','ProductionOccasionOnlineAdmissionTest'])
     assert.ok(shared.includes('filter.includeTestsMatching("org.syriacplatform.content.library.'+name+'")'));
 });
+
+test('only guarded native production and existing sandbox SDK modes include shared billing projection; no sandbox checkout in production',()=>{
+  assert.match(shared,/if \(playHost \|\| playDevice \|\| checkoutHost \|\| networkFixture \|\| productionSdk\) \{\s*getByName\("androidMain"\)\.kotlin\.srcDir\("src\/playBillingSdkProjection\/kotlin"\)/);
+  assert.match(shared,/if \(playHost \|\| playDevice \|\| checkoutHost \|\| networkFixture \|\| productionSdk\) \{\s*implementation\(libs\.play\.billing\)/);
+  assert.match(shared,/if \(playHost \|\| playDevice \|\| checkoutHost \|\| networkFixture\) \{\s*getByName\("androidMain"\)\.kotlin\.srcDir\("src\/playBillingReadOnly\/kotlin"\)/);
+  assert.match(shared,/if \(checkoutHost \|\| networkFixture\) \{\s*getByName\("androidMain"\)\.kotlin\.srcDir\("src\/occasionCommerceCheckout\/kotlin"\)/);
+  assert.match(shared,/filter\.includeTestsMatching\("org\.syriacplatform\.content\.library\.ProductionOccasionInventoryReaderTest"\)/);
+});

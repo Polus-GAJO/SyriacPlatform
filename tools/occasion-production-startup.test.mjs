@@ -106,3 +106,28 @@ test('production config fixes the scoped OS fence and retires only verified supe
   assert.doesNotMatch(fence,/DistributionChannel\.SANDBOX|AndroidOccasionInstallationKeys\.createNew/);
   assert.match(read('platform/shared/build.gradle.kts'),/filter\.includeTestsMatching\("org\.syriacplatform\.content\.library\.ProductionOccasionLocalProtectionTest"\)/);
 });
+
+test('native production inventory is fixed to read-only, fresh, exact-scope acknowledged observations',()=>{
+  const guarded='platform/shared/src/occasionProductionIntegrity/kotlin/org/syriacplatform/content/library/';
+  const native=read(guarded+'AndroidProductionOccasionInventory.kt');
+  const owner=read(guarded+'AndroidNativeProductionOccasionOwner.kt');
+  const reader=read('platform/shared/src/androidMain/kotlin/org/syriacplatform/content/library/ProductionOccasionInventoryReader.kt');
+  const projection=read('platform/shared/src/playBillingSdkProjection/kotlin/org/syriacplatform/content/library/AndroidPlaySdkInventoryProjection.kt');
+  assert.match(owner,/val inventory = AndroidProductionOccasionInventory\(app, playPolicy\)/);
+  assert.match(owner,/receiptSpkiSha256, inventory::candidate, integrity/);
+  assert.doesNotMatch(owner.slice(0,owner.indexOf('): AndroidOccasionCommerceRuntime')),/inventory:/);
+  assert.match(native,/hasPinnedIdentity\(app, policy, scope\.installationKeyFingerprint\)/);
+  assert.match(native,/setListener \{ _, _ -> invalidated\(\) \}/);
+  assert.match(native,/queryPurchasesAsync/);
+  assert.match(native,/setProductType\(BillingClient\.ProductType\.INAPP\)/);
+  assert.match(native,/if \(code == GooglePlayOccasionResponseCode\.OK\) projectSdkInventory\(rows\) else null/);
+  assert.match(native,/override fun close\(\) = client\.endConnection\(\)/);
+  for(const source of [native,projection,reader])assert.doesNotMatch(source,/launchBillingFlow|acknowledgePurchase\(|consumeAsync|queryProductDetailsAsync|enableAutoServiceReconnection|\.debugMessage|\.originalJson/);
+  assert.match(reader,/product\.channel == DistributionChannel\.PRODUCTION/);
+  assert.match(reader,/product\.storeAppId == OCCASION_PRODUCTION_FREE_APP/);
+  assert.match(reader,/if \(!allowed\(scope\)\) return@withLock null/);
+  assert.match(reader,/withTimeoutOrNull\(20_000L\)/);
+  assert.match(reader,/GooglePlayOccasionObservation\.NeedsAuthorityVerification[\s\S]*?takeUnless \{ it\.alsoPending \}\?\.candidates\?\.singleOrNull\(\)[\s\S]*?takeIf \{ it\.reportedAcknowledged \}/);
+  assert.match(reader,/synchronized\(callbackLock\) \{ retired = true \}/);
+  assert.match(reader,/try \{ session\?\.close\(\) \}/);
+});

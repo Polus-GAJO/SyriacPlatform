@@ -55,6 +55,9 @@ kotlin {
         if (restoreSdk) {
             getByName("androidMain").kotlin.srcDir("src/occasionRestoreIntegrity/kotlin")
         }
+        if (playHost || playDevice || checkoutHost || networkFixture || productionSdk) {
+            getByName("androidMain").kotlin.srcDir("src/playBillingSdkProjection/kotlin")
+        }
         if (playHost || playDevice || checkoutHost || networkFixture) {
             getByName("androidMain").kotlin.srcDir("src/playBillingReadOnly/kotlin")
         }
@@ -72,7 +75,7 @@ kotlin {
             getByName("androidMain").kotlin.srcDir("src/playBillingReadOnlyDevice/kotlin")
         }
         androidMain.dependencies {
-            if (playHost || playDevice || checkoutHost || networkFixture) {
+            if (playHost || playDevice || checkoutHost || networkFixture || productionSdk) {
                 implementation(libs.play.billing)
             }
             // Ordinary debug apps do not include the SDK. Production SDK is
@@ -307,6 +310,7 @@ tasks.withType<Test>().configureEach {
             filter.includeTestsMatching("org.syriacplatform.content.library.OccasionProductionInstallationAdmissionTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.ProductionOccasionOnlineAdmissionTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.ProductionOccasionLocalProtectionTest")
+            filter.includeTestsMatching("org.syriacplatform.content.library.ProductionOccasionInventoryReaderTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.OccasionCommerceManagementTest")
             testLogging.showStandardStreams = true
             outputs.upToDateWhen { false }

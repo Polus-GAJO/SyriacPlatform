@@ -1827,3 +1827,21 @@ cd platform
 .\gradlew.bat :shared:testAndroidHostTest :androidApp:compileDebugKotlin -PremoteCatalogContractTest=true -PoccasionReaderCompileCheck=true
 .\gradlew.bat :androidApp:compileReleaseKotlin -PoccasionProductionCompileCheck=true
 ```
+
+### Operator acceptance - local enrollment and protected decision frontier
+Both previous Windows checks after 0dbb4a6 succeeded: host/debug in 29s (39 tasks, 8 executed, 31 up-to-date) and held production release compile in 9s (21 tasks, 4 executed, 17 up-to-date). This verifies compilation/host model behavior, not a live production device or actual AndroidKeyStore enrollment.
+
+### MO.6.10f - production native read-only Play inventory
+- The isolated production native owner now creates its own read-only Play inventory port (no caller-supplied inventory callback at that owner). The reviewed production host and current pinned protected installation must match before a native client is created, before the query, after the response and before returning. Native SDK connection and query run on the main dispatcher; local key/identity reads run on IO. Runtime still requires fresh server admission before entering inventory/download. Signed retained catalog supplies the exact non-consumable scope.
+- The port exposes only connect, query INAPP, close; no product quote, checkout, acknowledgement, consumption, automatic reconnection, account ID, account or purchase-token persistence. The existing SDK row and response projection is extracted unchanged and compiled in the sandbox SDK paths and isolated production compile path. The sandbox read-only/checkout implementation is not included in the guarded production compile. No ordinary debug or Shhimo entry point changes.
+- Each request owns one bounded session (20 seconds); update or disconnection invalidates that session; duplicate setup/query callbacks, malformed replies, timeout, cancellation, wrong scope/host/key, close failure, ambiguous or pending results cannot publish a candidate. All late callbacks are retired, with no reuse on a later request. Return only one unambiguous acknowledged matching purchased token to the existing signed server reconciliation/grant path. The acknowledgment flag is a local hint and never evidence of ownership. Unacknowledged inventory is intentionally not forwarded at this restore-only stage; it needs a separately reviewed checkout and server acknowledgment flow. Empty inventory does not mean authoritative refund/revocation; only a newer signed server denial can revoke local access. The server still must independently read Google purchase state and correlate source, scope and installation before signing. Refund notification/online authoritative reconciliation coverage and actual native device tests remain outstanding.
+- Local verification: 82 Node commerce tests, 14 release/startup/backup source checks passed. New Kotlin host tests cover exact acknowledged scope, repeat fresh query, wrong app/channel/store/key, duplicate/ambiguous/pending/unacknowledged queries, disconnect/update/error/duplicate callback, timeout/cancellation/close failure and late callback isolation. These use a fake client, not live BillingClient. Android compilation/host execution remain required; run the separate existing checkout host-test flag to exercise the extracted SDK projection and existing sandbox bridges too. The actual production checkout, launcher, catalog signature/upload, production credentials and real purchase remain held. 370 FREE / 379 PAID (occasion_379); no changes to Shhimo, other branches, phone data, Google Play or cloud.
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git fetch origin
+git switch --detach origin/feature/occasions-library
+cd platform
+.\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true -PoccasionCommerceCheckoutHostTest=true
+.\gradlew.bat :androidApp:compileReleaseKotlin -PoccasionProductionCompileCheck=true
+```
