@@ -12,16 +12,22 @@ const hex=(v,n)=>typeof v==='string'&&v.length===n&&/^[a-f0-9]+$/.test(v);
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const hmac=(k,v)=>createHmac('sha256',k).update(v).digest();
 const hostname=p.accountId+'.r2.cloudflarestorage.com';
-const path='/'+p.bucket,query='list-type=2&max-keys=1';
-export function signedEmptyList(accessKeyId,secretAccessKey,now=new Date()){
+function signedGet(accessKeyId,secretAccessKey,path,query,now){
   if(!hex(accessKeyId,32)||!hex(secretAccessKey,64))throw Error('Invalid R2 credential shape');
   const stamp=now.toISOString().replace(/[-:]|\.\d{3}/g,''),day=stamp.slice(0,8);
   const payload=hash(''),scope=day+'/auto/s3/aws4_request',signed='host;x-amz-content-sha256;x-amz-date';
   const canonical=['GET',path,query,'host:'+hostname+'\nx-amz-content-sha256:'+payload+'\nx-amz-date:'+stamp+'\n',signed,payload].join('\n');
   const k=hmac(hmac(hmac(hmac('AWS4'+secretAccessKey,day),'auto'),'s3'),'aws4_request');
   const signature=hmac(k,['AWS4-HMAC-SHA256',stamp,scope,hash(canonical)].join('\n')).toString('hex');
-  return {url:'https://'+hostname+path+'?'+query,headers:{'x-amz-content-sha256':payload,'x-amz-date':stamp,
+  return {url:'https://'+hostname+path+(query?'?'+query:''),headers:{'x-amz-content-sha256':payload,'x-amz-date':stamp,
     Authorization:'AWS4-HMAC-SHA256 Credential='+accessKeyId+'/'+scope+', SignedHeaders='+signed+', Signature='+signature}};
+}
+export function signedEmptyList(accessKeyId,secretAccessKey,now=new Date()){
+  return signedGet(accessKeyId,secretAccessKey,'/'+p.bucket,'list-type=2&max-keys=1',now);
+}
+export function signedArchiveGet(accessKeyId,secretAccessKey,objectKey,now=new Date()){
+  if(typeof objectKey!=='string'||!/^occasion-[1-9][0-9]{0,18}-[a-f0-9]{64}\.zip$/.test(objectKey))throw Error('Archive key refused');
+  return signedGet(accessKeyId,secretAccessKey,'/'+p.bucket+'/'+objectKey,'',now);
 }
 export async function verifyEmptyR2(accessKeyId,secretAccessKey,{fetchImpl=globalThis.fetch,now=new Date()}={}){
   const req=signedEmptyList(accessKeyId,secretAccessKey,now);
@@ -34,7 +40,7 @@ export async function verifyEmptyR2(accessKeyId,secretAccessKey,{fetchImpl=globa
   if(!/<ListBucketResult(?:\s[^>]*)?>/.test(xml)||!xml.trimEnd().endsWith('</ListBucketResult>')||
     !named('Name',p.bucket)||!named('KeyCount','0')||!named('IsTruncated','false')||/<(?:Contents|CommonPrefixes|Error)(?:\s|\/|>)/.test(xml))throw Error('R2 emptiness refused');
 }
-function validate(v){
+export function validateRuntimeConfig(v){
   if(!exact(v,['schemaVersion','databaseId','authoritySha256','r2','sourceKeyHex'])||v.schemaVersion!==1||
     v.databaseId!==p.databaseId||v.authoritySha256!==p.authoritySha256||!exact(v.r2,['accountId','bucket','accessKeyId','secretAccessKey'])||
     v.r2.accountId!==p.accountId||v.r2.bucket!==p.bucket||!hex(v.r2.accessKeyId,32)||!hex(v.r2.secretAccessKey,64)||!hex(v.sourceKeyHex,64))
@@ -43,7 +49,7 @@ function validate(v){
 }
 export async function prepareRuntimeConfig(accessKeyId,secretAccessKey,opts){
   await verifyEmptyR2(accessKeyId,secretAccessKey,opts);
-  return validate({schemaVersion:1,databaseId:p.databaseId,authoritySha256:p.authoritySha256,r2:{accountId:p.accountId,bucket:p.bucket,accessKeyId,secretAccessKey},sourceKeyHex:randomBytes(32).toString('hex')});
+  return validateRuntimeConfig({schemaVersion:1,databaseId:p.databaseId,authoritySha256:p.authoritySha256,r2:{accountId:p.accountId,bucket:p.bucket,accessKeyId,secretAccessKey},sourceKeyHex:randomBytes(32).toString('hex')});
 }
 export function assertSecretMetadata(v){
   if(v?.name!=='projects/'+p.projectNumber+'/secrets/'+secretName||
@@ -74,7 +80,7 @@ const inventory=()=>{
 function readVersion(){
   assertSecretMetadata(readJson(['secrets','describe',secretName,'--format=json']));
   assertSecretVersions(readJson(['secrets','versions','list',secretName,'--format=json']));
-  return validate(JSON.parse(gcloud(['secrets','versions','access','1','--secret='+secretName])));
+  return validateRuntimeConfig(JSON.parse(gcloud(['secrets','versions','access','1','--secret='+secretName])));
 }
 async function main(){
   const mode=process.argv[2],receipt=process.argv[3];

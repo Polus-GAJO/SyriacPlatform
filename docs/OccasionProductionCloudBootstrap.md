@@ -254,3 +254,58 @@ never get that write credential. Storage/Secret Manager use may incur costs.
 Local checks cover signing inputs, exact empty bucket, rejected responses
 and metadata/version guards with mocked providers. Actual cloud access and
 secret creation are operator-side only.
+
+## MO.6.11e — closed production ledger schema and private archive read adapter
+
+Operator acceptance: runtime secret version 1 verified, private R2 empty GET
+passed and source HMAC key retained. No deployment, IAM grant, R2 or Play
+write. The existing held service and all test resources remain unchanged.
+
+On the existing isolated Windows worktree only, with the current Wrangler
+login and Node 22.13+ (Node 24 recommended):
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git fetch origin
+git switch --detach origin/feature/occasions-library
+node .\tools\occasion-production\prepare-closed-ledger.mjs
+```
+
+Review the prompt and enter `PREPARE CLOSED PRODUCTION LEDGER`. This
+operator-only migration verifies the existing production receipts, exact
+D1 identities, private bucket domain settings, held Worker bindings and
+anonymous HTTP 401. It creates only the gate table, a single immutable-in-
+this-script gate row with `enabled=0`, an empty nonce table and its expiry
+index. The sentinel is unchanged. The script has no SQL for opening the
+gate or initializing commerce tables. The only accepted intermediate database
+states are exact schema prefixes with the closed identity row and zero nonces.
+A local migration receipt is recorded before the first remote write; each
+fixed statement is read back. An interrupted, recorded migration can resume
+only from a recognized prefix; an unrecorded partial migration, an open gate,
+extra schema, inconsistent identity or changed receipt is refused. A completed
+rerun is read-only. These are sequential D1 operations, not a claim of an
+atomic remote schema migration. If a lock or unexpected state is reported,
+preserve it for review.
+
+Expected acceptance:
+`PRODUCTION LEDGER GATE CLOSED / D1 SCHEMA VERIFIED / ZERO NONCES / NO COMMERCE TABLES`.
+No new Worker, Cloud Run, IAM, archive upload or Play change is made.
+
+A separate runtime adapter now signs only GET requests to exact
+content-addressed ZIP keys in the fixed private production bucket, validates
+response length and encoding, rejects redirects and partial responses, and
+honors cancellation. Its streaming response integrates with the existing
+full SHA-256 archive readback verification. The runtime secret is never
+printed and no publisher write credential is involved. Local tests exercise
+the adapter with synthetic bytes and the migration with in-memory SQLite;
+no real production archive has been uploaded or verified remotely.
+
+The typed RPC candidate is still not deployed, the host remains private and
+held, and the production gate must remain closed. Do not run the earlier
+held-bridge provisioning script again after this schema migration; its
+original sentinel-only check intentionally refuses the new schema. The
+next deployment must review both the closed gate and the production runtime
+configuration. No Android rebuild is needed for this server-only stage.
+Author content remains local: 370 FREE and 379 PAID (`occasion_379`).
+Final translation review/author publication approval precedes signing or
+upload of real archives.

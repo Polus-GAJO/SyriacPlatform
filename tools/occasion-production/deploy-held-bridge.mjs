@@ -8,10 +8,10 @@ import {fileURLToPath} from 'node:url';
 import {createInterface} from 'node:readline/promises';
 import {production as p,identityTable,identityCreate,identityRead,identityMatches} from './deployment-identity.mjs';
 const requireOk=(v,msg)=>{if(!v)throw Error(msg);};
-const exactReceipt={kind:'OCCASION_PRODUCTION_CLOUD_V1',accountId:p.accountId,dbName:p.databaseName,databaseId:p.databaseId,bucket:p.bucket,phase:'RESOURCES_CREATED'};
-const stateValue=phase=>({kind:'OCCASION_PRODUCTION_HELD_BRIDGE_V1',databaseId:p.databaseId,worker:p.worker,
+export const exactReceipt={kind:'OCCASION_PRODUCTION_CLOUD_V1',accountId:p.accountId,dbName:p.databaseName,databaseId:p.databaseId,bucket:p.bucket,phase:'RESOURCES_CREATED'};
+export const stateValue=phase=>({kind:'OCCASION_PRODUCTION_HELD_BRIDGE_V1',databaseId:p.databaseId,worker:p.worker,
   bucket:p.bucket,authoritySha256:p.authoritySha256,phase});
-const matches=(v,w)=>v&&Object.keys(v).length===Object.keys(w).length&&Object.entries(w).every(([k,x])=>v[k]===x);
+export const matches=(v,w)=>v&&Object.keys(v).length===Object.keys(w).length&&Object.entries(w).every(([k,x])=>v[k]===x);
 const old={'syriacplatform-commerce-network-fixture-v2':'445d1ac4-8d31-4160-96bc-540cf79015b6',
   'syriacplatform-commerce-network-restore-fixture':'155c7abb-b471-4a74-b1e9-5d9b80135c07'};
 const sqlInventory="SELECT name,type FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND name <> '_cf_KV' ORDER BY name";
@@ -25,14 +25,8 @@ export function wranglerConfig(){
     d1_databases:[{binding:'PRODUCTION_DB',database_name:p.databaseName,database_id:p.databaseId}],
     r2_buckets:[{binding:'PRODUCTION_ARCHIVES',bucket_name:p.bucket}]};
 }
-export async function provisionHeldBridge({receipt,api,load,save,ask,deploy,anonymous,log=console.log}){
-  requireOk(matches(receipt,exactReceipt),'Wrong or missing production Cloudflare receipt.');
-  async function query(sql){
-    const result=await api(d1,{sql});
-    requireOk(Array.isArray(result)&&result.length===1&&result[0].success===true&&Array.isArray(result[0].results),'D1 result refused.');
-    return result[0].results;
-  }
-  async function inspect(){
+// Shared read-only checks; schema checks belong to each phase.
+export async function verifyHeldResources(api){
     for(const [name,id] of Object.entries({...old,[p.databaseName]:p.databaseId})){
       const db=await api('/d1/database/'+id);
       const ids=[db?.uuid,db?.id,db?.database_id].filter(x=>x!=null);
@@ -58,6 +52,17 @@ export async function provisionHeldBridge({receipt,api,load,save,ask,deploy,anon
         const v=byName(name);requireOk(v?.type==='plain_text'&&v.text===text,'Held Worker variable differs.');
       }
     }
+    return hasWorker;
+}
+export async function provisionHeldBridge({receipt,api,load,save,ask,deploy,anonymous,log=console.log}){
+  requireOk(matches(receipt,exactReceipt),'Wrong or missing production Cloudflare receipt.');
+  async function query(sql){
+    const result=await api(d1,{sql});
+    requireOk(Array.isArray(result)&&result.length===1&&result[0].success===true&&Array.isArray(result[0].results),'D1 result refused.');
+    return result[0].results;
+  }
+  async function inspect(){
+    const hasWorker=await verifyHeldResources(api);
     const schema=await query(sqlInventory);
     const empty=schema.length===0;
     if(!empty)requireOk(schema.length===1&&schema[0].name===identityTable&&schema[0].type==='table'&&
