@@ -13,10 +13,10 @@ function bytes(value) {
   return result;
 }
 const decode=value=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes(value)));
-export async function authenticateProductionRuntime(jwt,{audience,now=Date.now(),fetchImpl=globalThis.fetch,batch=false,closed=false}) {
+export async function authenticateProductionRuntime(jwt,{audience,now=Date.now(),fetchImpl=globalThis.fetch,batch=false,closed=false,staged=false}) {
   try {
-    if(batch===true&&closed===true)return false;
-    const endpoint=batch===true?p.workerUrl.replace(/\/probe$/,'/batch'):closed===true?p.workerUrl.replace(/\/probe$/,'/closed'):p.workerUrl;
+    if([batch,closed,staged].filter(v=>v===true).length>1)return false;
+    const endpoint=batch===true?p.workerUrl.replace(/\/probe$/,'/batch'):closed===true?p.workerUrl.replace(/\/probe$/,'/closed'):staged===true?p.workerUrl.replace(/\/probe$/,'/staged'):p.workerUrl;
     if(typeof audience!=='string'||!audience.startsWith(endpoint+'?sha256=')||!(/^[a-f0-9]{64}$/.test(audience.slice(endpoint.length+8)))||typeof jwt!=='string'||jwt.length>8192)return false;
     const parts=jwt.split('.');
     if(parts.length!==3)return false;

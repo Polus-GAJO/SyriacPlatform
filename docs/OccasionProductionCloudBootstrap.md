@@ -524,3 +524,53 @@ and report the bounded diagnostic. The isolated tests simulate a lost PUT
 response, a fully valid 200 stream without Content-Length, missing/extra or
 corrupt bytes, and refused conflicting headers. The actual cloud transport
 has not yet been retested.
+
+### MO.6.12b — pinned private staging readiness (2026-12-29)
+
+Operator evidence: first staging completed, all three object digests were
+read back, and the independent Cloud Shell audit using the original scoped
+runtime R2 credentials returned `PRODUCTION PRIVATE STAGING VERIFIED`.
+The paid/free mapping remains 370 FREE, 379 PAID. Pin this exact first
+candidate (sequence 1; run `fabd846d09ff4f45a0e7d8c141cc1902`) to both
+readiness components, not to a public catalog serving endpoint:
+
+- Payload SHA-256: `88a1a0ab46f2a6d9c66ba71eb064db76f6f933b05cefc4e79d9d53f049836b8b`
+- Envelope SHA-256: `b318353e5b4f01e0dea2c1d57bed27e8ccaf6757c8a37f7968387f0a56adda84`
+- 370: 51,789,468 bytes, SHA-256 `b81e1fdf4548339097e80f20c33fa328933b55156a222fb2f4e43ebaeb5c7672`
+- 379: 76,775,490 bytes, SHA-256 `193d3a20b0682e60268aabacb799f5cabfc4206bcc85c613ade2542ec5f7bd9b`
+
+Revoke the temporary publisher R2 write token once verification is complete;
+keep the existing production read-only runtime token, secret versions,
+authority/source keys and offline publisher backup. Do not rerun any
+empty-bucket setup or upload, rotate credentials, or publish the content.
+
+1. On the isolated Windows occasions worktree, run
+   `node .\tools\occasion-production\deploy-staged-bridge.mjs`.
+   Its exact staging receipt, existing production resources, read-only D1
+   schema/zero nonces/closed gate and original anonymous refusals must
+   match. Confirm `DEPLOY STAGED PRODUCTION BRIDGE`. It updates only the
+   existing Worker, introducing the body-bound runtime-authenticated
+   `/staged` read-only probe. No D1 mutation, no object upload. Expect
+   `PRODUCTION STAGED BRIDGE READY / ANONYMOUS HTTP 401 / GATE CLOSED`.
+2. In the existing Cloud Shell occasions clone, run
+   `bash tools/occasion-production/deploy-staged-google.sh`. It checks the
+   existing project, service, private IAM, both v1 secrets and prior closed
+   revision before confirmation `DEPLOY STAGED PRODUCTION HOST`. It creates
+   only the new private Cloud Run revision, preserving old revision and
+   existing permissions. Longer request timeout (900 seconds) and
+   concurrency 1 bound the heavy full-archive readiness audit. The Worker
+   confirms the exact inventory and still-closed D1 before and after the
+   runtime independently streams and verifies the signature and full bytes
+   of all three objects. Expect `PRODUCTION STAGED HOST READY / FULL ARCHIVE
+   READBACK / GATE CLOSED`. Anonymous access and authenticated business
+   routes must refuse.
+
+The old empty-bucket readiness routes remain deliberately restrictive;
+do not treat their refusal with staged objects as a storage error.
+This revision is private readiness only, not the final content delivery
+runtime. No checkout, download, app publication, Play writes or genuine
+entitlement. Actual cloud deployment and live authenticated readback
+are operator acceptance steps. If a guard refuses, preserve previous
+resources and receipts; do not blindly redeploy or create replacements.
+The pin is candidate-specific; later reviewed updates require their own
+signed version and explicit transition, without altering existing objects.
