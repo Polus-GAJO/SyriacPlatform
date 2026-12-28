@@ -615,3 +615,44 @@ revision and its authenticated full archive readback are not yet verified.
 Next: synchronize the existing Cloud Shell occasions clone and run step 2
 (`bash tools/occasion-production/deploy-staged-google.sh`), preserving the
 closed gate, previous revision, private IAM and both version-1 secrets.
+
+#### MO.6.12b — live staged host acceptance and closeout (2026-12-29)
+
+The operator returned the exact final success lines from the guarded Cloud
+Shell staged-host deployment:
+
+```text
+PRODUCTION STAGED HOST READY / FULL ARCHIVE READBACK / GATE CLOSED
+PRIVATE CLOUD RUN / DOWNLOAD AND CHECKOUT CLOSED / NO PLAY WRITE / NO REAL ENTITLEMENT
+```
+
+Accept MO.6.12b for private production staging readiness. The successful
+operator path verifies the existing private Cloud Run service and its new
+`staged-v1` revision, retained `closed-v1` revision, existing restricted IAM
+and both pinned version-1 secrets, anonymous refusal, and live authenticated
+health. The host checks the exact signed sequence-1 catalog and streams
+all bytes of both private archives using the original read-only R2 runtime
+credential, with the staged Worker confirming the exact three-object
+inventory and disabled D1 gate before and after. Authenticated catalog,
+checkout and download business routes still refuse. This is operator-reported
+acceptance, not independent access to the live dashboard by the assistant.
+Together with the prior bridge acceptance and publisher-token revocation,
+the current private readiness baseline is now complete and must be preserved.
+
+**Next engineering checkpoint (proposed MO.6.13):** finish the production
+runtime composition and activation design, initially held and tested locally.
+The repository already contains a typed primary D1 RPC adapter, pinned
+catalog-history and archive-publication policies, production authority,
+Android installation and paid/free integration candidates. The live staged
+host is intentionally only a readiness service. Prepare a reviewed transition
+for the production commerce schema and gate, exact first signed catalog
+binding, runtime configuration and separate read/acknowledgement permissions;
+verify fail-closed startup and keep public catalog, free/paid download, native
+release packaging and purchase routes disabled until separately approved.
+Do not reuse the sandbox resources or perform another staging upload.
+Before actual distribution, resolve any remaining content/translation rights
+hold and real Play app/product and Integrity configuration; then use an
+explicit controlled internal-app acceptance plan. No authorization to open
+the D1 gate, distribute author archives, change IAM, write Play, publish the
+app or create real entitlements is implied by this closeout. No other branch
+or author data changed.
