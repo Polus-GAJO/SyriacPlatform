@@ -311,6 +311,7 @@ tasks.withType<Test>().configureEach {
             filter.includeTestsMatching("org.syriacplatform.content.library.ProductionOccasionOnlineAdmissionTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.ProductionOccasionLocalProtectionTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.ProductionOccasionInventoryReaderTest")
+            filter.includeTestsMatching("org.syriacplatform.content.library.ProductionOccasionPriceReaderTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.OccasionCommerceManagementTest")
             testLogging.showStandardStreams = true
             outputs.upToDateWhen { false }

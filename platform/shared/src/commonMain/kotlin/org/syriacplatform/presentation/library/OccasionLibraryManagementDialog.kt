@@ -75,7 +75,9 @@ internal fun LibraryManagementDialogBody(
     commerceNotice: String? = null,
     onCommerceAction: (OccasionCommerceManagementAction) -> Unit = {},
     checkoutTargets: Set<RemoteOccasionDownloadTarget> = emptySet(),
-    onCheckoutQuote: (RemoteOccasionDownloadTarget) -> Unit = {}
+    onCheckoutQuote: (RemoteOccasionDownloadTarget) -> Unit = {},
+    productionPriceTargets: Set<RemoteOccasionDownloadTarget> = emptySet(),
+    onProductionPriceRead: (RemoteOccasionDownloadTarget) -> Unit = {}
 ) {
     val busy = installing != null || commerceBusy
     var pendingReplacement by remember { mutableStateOf<OccasionCatalogRow?>(null) }
@@ -184,6 +186,12 @@ internal fun LibraryManagementDialogBody(
                                 if (checkoutTarget != null) {
                                     TextButton(enabled = !busy, onClick = { onCheckoutQuote(checkoutTarget) }) {
                                         Text(libraryManagementWords("عرض سعر الاختبار", "View test price", "Prix de test", "Testpreis anzeigen"))
+                                    }
+                                }
+                                val priceTarget = commerce?.source?.target?.takeIf { it in productionPriceTargets }
+                                if (priceTarget != null && checkoutTarget == null) {
+                                    TextButton(enabled = !busy, onClick = { onProductionPriceRead(priceTarget) }) {
+                                        Text(libraryManagementWords("عرض السعر", "View price", "Voir le prix", "Preis anzeigen"))
                                     }
                                 }
                                 if (verify != null) {

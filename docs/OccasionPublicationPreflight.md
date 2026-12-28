@@ -1845,3 +1845,21 @@ cd platform
 .\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true -PoccasionCommerceCheckoutHostTest=true
 .\gradlew.bat :androidApp:compileReleaseKotlin -PoccasionProductionCompileCheck=true
 ```
+
+### Operator acceptance — production native inventory
+The author reported BUILD SUCCESSFUL after c9e0dc5 for the flagged Android host tests (2m 2s; 33 tasks, 17 executed, 2 from cache, 14 up-to-date) and held release compile (34s; 21 tasks, 8 executed, 13 up-to-date). No live production purchase, package or server change.
+
+### MO.6.10g — localized production price, display only
+- The held native production owner now composes a separate read-only price port. Its explicitly reviewed immutable binding-to-purchase-option policy must match the exact current signed paid catalog binding, app, channel, store and nonconsumable product. No option mapping is supplied by UI, raw Play results or the catalog alone, and no real option or price is configured in this commit. The production composition must eventually supply the same reviewed purchase option as the authority policy.
+- Each explicit read requires a current available/uninstalled/unknown paid revision, pinned installation and fresh server installation admission. Read exact INAPP product details from Google Play; return only one matching regular buy option, with no promotional, rental, preorder, limited quantity/time or unfetched/ambiguous results. No price fallback, fixed CHF price, SDK detail cache, offer token storage, entitlement decision or checkout approval. Currency, integer price micros and localized formatted label must pass the existing price validation. The bounded 20-second read closes its client; setup/query failure, duplicate callbacks, disconnection, cancellation, changed pin and close failure refuse display. Local price is informational, not proof of eligibility/ownership or a server readiness decision.
+- Production management has a distinct display-only View price action, a localized informational dialog with Close only (Arabic/English/French/German), and unavailable status. The sandbox View test price, confirmation and one-shot checkout remain separate. Production checkout targets remain empty and both quoteCheckout and launchCheckout still reject production. No new start-up SDK use, actual production launcher, packaging, publication, signing, purchase, Play writes or cloud changes. 370 FREE, 379 PAID (occasion_379). No other branch changes.
+- Local verification: 82 Node commerce tests; 15 production source/backup/compile checks passed. Added five Kotlin host test methods for localized fresh pricing, exact immutable mapping, missing/wrong/non-base replies, invalid prices, admission/SDK failure, duplicate callbacks, timeout/cancellation and late callback isolation. Actual Android host tests and guarded native release compilation require operator Windows SDK. The production price UI is not yet reachable from a released application. Before enabling checkout: signed server readiness, fresh local inventory and re-quote/confirmation, exact correlation and durable retry/uncertainty policy, production acknowledgement and reconciliation review. Real price and supported regions must be separately selected by the author in Play Console.
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git fetch origin
+git switch --detach origin/feature/occasions-library
+cd platform
+.\gradlew.bat :shared:testAndroidHostTest -PremoteCatalogContractTest=true -PoccasionCommerceCheckoutHostTest=true
+.\gradlew.bat :androidApp:compileReleaseKotlin -PoccasionProductionCompileCheck=true
+```

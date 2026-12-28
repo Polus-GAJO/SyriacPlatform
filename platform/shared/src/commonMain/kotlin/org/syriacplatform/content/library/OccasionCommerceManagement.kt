@@ -22,7 +22,8 @@ internal data class OccasionCommerceManagementRow(
 internal data class OccasionCommerceManagementSnapshot(
     val rows: List<OccasionCommerceManagementRow>,
     val admitted: Set<OccasionPackageRevision>,
-    val checkoutTargets: Set<RemoteOccasionDownloadTarget> = emptySet()
+    val checkoutTargets: Set<RemoteOccasionDownloadTarget> = emptySet(),
+    val productionPriceTargets: Set<RemoteOccasionDownloadTarget> = emptySet()
 ) {
     /** A download/update from a preceding catalog generation or removal of
      * a changed record fails even if the logical Occasion ID remains the same.

@@ -68,6 +68,7 @@ internal class AndroidOccasionCommerceRuntime(
     freeStage: suspend (RemoteOccasionArchiveSelection, RemoteOccasionArchiveStager) -> StagedOccasionSnapshot
 ) {
     private val app = requireNotNull(context.applicationContext)
+    internal val isProduction: Boolean get() = production != null
     private val channel = if (production == null) DistributionChannel.SANDBOX else DistributionChannel.PRODUCTION
     private val activeNetwork = production?.network ?: network
     // Refuse a crossed environment before constructing any local storage.
@@ -338,11 +339,39 @@ internal class AndroidOccasionCommerceRuntime(
                 row.source.purchaseMetadata?.binding?.let(checkout::supports) == true
             }
         }.toSet()
-        return OccasionCommerceManagementSnapshot(rows, admitted, checkoutTargets)
+        val priceReader = production?.priceReader
+        val priceTargets = if (priceReader == null) emptySet() else rows.mapNotNull { row ->
+            commerceCheckoutTarget(row.source)?.takeIf {
+                row.source.purchaseMetadata?.binding?.let(priceReader::supports) == true
+            }
+        }.toSet()
+        return OccasionCommerceManagementSnapshot(rows, admitted, checkoutTargets, priceTargets)
     }
 
     suspend fun managementSnapshot(): OccasionCommerceManagementSnapshot =
         withContext(Dispatchers.IO) { lock.withLock { requireReady(); managementSnapshotLocked() } }
+
+    /** Explicit display-only read. No pending checkout approval is created.
+     * Recheck the exact signed target, installation admission and scoped binding
+     * under the owner lock. A stale, free, withdrawn or owned row cannot read.
+     * Local Play price is informational, not proof the item can be bought. */
+    suspend fun readProductionPrice(target: RemoteOccasionDownloadTarget): ProductionOccasionDisplayedPrice? =
+        withContext(Dispatchers.IO) {
+            lock.withLock {
+                requireReady()
+                val reader = production?.priceReader ?: return@withLock null
+                val snapshot = managementSnapshotLocked()
+                val row = snapshot.rows.singleOrNull {
+                    target in snapshot.productionPriceTargets && commerceCheckoutTarget(it.source) == target
+                } ?: return@withLock null
+                val binding = row.source.purchaseMetadata?.binding ?: return@withLock null
+                val scope = rights.coordinator(target.revision)?.scope ?: return@withLock null
+                if (scope.binding != binding || !reader.supports(binding) || !allowOnlineAction()) return@withLock null
+                val price = reader.read(scope) ?: return@withLock null
+                if (target !in managementSnapshotLocked().productionPriceTargets) return@withLock null
+                ProductionOccasionDisplayedPrice(target, price)
+            }
+        }
 
     /** Both quote and launch recheck actual current signed catalog, unknown
      * right and exact scoped binding under the owner lock. Native quote and

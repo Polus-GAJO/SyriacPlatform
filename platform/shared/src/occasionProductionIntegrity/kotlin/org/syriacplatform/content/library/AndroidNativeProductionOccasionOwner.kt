@@ -9,6 +9,7 @@ import android.content.Context
 internal fun createNativeProductionOccasionOwner(
     context: Context,
     playPolicy: ProductionOccasionPlayPolicy,
+    pricePolicy: ProductionOccasionPricePolicy,
     minimumCatalogSequence: Long,
     catalogHost: String,
     authorityHost: String,
@@ -21,8 +22,9 @@ internal fun createNativeProductionOccasionOwner(
         isReviewedProductionOccasionHost(app, playPolicy)
     }
     val inventory = AndroidProductionOccasionInventory(app, playPolicy)
+    val price = AndroidProductionOccasionPrice(app, playPolicy, pricePolicy)
     val production = AndroidProductionOccasionRuntimeConfig(app, playPolicy, minimumCatalogSequence,
-        catalogHost, authorityHost, r2Host, receiptSpki, receiptSpkiSha256, inventory::candidate, integrity)
+        catalogHost, authorityHost, r2Host, receiptSpki, receiptSpkiSha256, inventory::candidate, integrity, price)
     return AndroidOccasionCommerceRuntime(app, OCCASION_PRODUCTION_FREE_APP, publisher = null,
         decisionVerifier = null, initialCatalogSequence = 1, minimumCurrentSequence = minimumCatalogSequence,
         network = null, production = production) { _, _ -> error("No production bundled archive fallback.") }

@@ -13,13 +13,14 @@ import org.syriacplatform.content.library.OccasionCommerceManagementSnapshot
 import org.syriacplatform.content.library.OccasionCommerceCheckoutQuote
 import org.syriacplatform.content.library.OccasionCheckoutLaunchOutcome
 import org.syriacplatform.content.library.RemoteOccasionDownloadTarget
+import org.syriacplatform.content.library.ProductionOccasionDisplayedPrice
 
 /**
  * Opt-in sandbox screen adapter. The host retains one started runtime for the
  * process and must retire active reader, audio, notation, search and favorites
  * leases BEFORE opening this dialog and before every mutation (including
  * reconciliation); only rebuild those surfaces from freshly guarded sessions.
- * Price/checkout only through an explicitly enabled sandbox runtime port.
+ * Production display-only price is separate from the isolated sandbox checkout.
  * No credentials or ordinary app startup wiring.
  */
 @Composable
@@ -34,6 +35,8 @@ internal fun AndroidOccasionCommerceManagementDialog(
     var outcome by remember(runtime) { mutableStateOf<OccasionCommerceManagementOutcome?>(null) }
     var unavailable by remember(runtime) { mutableStateOf(false) }
     val retire by rememberUpdatedState(retireContentLeases)
+    var displayedPrice by remember(runtime) { mutableStateOf<ProductionOccasionDisplayedPrice?>(null) }
+    var priceUnavailable by remember(runtime) { mutableStateOf(false) }
     var pendingQuote by remember(runtime) { mutableStateOf<OccasionCommerceCheckoutQuote?>(null) }
     var checkoutOutcome by remember(runtime) { mutableStateOf<OccasionCheckoutLaunchOutcome?>(null) }
 
@@ -52,10 +55,11 @@ internal fun AndroidOccasionCommerceManagementDialog(
     }
 
     fun submit(action: OccasionCommerceManagementAction) {
-        if (busy || pendingQuote != null || snapshot?.permits(action) != true) return
+        if (busy || pendingQuote != null || displayedPrice != null || snapshot?.permits(action) != true) return
         busy = true
         outcome = null
         checkoutOutcome = null
+        priceUnavailable = false
         unavailable = false
         scope.launch {
             try {
@@ -75,7 +79,7 @@ internal fun AndroidOccasionCommerceManagementDialog(
     }
 
     fun requestQuote(target: RemoteOccasionDownloadTarget) {
-        if (busy || pendingQuote != null || snapshot?.checkoutTargets?.contains(target) != true) return
+        if (busy || pendingQuote != null || displayedPrice != null || snapshot?.checkoutTargets?.contains(target) != true) return
         busy = true
         outcome = null
         checkoutOutcome = null
@@ -95,6 +99,33 @@ internal fun AndroidOccasionCommerceManagementDialog(
                 pendingQuote = null
                 unavailable = true
                 snapshot = null
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun requestProductionPrice(target: RemoteOccasionDownloadTarget) {
+        if (busy || !runtime.isProduction || pendingQuote != null || displayedPrice != null ||
+            snapshot?.productionPriceTargets?.contains(target) != true) return
+        busy = true
+        outcome = null
+        checkoutOutcome = null
+        priceUnavailable = false
+        unavailable = false
+        scope.launch {
+            try {
+                retire()
+                val price = runtime.readProductionPrice(target)
+                snapshot = runtime.managementSnapshot()
+                displayedPrice = price?.takeIf { it.target in snapshot?.productionPriceTargets.orEmpty() }
+                priceUnavailable = displayedPrice == null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                displayedPrice = null
+                snapshot = null
+                unavailable = true
             } finally {
                 busy = false
             }
@@ -144,19 +175,44 @@ internal fun AndroidOccasionCommerceManagementDialog(
             "Résultat incertain. Ne rachetez pas; vérifiez l’achat.", "Kaufstatus unklar. Nicht erneut kaufen; Kauf prüfen.")
         null -> null
     }
-    val testLabel = libraryManagementWords("اختبار داخلي — لا شراء حقيقي", "Internal test — no real purchase",
+    val testLabel = if (runtime.isProduction) null else libraryManagementWords("اختبار داخلي — لا شراء حقيقي", "Internal test — no real purchase",
         "Test interne — aucun achat réel", "Interner Test — kein echter Kauf")
+    val priceNotice = if (priceUnavailable) libraryManagementWords(
+        "السعر غير متاح.", "Price unavailable.", "Prix indisponible.", "Preis nicht verfügbar.") else null
     LibraryManagementDialogBody(
         rows = rows.map { it.row }, admitted = snapshot?.admitted.orEmpty(),
         installing = null, replacing = false, removing = false,
-        error = if (unavailable) libraryManagementWords("تعذر فتح مكتبة الاختبار.", "Test library unavailable.",
-            "Bibliothèque de test indisponible.", "Testbibliothek nicht verfügbar.") else null,
+        error = if (!unavailable) null else if (runtime.isProduction) libraryManagementWords(
+            "تعذر فتح المكتبة.", "Library unavailable.", "Bibliothèque indisponible.", "Bibliothek nicht verfügbar.")
+            else libraryManagementWords("تعذر فتح مكتبة الاختبار.", "Test library unavailable.",
+                "Bibliothèque de test indisponible.", "Testbibliothek nicht verfügbar."),
         onAdd = {}, onReplace = { _, _ -> }, onRemove = {}, onDismiss = onDismiss,
         remoteDownload = true, commerceRows = rows, commerceBusy = busy,
-        commerceNotice = listOfNotNull(testLabel, notice, checkoutNotice).joinToString("\n"),
+        commerceNotice = listOfNotNull(testLabel, notice, checkoutNotice, priceNotice).joinToString("\n").takeIf { it.isNotEmpty() },
         onCommerceAction = ::submit, checkoutTargets = snapshot?.checkoutTargets.orEmpty(),
-        onCheckoutQuote = ::requestQuote
+        onCheckoutQuote = ::requestQuote,
+        productionPriceTargets = snapshot?.productionPriceTargets.orEmpty(),
+        onProductionPriceRead = ::requestProductionPrice
     )
+    displayedPrice?.let { displayed ->
+        val title = rows.singleOrNull { it.source.target == displayed.target }?.row?.available?.title
+        AlertDialog(
+            onDismissRequest = { displayedPrice = null },
+            title = { Text(libraryManagementWords("السعر", "Price", "Prix", "Preis")) },
+            text = {
+                Text(listOfNotNull(title, displayed.price.formattedPrice,
+                    libraryManagementWords("عرض السعر فقط — الشراء غير متاح بعد.",
+                        "Price display only — purchase not yet available.",
+                        "Prix indicatif — achat pas encore disponible.",
+                        "Nur Preisanzeige — Kauf noch nicht verfügbar.")).joinToString("\n\n"))
+            },
+            confirmButton = {
+                TextButton(onClick = { displayedPrice = null }) {
+                    Text(libraryManagementWords("إغلاق", "Close", "Fermer", "Schließen"))
+                }
+            }
+        )
+    }
     pendingQuote?.let { quote ->
         val title = rows.singleOrNull { it.source.target == quote.target }?.row?.available?.title
         AlertDialog(
