@@ -211,3 +211,46 @@ for the new gate, and stage author-approved signed content only after translatio
 review. 370 remains FREE and 379 remains PAID (occasion_379). Preserve the
 author worktree and already-released Shhimo application; no Android build is
 necessary for this server-only change.
+
+## MO.6.11d — prepare read-only R2 runtime credentials; host remains held
+
+In Cloudflare R2 Overview > Manage API tokens, create a **new Account API
+token**, name e.g. `Syriac Occasions Production Runtime`, select **Object
+Read only** and **Apply to specific buckets only**: select only
+`syriacplatform-occasions-production`. Do not reuse the sandbox token or
+give the runtime Object Read & Write. Copy the Access Key ID and Secret
+Access Key securely; never paste them into chat, Git, or command arguments.
+The provider token settings must be checked by the operator; an empty-bucket
+GET alone cannot prove write permission was withheld or the bucket scope
+is exclusive.
+
+In the existing Cloud Shell directory:
+
+```bash
+cd ~/syriac-network-library-src
+git pull --ff-only origin feature/occasions-library
+bash tools/occasion-production/prepare-runtime-config.sh
+```
+
+Enter each credential at the hidden prompt and type
+`SAVE PRODUCTION READ ONLY R2`. The script verifies the production project and
+held service receipts, signs a fixed R2 ListObjectsV2 GET (max one object),
+requires an empty production bucket, then creates only the new regional
+Secret Manager secret `syriac-occasion-production-runtime-v1`. It contains
+the production-bound read-only R2 credential and a newly generated independent
+32-byte purchase-source HMAC key. Private bytes travel via stdin, not command
+arguments or terminal output. Exact secret version 1, location, and readback
+are verified. The local receipt contains only a digest; later runs verify
+the existing secret without rotating either key. If the script stops after
+a partial creation, preserve the secret and request review; do not delete
+or recreate it. The source key must remain stable across later R2 updates.
+
+The acceptance line is `PRODUCTION RUNTIME SECRET VERSION 1 VERIFIED /
+R2 EMPTY READ OK / SOURCE KEY RETAINED`. The second line confirms no Cloud
+Run deployment, IAM grant, R2 write or Play write. No access to the runtime
+secret is granted yet. The publication uploader will use a **separate**
+operator credential only after author approval; the deployed runtime must
+never get that write credential. Storage/Secret Manager use may incur costs.
+Local checks cover signing inputs, exact empty bucket, rejected responses
+and metadata/version guards with mocked providers. Actual cloud access and
+secret creation are operator-side only.
