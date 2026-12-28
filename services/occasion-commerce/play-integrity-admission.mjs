@@ -6,15 +6,26 @@ import {createHash} from 'node:crypto';
 import {exact,fields,nonceValid,positiveLong} from './scope.mjs';
 
 import {restoreScope,isProductionPaidPolicy,PRODUCTION_STORE_APP,SAND_BOX_STORE_APP as APP} from './production-paid-policy.mjs';
-const productionAdmissions=new WeakMap();
+const productionAdmissions=new WeakMap(),installationAdmissions=new WeakMap();
 export const isProductionRestoreIntegrityAdmission=(value,policy)=>isProductionPaidPolicy(policy)&&productionAdmissions.get(value)===policy;
+export const isProductionInstallationIntegrityAdmission=(value,policy)=>isProductionPaidPolicy(policy)&&installationAdmissions.get(value)===policy;
 const DOMAIN='SyriacPlatform/Occasions/GooglePlayRestoreIntegrity/v1';
+const INSTALLATION_FIELDS=['channel','storeAppId','installationKeyFingerprint','challenge','requestNonce'];
+export function installationAdmissionInput(binding,integrity=false){
+  if(!exact(binding,INSTALLATION_FIELDS)||binding.channel!=='PRODUCTION'||binding.storeAppId!==PRODUCTION_STORE_APP||
+    typeof binding.installationKeyFingerprint!=='string'||!/^sha256:[a-f0-9]{64}$/.test(binding.installationKeyFingerprint)||
+    !nonceValid(binding.challenge)||!nonceValid(binding.requestNonce))throw Error('Invalid installation admission binding');
+  const domain=integrity?'GooglePlayInstallationAdmissionIntegrity':'GooglePlayInstallationAdmissionRequest';
+  return Buffer.from(['SyriacPlatform/Occasions/'+domain+'/v1','PRODUCTION','GOOGLE_PLAY',PRODUCTION_STORE_APP,
+    binding.installationKeyFingerprint,'ADMIT',binding.challenge,binding.requestNonce].join('\n'),'ascii');
+}
+export const installationIntegrityRequestHash=binding=>createHash('sha256').update(installationAdmissionInput(binding,true)).digest('hex');
 const bindingFields=['scope','operation','challenge','requestNonce','tokenHash'];
 const MAX_AGE_MS=120000, FUTURE_SKEW_MS=15000, MAX_RESPONSE_BYTES=65536;
 const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const opaque=(v,max)=>typeof v==='string'&&v.length>0&&v.length<=max&&/^[\x21-\x7e]+$/.test(v);
 const refused=()=>Object.freeze({status:'INTEGRITY_REFUSED',proof:null});
-const approved=()=>Object.freeze({status:'RESTORE_APP_INTEGRITY_VERIFIED',grantsEntitlement:false});
+const approved=status=>Object.freeze({status,grantsEntitlement:false});
 const version=v=>typeof v==='string'&&positiveLong(v)===v;
 const clock=v=>Number.isSafeInteger(v)&&v>=0&&v<=Number.MAX_SAFE_INTEGER-FUTURE_SKEW_MS;
 
@@ -87,8 +98,15 @@ export function createProductionRestoreIntegrityAdmission(config) {
   productionAdmissions.set(admission,config.policy);
   return admission;
 }
+export function createProductionInstallationIntegrityAdmission(config){
+  if(!isProductionPaidPolicy(config?.policy)||config.channel!=='PRODUCTION'||config.storeAppId!==PRODUCTION_STORE_APP||
+      typeof config.fetchImpl!=='function')throw Error('Production installation integrity disabled');
+  const admission=createIntegrityAdmission(config,config.policy,true);
+  installationAdmissions.set(admission,config.policy);
+  return admission;
+}
 function createIntegrityAdmission({channel,storeAppId,certificateSha256Hex,
-    allowedVersionCodes,getAccessToken,fetchImpl=globalThis.fetch,now=Date.now},policy) {
+    allowedVersionCodes,getAccessToken,fetchImpl=globalThis.fetch,now=Date.now},policy,installation=false) {
   if(!Array.isArray(certificateSha256Hex)||
       certificateSha256Hex.length<1||certificateSha256Hex.length>8||
       !Array.from(certificateSha256Hex).every(nonceValid)||new Set(certificateSha256Hex).size!==certificateSha256Hex.length||
@@ -97,15 +115,17 @@ function createIntegrityAdmission({channel,storeAppId,certificateSha256Hex,
       typeof fetchImpl!=='function'||typeof now!=='function')throw Error('Invalid integrity configuration');
   const certs=new Set(certificateSha256Hex),versions=new Set(allowedVersionCodes);
   const issued=new WeakMap();
-  const accepts=b=>b?.scope?.channel===channel&&b.scope.storeAppId===storeAppId&&
-    (!policy||policy.acceptsScope(b.scope));
+  const accepts=b=>installation?b?.channel===channel&&b.storeAppId===storeAppId&&policy.isCurrent():
+    b?.scope?.channel===channel&&b.scope.storeAppId===storeAppId&&(!policy||policy.acceptsScope(b.scope));
+  const requestHash=installation?installationIntegrityRequestHash:restoreIntegrityRequestHash;
+  const status=installation?'INSTALLATION_APP_INTEGRITY_VERIFIED':'RESTORE_APP_INTEGRITY_VERIFIED';
   return Object.freeze({
     // Input is internal: no client-chosen expected hash, verdict, package or URL.
     // getAccessToken must use the playintegrity OAuth scope, supplied by the host.
     async verify(binding,integrityToken) {
       try {
         if(!accepts(binding)||!opaque(integrityToken,32768)||!clock(now()))return refused();
-        const hash=restoreIntegrityRequestHash(binding);
+        const hash=requestHash(binding);
         const auth=await getAccessToken();
         if(!opaque(auth,4096))return refused();
         const res=await fetchImpl('https://playintegrity.googleapis.com/v1/'+storeAppId+':decodeIntegrityToken',{
@@ -115,8 +135,8 @@ function createIntegrityAdmission({channel,storeAppId,certificateSha256Hex,
         });
         if(res.status!==200){try{await res.body?.cancel();}catch{}return refused();}
         const timestamp=parseVerdict(await boundedJson(res),hash,certs,versions,now(),storeAppId);
-        if(timestamp===null)return refused();
-        const proof=approved();
+        if(timestamp===null||!accepts(binding))return refused();
+        const proof=approved(status);
         issued.set(proof,{hash,timestamp});
         return Object.freeze({status:proof.status,proof});
       }catch{return refused();} // never return or log credentials, tokens or provider body
@@ -126,7 +146,7 @@ function createIntegrityAdmission({channel,storeAppId,certificateSha256Hex,
     consume(proof,binding) {
       try {
         const entry=issued.get(proof);
-        if(!accepts(binding)||!entry||entry.hash!==restoreIntegrityRequestHash(binding)||!fresh(entry.timestamp,now()))return false;
+        if(!accepts(binding)||!entry||entry.hash!==requestHash(binding)||!fresh(entry.timestamp,now()))return false;
         issued.delete(proof);return true;
       }catch{return false;}
     }

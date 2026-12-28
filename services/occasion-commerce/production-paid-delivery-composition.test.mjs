@@ -37,7 +37,7 @@ test('synthetic isolated publisher: full readback then paid purchase, restored b
   const {freeDownloadRequestInput}=await load('free-download.mjs');
   const {createProductionGooglePlayPurchaseReader,createGooglePlayPurchaseReader}=await load('google-play-read.mjs');
   const {createProductionOccasionLedger,createOccasionLedger}=await load('occasion-ledger.mjs');
-  const {createProductionRestoreIntegrityAdmission,restoreIntegrityRequestHash}=await load('play-integrity-admission.mjs');
+  const {createProductionRestoreIntegrityAdmission,restoreIntegrityRequestHash,installationAdmissionInput,installationIntegrityRequestHash}=await load('play-integrity-admission.mjs');
   const {createProductionPurchaseRestoreGate,restoreRequestInput}=await load('purchase-restore.mjs');
   const {createProductionPaidDownloadGate,createPaidDownloadGate,downloadRequestInput}=await load('paid-download.mjs');
 
@@ -192,18 +192,29 @@ test('synthetic isolated publisher: full readback then paid purchase, restored b
   await t.test('production composition: isolated pin, read-only default, explicit mock ack, both downloads and fresh restore over HTTPS',async()=>{
     const hostDb=sqlite(),databaseId='d616d62b-c5c1-4c57-b6ff-1a63653997a1';
     hostDb.databaseId=databaseId;
-    let acks=0,admissions=0,releases=0,allowBudget=true,writeWindow=false;
+    let acks=0,admissions=0,releases=0,allowBudget=true,writeWindow=false,hostNow=t0,hostIntegrityCalls=0;
     state='UNACK';
     const hostConfig={authorityApproved:true,authorityHost:'commerce.example.invalid',databaseId,db:hostDb,
       policy:paidPolicy,publicationPolicy:policy,receiptAuthority:config.receiptAuthority,sourceKey:readConfig.sourceKey,r2,
-      installationAdmitted:downloadConfig.installationAdmitted,
+      installationAllowed:downloadConfig.installationAdmitted,
       admit:async()=>{admissions++;return allowBudget?()=>{releases++;}:null;},
       getPublisherAccessToken:readConfig.getAccessToken,fetchPublisher:readConfig.fetchImpl,
-      getIntegrityAccessToken:async()=>'mock-integrity',fetchIntegrity:async()=>new Response(JSON.stringify(verdict)),
-      certificateSha256Hex:[cert.toString('hex')],allowedVersionCodes:['17'],now:()=>t0};
+      getIntegrityAccessToken:async()=>'mock-integrity',fetchIntegrity:async(url,options)=>{hostIntegrityCalls++;assert.equal(url,'https://playintegrity.googleapis.com/v1/'+app+':decodeIntegrityToken');assert.equal(options.method,'POST');return new Response(JSON.stringify(verdict));},
+      certificateSha256Hex:[cert.toString('hex')],allowedVersionCodes:['17'],now:()=>hostNow};
     const invoke=async(path,body)=>host(new Request('https://commerce.example.invalid'+path,{method:'POST',
       headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));
     const json=async(path,body)=>{const result=await invoke(path,body);assert.equal(result.status,200);return result.json();};
+    const enrollment=async d=>{
+      const req={publicKeySpki:d.spki,requestNonce:nonce()};
+      const c=await json('/v1/installation/challenge',req);
+      const binding={channel,storeAppId:app,installationKeyFingerprint:d.fingerprint,challenge:c.challenge,requestNonce:req.requestNonce};
+      verdict={tokenPayloadExternal:{requestDetails:{requestPackageName:app,requestHash:installationIntegrityRequestHash(binding),
+        timestampMillis:String(hostNow*1000)},appIntegrity:{packageName:app,appRecognitionVerdict:'PLAY_RECOGNIZED',
+        certificateSha256Digest:[cert.toString('base64url')],versionCode:'17'},accountDetails:{appLicensingVerdict:'LICENSED'},
+        deviceIntegrity:{deviceRecognitionVerdict:['MEETS_DEVICE_INTEGRITY']}}};
+      return {...req,challenge:c.challenge,signature:sign('sha256',installationAdmissionInput(binding),d.key.privateKey).toString('hex'),
+        integrityToken:'synthetic-installation-integrity'};
+    };
     const checkout=async(operation)=>{
       const req={occasionId:'379',publicKeySpki:original.spki,requestNonce:nonce(),operation,tokenHash};
       const c=await json('/v1/purchase/challenge',req);
@@ -222,6 +233,34 @@ test('synthetic isolated publisher: full readback then paid purchase, restored b
     const claimReq={occasionId:'379',publicKeySpki:original.spki,requestNonce:nonce(),operation:'CLAIM',tokenHash};
     assert.equal((await invoke('/v1/purchase/challenge',claimReq)).status,403);assert.equal(acks,0);
     assert.equal((await invoke('/v1/fixture/readiness',{})).status,404);
+    // Extra host allowance alone never admits an installation.
+    assert.equal((await invoke('/v1/purchase/challenge',{...claimReq,operation:'RECHECK'})).status,403);
+    const beforeEnrollment=hostIntegrityCalls;
+    const originalProof=await enrollment(original);
+    assert.equal((await invoke('/v1/installation/admit',{...originalProof,publicKeySpki:restored.spki})).status,403);
+    assert.equal((await invoke('/v1/installation/admit',{...originalProof,requestNonce:nonce()})).status,403);
+    assert.equal(hostIntegrityCalls,beforeEnrollment);
+    const parallel=await Promise.all([invoke('/v1/installation/admit',originalProof),invoke('/v1/installation/admit',originalProof)]);
+    assert.deepEqual(parallel.map(x=>x.status).sort(),[200,403]);
+    assert.equal(hostIntegrityCalls,beforeEnrollment+1);
+    assert.deepEqual(await parallel.find(x=>x.status===200).json(),{status:'INSTALLATION_ADMITTED',expiresAt:hostNow+900});
+    for(const mutate of [
+      p=>{p.appIntegrity.packageName='org.syriacplatform.sandbox.commerce';},
+      p=>{p.appIntegrity.certificateSha256Digest=['a'.repeat(43)];},
+      p=>{p.appIntegrity.versionCode='16';},
+      p=>{p.accountDetails.appLicensingVerdict='UNLICENSED';},
+      p=>{p.deviceIntegrity.deviceRecognitionVerdict=[];},
+      p=>{p.requestDetails.timestampMillis=String((hostNow-121)*1000);},
+      p=>{p.requestDetails.requestHash='0'.repeat(64);}
+    ]){
+      const wrong=await enrollment(unassociated);mutate(verdict.tokenPayloadExternal);
+      assert.equal((await invoke('/v1/installation/admit',wrong)).status,403);
+      assert.equal((await invoke('/v1/installation/admit',wrong)).status,403);
+    }
+    assert.equal((await invoke('/v1/purchase/challenge',{...claimReq,operation:'RECHECK',publicKeySpki:unassociated.spki})).status,403);
+    assert.equal(hostDb.sql.prepare('SELECT count(*) n FROM occasion_commerce_v1_installation_admissions').get().n,1);
+    assert.equal(hostDb.sql.prepare('SELECT count(*) n FROM occasion_commerce_v1_sources').get().n,0);
+    assert.equal(hostDb.sql.prepare('SELECT count(*) n FROM occasion_commerce_v1_decisions').get().n,0);
     allowBudget=false;const before=playReads;
     assert.equal((await invoke('/v1/purchase/challenge',{...claimReq,operation:'RECHECK'})).status,429);
     allowBudget=true;assert.equal(playReads,before);
@@ -251,6 +290,8 @@ test('synthetic isolated publisher: full readback then paid purchase, restored b
     assert.equal((await invoke('/v1/purchase/challenge',{...claimReq,requestNonce:nonce()})).status,403);
     // Fresh installation: same token, new app/device integrity and signed
     // association, then exact private paid grant. Never a duplicate ack.
+    assert.equal((await invoke('/v1/restore/challenge',{occasionId:'379',publicKeySpki:restored.spki,requestNonce:nonce(),tokenHash})).status,403);
+    assert.equal((await json('/v1/installation/admit',await enrollment(restored))).status,'INSTALLATION_ADMITTED');
     const rp=await restore(restored,request=>json('/v1/restore/challenge',request));
     assert.equal((await json('/v1/restore/submit',rp)).status,'SIGNED_DECISION');
     assert.equal((await json('/v1/restore/submit',rp)).status,'NO_DECISION');
@@ -272,6 +313,14 @@ test('synthetic isolated publisher: full readback then paid purchase, restored b
     assert.equal(admissions,releases+1); // one budget refusal, no release acquired
     state='REFUND';assert.equal((await json('/v1/purchase/reconcile',await checkout('RECHECK'))).status,'SIGNED_DECISION');
     assert.equal(acks,1);
+    // Admission expiry blocks new requests only, never rewrites ownership.
+    const decisionsBefore=hostDb.sql.prepare('SELECT * FROM occasion_commerce_v1_decisions ORDER BY scope_id').all();
+    hostNow+=900;
+    assert.equal((await invoke('/v1/free-download/challenge',{...freeReq,requestNonce:nonce()})).status,403);
+    assert.deepEqual(hostDb.sql.prepare('SELECT * FROM occasion_commerce_v1_decisions ORDER BY scope_id').all(),decisionsBefore);
+    assert.equal((await json('/v1/installation/admit',await enrollment(restored))).status,'INSTALLATION_ADMITTED');
+    assert.equal((await invoke('/v1/free-download/challenge',{...freeReq,requestNonce:nonce()})).status,200);
+    assert.equal(hostDb.sql.prepare('SELECT count(*) n FROM occasion_commerce_v1_installation_admissions').get().n,1);
     // Return to read-only composition with its existing immutable identity.
     host=await createProductionCommerceAuthority(hostConfig);
     assert.equal((await invoke('/v1/purchase/challenge',{...claimReq,requestNonce:nonce()})).status,403);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createRestoreIntegrityAdmission,restoreIntegrityRequestHash} from './play-integrity-admission.mjs';
+import {createRestoreIntegrityAdmission,restoreIntegrityRequestHash,installationAdmissionInput,installationIntegrityRequestHash} from './play-integrity-admission.mjs';
 
 const APP='org.syriacplatform.sandbox.commerce', NOW=1798376000000;
 const digest=Buffer.alloc(32,255),cert=digest.toString('hex'),expectedCert=digest.toString('base64url');
@@ -132,4 +132,18 @@ test('production restore hash matches the Kotlin host vector and sandbox provide
   const sandbox=createRestoreIntegrityAdmission(config(async()=>assert.fail('Wrong environment reached provider')));
   assert.deepEqual(await sandbox.verify(request,'synthetic'),denied);
   assert.throws(()=>restoreIntegrityRequestHash({...request,scope:{...scope,channel:'SANDBOX'}}));
+});
+
+test('production installation frame matches Kotlin; distinct sandbox and restore proof domains',async()=>{
+  const b={channel:'PRODUCTION',storeAppId:'org.syriacplatform',installationKeyFingerprint:'sha256:'+'a'.repeat(64),
+    challenge:'b'.repeat(64),requestNonce:'c'.repeat(64)};
+  assert.equal(installationIntegrityRequestHash(b),'19af0593d875aabe32eb9f0f6af70d4e21404d11e8e8954e35c1b8467a78ab71');
+  assert.notEqual(createHash('sha256').update(installationAdmissionInput(b)).digest('hex'),installationIntegrityRequestHash(b));
+  for(const bad of [{...b,channel:'SANDBOX'},{...b,storeAppId:APP},{...b,token:'raw'},{...b,challenge:'bad'}])
+    assert.throws(()=>installationAdmissionInput(bad));
+  assert.throws(()=>restoreIntegrityRequestHash(b));
+  let calls=0;
+  const sandbox=createRestoreIntegrityAdmission(config(async()=>{calls++;return response(good());}));
+  assert.deepEqual(await sandbox.verify(b,'synthetic.integrity'),denied);
+  assert.equal(calls,0);
 });

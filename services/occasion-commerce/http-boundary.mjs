@@ -14,7 +14,9 @@ const paths=Object.freeze({
   '/v1/free-download/grant':'freeSubmit',
   '/v1/fixture/readiness':'fixtureReadiness',
   '/v1/restore/challenge':'restoreIssue',
-  '/v1/restore/submit':'restoreSubmit'
+  '/v1/restore/submit':'restoreSubmit',
+  '/v1/installation/challenge':'installationIssue',
+  '/v1/installation/admit':'installationSubmit'
 });
 const response=(status,body)=>new Response(JSON.stringify(body),{status,headers:{
   'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store, private',
@@ -63,13 +65,14 @@ function decision(v){
  * function, not a request field; false/error -> no gate call. The returned
  * release function accounts for in-flight work until the handler completes.
  * This is NOT the rate limiter implementation or deployed ingress. */
-export function createCommerceHttpBoundary({authorityHost,purchaseGate,downloadGate,admit,fixtureReadiness=null,freeDownloadGate=null,restoreGate=null}){
+export function createCommerceHttpBoundary({authorityHost,purchaseGate,downloadGate,admit,fixtureReadiness=null,freeDownloadGate=null,restoreGate=null,installationGate=null}){
   if(typeof authorityHost!=='string'||!(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]{2,63}$/).test(authorityHost)||
     typeof purchaseGate?.issue!=='function'||typeof purchaseGate?.submit!=='function'||
     typeof downloadGate?.issue!=='function'||typeof downloadGate?.submit!=='function'||typeof admit!=='function'||
     (fixtureReadiness!==null&&typeof fixtureReadiness!=='function')||
     (freeDownloadGate!==null&&(typeof freeDownloadGate?.issue!=='function'||typeof freeDownloadGate?.submit!=='function'))||
-    (restoreGate!==null&&(typeof restoreGate?.issue!=='function'||typeof restoreGate?.submit!=='function')))
+    (restoreGate!==null&&(typeof restoreGate?.issue!=='function'||typeof restoreGate?.submit!=='function'))||
+    (installationGate!==null&&(typeof installationGate?.issue!=='function'||typeof installationGate?.submit!=='function')))
     throw Error('Commerce HTTP configuration invalid');
   return async request=>{
     let release;
@@ -78,7 +81,8 @@ export function createCommerceHttpBoundary({authorityHost,purchaseGate,downloadG
       const kind=Object.hasOwn(paths,url.pathname)?paths[url.pathname]:null;
       if(url.protocol!=='https:'||url.host!==authorityHost||url.username||url.password||url.search||url.hash||!kind||(kind==='fixtureReadiness'&&!fixtureReadiness)||
         ((kind==='freeIssue'||kind==='freeSubmit')&&!freeDownloadGate)||
-        ((kind==='restoreIssue'||kind==='restoreSubmit')&&!restoreGate))
+        ((kind==='restoreIssue'||kind==='restoreSubmit')&&!restoreGate)||
+        ((kind==='installationIssue'||kind==='installationSubmit')&&!installationGate))
         return refused(404);
       if(request.method!=='POST')return refused(405);
       if(!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get('content-type')??'')||
@@ -86,13 +90,18 @@ export function createCommerceHttpBoundary({authorityHost,purchaseGate,downloadG
       const admission=await admit(request,kind);
       if(typeof admission!=='function')return refused(429);
       release=admission;
-      let body;try{body=await readBody(request,kind==='restoreSubmit'?MAX_RESTORE_BODY:MAX_BODY);}catch{return refused(400);}
+      let body;try{body=await readBody(request,(kind==='restoreSubmit'||kind==='installationSubmit')?MAX_RESTORE_BODY:MAX_BODY);}catch{return refused(400);}
       if(kind==='fixtureReadiness'){
         const v=await fixtureReadiness(body);
         return decision(v)?response(200,{status:'FIXTURE_READY',proof:v}):refused(403);
       }
-      if(kind==='purchaseIssue'||kind==='downloadIssue'||kind==='freeIssue'||kind==='restoreIssue'){
-        const gate=kind==='purchaseIssue'?purchaseGate:kind==='freeIssue'?freeDownloadGate:kind==='restoreIssue'?restoreGate:downloadGate;
+      if(kind==='installationSubmit'){
+        const v=await installationGate.submit(body);
+        return exact(v,['status','expiresAt'])&&v.status==='INSTALLATION_ADMITTED'&&
+          Number.isSafeInteger(v.expiresAt)&&v.expiresAt>0?response(200,v):refused(403);
+      }
+      if(kind==='purchaseIssue'||kind==='downloadIssue'||kind==='freeIssue'||kind==='restoreIssue'||kind==='installationIssue'){
+        const gate=kind==='purchaseIssue'?purchaseGate:kind==='freeIssue'?freeDownloadGate:kind==='restoreIssue'?restoreGate:kind==='installationIssue'?installationGate:downloadGate;
         const v=await gate.issue(body);
         return challenge(v)?response(200,v):refused(403);
       }

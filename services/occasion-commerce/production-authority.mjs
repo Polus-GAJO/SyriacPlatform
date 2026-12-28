@@ -1,7 +1,7 @@
 // Offline-engineered production authority candidate. No listener, credentials,
 // acknowledgement transport, deployment, or startup hook is installed.
-// The trusted host supplies independently verified app/device admission,
-// primary D1 adapter, current catalog policy, and budget admission.
+// Independently verified installation admission is constructed here. The
+// trusted host supplies primary D1, current policy, additional deny and budget gates.
 import {createHash,createPublicKey} from 'node:crypto';
 import {createProductionGooglePlayPurchaseReader} from './google-play-read.mjs';
 import {createProductionOccasionLedger} from './occasion-ledger.mjs';
@@ -9,7 +9,8 @@ import {createGooglePlayPurchaseReconciler} from './reconcile-purchase.mjs';
 import {createInstallationRequestGate,keyInfo} from './installation-request.mjs';
 import {createProductionPaidDownloadGate} from './paid-download.mjs';
 import {createProductionFreeDownloadGate} from './free-download.mjs';
-import {createProductionRestoreIntegrityAdmission} from './play-integrity-admission.mjs';
+import {createProductionRestoreIntegrityAdmission,createProductionInstallationIntegrityAdmission} from './play-integrity-admission.mjs';
+import {createProductionInstallationAdmission} from './production-installation-admission.mjs';
 import {createProductionPurchaseRestoreGate} from './purchase-restore.mjs';
 import {createCommerceHttpBoundary} from './http-boundary.mjs';
 import {isProductionPaidPolicy,assertProductionReceiptAuthority,PRODUCTION_STORE_APP} from './production-paid-policy.mjs';
@@ -50,7 +51,7 @@ export const PRODUCTION_AUTHORITY_SQL=Object.freeze({
  */
 export async function createProductionCommerceAuthority({
     authorityApproved,authorityHost,databaseId,db,policy,publicationPolicy,receiptAuthority,sourceKey,r2,
-    installationAdmitted,admit,getPublisherAccessToken,fetchPublisher,getIntegrityAccessToken,fetchIntegrity,
+    installationAllowed,admit,getPublisherAccessToken,fetchPublisher,getIntegrityAccessToken,fetchIntegrity,
     certificateSha256Hex,allowedVersionCodes,acknowledgementApproved=false,acknowledgePurchase=null,acknowledgementWindowOpen=null,
     now=()=>Math.floor(Date.now()/1000)
   }={}){
@@ -60,13 +61,13 @@ export async function createProductionCommerceAuthority({
     isProductionArchivePublicationPolicy(publicationPolicy,policy.review,policy.accountId,policy.bucket)&&
     r2?.accountId===policy.accountId&&r2.bucket===policy.bucket&&
     Buffer.isBuffer(sourceKey)&&sourceKey.length===32&&typeof now==='function'&&
-    [installationAdmitted,admit,getPublisherAccessToken,fetchPublisher,getIntegrityAccessToken,fetchIntegrity].every(x=>typeof x==='function')&&
+    [installationAllowed,admit,getPublisherAccessToken,fetchPublisher,getIntegrityAccessToken,fetchIntegrity].every(x=>typeof x==='function')&&
     typeof acknowledgementApproved==='boolean'&&
     (acknowledgementApproved?typeof acknowledgePurchase==='function'&&typeof acknowledgementWindowOpen==='function':
       acknowledgePurchase===null&&acknowledgementWindowOpen===null));
   const authority=assertProductionReceiptAuthority(receiptAuthority);
   const key=Buffer.from(sourceKey);
-  const pin=digest(JSON.stringify([channel,PRODUCTION_STORE_APP,authorityHost,databaseId,policy.accountId,policy.bucket,
+  const pin=digest(JSON.stringify(['production-authority-installation-v1',channel,PRODUCTION_STORE_APP,authorityHost,databaseId,policy.accountId,policy.bucket,
     policy.configurationDigest,authority.keyId,createPublicKey(authority.privateKey).export({format:'der',type:'spki'}).toString('hex'),digest(key),
     [...certificateSha256Hex].sort(),[...allowedVersionCodes].sort()]));
   const q=(sql,...args)=>db.prepare(sql).bind(...args);
@@ -85,10 +86,11 @@ export async function createProductionCommerceAuthority({
       return policy.isCurrent()&&rowsValid(rows,1)&&pinMatches(rows[0]);
     }catch{return false;}
   }
-  async function admitted(installation){
-    return installation.channel===channel&&installation.storeAppId===PRODUCTION_STORE_APP&&
-      await live()&&await installationAdmitted(installation)===true&&await live();
-  }
+  const installationIntegrity=createProductionInstallationIntegrityAdmission({policy,channel,storeAppId:PRODUCTION_STORE_APP,
+    certificateSha256Hex,allowedVersionCodes,getAccessToken:getIntegrityAccessToken,fetchImpl:fetchIntegrity,now:()=>now()*1000});
+  const installationGate=createProductionInstallationAdmission({policy,db,authorityPin:pin,integrity:installationIntegrity,
+    live,installationAllowed,now});
+  const admitted=installation=>installationGate.isAdmitted(installation);
   const windowOpen=async()=>acknowledgementApproved&&await acknowledgementWindowOpen()===true;
   const scopeAdmitted=async(scope,operation)=>policy.acceptsScope(scope)&&
     (operation!=='CLAIM'||await windowOpen())&&await admitted(Object.freeze({
@@ -128,7 +130,7 @@ export async function createProductionCommerceAuthority({
     }
   });
   const handler=createCommerceHttpBoundary({authorityHost,purchaseGate,downloadGate:paidGate,freeDownloadGate:freeGate,
-    restoreGate,admit:async(request,kind)=>{
+    restoreGate,installationGate,admit:async(request,kind)=>{
       // Budget admission before parsing body or contacting storage/providers.
       const release=await admit(request,kind);
       if(typeof release!=='function')return null;
@@ -145,6 +147,7 @@ export async function createProductionCommerceAuthority({
   await paidGate.initialize();
   await freeGate.initialize();
   await restore.initialize();
+  await installationGate.initialize();
   check(await live());
   // Also suppress a response if the independently maintained policy changes
   // while a request is in flight. No fixture readiness endpoint is exposed.

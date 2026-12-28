@@ -88,3 +88,30 @@ test('restore routes disabled by default; separate bounded admission and signed-
   assert.equal((await handler(request('/v1/restore/submit',body))).status,429);
   assert.deepEqual(events,[['admit','restoreSubmit']]);
 });
+
+test('installation admission routes off by default; exact admission response has no entitlement',async()=>{
+  const {handler:off,events}=setup();
+  for(const path of ['/v1/installation/challenge','/v1/installation/admit'])
+    assert.equal((await off(request(path))).status,404);
+  assert.deepEqual(events,[]);
+  let allowed=true,result={status:'INSTALLATION_ADMITTED',expiresAt:1900};
+  const base={issue:async()=>null,submit:async()=>{throw Error('Wrong gate');}};
+  const installationGate={issue:async b=>{events.push(['issue',b]);return challenge;},
+    submit:async b=>{events.push(['submit',b]);return result;}};
+  const handler=createCommerceHttpBoundary({authorityHost:host,purchaseGate:base,downloadGate:base,installationGate,
+    admit:async(_,k)=>{events.push(['admit',k]);return allowed?()=>events.push(['release']):null;}});
+  assert.deepEqual(await (await handler(request('/v1/installation/challenge'))).json(),challenge);
+  assert.deepEqual(events.splice(0),[['admit','installationIssue'],['issue',{}],['release']]);
+  const large={integrityToken:'a'.repeat(32768)};
+  assert.deepEqual(await (await handler(request('/v1/installation/admit',JSON.stringify(large)))).json(),result);
+  assert.deepEqual(events.splice(0),[['admit','installationSubmit'],['submit',large],['release']]);
+  result={...result,signedDecision:null};
+  assert.equal((await handler(request('/v1/installation/admit'))).status,403);
+  events.splice(0);
+  for(const [path,body] of [['/v1/installation/admit',JSON.stringify({x:'a'.repeat(81920)})],
+    ['/v1/installation/challenge',JSON.stringify(large)],['/v1/installation/admit','{"x":1,"x":2}']])
+    assert.equal((await handler(request(path,body))).status,400);
+  allowed=false;
+  assert.equal((await handler(request('/v1/installation/admit'))).status,429);
+  assert(!events.some(e=>e[0]==='issue'||e[0]==='submit'));
+});

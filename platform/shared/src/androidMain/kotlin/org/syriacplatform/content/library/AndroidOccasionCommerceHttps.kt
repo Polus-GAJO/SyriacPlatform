@@ -101,6 +101,30 @@ internal class AndroidOccasionCommerceHttps(
         }
     }
 
+    /** Production admission only. The future explicit production owner must
+     * provide the exact origin and native provider; not wired into the fixture. */
+    internal fun installationAdmissionEndpoint(): OccasionInstallationAdmissionEndpoint =
+        object : OccasionInstallationAdmissionEndpoint {
+            override suspend fun challenge(request: OccasionInstallationAdmissionChallengeRequest): String? {
+                val body = buildJsonObject {
+                    put("publicKeySpki", request.publicKeySpki)
+                    put("requestNonce", request.requestNonce)
+                }.toString().encodeToByteArray()
+                return parseCommerceChallenge(post("/v1/installation/challenge", body) ?: return null, nowEpochSeconds())
+            }
+
+            override suspend fun submit(request: OccasionInstallationAdmissionSignedRequest): Boolean {
+                val body = buildJsonObject {
+                    put("publicKeySpki", request.publicKeySpki)
+                    put("requestNonce", request.requestNonce)
+                    put("challenge", request.challenge)
+                    put("signature", request.signature)
+                    put("integrityToken", request.integrityToken)
+                }.toString().encodeToByteArray()
+                return parseProductionInstallationAdmission(post("/v1/installation/admit", body) ?: return false, nowEpochSeconds())
+            }
+        }
+
     // Migration admission is separate from entitlement/receipt endpoints.
     internal suspend fun migrationChallenge(body: ByteArray): String? {
         return parseCommerceChallenge(post("/v1/migration/challenge", body) ?: return null, nowEpochSeconds())
@@ -117,11 +141,12 @@ internal class AndroidOccasionCommerceHttps(
     private suspend fun post(path: String, body: ByteArray): ByteArray? = withContext(Dispatchers.IO) {
         var connection: HttpsURLConnection? = null
         try {
-            require(body.size in 1..(if (path == "/v1/restore/submit" || path == "/v1/diagnostic/integrity") MAX_RESTORE_REQUEST_BYTES else MAX_COMMERCE_BYTES))
+            require(body.size in 1..(if (path == "/v1/restore/submit" || path == "/v1/diagnostic/integrity" || path == "/v1/installation/admit") MAX_RESTORE_REQUEST_BYTES else MAX_COMMERCE_BYTES))
             require(path in setOf("/v1/purchase/challenge", "/v1/purchase/reconcile",
                 "/v1/download/challenge", "/v1/download/grant", "/v1/fixture/readiness",
                 "/v1/free-download/challenge", "/v1/free-download/grant", "/v1/restore/challenge", "/v1/restore/submit",
-                "/v1/migration/challenge", "/v1/migration/submit", "/v1/diagnostic/integrity"))
+                "/v1/migration/challenge", "/v1/migration/submit", "/v1/diagnostic/integrity",
+                "/v1/installation/challenge", "/v1/installation/admit"))
             currentCoroutineContext().ensureActive()
             val http = openConnection(URI("https://$authorityHost$path"))
             connection = http
@@ -200,6 +225,17 @@ internal fun parseCommerceChallenge(bytes: ByteArray, now: Long): String? = try 
     require(now in 1L..(Long.MAX_VALUE - 150) && expires > now && expires <= now + 150)
     challenge
 } catch (_: Exception) { null }
+
+/** Short-lived admission is not a signed decision. Never persist this reply
+ * or interpret it as ownership. The server checks its own clock separately. */
+internal fun parseProductionInstallationAdmission(bytes: ByteArray, now: Long): Boolean = try {
+    val obj = commerceJson(bytes)
+    require(obj.keys == setOf("status", "expiresAt") && obj.commerceString("status") == "INSTALLATION_ADMITTED")
+    val expiry = obj["expiresAt"] as? JsonPrimitive ?: error("Invalid expiry.")
+    require(!expiry.isString && Regex("[1-9][0-9]{0,18}").matches(expiry.content))
+    val expires = expiry.content.toLong()
+    now in 1L..(Long.MAX_VALUE - 930) && expires > now && expires <= now + 930
+} catch (_: Exception) { false }
 
 internal fun parseCommerceDecision(bytes: ByteArray): OccasionAuthorityWireDecision? = try {
     val obj = commerceJson(bytes)
