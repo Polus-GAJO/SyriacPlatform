@@ -15,16 +15,20 @@ internal fun createNativeProductionOccasionOwner(
     r2Host: String,
     receiptSpki: ByteArray,
     receiptSpkiSha256: String,
-    fenceFor: (PaidOccasionInstallationScope) -> OccasionDecisionFence,
     inventory: suspend (PaidOccasionInstallationScope) -> GooglePlayOccasionVerificationCandidate?
 ): AndroidOccasionCommerceRuntime {
     val app = requireNotNull(context.applicationContext)
     val integrity = createStandardOccasionIntegrityProvider(app, playPolicy.cloudProjectNumber) {
         isReviewedProductionOccasionHost(app, playPolicy)
     }
-    val production = AndroidProductionOccasionRuntimeConfig(playPolicy, minimumCatalogSequence,
-        catalogHost, authorityHost, r2Host, receiptSpki, receiptSpkiSha256, fenceFor, inventory, integrity)
+    val production = AndroidProductionOccasionRuntimeConfig(app, playPolicy, minimumCatalogSequence,
+        catalogHost, authorityHost, r2Host, receiptSpki, receiptSpkiSha256, inventory, integrity)
     return AndroidOccasionCommerceRuntime(app, OCCASION_PRODUCTION_FREE_APP, publisher = null,
         decisionVerifier = null, initialCatalogSequence = 1, minimumCurrentSequence = minimumCatalogSequence,
         network = null, production = production) { _, _ -> error("No production bundled archive fallback.") }
 }
+
+/** Future host calls only on the first explicit library initialization action,
+ * on its serialized background path. No launcher calls this function today. */
+internal fun enrollNativeProductionOccasionInstallation(context: Context, policy: ProductionOccasionPlayPolicy): String =
+    requireNotNull(AndroidProductionInstallationEnrollment.prepare(context, policy, explicitEnrollment = true))

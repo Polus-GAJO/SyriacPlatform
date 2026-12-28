@@ -5,10 +5,11 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 
 /** Explicit release-owned candidate. The actual project, hosts, receipt pin,
- * independent decision fence and native store inventory must be separately
- * reviewed and supplied. No defaults, no fixture input, no key generation,
+ * native store inventory must be separately
+ * reviewed and supplied. The production OS decision fence is fixed here. No defaults, no fixture input, no key generation,
  * no checkout port. A production owner is NOT created by the release launcher. */
 internal class AndroidProductionOccasionRuntimeConfig(
+    context: Context,
     val playPolicy: ProductionOccasionPlayPolicy,
     val minimumCatalogSequence: Long,
     val catalogHost: String,
@@ -16,10 +17,10 @@ internal class AndroidProductionOccasionRuntimeConfig(
     r2Host: String,
     receiptSpki: ByteArray,
     receiptSpkiSha256: String,
-    fenceFor: (PaidOccasionInstallationScope) -> OccasionDecisionFence,
     inventory: suspend (PaidOccasionInstallationScope) -> GooglePlayOccasionVerificationCandidate?,
     integrity: OccasionRestoreIntegrityTokenProvider
 ) {
+    private val app = requireNotNull(context.applicationContext)
     private val pin = receiptSpki.copyOf()
     internal val decisionVerifier: EntitlementDecisionSignatureVerifier
     internal val network: AndroidOccasionCommerceNetwork
@@ -33,12 +34,14 @@ internal class AndroidProductionOccasionRuntimeConfig(
         val digest = AndroidOccasionInstallationProofCrypto.publicKeyFingerprint(pin)
         require(digest == receiptSpkiSha256 && digest != AndroidProductionOccasionCatalog.SPKI_SHA256)
         decisionVerifier = AndroidEntitlementDecisionSignatureVerifier(mapOf("occasion-production-entitlement-v1" to pin))
+        val fenceFor: (PaidOccasionInstallationScope) -> OccasionDecisionFence = { scope ->
+            createProductionOccasionDecisionFence(app, playPolicy, scope)
+        }
         network = AndroidOccasionCommerceNetwork(authorityHost, r2Host, OCCASION_PRODUCTION_ARCHIVE_BUCKET,
             fenceFor, inventory, checkout = null, usePrivateFreeArchiveDelivery = true, restoreIntegrityProvider = integrity)
     }
 
-    internal fun admission(context: Context, fingerprint: String): ProductionOccasionOnlineAdmission {
-        val app = requireNotNull(context.applicationContext)
+    internal fun admission(fingerprint: String): ProductionOccasionOnlineAdmission {
         val crypto = AndroidOccasionInstallationProofCrypto
         val random = SecureRandom()
         val key = { AndroidOccasionInstallationKeys.openExisting(DistributionChannel.PRODUCTION) }
@@ -49,6 +52,6 @@ internal class AndroidProductionOccasionRuntimeConfig(
             AndroidOccasionCommerceHttps(network.authorityHost).installationAdmissionEndpoint())
         return ProductionOccasionOnlineAdmission(fingerprint,
             { key()?.let { crypto.publicKeyFingerprint(it.publicKeySpki()) } },
-            { isReviewedProductionOccasionHost(app, playPolicy) }, client::admit)
+            { AndroidProductionInstallationEnrollment.hasPinnedIdentity(app, playPolicy, fingerprint) }, client::admit)
     }
 }

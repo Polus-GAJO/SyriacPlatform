@@ -80,6 +80,11 @@ internal class AndroidOccasionCommerceRuntime(
             require(publisher != null && decisionVerifier != null)
         }
     }
+    private val productionFingerprint = production?.let {
+        requireNotNull(AndroidProductionInstallationEnrollment.prepare(app, it.playPolicy, false)) {
+            "Explicit pinned production installation required."
+        }
+    }
     private val lock = Mutex()
     private var started = false
     private var poisoned = false
@@ -124,7 +129,8 @@ internal class AndroidOccasionCommerceRuntime(
         }
         val fingerprint = crypto.publicKeyFingerprint(installation.publicKeySpki())
         val keyOpener = { AndroidOccasionInstallationKeys.openExisting(channel) }
-        onlineAdmission = production?.admission(app, fingerprint)
+        if (production != null) require(productionFingerprint == fingerprint) { "Production identity changed." }
+        onlineAdmission = production?.admission(fingerprint)
         val hash: (ByteArray) -> ByteArray = { MessageDigest.getInstance("SHA-256").digest(it) }
         // No authority exists in the offline fixture. Reject ALL entitlement
         // signatures (including catalog signatures), and never publish a

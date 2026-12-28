@@ -1809,3 +1809,21 @@ cd platform
 .\gradlew.bat :shared:testAndroidHostTest :androidApp:compileDebugKotlin -PremoteCatalogContractTest=true -PoccasionReaderCompileCheck=true
 .\gradlew.bat :androidApp:compileReleaseKotlin -PoccasionProductionCompileCheck=true
 ```
+
+### Operator acceptance - isolated native owner and online admission
+The operator reported BUILD SUCCESSFUL for both checks after 41114e5: host/debug check in 1m 19s (39 tasks, 8 executed, 31 up-to-date) and held production compilation in 10s (21 tasks, 4 executed, 17 up-to-date). This includes selection of the previously excluded protocol test classes; no production APK/AAB or real integrity exchange was performed.
+
+### MO.6.10e - explicit local enrollment and protected decision frontier
+- A production-only first-library initialization function can explicitly create the existing dedicated nonexportable P-256 AndroidKeyStore installation key only on a reviewed Play-installed host and only if all known commerce roots and the production marker namespace are absent. Prove actual possession, pin its canonical public fingerprint in a new app-private no-backup file, force file and directory sync and read back. A valid matching existing pin is read-only; missing/changed/unreadable key, invalid pin or unpinned existing commerce state refuses use. An interrupted initial key-only creation can resume on explicit action with the same verified key only while no other commerce state exists. No silent replacement, key removal, account, server admission, receipt or ownership. A genuinely fresh reinstall can establish a separate installation; restoration still needs independent server verification.
+- Production runtime requires the pinned installation identity before creating library/history storage. Online admission also checks the current local pin and key before and after the proof. The fixed production configuration now supplies the scoped OS fence instead of trusting an externally injected fence implementation. Existing sandbox config and key namespaces unchanged.
+- Each exact production paid scope (including installation fingerprint) uses its own domain-hashed OS marker namespace. A nonexportable AndroidKeyStore HMAC key records the highest signed sequence/verdict independently of the two app-private signed decision slots; actual key usability, exact readback and conflicts are checked. The fence does NOT establish ownership. The coordinator publishes the new frontier before either file, then may retire only strictly lower markers in that scope after both signed slots and frontier agree; recheck before/after each deletion. This avoids unbounded normal marker accumulation. Max 32 retained markers per scope; repeated interrupted retirement may require connected recovery/review, not deletion or regeneration of the current frontier. Local OS state is not a hardware monotonic counter or defence against full OS compromise/rollback; if a newer revocation cannot be durably recorded before process loss, offline old-access prevention cannot be guaranteed. Existing offline access has no time expiry.
+- New host tests model explicit enrollment, partial initial enrollment, existing-data/key-loss/mismatch refusals, real synthetic ECDSA statements, denial frontier after reopen, conflict/rollback/refusal, scoped retirement and interrupted marker publication/retirement. Fake marker storage is not a real AndroidKeyStore test. Local execution: 82 Node commerce tests and 12 release/startup/backup source checks passed. Android host tests and guarded release compilation require operator Windows SDK; actual keystore/file durability and phone restore on the eventual production package need further device validation. No launcher, real inventory/checkout wiring, actual production project, authority pin/hosts, real signing/publishing, purchase or cloud write. 370 FREE, 379 PAID (occasion_379); Shhimo and other branches unchanged.
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git fetch origin
+git switch --detach origin/feature/occasions-library
+cd platform
+.\gradlew.bat :shared:testAndroidHostTest :androidApp:compileDebugKotlin -PremoteCatalogContractTest=true -PoccasionReaderCompileCheck=true
+.\gradlew.bat :androidApp:compileReleaseKotlin -PoccasionProductionCompileCheck=true
+```

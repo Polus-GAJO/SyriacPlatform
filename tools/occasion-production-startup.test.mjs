@@ -62,3 +62,47 @@ test('production owner is separately configured, denies checkout, gates online a
   assert.match(offline,/runtime\.remove\(previous\)/);
   assert.match(read(path+'AndroidProductionOccasionHost.kt'),/cloudProjectNumber != 686953482788L/);
 });
+
+test('production enrollment is explicit, private, never regenerates or starts the reader before a pinned key',()=>{
+  const path='platform/shared/src/androidMain/kotlin/org/syriacplatform/content/library/';
+  const enrollment=read(path+'AndroidProductionInstallationEnrollment.kt');
+  const native=read('platform/shared/src/occasionProductionIntegrity/kotlin/org/syriacplatform/content/library/AndroidNativeProductionOccasionOwner.kt');
+  const runtime=read(path+'AndroidOccasionCommerceRuntime.kt');
+  assert.match(enrollment,/check\(existing == pin\)/);
+  assert.match(enrollment,/check\(pristine\(\)\)[\s\S]*?if \(!explicitEnrollment\) return null\s*val identity = existing \?: exact\(createVerifiedKey\(\)\)/);
+  assert.match(enrollment,/readPin\(\) == identity && openVerifiedKey\(\) == identity/);
+  assert.match(enrollment,/createNew\(DistributionChannel\.PRODUCTION\)/);
+  assert.match(enrollment,/crypto\.verify\(spki, challenge, signer\.signInstallationProof\(challenge\)\)/);
+  assert.match(enrollment,/noBackupFilesDir\.toPath\(\)/);
+  assert.match(enrollment,/Files\.notExists\(root\.resolve\(it\), NOFOLLOW_LINKS\)/);
+  assert.match(enrollment,/!AndroidProductionDecisionMarkerStore\.hasAnyProductionMarker\(\)/);
+  assert.match(enrollment,/FileChannel\.open\(path, CREATE_NEW, WRITE\)/);
+  assert.match(enrollment,/channel\.force\(true\)/);
+  assert.match(enrollment,/Os\.fsync\(directory\)/);
+  assert.doesNotMatch(enrollment,/deleteEntry|deleteIfExists|REPLACE_EXISTING|DistributionChannel\.SANDBOX/);
+  assert.match(native,/fun enrollNativeProductionOccasionInstallation[\s\S]*?explicitEnrollment = true/);
+  assert.match(runtime,/private val productionFingerprint = production\?\.let \{\s*requireNotNull\(AndroidProductionInstallationEnrollment\.prepare\(app, it\.playPolicy, false\)\)/);
+  assert.ok(runtime.indexOf('private val productionFingerprint') < runtime.indexOf('private val historyStore'));
+  assert.match(runtime,/productionFingerprint == fingerprint/);
+});
+
+test('production config fixes the scoped OS fence and retires only verified superseded keys',()=>{
+  const path='platform/shared/src/androidMain/kotlin/org/syriacplatform/content/library/';
+  const config=read(path+'AndroidProductionOccasionRuntimeConfig.kt');
+  const fence=read(path+'AndroidProductionOccasionDecisionFence.kt');
+  assert.doesNotMatch(config.slice(0,config.indexOf(') {')),/fenceFor/);
+  assert.match(config,/createProductionOccasionDecisionFence\(app, playPolicy, scope\)/);
+  assert.match(config,/hasPinnedIdentity\(app, playPolicy, fingerprint\)/);
+  assert.match(fence,/scope\.binding\.product\.channel == DistributionChannel\.PRODUCTION/);
+  assert.match(fence,/AndroidProductionDecisionFence\/v1/);
+  assert.match(fence,/occasionEntitlementPayload\(ScopedPaidOccasionDecision\(scope/);
+  assert.match(fence,/priorFloor\?\.permits\(decision\) != false/);
+  assert.match(fence,/next == prior \+ marker && floor\(next\)\?\.matches\(decision\) == true/);
+  assert.match(fence,/current\.filter \{ it\.sequence < decision\.decisionSequence \}/);
+  assert.match(fence,/verifyCurrent\(\)\s*check\(markers\(\) == current && floor\(current\)\?\.matches\(decision\) == true\)\s*check\(old\.sequence < decision\.decisionSequence\)\s*store\.delete\(old\.alias\)/);
+  assert.match(fence,/after == current - old && floor\(after\)\?\.matches\(decision\) == true/);
+  assert.match(fence,/key\.encoded == null/);
+  assert.match(fence,/hasPinnedIdentity\(app, policy, scope\.installationKeyFingerprint\)/);
+  assert.doesNotMatch(fence,/DistributionChannel\.SANDBOX|AndroidOccasionInstallationKeys\.createNew/);
+  assert.match(read('platform/shared/build.gradle.kts'),/filter\.includeTestsMatching\("org\.syriacplatform\.content\.library\.ProductionOccasionLocalProtectionTest"\)/);
+});
