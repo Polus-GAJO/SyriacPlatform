@@ -13,9 +13,10 @@ function bytes(value) {
   return result;
 }
 const decode=value=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes(value)));
-export async function authenticateProductionRuntime(jwt,{audience,now=Date.now(),fetchImpl=globalThis.fetch}) {
+export async function authenticateProductionRuntime(jwt,{audience,now=Date.now(),fetchImpl=globalThis.fetch,batch=false}) {
   try {
-    if(typeof audience!=='string'||!audience.startsWith(p.workerUrl+'?sha256=')||typeof jwt!=='string'||jwt.length>8192)return false;
+    const endpoint=batch===true?p.workerUrl.replace(/\/probe$/,'/batch'):p.workerUrl;
+    if(typeof audience!=='string'||!audience.startsWith(endpoint+'?sha256=')||!(/^[a-f0-9]{64}$/.test(audience.slice(endpoint.length+8)))||typeof jwt!=='string'||jwt.length>8192)return false;
     const parts=jwt.split('.');
     if(parts.length!==3)return false;
     const h=decode(parts[0]),c=decode(parts[1]),sig=bytes(parts[2]);

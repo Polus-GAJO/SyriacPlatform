@@ -169,3 +169,45 @@ the actual secret or cloud service. No Android build or install in this stage.
 All commerce and publication remain held. Next: reviewed production SQL transport,
 real catalog and archive publication authorization, separate narrowly scoped Play
 and R2 credentials, then release-intended internal testing. No changes to Shhimo.
+
+## MO.6.11c — held cloud deployment accepted; typed ledger transport (local candidate)
+
+Operator acceptance: `PRODUCTION HELD HOST READY / D1 IDENTITY VERIFIED / R2 EMPTY /
+AUTHORITY VERIFIED`; `PRIVATE CLOUD RUN / CHECKOUT CLOSED / NO PLAY WRITE /
+NO REAL ENTITLEMENT`. The live bridge and private Cloud Run service are
+unchanged. This confirms real infrastructure connectivity, not publication,
+production purchase, or a signed catalog.
+
+The new production-only RPC candidate translates exactly the SQL used by the
+reviewed server modules into a generated vocabulary of named operations. The
+vocabulary is checked against the source modules; raw SQL, sandbox-only
+authority/acknowledgement statements, arbitrary batch permutations, foreign
+prepared handles and malformed parameters are refused. Cross-statement IDs,
+states and timestamps are checked where the batch requires correlation. Only
+the exact selected columns and change counts are returned. The service-side
+adapter has the fixed production database ID and obtains body-bound Google
+identity tokens from metadata; the Worker checks the exact runtime subject,
+signature, audience, freshness and target resource. It uses a first-primary
+D1 session and a single atomic D1 batch. Before any commerce statement,
+that same transaction checks the exact existing sentinel and a separate
+operator-controlled gate, retains a nonce briefly and enforces replay/cap
+constraints. A missing gate or nonce schema, disabled gate, wrong identity
+or duplicate nonce aborts the batch. The runtime never initializes the gate.
+The cap is 8192 concurrent retained nonces; the first launch traffic limits
+must be reviewed before activation. No token, source key or private catalog
+data is printed. The candidate is **not deployed**; no D1 gate, commerce table,
+archive, credential or entitlement has been created remotely by this step.
+
+Local tests use in-memory SQLite for atomic D1 semantics and synthetic Google
+JWTs. The existing full production-shaped paid and free composition tests now
+exercise the typed client + Worker path in their positive cases, including
+installation integrity, checkout readiness, acknowledgement retry/refund,
+private download and restore. This is not a real D1/Google end-to-end test.
+The deployed held Worker remains healthy and refuses all commerce.
+
+Next: review production configuration (including narrowly scoped R2 credentials
+and source-key storage), establish a deliberate migration/validation procedure
+for the new gate, and stage author-approved signed content only after translation
+review. 370 remains FREE and 379 remains PAID (occasion_379). Preserve the
+author worktree and already-released Shhimo application; no Android build is
+necessary for this server-only change.

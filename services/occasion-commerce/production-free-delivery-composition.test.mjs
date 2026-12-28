@@ -5,7 +5,7 @@ import {mkdtempSync,readdirSync,copyFileSync,readFileSync,writeFileSync,rmSync} 
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {DatabaseSync} from 'node:sqlite';
+import {rpcFixture} from '../../tools/occasion-production/test-support/rpc-fixture.mjs';
 import {Readable} from 'node:stream';
 
 // Exercise the positive production-shaped composition under an ephemeral
@@ -56,10 +56,7 @@ test('synthetic isolated publisher: full readback then free grant; paid, stale, 
   const policy=await prepareProductionArchivePublication({review,authorPublicationApproved:true,
     accountId,bucket:PRODUCTION_ARCHIVE_BUCKET,openPrivateObject});
   assert.equal(reads,2);
-  const sql=new DatabaseSync(':memory:');t.after(()=>sql.close());
-  const db={prepare:s=>({bind:(...args)=>()=>({success:true,meta:{changes:Number(sql.prepare(s).run(...args).changes)}})}),
-    async batch(ops){sql.exec('BEGIN IMMEDIATE');try{const r=ops.map(fn=>fn());sql.exec('COMMIT');return r;}
-      catch(e){sql.exec('ROLLBACK');throw e;}}};
+  const db=rpcFixture(t).client;
   const device=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),publicKeySpki=device.publicKey.export({format:'der',type:'spki'}).toString('hex');
   const fingerprint=hash(Buffer.from(publicKeySpki,'hex'));
   const config={channel,storeAppId:app,productionDeliveryApproved:true,db,
@@ -83,3 +80,4 @@ test('synthetic isolated publisher: full readback then free grant; paid, stale, 
   assert.equal(await gate.issue({...request,target:{...request.target,catalogSequence:'2'}}),null);
   assert.throws(()=>createProductionFreeDownloadGate(config),/disabled/);
 });
+

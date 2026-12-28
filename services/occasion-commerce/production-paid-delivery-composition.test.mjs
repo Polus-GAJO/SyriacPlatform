@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {DatabaseSync} from 'node:sqlite';
 import {Readable} from 'node:stream';
+import {rpcFixture} from '../../tools/occasion-production/test-support/rpc-fixture.mjs';
 
 // Exercise the positive production-shaped composition under an ephemeral
 // test publisher in a disposable module directory. The real pin and actual
@@ -204,8 +205,7 @@ test('synthetic isolated publisher: full readback then paid purchase, restored b
   assert.equal((await gate.submit(await restore(unassociated))).status,'RESTORE_REFUSED');
   let host;
   await t.test('production composition: isolated pin, read-only default, fixed acknowledgement POST, recovery, both downloads and fresh restore over HTTPS',async()=>{
-    const hostDb=sqlite(),databaseId='d616d62b-c5c1-4c57-b6ff-1a63653997a1';
-    hostDb.databaseId=databaseId;
+    const fixture=rpcFixture(t),hostDb={...fixture.client,sql:fixture.sql},databaseId=hostDb.databaseId;
     let acks=0,ackTokenReads=0,ackMode='NO_CHANGE',admissions=0,releases=0,allowBudget=true,writeWindow=false,hostNow=t0,hostIntegrityCalls=0;
     state='UNACK';
     const hostConfig={authorityApproved:true,authorityHost:'commerce.example.invalid',databaseId,db:hostDb,
