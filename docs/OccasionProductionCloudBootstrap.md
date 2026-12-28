@@ -108,3 +108,64 @@ bash tools/occasion-production/prepare-google.sh recover-authority
 At the prompt type `VERIFY EXISTING AUTHORITY`. Return the public-only terminal
 result. No new key, service account, billing link, API enablement or deployment
 is allowed by recovery mode. No publication or Play permission changes.
+
+## MO.6.11b — operator pin accepted; held connection proof
+
+The operator successfully recovered version 1 of the dedicated authority.
+The 91-byte DER P-256 SPKI recomputes to the reported SHA-256
+`f70adb3d0e7def5e0be86f980ba9fe4b03c525da96b9b4c495aef528777dd3cd`.
+The exact nonsecret cloud identities and public pin are recorded in
+`tools/occasion-production/deployment-identity.mjs`. This is **not** client
+trust activation, and does not grant any right. No private key is copied.
+
+Provision the bridge first (Windows detached occasions worktree):
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git fetch origin
+git switch --detach origin/feature/occasions-library
+node .\tools\occasion-production\deploy-held-bridge.mjs
+```
+
+Type `DEPLOY HELD PRODUCTION BRIDGE`. The script uses the existing Wrangler
+session in memory only, reads exact known D1 identities and new R2 managed/custom
+domain metadata, refuses public access, checks the Worker inventory, and creates
+one fixed non-commerce identity table in the new D1. No arbitrary SQL is accepted
+from HTTP clients. The new Worker
+`syriac-occasion-production-bridge` exposes only a fixed, canonical, body-bound,
+short-lived Google-authenticated storage probe. Its token is verified against
+Google's fixed JWKS endpoint, the exact production runtime subject and audience.
+It reads the exact D1 sentinel and confirms the R2 binding is empty; it cannot
+download an object or modify data. Deployed binding metadata is re-read and
+checked. Anonymous requests must return 401. No archive transfer. If a partial
+write was performed, preserve the recorded state and report the refusal.
+
+Only after the bridge reports READY:
+
+```bash
+cd ~/syriac-network-library-src
+git pull --ff-only origin feature/occasions-library
+bash tools/occasion-production/deploy-held-google.sh
+```
+
+Type `DEPLOY HELD PRODUCTION HOST`. This creates a new private Cloud Run service
+`syriac-occasion-production` in europe-west1, without public invoker and with
+zero minimum / one maximum instance. Two separately scoped role grants are
+necessary: Cloud Run Builder to the dedicated builder account in this project,
+Secret Manager Secret Accessor for the dedicated runtime on **only** the existing
+authority secret. The play-read and play-ack accounts receive no roles. Source-only
+container upload excludes author files, ZIPs, credentials and local receipts.
+The mounted version 1 is checked against the public pin without signing any
+receipt. The service only responds to authenticated operator health checks;
+the cloud platform must refuse anonymous access and the application must refuse
+checkout. No Play API calls are made. Costs of cloud execution/build may apply.
+Subsequent runs with a verified local service receipt verify without redeploying.
+
+Acceptance output is `PRODUCTION HELD HOST READY / D1 IDENTITY VERIFIED / R2 EMPTY /
+AUTHORITY VERIFIED` and `PRIVATE CLOUD RUN / CHECKOUT CLOSED / NO PLAY WRITE /
+NO REAL ENTITLEMENT`. Actual cloud command output and deployment are still
+operator-side; local tests use synthetic Google signatures/mock providers, not
+the actual secret or cloud service. No Android build or install in this stage.
+All commerce and publication remain held. Next: reviewed production SQL transport,
+real catalog and archive publication authorization, separate narrowly scoped Play
+and R2 credentials, then release-intended internal testing. No changes to Shhimo.
