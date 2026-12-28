@@ -79,3 +79,32 @@ live entitlements.
 - Next: inspect actual private R2 settings; bind production D1 with a restricted
   transport and separately scoped workload credentials, review runtime startup
   and no-sale deployment. Production catalog and checkout remain held.
+
+## Operator checkpoint — 28 December 2026
+
+The operator reported successful creation of production D1
+`18dd4f4c-20a6-414a-ac5e-e46c6085c18d` and the new R2 bucket, with no Worker
+or upload. Google project `syriacplatform-commerce-prod` (number
+`879756913301`) and all four identities were created successfully. Secret
+Manager explicitly reported creation of authority version 1, but the old
+text-formatted version inventory guard refused the subsequent verification.
+The actual list output was not supplied; the likely incompatibility is the
+CLI text rendering. No public authority pin has been reported yet.
+
+Do not recreate or rotate that secret. This narrowly scoped recovery requires
+the existing local project receipt, exact project number and all four reported
+service-account subjects. It rejects missing resources, changed billing or APIs,
+unexpected secret metadata, extra/disabled/destroyed versions and changed
+public key. It validates structured JSON instead of CLI value rendering. The
+only persistent write is the local nonsecret public pin after confirmation.
+Never show or export the secret payload.
+
+```bash
+cd ~/syriac-network-library-src
+git pull --ff-only origin feature/occasions-library
+bash tools/occasion-production/prepare-google.sh recover-authority
+```
+
+At the prompt type `VERIFY EXISTING AUTHORITY`. Return the public-only terminal
+result. No new key, service account, billing link, API enablement or deployment
+is allowed by recovery mode. No publication or Play permission changes.

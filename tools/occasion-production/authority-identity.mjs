@@ -19,6 +19,25 @@ export function publicAuthority(value){
   const spki=createPublicKey(authority.privateKey).export({type:'spki',format:'der'});
   return {keyId,spkiHex:spki.toString('hex'),spkiSha256:createHash('sha256').update(spki).digest('hex')};
 }
+// Inspect the API JSON rather than gcloud's human-readable value formatting.
+export function checkAuthorityVersions(versions,projectNumber){
+  if(typeof projectNumber!=='string'||!/^[0-9]+$/.test(projectNumber)||
+    !Array.isArray(versions)||versions.length!==1)throw Error('Authority version inventory refused.');
+  const v=versions[0];
+  const allowed=[projectNumber,'syriacplatform-commerce-prod'].map(project=>
+    'projects/'+project+'/secrets/syriac-occasion-production-authority-v1/versions/1');
+  if(!v||!allowed.includes(v.name)||v.state!=='ENABLED'||v.destroyTime)
+    throw Error('Authority version identity refused.');
+}
+export function checkAuthorityMetadata(value,projectNumber){
+  const allowed=[projectNumber,'syriacplatform-commerce-prod'].map(project=>
+    'projects/'+project+'/secrets/syriac-occasion-production-authority-v1');
+  const replicas=value?.replication?.userManaged?.replicas;
+  if(!/^[0-9]+$/.test(projectNumber)||!allowed.includes(value?.name)||
+    !Array.isArray(replicas)||replicas.length!==1||replicas[0]?.location!=='europe-west1'||
+    value.replication.automatic||value.expireTime||value.ttl)
+    throw Error('Authority metadata refused.');
+}
 if(process.argv[1]&&fileURLToPath(import.meta.url)===resolve(process.argv[1])){
   try{
     if(process.argv[2]==='generate'&&!process.stdout.isTTY){
@@ -27,6 +46,10 @@ if(process.argv[1]&&fileURLToPath(import.meta.url)===resolve(process.argv[1])){
       const result=publicAuthority(JSON.parse(readFileSync(0,'utf8')));
       console.log('PRODUCTION_AUTHORITY_SPKI_HEX='+result.spkiHex);
       console.log('PRODUCTION_AUTHORITY_SPKI_SHA256='+result.spkiSha256);
+    }else if(process.argv[2]==='check-versions'){
+      checkAuthorityVersions(JSON.parse(readFileSync(0,'utf8')),process.argv[3]);
+    }else if(process.argv[2]==='check-metadata'){
+      checkAuthorityMetadata(JSON.parse(readFileSync(0,'utf8')),process.argv[3]);
     }else throw Error('Invalid authority operation.');
   }catch{console.error('STOP: authority identity operation refused.');process.exitCode=1;}
 }

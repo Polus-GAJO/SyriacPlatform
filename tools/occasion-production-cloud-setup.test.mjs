@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {prepareCloudflare,accountId,dbName,bucket} from './prepare-occasion-production-cloudflare.mjs';
-import {generateAuthority,publicAuthority} from './occasion-production/authority-identity.mjs';
+import {generateAuthority,publicAuthority,checkAuthorityVersions,checkAuthorityMetadata} from './occasion-production/authority-identity.mjs';
 const id='c1201111-1234-4321-aabc-123456789123';
 function mock(){
   const dbs=[
@@ -80,7 +80,7 @@ const fs=require('node:fs');
 const f=process.env.MOCK_STATE;
 const s=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')):{project:false,linked:false,apis:[],accounts:[],secret:null,writes:[]};
 const a=process.argv.slice(2), out=x=>console.log(x);
-const project='syriacplatform-commerce-prod',num='9876543210',secret='syriac-occasion-production-authority-v1';
+const project='syriacplatform-commerce-prod',num='879756913301',secret='syriac-occasion-production-authority-v1';
 const write=()=>{s.writes.push(a);fs.writeFileSync(f,JSON.stringify(s));};
 const target=a.includes('--project='+project);
 if(a[0]==='projects'&&a[1]==='describe'){
@@ -99,12 +99,13 @@ else if(target&&a[0]==='services'&&a[1]==='list')out(s.apis.join('\n'));
 else if(target&&a[0]==='iam'&&a[1]==='service-accounts'){
  if(a[2]==='list')out(s.accounts.join('\n'));
  else if(a[2]==='create'){s.accounts.push(a[3]+'@'+project+'.iam.gserviceaccount.com');write();}
- else if(a[2]==='describe'&&s.accounts.includes(a[3]))out(a.includes('--format=value(email)')?a[3]:String(1000000000000+s.accounts.indexOf(a[3])));
+ else if(a[2]==='describe'&&s.accounts.includes(a[3]))out(a.includes('--format=value(email)')?a[3]:(['106981370180677340134','115632079206333635337','107253850214374860027','111050060540464393672'][s.accounts.indexOf(a[3])]));
  else process.exit(1);
 }else if(target&&a[0]==='secrets'){
  if(a[1]==='list'){if(s.secret)out(secret);}
  else if(a[1]==='create'&&a[2]===secret&&!s.secret){s.secret=fs.readFileSync(0,'utf8');write();}
- else if(a[1]==='versions'&&a[2]==='list'&&s.secret)out('1\tENABLED');
+ else if(a[1]==='describe'&&a[2]===secret&&s.secret)out(JSON.stringify({name:'projects/'+num+'/secrets/'+secret,replication:{userManaged:{replicas:[{location:'europe-west1'}]}}}));
+ else if(a[1]==='versions'&&a[2]==='list'&&s.secret)out(JSON.stringify(s.versions||[{name:'projects/'+num+'/secrets/'+secret+'/versions/1',state:'ENABLED'}]));
  else if(a[1]==='versions'&&a[2]==='access'&&a[3]==='1'&&s.secret)out(s.secret);
  else process.exit(1);
 }else{console.error('unexpected mock command',a);process.exit(1);}
@@ -114,7 +115,7 @@ test('Google provisioning against simulated CLI, separate resources and public-o
   try{
     const cli=join(tmp,'gcloud'),mockState=join(tmp,'cloud.json');
     writeFileSync(cli,mockGoogle);chmodSync(cli,0o700);
-    const run=(input)=>spawnSync('bash',[resolve('tools/occasion-production/prepare-google.sh')],{input,encoding:'utf8',env:{...process.env,HOME:tmp,PATH:tmp+':'+process.env.PATH,MOCK_STATE:mockState}});
+    const run=(input,...args)=>spawnSync('bash',[resolve('tools/occasion-production/prepare-google.sh'),...args],{input,encoding:'utf8',env:{...process.env,HOME:tmp,PATH:tmp+':'+process.env.PATH,MOCK_STATE:mockState}});
     const refused=run('NO\n');assert.notEqual(refused.status,0);
     const ok=run('CREATE PRODUCTION GOOGLE\n');assert.equal(ok.status,0,ok.stdout+'\n'+ok.stderr);
     const state=JSON.parse(readFileSync(mockState,'utf8'));
@@ -129,5 +130,37 @@ test('Google provisioning against simulated CLI, separate resources and public-o
     assert.equal(final.accounts.length,4);
     assert.equal(final.writes.filter(a=>a[0]==='secrets'&&a[1]==='create').length,1);
     assert.ok(final.writes.every(a=>!a.includes('syriacplatform-commerce-test')&&!a.includes('--project=syriacplatform-commerce-test')));
+    // The original guard stopped after creation but before the public pin.
+    const pin=join(tmp,'.syriac-occasion-production-v1','authority-spki');
+    const expectedPin=readFileSync(pin,'utf8');
+    rmSync(pin);
+    const oldMode=run('CREATE PRODUCTION GOOGLE\n');
+    assert.notEqual(oldMode.status,0);
+    assert.match(oldMode.stderr,/Unrecorded authority secret exists/);
+    const recovered=run('VERIFY EXISTING AUTHORITY\n','recover-authority');
+    assert.equal(recovered.status,0,recovered.stdout+'\n'+recovered.stderr);
+    assert.match(recovered.stdout,/EXISTING AUTHORITY RECOVERED \/ READ ONLY CLOUD \/ NO NEW KEY/);
+    assert.equal(readFileSync(pin,'utf8'),expectedPin);
+    assert.ok(!recovered.stdout.includes(JSON.parse(state.secret).sourceKeyHex));
+    assert.deepEqual(JSON.parse(readFileSync(mockState,'utf8')),final);
+    // A second or disabled version is not accepted, even during recovery.
+    rmSync(pin);
+    writeFileSync(mockState,JSON.stringify({...final,versions:[{name:'projects/879756913301/secrets/syriac-occasion-production-authority-v1/versions/1',state:'DISABLED'}]}));
+    const bad=run('VERIFY EXISTING AUTHORITY\n','recover-authority');
+    assert.notEqual(bad.status,0);
+    assert.equal(JSON.parse(readFileSync(mockState,'utf8')).writes.length,final.writes.length);
   }finally{rmSync(tmp,{recursive:true,force:true});}
+});
+
+test('authority version inventory and location require exact identity',()=>{
+  const number='879756913301',name='projects/'+number+'/secrets/syriac-occasion-production-authority-v1';
+  const v={name:name+'/versions/1',state:'ENABLED'};
+  checkAuthorityVersions([v],number);
+  for(const vs of [[],[v,v],[{...v,state:'DISABLED'}],[{...v,name:name+'/versions/2'}],[{...v,name:v.name.replace(number,'100000')}],[{...v,destroyTime:'2026-12-28T11:00:00Z'}]])
+    assert.throws(()=>checkAuthorityVersions(vs,number));
+  const metadata={name,replication:{userManaged:{replicas:[{location:'europe-west1'}]}}};
+  checkAuthorityMetadata(metadata,number);
+  assert.throws(()=>checkAuthorityMetadata({...metadata,replication:{automatic:{}}},number));
+  assert.throws(()=>checkAuthorityMetadata({...metadata,name:name.replace(number,'100000')},number));
+  assert.throws(()=>checkAuthorityMetadata({...metadata,expireTime:'2026-12-29T00:00:00Z'},number));
 });
