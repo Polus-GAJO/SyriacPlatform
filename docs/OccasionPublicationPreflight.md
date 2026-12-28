@@ -1600,3 +1600,51 @@ production owner/lifecycle, signing and distribution must still be
 reviewed before removing this temporary packaging hold. The separate
 commerce sandbox apps and normal Shhimo development branch are not
 changed by this guard.
+
+The author subsequently reported BUILD SUCCESSFUL in 1m 8s (21 tasks,
+7 executed, 14 up-to-date) for the isolated clean release Kotlin compile
+at `df6469c`. This confirms clean compilation before the next changes,
+not a production APK, runtime acceptance or publication.
+
+### MO.6.7 — installed reader native media and retirement foundation
+
+The existing reader integration was free-only. Introduce a shared
+installed reader media owner that admits an exact live guarded session,
+checks its authenticated revision access (FREE or, when explicitly
+allowed, locally verified OWNED), and captures only its exact registered
+private snapshot root. Its resolver accepts only declared metadata from
+that session, without a path or package fallback. No new grant, checkout,
+network call, key or entitlement is made when opening installed content.
+All Android runtime catalog publication, reconciliation and management
+mutation paths now retire outstanding native reader media before the
+state change, including direct add/replace/remove; opening another reader
+also retires the previous lease. The UI still must stop/release a player
+before mutation because a previously delivered URI cannot be revoked.
+Existing guarded repository and notation byte access remain unchanged.
+
+The isolated offline integration remains free-only. The existing guarded
+network sandbox runtime can prepare owned reader media internally, but
+no new network reader UI factory or production host is enabled. The
+release packaging hold remains unchanged. This does not provide DRM or
+prevent copying by a compromised device.
+
+Expanded `RemoteOccasionInstallerIntegrationTest` exercises actual
+synthetic installed roots, wrong/unadmitted/stale sessions, free-only
+refusal, distinct roots for matching media IDs, metadata mismatch,
+retirement, signed denial, and restoration/re-removal. The test models
+the same owner serialization explicitly; device playback and production
+lifecycle integration remain to be verified. Gradle is not available here.
+Run on the isolated Windows worktree:
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git fetch origin
+git switch --detach origin/feature/occasions-library
+cd platform
+.\gradlew.bat :shared:testAndroidHostTest :androidApp:compileDebugKotlin -PremoteCatalogContractTest=true -PoccasionReaderCompileCheck=true
+```
+
+No APK install, author data read, real publication or cloud write.
+The real publication candidates remain 370 FREE and 379 PAID
+(`occasion_379`), unsigned and not uploaded; final author review,
+translation permissions and production trust configuration remain gates.

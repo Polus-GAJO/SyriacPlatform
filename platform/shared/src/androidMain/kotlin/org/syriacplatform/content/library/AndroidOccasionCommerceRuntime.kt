@@ -4,10 +4,6 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.net.Uri
 import org.syriacplatform.audio.contracts.MediaResourceResolver
-import org.syriacplatform.audio.models.MediaResource
-import org.syriacplatform.common.types.ErrorCode
-import org.syriacplatform.common.types.PlatformError
-import org.syriacplatform.content.models.MediaAsset
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -91,6 +87,7 @@ internal class AndroidOccasionCommerceRuntime(
     private val reconciliation = mutableMapOf<PaidOccasionInstallationScope, OccasionAuthorityReconciliation>()
     private val runtime: RemoteOccasionCommerceLibrary
     private val rights: RemoteOccasionLibraryRights
+    private val readerMedia: InstalledOccasionReaderMedia
     private val createReconciler: (PaidOccasionInstallationScope) -> OccasionAuthorityReconciliation
 
     init {
@@ -159,6 +156,9 @@ internal class AndroidOccasionCommerceRuntime(
         runtime = RemoteOccasionCommerceLibrary(registry, installer, rights, storage::open, paid) { selection ->
             if (free != null) free.stage(selection) else freeStage(selection, stager)
         }
+        readerMedia = InstalledOccasionReaderMedia(runtime.library, registry, rights, allowPaid = network != null) { record, asset ->
+            storage.resolveInstalledMedia(record.rootToken, asset.path)?.let { Uri.fromFile(it.toFile()).toString() }
+        }
         createReconciler = { scope -> OccasionAuthorityReconciliation(owner(scope), signed, restore) }
     }
 
@@ -213,6 +213,7 @@ internal class AndroidOccasionCommerceRuntime(
             val next = history.append(envelopes, newEnvelope)
             if (next.size == envelopes.size) return@withLock
             val verified = history.authenticate(next).last()
+            readerMedia.retire()
             try {
                 historyStore.write(next)
                 runtime.accept(verified)
@@ -242,6 +243,7 @@ internal class AndroidOccasionCommerceRuntime(
 
     private suspend fun reconcileLocked(revision: OccasionPackageRevision,
                                         operation: OccasionAuthorityOperation): OccasionAuthorityOutcome {
+        readerMedia.retire()
         val owner = rights.coordinator(revision) ?: return OccasionAuthorityOutcome.REFUSED
         val scope = owner.scope
         val candidate = inventory(scope) ?: return OccasionAuthorityOutcome.NO_DECISION
@@ -321,6 +323,7 @@ internal class AndroidOccasionCommerceRuntime(
                 pendingCheckout = null
                 if (!managementSnapshotLocked().permits(action))
                     return@withLock OccasionCommerceManagementOutcome.REFUSED
+                readerMedia.retire()
                 when (action) {
                     is OccasionCommerceManagementAction.Verify -> when (reconcileLocked(action.revision, action.operation)) {
                         OccasionAuthorityOutcome.ACCEPTED -> OccasionCommerceManagementOutcome.COMPLETED
@@ -342,52 +345,41 @@ internal class AndroidOccasionCommerceRuntime(
         }
 
     suspend fun add(target: RemoteOccasionDownloadTarget) =
-        withContext(Dispatchers.IO) { lock.withLock { requireReady(); runtime.add(target) } }
+        withContext(Dispatchers.IO) { lock.withLock { requireReady(); readerMedia.retire(); runtime.add(target) } }
 
     suspend fun replace(previous: InstalledOccasionRecord, target: RemoteOccasionDownloadTarget) =
-        withContext(Dispatchers.IO) { lock.withLock { requireReady(); runtime.replace(previous, target) } }
+        withContext(Dispatchers.IO) { lock.withLock { requireReady(); readerMedia.retire(); runtime.replace(previous, target) } }
 
     suspend fun remove(previous: InstalledOccasionRecord) =
-        withContext(Dispatchers.IO) { lock.withLock { requireReady(); runtime.remove(previous) } }
+        withContext(Dispatchers.IO) { lock.withLock { requireReady(); readerMedia.retire(); runtime.remove(previous) } }
 
     internal suspend fun readerIndexEntries(): List<OccasionLibraryEntry> =
         withContext(Dispatchers.IO) {
             lock.withLock {
                 requireReady()
-                require(network == null && storeAppId == OCCASION_COMMERCE_READER_TEST_APP)
+                requireReaderHost()
                 runtime.library.entries()
             }
         }
 
-    /**
-     * Native media only for the free, installed offline reader-integration
-     * package. Do not use this path for paid content or the network test host.
-     * The caller must wrap the returned resolver in a one-reader lifetime
-     * lease and retire playback before any management operation.
-     */
-    internal suspend fun freeReaderMediaResolver(session: OccasionPackageSession): MediaResourceResolver =
+    // The original offline management APK has no reader host. The guarded
+    // network runtime can prepare owned media, but no new UI factory or
+    // production application is enabled by this capability.
+    private fun requireReaderHost() {
+        require(if (network == null) storeAppId == OCCASION_COMMERCE_READER_TEST_APP
+            else storeAppId == OCCASION_COMMERCE_NETWORK_TEST_APP)
+    }
+
+    /** Exact registered snapshot, authenticated FREE or locally OWNED access
+     * and an owner-retired native media lease. The caller must still stop
+     * playback before management/reconciliation (already delivered URIs
+     * cannot be revoked). The offline integration remains free-only. */
+    internal suspend fun readerMediaResolver(session: OccasionPackageSession): MediaResourceResolver =
         withContext(Dispatchers.IO) {
             lock.withLock {
                 requireReady()
-                require(network == null && storeAppId == OCCASION_COMMERCE_READER_TEST_APP)
-                require(runtime.library.isCurrentReadable(session))
-                val revision = OccasionPackageRevision(session.entry.packageId, session.entry.occasion.id.value,
-                    session.entry.contentVersion)
-                require(rights.evaluate(revision) == RemoteOccasionReadAccess.FREE)
-                val record = registry.snapshot().single { it.revision == revision }
-                object : MediaResourceResolver {
-                    override fun resolve(mediaAsset: MediaAsset): Result<MediaResource> {
-                        if (!session.ownsMedia(mediaAsset)) return Result.Failure(PlatformError(
-                            ErrorCode.ENTITY_NOT_FOUND, "Media does not belong to this Occasion."
-                        ))
-                        return try {
-                            val path = requireNotNull(storage.resolveInstalledMedia(record.rootToken, mediaAsset.path))
-                            Result.Success(MediaResource(mediaAsset.id, Uri.fromFile(path.toFile()).toString()))
-                        } catch (_: Exception) {
-                            Result.Failure(PlatformError(ErrorCode.RESOURCE_UNAVAILABLE, "Installed test media unavailable."))
-                        }
-                    }
-                }
+                requireReaderHost()
+                readerMedia.open(session)
             }
         }
 

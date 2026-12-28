@@ -33,3 +33,50 @@ class OccasionReaderMediaLease(
         ErrorCode.RESOURCE_UNAVAILABLE, "Occasion reader is no longer active."
     ))
 }
+
+/**
+ * Native-media bridge shared by installed commerce readers. The retained
+ * runtime owner serializes open/retire with catalog, registry and entitlement
+ * mutations. Every mutation must retire this lease BEFORE altering state;
+ * the UI must additionally release any player that already has a URI.
+ * No network call or new entitlement is created by opening a reader.
+ */
+internal class InstalledOccasionReaderMedia(
+    private val library: LocalOccasionLibrary,
+    private val registry: InstalledOccasionRegistry,
+    private val rights: RemoteOccasionLibraryRights,
+    private val allowPaid: Boolean,
+    private val resolveUri: (InstalledOccasionRecord, MediaAsset) -> String?
+) {
+    private var current: OccasionReaderMediaLease? = null
+
+    fun retire() {
+        current?.retire()
+        current = null
+    }
+
+    suspend fun open(session: OccasionPackageSession): OccasionReaderMediaLease {
+        retire()
+        require(library.isCurrentReadable(session)) { "Reader is not currently admitted." }
+        val revision = OccasionPackageRevision(session.entry.packageId, session.entry.occasion.id.value,
+            session.entry.contentVersion)
+        val access = rights.evaluate(revision)
+        require(access == RemoteOccasionReadAccess.FREE ||
+            (allowPaid && access == RemoteOccasionReadAccess.OWNED)) { "Reader access refused." }
+        val record = registry.snapshot().single { it.revision == revision }
+        val delegate = object : MediaResourceResolver {
+            override fun resolve(mediaAsset: MediaAsset): Result<MediaResource> {
+                if (!session.ownsMedia(mediaAsset)) return Result.Failure(PlatformError(
+                    ErrorCode.ENTITY_NOT_FOUND, "Media does not belong to this Occasion."
+                ))
+                return try {
+                    val uri = requireNotNull(resolveUri(record, mediaAsset))
+                    Result.Success(MediaResource(mediaAsset.id, uri))
+                } catch (_: Exception) {
+                    Result.Failure(PlatformError(ErrorCode.RESOURCE_UNAVAILABLE, "Installed Occasion media unavailable."))
+                }
+            }
+        }
+        return OccasionReaderMediaLease(delegate).also { current = it }
+    }
+}

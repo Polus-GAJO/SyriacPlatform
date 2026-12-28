@@ -19,11 +19,14 @@ import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.test.assertNull
 import org.syriacplatform.common.result.Result
+import org.syriacplatform.content.models.MediaAsset
+import org.syriacplatform.audio.models.MediaResource
 import org.syriacplatform.common.types.OccasionId
 import org.syriacplatform.packageformat.loading.PackagePaths
 import org.syriacplatform.common.types.MediaAssetId
@@ -81,6 +84,9 @@ class RemoteOccasionInstallerIntegrationTest {
             val runtime = RemoteOccasionCommerceLibrary(roots.registry, roots.installer, rights, roots.storage::open) {
                 selection -> stageCalls++; roots.stage(selection, free)
             }
+            val readerMedia = InstalledOccasionReaderMedia(runtime.library, roots.registry, rights, true) { record, asset ->
+                roots.storage.resolveInstalledMedia(record.rootToken, asset.path)?.toUri()?.toString()
+            }
             val signedCatalog = roots.publisher.sign(cat)
             runtime.accept(signedCatalog)
             assertEquals(RemoteOccasionReadAccess.UNKNOWN, rights.evaluate(paid.entry.revision))
@@ -109,7 +115,13 @@ class RemoteOccasionInstallerIntegrationTest {
             assertIs<Result.Failure>(runtime.library.open(OccasionId(379)))
             assertEquals(listOf(freeRecord, paidRecord), roots.registry.snapshot())
 
+            val unadmittedPaid = assertIs<Result.Success<OccasionPackageSession>>(
+                roots.installer.openInstalled(paidRecord, roots.storage::open)).data
+            assertFailsWith<IllegalArgumentException> { readerMedia.open(unadmittedPaid) }
+
             suspend fun decision(seq: Long, check: PaidEntitlementCheck) {
+                // As in the runtime owner, retire before mutating rights.
+                readerMedia.retire()
                 val nonce = owner.beginOnlineVerification()
                 val payload = occasionEntitlementPayload(ScopedPaidOccasionDecision(scope, seq, check), nonce)
                 val signed = sign(authority, occasionEntitlementSigningInput(DistributionChannel.SANDBOX, "authority-a", payload))
@@ -127,10 +139,28 @@ class RemoteOccasionInstallerIntegrationTest {
             assertIs<Result.Success<*>>(retainedRepository.loadLiturgicalItem(org.syriacplatform.common.types.LiturgicalItemId(501)))
             assertIs<Result.Success<*>>(freeSession.repository.loadRuntimeStore())
 
+            val paidAsset = assertIs<Result.Success<MediaAsset>>(paidSession.repository.loadMediaAsset(MediaAssetId(701))).data
+            val freeAsset = assertIs<Result.Success<MediaAsset>>(freeSession.repository.loadMediaAsset(MediaAssetId(701))).data
+            val freeLease = readerMedia.open(freeSession)
+            val freeUri = assertIs<Result.Success<MediaResource>>(freeLease.resolve(freeAsset)).data.uri
+            val paidLease = readerMedia.open(paidSession)
+            assertFalse(freeLease.isActive)
+            assertIs<Result.Failure>(freeLease.resolve(freeAsset))
+            val paidUri = assertIs<Result.Success<MediaResource>>(paidLease.resolve(paidAsset)).data.uri
+            assertNotEquals(freeUri, paidUri)
+            assertEquals(roots.storage.resolveInstalledMedia(paidRecord.rootToken, paidAsset.path)?.toUri()?.toString(), paidUri)
+            assertIs<Result.Failure>(paidLease.resolve(paidAsset.copy(path = "media/notation/other.png")))
+            val freeOnlyMedia = InstalledOccasionReaderMedia(runtime.library, roots.registry, rights, false) { _, _ ->
+                error("Paid URI must not be resolved by free-only reader.")
+            }
+            assertFailsWith<IllegalArgumentException> { freeOnlyMedia.open(paidSession) }
+
             val newPaid = fixture(379, "Paid update", release = 2, paid = true)
             val updated = catalog(2, free.entry, newPaid.entry, availablePaid.entry)
             val signedUpdate = roots.publisher.sign(updated)
+            readerMedia.retire()
             runtime.accept(signedUpdate)
+            assertIs<Result.Failure>(paidLease.resolve(paidAsset))
             assertEquals(RemoteOccasionReadAccess.OWNED, rights.evaluate(newPaid.entry.revision))
             val upgrade = runtime.rows().map(::commerceManagementRow).single {
                 it.row.available?.revision == newPaid.entry.revision
@@ -153,7 +183,11 @@ class RemoteOccasionInstallerIntegrationTest {
                 val query = SearchQuery("ܫܠܡܐ", fields = setOf(SearchField.TEXT))
                 assertIs<Result.Success<*>>(search.search(query))
                 assertIs<Result.Success<*>>(favorites.prepareReading(favorite))
+                val preDenial = readerMedia.open(paidSession)
+                assertIs<Result.Success<MediaResource>>(preDenial.resolve(paidAsset))
                 decision(2, PaidEntitlementCheck.CONFIRMED_DENIED)
+                assertIs<Result.Failure>(preDenial.resolve(paidAsset))
+                assertFailsWith<IllegalArgumentException> { readerMedia.open(paidSession) }
                 assertEquals(RemoteOccasionReadAccess.SUSPENDED, rights.evaluate(paid.entry.revision))
                 val suspended = runtime.rows().map(::commerceManagementRow).single {
                     it.row.installed == paidRecord
@@ -200,7 +234,17 @@ class RemoteOccasionInstallerIntegrationTest {
             val restored = assertIs<Result.Success<OccasionPackageSession>>(restarted.library.open(OccasionId(379))).data
             assertIs<Result.Success<*>>(restored.repository.loadRuntimeStore())
             assertIs<Result.Success<ByteArray>>(restored.readMediaBytes(MediaAssetId(701)))
+            val restoredMedia = InstalledOccasionReaderMedia(restarted.library, roots.registry, restartedRights, true) { record, asset ->
+                roots.storage.resolveInstalledMedia(record.rootToken, asset.path)?.toUri()?.toString()
+            }
+            assertFailsWith<IllegalArgumentException> { restoredMedia.open(paidSession) }
+            val restoredLease = restoredMedia.open(restored)
+            assertEquals(paidUri, assertIs<Result.Success<MediaResource>>(restoredLease.resolve(paidAsset)).data.uri)
+            restoredMedia.retire()
             assertIs<Result.Success<InstalledOccasionRecord>>(restarted.remove(paidRecord))
+            assertIs<Result.Failure>(restoredLease.resolve(paidAsset))
+            assertFailsWith<IllegalArgumentException> { restoredMedia.open(restored) }
+            println("INSTALLED NATIVE MEDIA / FREE / OWNED / EXACT ROOT / RETIREMENT / RESTORE OK")
             assertFalse(restarted.library.isCurrentReadable(restored))
             assertIs<Result.Failure>(restored.repository.loadRuntimeStore())
             assertIs<Result.Failure>(restored.readMediaBytes(MediaAssetId(701)))

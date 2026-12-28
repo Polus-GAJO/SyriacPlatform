@@ -19,7 +19,7 @@ class AndroidOccasionCommerceReaderHost private constructor(
         runtime.readerIndexEntries()
 
     suspend fun mediaResolver(session: OccasionPackageSession): MediaResourceResolver =
-        runtime.freeReaderMediaResolver(session)
+        runtime.readerMediaResolver(session)
 
     @Composable
     fun Management(retireContentLeases: suspend () -> Unit, onDismiss: () -> Unit) {
