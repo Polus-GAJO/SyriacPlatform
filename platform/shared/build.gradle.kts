@@ -160,13 +160,15 @@ require(readerCompileCheck == null || (readerCompileCheck == "true" &&
     "Reader compile check requires only the remote catalog host tests and :androidApp:compileDebugKotlin."
 }
 
+// The exact-task and conflict guard lives in settings; this mode stages no author resources.
+val productionCompileCheck = providers.gradleProperty("occasionProductionCompileCheck").orNull == "true"
 val readerIntegrationEnabled = providers.gradleProperty("occasionCommerceReaderIntegration").orNull == "true"
 val developmentContentEnabled =
-    readerCompileCheck == null && !readerIntegrationEnabled && !libraryPreviewEnabled && !remoteSandboxDeviceEnabled &&
+    !productionCompileCheck && readerCompileCheck == null && !readerIntegrationEnabled && !libraryPreviewEnabled && !remoteSandboxDeviceEnabled &&
         (androidAppRequested || commandLineOccasionId != null)
 
 if (
-    readerCompileCheck == null && !readerIntegrationEnabled && androidAppRequested &&
+    !productionCompileCheck && readerCompileCheck == null && !readerIntegrationEnabled && androidAppRequested &&
     !libraryPreviewEnabled && !remoteSandboxDeviceEnabled && configuredOccasionId == null
 ) {
     throw GradleException(

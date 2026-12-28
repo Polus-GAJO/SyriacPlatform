@@ -1542,3 +1542,61 @@ production commerce app: its standard MainActivity has not yet been
 composed with the reviewed production download and ownership authority.
 The author-content hold, all existing fixture resources and keys,
 and the Shhimo branch remain unchanged.
+
+
+### Operator acceptance — release manifest processing
+
+The author reported BUILD SUCCESSFUL in 5s for
+`:androidApp:processReleaseMainManifest -PoccasionId=370` after backup
+policy commit `b5affc8`. Release manifest processing succeeded; this
+does not by itself inspect the generated manifest's exact merged
+attributes, compile both rule resources or exercise cloud/device
+transfer behavior. Preserve these as the final release-verification
+checks, not a reason to repeat the accepted checkout/restore fixture.
+
+### MO.6.7 — keep the Occasions release artifact on hold; clean compile check
+
+Audit: ordinary androidApp Gradle requests currently enable
+developmentContentEnabled in shared and stage a selected local author
+preview into Compose resources. The current MainActivity starts the
+development reader, not the reviewed production commerce owner.
+Consequently the existing ordinary release APK/AAB must not be used as
+the production application. This checkpoint adds two distinct controls:
+
+- A guarded `occasionProductionCompileCheck=true` mode allows exactly
+  `:androidApp:compileReleaseKotlin`, rejecting combined tasks and
+  author, draft and fixture properties. shared explicitly disables its
+  development content resource override for this mode, even if an
+  author occasion is configured locally. It uses only the normal
+  checked-in resources; no author preview task is requested. This is a
+  compile check, not a runnable production composition or artifact.
+- Standard Occasions release packaging, signing, assemble, bundle and
+  install tasks depend on an unconditionally failing Gradle task until
+  a later reviewed production activation. This also catches normal
+  aggregate task graphs; a prior up-to-date package task cannot satisfy
+  an always-failing dependency. It is an accidental-build safeguard
+  in this checkout, not a security control against a developer
+  deliberately modifying/excluding build tasks or uploading an old APK.
+  Do not use older artifacts either. Manifest/resource and compile
+  tasks remain available, ordinary debug and Shhimo are unaffected.
+
+Validation: three new source-contract tests passed. Gradle/Android SDK
+are unavailable in the agent environment, so actual compile, resolved
+task graph and release hold still need Windows validation. Next
+isolated Windows command:
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git fetch origin
+git switch --detach origin/feature/occasions-library
+cd platform
+.\gradlew.bat :androidApp:compileReleaseKotlin -PoccasionProductionCompileCheck=true
+```
+
+No `-PoccasionId`, no assembly, installation, publication, billing,
+author data correction or external service change. At final delivery,
+verified exact release resources/manifest/APK/AAB contents, real
+production owner/lifecycle, signing and distribution must still be
+reviewed before removing this temporary packaging hold. The separate
+commerce sandbox apps and normal Shhimo development branch are not
+changed by this guard.

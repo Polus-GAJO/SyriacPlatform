@@ -192,3 +192,21 @@ if (publicationDraftRun != null) {
         "sandboxDownloadedRunId", "searchBenchmarkPackage").filter { providers.gradleProperty(it).isPresent }
     require(conflicts.isEmpty()) { "Publication draft refused conflicting property names: ${conflicts.joinToString(", ")}" }
 }
+
+// Production Occasions compile only: no author export, fixture, package or publish task.
+providers.gradleProperty("occasionProductionCompileCheck").orNull?.let { flag ->
+    val requested = gradle.startParameter.taskNames.map { it.trimStart(':') }
+    val conflicts = listOf("occasionId", "occasionReaderCompileCheck", "occasionCommerceReaderIntegration",
+        "libraryPreviewOccasionIds", "libraryDurablePreview", "libraryManagementPreview",
+        "remoteSandboxDevicePreview", "remoteSandboxCandidateRunId", "entitlementDeviceSandbox",
+        "playBillingReadOnlyHostTest", "playBillingReadOnlyDevice", "occasionCommerceOfflineSandbox",
+        "occasionCommerceCheckoutHostTest", "occasionCommerceNetworkSandbox", "occasionCommerceNetworkInternalRelease",
+        "occasionCommerceNetworkAssets", "occasionCommerceRestoreSdk", "remoteCatalogContractTest", "remoteRealPackageTest",
+        "libraryPackageA", "libraryPackageB", "libraryOccasionA", "libraryOccasionB", "auditPackageDir",
+        "compareOldPackageDir", "compareNewPackageDir", "sandboxCandidateId", "sandboxCandidateOccasion",
+        "sandboxDownloadedRunId", "searchBenchmarkPackage", "publicationDraftRunId", "publicationDraftSourceRoot",
+        "mediaLibraryRoot").filter { providers.gradleProperty(it).isPresent }
+    require(flag == "true" && requested == listOf("androidApp:compileReleaseKotlin") && conflicts.isEmpty()) {
+        "Production Occasions compile check requires only :androidApp:compileReleaseKotlin and no author/fixture properties."
+    }
+}

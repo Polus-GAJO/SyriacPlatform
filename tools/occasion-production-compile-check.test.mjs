@@ -1,0 +1,37 @@
+// Source-contract checks only; actual Gradle graph/compilation is verified on Windows.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const settings=read('platform/settings.gradle.kts');
+const shared=read('platform/shared/build.gradle.kts');
+const app=read('platform/androidApp/build.gradle.kts');
+const policy=settings.slice(settings.indexOf('// Production Occasions compile only:'));
+
+test('production compile check permits exactly one non-packaging release task',()=>{
+  assert.match(policy,/gradleProperty\("occasionProductionCompileCheck"\)/);
+  assert.match(policy,/flag == "true" && requested == listOf\("androidApp:compileReleaseKotlin"\) && conflicts\.isEmpty\(\)/);
+  for(const prop of ['occasionId','occasionReaderCompileCheck','occasionCommerceReaderIntegration',
+    'remoteSandboxDevicePreview','occasionCommerceNetworkSandbox','occasionCommerceRestoreSdk',
+    'publicationDraftRunId','publicationDraftSourceRoot','libraryPreviewOccasionIds','remoteCatalogContractTest']){
+    assert.ok(policy.includes('"'+prop+'"'),prop);
+  }
+});
+test('explicit shell compile never stages the existing development package',()=>{
+  assert.match(shared,/val productionCompileCheck = providers\.gradleProperty\("occasionProductionCompileCheck"\)\.orNull == "true"/);
+  assert.match(shared,/val developmentContentEnabled =\s*!productionCompileCheck &&/);
+  assert.match(shared,/if \(\s*!productionCompileCheck && readerCompileCheck == null && !readerIntegrationEnabled && androidAppRequested/);
+  assert.match(shared,/if \(developmentContentEnabled\) \{\s*customDirectory\(/);
+});
+test('Occasions APK and AAB packaging tasks depend on an unconditional failing guard',()=>{
+  const block=app.slice(app.indexOf('// The normal MainActivity is still a development reader'));
+  assert.match(block,/tasks\.register\("refuseOccasionsReleasePackaging"\)/);
+  assert.match(block,/doLast \{\s*throw GradleException\(/);
+  const match=block.match(/val heldOccasionsReleaseTasks = setOf\(([\s\S]+?)\)\s*tasks\.configureEach/);
+  assert.ok(match);
+  const tasks=[...match[1].matchAll(/"([^"]+)"/g)].map(x=>x[1]);
+  for(const name of ['packageRelease','packageReleaseBundle','signReleaseBundle','assembleRelease',
+    'bundleRelease','installRelease'])assert.ok(tasks.includes(name),name);
+  assert.ok(tasks.every(name=>!name.includes('Debug')&&!name.includes('compile')&&!name.includes('Manifest')));
+  assert.match(block,/if \(name in heldOccasionsReleaseTasks\) \{\s*dependsOn\(refuseOccasionsReleasePackaging\)/);
+});

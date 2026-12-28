@@ -376,3 +376,26 @@ if (remoteSandboxEnabled) {
         }
     }
 }
+
+
+// The normal MainActivity is still a development reader, not the production
+// commerce owner. Until the production composition/authorization is reviewed,
+// prevent APK/AAB assembly even via aggregate tasks. This deliberately does
+// not block manifest/resource processing, compilation or ordinary debug builds.
+val refuseOccasionsReleasePackaging = tasks.register("refuseOccasionsReleasePackaging") {
+    group = "verification"
+    description = "Fails closed until the production Occasions release is approved and wired."
+    doLast {
+        throw GradleException("Occasions production APK/AAB is not enabled. Use the isolated compile check.")
+    }
+}
+val heldOccasionsReleaseTasks = setOf(
+    "packageRelease", "packageReleaseBundle", "signReleaseBundle",
+    "buildReleasePreBundle", "packageReleaseUniversalApk",
+    "assembleRelease", "bundleRelease", "installRelease"
+)
+tasks.configureEach {
+    if (name in heldOccasionsReleaseTasks) {
+        dependsOn(refuseOccasionsReleasePackaging)
+    }
+}
