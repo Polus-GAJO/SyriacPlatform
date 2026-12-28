@@ -470,3 +470,31 @@ pin/module copy and mocked R2. They cover create-once conditional writes,
 partial recovery, wrong object/key/bucket, all-byte digests, signing and
 mapping, and independent runtime-credential audit. No real author file,
 cloud credential or actual R2 object was accessed by the agent.
+
+### MO.6.12a recovery — interrupted private staging
+
+The author reported successful local signature verification for the first
+catalog, followed by a generic refusal after the first upload confirmation.
+The original staging CLI intentionally suppressed arbitrary exception
+messages, so the actual failing step and remote inventory are not known.
+Do not repeat PUT, delete objects, regenerate signing keys or erase either
+local receipt. The first-production signature reservation and original
+verified run must be retained.
+
+Run the same `stage-publication.mjs` command with `--diagnose` instead of
+`--upload` using the exact original run and three digests. This mode uses
+existing operator authentication and the already-created temporary publisher
+R2 credentials, entered without echo. It checks the fixed closed resources,
+local receipt phase and optional temporary receipt, then lists and fully
+hashes any existing exact prefix of the three expected objects. It never
+invokes a PUT, changes the local staging receipt, or writes to D1/Play.
+Missing objects are not an error in an empty or recorded partial stage;
+unrecorded, changed or out-of-order bytes and a missing completed stage
+remain refused. An orphan temporary receipt must be preserved for review.
+`OBJECT 370`, `OBJECT 379`, `OBJECT CATALOG`, `LOCAL STAGING RECEIPT`,
+`LOCAL TEMPORARY RECEIPT` and `VERIFIED OBJECTS` are safe diagnostic output.
+The staging uploader now reports fixed step labels and allowlisted HTTP
+status/S3 error codes or local filesystem error codes only; it never prints
+provider bodies, tokens, full error messages or stacks. Do not retry merely
+because the diagnostic completed; review the result first. Test coverage
+uses synthetic bytes and mocked transport, not actual cloud storage.

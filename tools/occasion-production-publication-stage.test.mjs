@@ -8,7 +8,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {production as p} from './occasion-production/deployment-identity.mjs';
 import {digest,catalogObjectKey,readFirstEnvelope,validateFirstMapping} from './occasion-production/publication-envelope.mjs';
 import {publicationRequest,publicationInventory,createPublicationStorage,verifyObject} from './occasion-production/publication-r2.mjs';
-import {stageObjects} from './occasion-production/stage-publication.mjs';
+import {stageObjects,diagnoseObjects,safeStageFailure} from './occasion-production/stage-publication.mjs';
 const accessKeyId='a'.repeat(32),secretAccessKey='b'.repeat(64);
 const now=new Date('2026-12-28T12:00:00Z');
 const a=Buffer.from('Synthetic archive 370 bytes, not real content.');
@@ -65,7 +65,10 @@ test('staging requires approval and only stages missing exact objects; lost resp
   const args={plan,storage:f.storage,load:()=>state,save:v=>state=v,confirm:async()=>approval,preflight:async()=>{checks++;},log:()=>{}};
   await assert.rejects(()=>stageObjects(args),/cancelled/);assert.equal(f.contents.size,0);assert.equal(state,null);
   approval=true;f.fail(plan.objects[1].key);
-  await assert.rejects(()=>stageObjects(args),/Simulated response lost/);assert.equal(state.phase,'STAGING');assert.equal(f.contents.size,2);
+  await assert.rejects(()=>stageObjects(args),/R2 PUT transport refused/);assert.equal(state.phase,'STAGING');assert.equal(f.contents.size,2);
+  const before=f.calls.filter(x=>x[0]==='PUT').length;
+  assert.deepEqual(await diagnoseObjects({...args}),{receipt:'STAGING',verified:2});
+  assert.equal(f.calls.filter(x=>x[0]==='PUT').length,before);
   f.fail(null);await stageObjects(args);
   assert.equal(state.phase,'STAGED');assert.equal(f.contents.size,3);
   assert.deepEqual(f.calls.filter(x=>x[0]==='PUT').map(x=>x[1]),plan.objects.map(x=>x.key));
@@ -76,6 +79,23 @@ test('staging requires approval and only stages missing exact objects; lost resp
   await assert.rejects(()=>stageObjects({...args,storage:unrecorded.storage,load:()=>null}),/Unrecorded/);
   const outOfOrder=fakeStorage();outOfOrder.contents.set(plan.objects[1].key,b);
   await assert.rejects(()=>stageObjects({...args,storage:outOfOrder.storage,load:()=>({...state,phase:'STAGING'})}),/out-of-order/);
+});
+test('read-only diagnostics report empty, partial and completed receipts and refuse unrecorded objects',async()=>{
+  const plan=localPlan(),f=fakeStorage(),logs=[];let state=null;
+  const args={plan,storage:f.storage,load:()=>state,preflight:async()=>{},log:v=>logs.push(v)};
+  assert.deepEqual(await diagnoseObjects(args),{receipt:'ABSENT',verified:0});
+  assert(logs.includes('OBJECT 370: MISSING'));
+  f.contents.set(plan.objects[0].key,a);
+  await assert.rejects(()=>diagnoseObjects(args),/Unrecorded/);
+  assert(f.calls.every(x=>x[0]==='GET'));
+});
+test('diagnostic errors expose only status and allowlisted codes, never raw server body or credential',async()=>{
+  const plan=localPlan(),credentials={accessKeyId,secretAccessKey};
+  const storage=createPublicationStorage(credentials,{allowPut:true,fetchImpl:async()=>new Response('<Error><Code>SignatureDoesNotMatch</Code><Message>'+secretAccessKey+'</Message></Error>',{status:403})});
+  await assert.rejects(()=>storage.put(plan.objects[0].key,a),e=>{
+    assert.equal(safeStageFailure(e),'R2 PUT HTTP 403 (SignatureDoesNotMatch).');assert(!e.message.includes(secretAccessKey));return true;
+  });
+  assert.equal(safeStageFailure(Error(secretAccessKey)),'Unclassified failure at last printed step.');
 });
 test('first mapping and pinned signature mandatory; no synthetic signature accepted by genuine publisher verifier',()=>{
   assert.equal(validateFirstMapping(catalog),catalog);

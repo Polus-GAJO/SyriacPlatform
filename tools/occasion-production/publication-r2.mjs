@@ -47,25 +47,42 @@ export function publicationInventory(xml){
 export function createPublicationStorage(credentials,{fetchImpl=globalThis.fetch,now=()=>new Date(),allowPut=false}={}){
   async function send(method,key,body){
     const req=publicationRequest({...credentials,method,key,body,now:now()});
-    return fetchImpl(req.url,req.options);
+    try{return await fetchImpl(req.url,req.options);}catch(e){
+      const code=e?.cause?.code??e?.code;
+      const known=['UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEADERS_TIMEOUT','UND_ERR_BODY_TIMEOUT','UND_ERR_SOCKET','UND_ERR_REQ_CONTENT_LENGTH_MISMATCH','ECONNRESET','ETIMEDOUT','ECONNREFUSED','ENOTFOUND','EAI_AGAIN'].includes(code);
+      throw Error('R2 '+method+' transport refused'+(known?' ('+code+')':'')+'.');
+    }
   }
   const cancel=async r=>{try{await r.body?.cancel();}catch{}};
+  async function httpFailure(method,r){
+    // Cloudflare error XML may contain request information. Never propagate
+    // the body, only HTTP status and a small explicit S3 error-code allowlist.
+    let code='';
+    try{
+      const xml=await boundedText(r.body,8192);
+      const v=/<Code>([A-Za-z]+)<\/Code>/.exec(xml)?.[1];
+      if(['AccessDenied','SignatureDoesNotMatch','InvalidAccessKeyId','ExpiredToken','InvalidToken','RequestTimeTooSkewed','BadDigest','InvalidArgument','InvalidRequest','XAmzContentSHA256Mismatch','NotImplemented','InternalError','SlowDown','NoSuchKey','NoSuchBucket','PreconditionFailed'].includes(v))code=' ('+v+')';
+    }catch{await cancel(r);}
+    throw Error('R2 '+method+' HTTP '+r.status+code+'.');
+  }
   return Object.freeze({
     async inventory(){
-      const r=await send('LIST');if(r.status!==200){await cancel(r);throw Error('Production inventory GET refused (HTTP '+r.status+').');}
+      const r=await send('LIST');if(r.status!==200)await httpFailure('LIST',r);
       return publicationInventory(await boundedText(r.body,32768));
     },
     async put(key,body){
       check(allowPut===true,'Read-only publication storage.');
-      const r=await send('PUT',key,body);await cancel(r);
+      const r=await send('PUT',key,body);
       // A concurrent/retried create is not accepted until the exact existing
       // object has been read and fully hashed by the caller.
-      check(r.status===200||r.status===412,'Production object PUT refused (HTTP '+r.status+').');
+      if(r.status!==200&&r.status!==412)await httpFailure('PUT',r);
+      await cancel(r);
     },
     async open(key,expectedBytes){
       check(Number.isSafeInteger(expectedBytes)&&expectedBytes>0&&expectedBytes<=128*1024*1024,'Publication size refused.');
       const r=await send('GET',key);
-      if(r.status!==200||r.headers.get('content-length')!==String(expectedBytes)||
+      if(r.status!==200)await httpFailure('GET',r);
+      if(r.headers.get('content-length')!==String(expectedBytes)||
         r.headers.has('content-range')||(r.headers.get('content-encoding')!==null&&r.headers.get('content-encoding')!=='identity')||
         !r.body){await cancel(r);throw Error('Production object GET refused (HTTP '+r.status+').');}
       return r.body;
