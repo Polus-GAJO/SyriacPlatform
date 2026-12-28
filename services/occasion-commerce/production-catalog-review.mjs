@@ -106,6 +106,15 @@ function decodeCatalog(payload,channel){
   return freeze(c);
 }
 
+/** Shape check only, prior to touching the offline publisher. No trust or
+ * authorization is implied by an unsigned payload. */
+export function validateUnsignedFirstProductionPayload(payload){
+  check(Buffer.isBuffer(payload)&&payload.length>0&&payload.length<=maxPayload,'Invalid signing payload size.');
+  const c=decodeCatalog(payload,'PRODUCTION');
+  check(c.catalogSequence===1&&c.entries.length>0,'Expected first production catalog.');
+  return c;
+}
+
 function successor(old,e){
   check(old.revision.packageId===e.revision.packageId&&old.revision.occasionId===e.revision.occasionId&&
     old.entitlementId===e.entitlementId,'Retained catalog identity remapped.');

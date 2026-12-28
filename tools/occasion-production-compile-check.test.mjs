@@ -24,7 +24,7 @@ test('explicit shell compile never stages the existing development package',()=>
   assert.match(shared,/if \(developmentContentEnabled\) \{\s*customDirectory\(/);
 });
 test('Occasions APK and AAB packaging tasks depend on an unconditional failing guard',()=>{
-  const block=app.slice(app.indexOf('// The normal MainActivity is still a development reader'));
+  const block=app.slice(app.indexOf('// The release MainActivity is an isolated held entry point'));
   assert.match(block,/tasks\.register\("refuseOccasionsReleasePackaging"\)/);
   assert.match(block,/doLast \{\s*throw GradleException\(/);
   const match=block.match(/val heldOccasionsReleaseTasks = setOf\(([\s\S]+?)\)\s*tasks\.configureEach/);

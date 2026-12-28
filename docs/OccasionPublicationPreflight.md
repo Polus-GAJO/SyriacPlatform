@@ -1648,3 +1648,73 @@ No APK install, author data read, real publication or cloud write.
 The real publication candidates remain 370 FREE and 379 PAID
 (`occasion_379`), unsigned and not uploaded; final author review,
 translation permissions and production trust configuration remain gates.
+
+### Operator acceptance — installed reader native media
+
+The author reported BUILD SUCCESSFUL in 56s after `3ae5a58`, 39 tasks
+(12 executed, 27 up-to-date). This is the isolated remote-catalog host
+suite and debug reader compilation. No new phone or production checkout
+test was performed or required.
+
+### MO.6.7 — release startup separation and offline first-catalog signature path
+
+Move the existing activity unchanged to the debug variant. The release
+variant has a separate MainActivity of the same manifest class name,
+which does not open development content, inspect preview markers or
+initialize the sandbox owner. Until a production runtime is configured
+it displays an unavailable-library state. The release packaging hold
+remains. Shared UI code, debug preview, fixture manifests and Shhimo
+remain unchanged.
+
+Prepare the real CONTENT publisher path without using the private key:
+- The Android verifier pins the exact backed-up public P-256 SPKI and
+  fingerprint already in the repository, and verifies only production
+  catalog envelopes against that pin. Strict envelope format, size/hex
+  checks, contiguous signed history and a separately trusted sequence
+  floor. This is a verifier, not production startup or entitlement trust.
+- `tools/sign-occasion-production-catalog.mjs` has a preparation-only
+  mode which re-hashes both retained ZIPs, reconstructs their exact
+  fresh review, compares the saved review, requires 370 FREE / 379 PAID
+  (`occasion_379`) and sequence 1, validates the exact compact JSON
+  signing payload, and creates a new local signing-request directory.
+  No key access in this mode. Never select historical approval.
+- The separate explicit sign mode requires the prepared payload digest,
+  re-verifies that review and both ZIPs, checks the local public pin
+  against the accepted repository pin, and requires interactive Windows
+  consent and the existing CONTENT publisher password (not Play upload
+  credentials). Java signs the exact production domain frame after
+  matching the key SPKI, with a local immutable first-catalog digest
+  reservation. Only identical reserved payload bytes may be signed
+  again. No overwrite of signature/output. The Node verifier checks
+  the signed envelope and writes only public signature/payload bytes.
+  A refused/interrupted sign must be reviewed before retrying; do not
+  delete the reservation or generate a different publisher. Reservation
+  is local, not proof that no prior history exists in a different
+  location; the operator must confirm first production publication.
+- Do not run signing yet. Final review of author content, translations
+  and written third-party permissions remains outstanding; build a fresh
+  final local review then. The signing command consumes a fresh run ID
+  and both independently reported archive SHA256 values. The explicit
+  `--prepare RUN_ID SHA370 SHA379` creates the exact signing request.
+  Later separately approved `--sign RUN_ID SHA370 SHA379 PAYLOAD_SHA256`
+  requires the final rights and first-history confirmation. Neither
+  operation uploads, deploys, creates Play products or activates purchase.
+
+Local verification: 23 Node tests passed (draft, catalog verification,
+startup/pin and packaging source checks). Java source launcher compiled
+and rejected missing inputs. A separate temporary copy with an ephemeral
+synthetic pin/key verified the actual JCA signing frame and rejected a
+different genesis payload after reservation. The real publisher/key and
+author archives were not accessed. No Android SDK/Gradle here;
+Android host/variant compilation remains required on Windows.
+Do not package/install a release yet; actual production runtime, private
+download/authority, reconciliation and user-facing startup are still gates.
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git fetch origin
+git switch --detach origin/feature/occasions-library
+cd platform
+.\gradlew.bat :shared:testAndroidHostTest :androidApp:compileDebugKotlin -PremoteCatalogContractTest=true -PoccasionReaderCompileCheck=true
+.\gradlew.bat :androidApp:compileReleaseKotlin -PoccasionProductionCompileCheck=true
+```

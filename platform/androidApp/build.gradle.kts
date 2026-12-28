@@ -378,8 +378,8 @@ if (remoteSandboxEnabled) {
 }
 
 
-// The normal MainActivity is still a development reader, not the production
-// commerce owner. Until the production composition/authorization is reviewed,
+// The release MainActivity is an isolated held entry point, not yet a
+// production commerce owner. Until composition/authorization is reviewed,
 // prevent APK/AAB assembly even via aggregate tasks. This deliberately does
 // not block manifest/resource processing, compilation or ordinary debug builds.
 val refuseOccasionsReleasePackaging = tasks.register("refuseOccasionsReleasePackaging") {

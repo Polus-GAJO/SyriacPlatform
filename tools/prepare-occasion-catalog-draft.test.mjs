@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {deflateRawSync} from 'node:zlib';
 import {prepareCatalogReview,catalogReviewDirectoryName,localDraftAnchor,parseReviewArguments} from './prepare-occasion-catalog-draft.mjs';
+import {firstCatalogPayload,signingArguments} from './sign-occasion-production-catalog.mjs';
 import {crc32,packageContentVersion} from './play-commerce-proof/network-library/archive-traceability.mjs';
 
 // Java ZipOutputStream-like ZIP32: UTF8 + signed data descriptors.
@@ -112,4 +113,35 @@ test('no implicit historical fallback or unsafe run path',()=>{
   assert.throws(()=>parseReviewArguments(['--local-verified-run','../outside','0'.repeat(64),'0'.repeat(64)]));
   assert.throws(()=>parseReviewArguments(['--local-verified-run','a'.repeat(32),'0'.repeat(64)]));
   assert.equal(parseReviewArguments(['--historical-checkpoint']).historical,true);
+});
+
+test('first production signing request reconstructs exact approved mapping and refuses older or altered reviews',()=>{
+  const f=fixture();
+  f.plan.occasions[0].proposedAccess='FREE';f.plan.occasions[1].proposedAccess='PAID';
+  f.anchor.kind='LOCAL_VERIFIED_DRAFT_ANCHOR_ONLY';
+  const review=prepareCatalogReview(f);
+  const payload=firstCatalogPayload(structuredClone(review),review);
+  assert.deepEqual(JSON.parse(payload),review.catalog);
+  assert.equal(payload.toString(),JSON.stringify(review.catalog));
+  for(const edit of [
+    r=>r.reviewEvidence='HISTORICAL_OPERATOR_ANCHOR_ONLY',
+    r=>r.catalog.catalogSequence=2,
+    r=>r.catalog.entries[1].androidProductId='occasion_370',
+    r=>r.catalog.entries[0].artifact.archiveSha256='sha256:'+'0'.repeat(64),
+    r=>r.productionEnabled=true
+  ]){
+    const changed=structuredClone(review);edit(changed);
+    assert.throws(()=>firstCatalogPayload(changed,review));
+  }
+  const historical=structuredClone(review);historical.reviewEvidence='HISTORICAL_OPERATOR_ANCHOR_ONLY';
+  assert.throws(()=>firstCatalogPayload(historical,historical));
+  const invalid=structuredClone(review);invalid.catalog.entries[0].title='';
+  assert.throws(()=>firstCatalogPayload(invalid,invalid));
+});
+test('signing is explicit and separately requires the exact proposed payload hash',()=>{
+  const args=['a'.repeat(32),'b'.repeat(64),'c'.repeat(64)];
+  assert.equal(signingArguments(['--prepare',...args]).sign,false);
+  assert.equal(signingArguments(['--sign',...args,'d'.repeat(64)]).sign,true);
+  for(const bad of [args,['--sign',...args],['--sign',...args,'bad'],['--historical-checkpoint']])
+    assert.throws(()=>signingArguments(bad));
 });

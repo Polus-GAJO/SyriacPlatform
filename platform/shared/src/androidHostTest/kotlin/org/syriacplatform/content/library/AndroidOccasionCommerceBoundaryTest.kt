@@ -26,6 +26,30 @@ class AndroidOccasionCommerceBoundaryTest {
     }
 
     @Test
+    fun productionPublisherEnvelopeRejectsWrongKeysAndAmbiguousWire() {
+        val id = AndroidProductionOccasionCatalog.KEY_ID
+        val key = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+        val payload = Json.encodeToString(RemoteOccasionCatalog.serializer(),
+            RemoteOccasionCatalog(1, DistributionChannel.PRODUCTION, 1, emptyList())).encodeToByteArray()
+        val signature = Signature.getInstance("SHA256withECDSA").run {
+            initSign(key.private)
+            update(remoteCatalogSigningInput(DistributionChannel.PRODUCTION, id, payload))
+            sign()
+        }
+        val raw = """{"keyId":"$id","payloadHex":"${entitlementBytesHex(payload)}","signatureHex":"${entitlementBytesHex(signature)}"}"""
+        val envelope = AndroidProductionOccasionCatalog.decodeEnvelope((raw + "\n").encodeToByteArray())
+        assertEquals(id, envelope.keyId)
+        // The structure and signature from this synthetic signer are valid,
+        // but they must not be accepted by the fixed production publisher pin.
+        assertFails { AndroidProductionOccasionCatalog.authenticate(listOf(envelope), 1L) }
+        assertFails { AndroidProductionOccasionCatalog.authenticate(emptyList(), 1L) }
+        assertFails { AndroidProductionOccasionCatalog.decodeEnvelope(raw.replace(id, "sandbox").encodeToByteArray()) }
+        assertFails { AndroidProductionOccasionCatalog.decodeEnvelope(
+            (raw.dropLast(1) + ""","keyId":"$id"}""").encodeToByteArray()) }
+        println("PRODUCTION PUBLISHER PIN / FOREIGN SIGNATURE AND AMBIGUOUS ENVELOPE REFUSED")
+    }
+
+    @Test
     fun challengeAndDecisionRequireExactShapeAndNeverAcceptUnsignedStatus() {
         val challenge = "a".repeat(64)
         fun challengeBody(expires: String) = """{"challenge":"$challenge","expiresAt":$expires}""".encodeToByteArray()

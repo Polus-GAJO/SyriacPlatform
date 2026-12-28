@@ -138,8 +138,9 @@ export function parseReviewArguments(args){
     'Use the current draft build with -PrepareCatalogReview, or explicitly request --historical-checkpoint.');
   return {historical:false,runId:args[1],hashes:args.slice(2)};
 }
-function run(){
-  const options=parseReviewArguments(process.argv.slice(2));
+/** Reconstruct a review using the exact retained ZIPs plus the explicit local digests. */
+export function loadCatalogReview(options){
+  if(!options?.historical)parseReviewArguments(['--local-verified-run',options?.runId,...(options?.hashes??[])]);
   const tools=dirname(fileURLToPath(import.meta.url)),root=resolve(tools,'..');
   const historical=options.historical?readJsonFile(join(tools,'OccasionPublicationArchiveAnchor.json')):null;
   if(options.historical)requireCondition(historical?.kind==='OPERATOR_VERIFIED_PUBLICATION_ARCHIVE_ANCHOR'&&revisionPattern.test(historical.runId),'Invalid historical run anchor');
@@ -154,6 +155,10 @@ function run(){
     requireCondition(stat.isFile()&&!stat.isSymbolicLink()&&stat.size===size&&size<=128*1024*1024,'Invalid anchored archive');
     return readFileSync(path);
   }});
+  return {runRoot,review};
+}
+function run(){
+  const {runRoot,review}=loadCatalogReview(parseReviewArguments(process.argv.slice(2)));
   const output=join(runRoot,catalogReviewDirectoryName(review));
   mkdirSync(output); // Refuse existing output; no replacement.
   const path=join(output,'unsigned-publication-review.json');
