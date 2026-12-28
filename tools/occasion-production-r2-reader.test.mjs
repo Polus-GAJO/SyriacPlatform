@@ -13,7 +13,7 @@ const artifact={format:'ZIP',archiveSha256:'sha256:'+sha,downloadSizeBytes:bytes
 test('exact private authenticated GET streams into full digest verification',async()=>{
   const read=createProductionR2Reader(config,{now:()=>new Date('2026-12-28T12:34:56Z'),fetchImpl:async(url,o)=>{
     assert.equal(url,'https://'+p.accountId+'.r2.cloudflarestorage.com/'+p.bucket+'/'+request.objectKey);
-    assert.equal(o.method,'GET');assert.equal(o.redirect,'error');assert.match(o.headers.Authorization,/AWS4-HMAC-SHA256 Credential=/);
+    assert.equal(o.method,'GET');assert.equal(o.redirect,'error');assert.equal(o.headers['accept-encoding'],'identity');assert.match(o.headers.Authorization,/AWS4-HMAC-SHA256 Credential=/);
     assert(!JSON.stringify(o.headers).includes(config.r2.secretAccessKey));
     return new Response(bytes,{headers:{'Content-Length':String(bytes.length)}});
   }});
@@ -32,5 +32,17 @@ test('rejects wrong bucket, key, length, cancellation and response encodings; ta
   for(const [status,headers] of [[403,{}],[206,{'Content-Range':'bytes 0-2/100'}],[200,{'Content-Encoding':'gzip'}],[200,{'Content-Length':'1'}],[200,{'Content-Length':''}]]){
     const bad=createProductionR2Reader(config,{fetchImpl:async()=>new Response(bytes,{status,headers:{'Content-Length':String(bytes.length),...headers}})});
     await assert.rejects(()=>bad(request));
+  }
+});
+
+test('streamed full GET with no Content-Length still requires exact byte count and digest',async()=>{
+  for(const data of [bytes,bytes.subarray(0,bytes.length-1),Buffer.concat([bytes,Buffer.from('x')]),Buffer.alloc(bytes.length)]){
+    const read=createProductionR2Reader(config,{fetchImpl:async(_url,o)=>{
+      assert.equal(o.headers['accept-encoding'],'identity');
+      const response=new Response(data);assert.equal(response.headers.get('content-length'),null);return response;
+    }});
+    const got=await read(request);
+    const verify=()=>verifyExactArchiveReadback({...got,artifact,signal:request.signal});
+    if(data===bytes)await verify();else await assert.rejects(verify,/size refused|digest or size refused/);
   }
 });

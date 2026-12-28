@@ -64,7 +64,9 @@ function stageInspection({plan,storage,load,log}){
   async function inspect(){
     const rows=await storage.inventory();
     check(rows.length<=entries.length&&rows.every(r=>entries.slice(0,rows.length).some(e=>e.key===r.key&&e.size===r.size)),'Unknown, out-of-order or mismatched production object.');
-    for(const r of rows){const e=entries.find(e=>e.key===r.key);await verifyObject(storage,e.key,e.size,e.sha);}
+    log('R2 EXPECTED OBJECTS FOUND: '+rows.length+'/3');
+    for(const r of rows){const i=entries.findIndex(e=>e.key===r.key),e=entries[i],label=['370','379','CATALOG'][i];
+      log('READBACK: '+label);await verifyObject(storage,e.key,e.size,e.sha);log('DIGEST VERIFIED: '+label);}
     return new Set(rows.map(r=>r.key));
   }
   return {entries,state,prior,inspect};
@@ -193,6 +195,8 @@ export function safeStageFailure(error){
   if(['Staging cancelled.','Staging receipt differs.','Unknown, out-of-order or mismatched production object.',
     'Unrecorded production objects; preserve for review.','Recorded staged object missing.','Production bucket changed before staging.',
     'Object digest refused.','Object size refused.','Production bucket inventory refused.','Unknown object or size in production bucket.',
+    'Production object GET refused (CONTENT_RANGE).','Production object GET refused (CONTENT_ENCODING).',
+    'Production object GET refused (CONTENT_LENGTH_MISMATCH).','Production object GET refused (BODY_MISSING).',
     'Local staging bytes changed.','Incomplete production inventory.','Temporary staging receipt exists; preserve for review.',
     'Production Worker missing.','Production bridge anonymous refusal missing.','Read-only publication storage.'].includes(message))return message;
   if(['EEXIST','ENOENT','EPERM','EACCES','EBUSY','ENOSPC','EIO'].includes(error?.code))return 'LOCAL FILESYSTEM '+error.code;

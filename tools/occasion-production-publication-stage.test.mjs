@@ -25,7 +25,7 @@ function localPlan(envelope=Buffer.from('synthetic envelope placeholder used for
   const envelopeSha=digest(envelope);
   return {runId:'f'.repeat(32),payloadSha,envelopeSha,objects:[obj('occasion-370-'+digest(a)+'.zip',a),obj('occasion-379-'+digest(b)+'.zip',b),obj(catalogObjectKey(payloadSha,envelopeSha),envelope)]};
 }
-function fakeStorage(){
+function fakeStorage({omitLength=false}={}){
   const contents=new Map(),calls=[];let fault=null;
   const xml=()=>'<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Name>'+p.bucket+'</Name><KeyCount>'+contents.size+
     '</KeyCount><IsTruncated>false</IsTruncated>'+[...contents].map(([key,data])=>'<Contents><Key>'+key+'</Key><Size>'+data.length+'</Size></Contents>').join('')+'</ListBucketResult>';
@@ -43,7 +43,8 @@ function fakeStorage(){
       if(fault===key)throw Error('Simulated response lost after create');
       return new Response(null,{status:200});
     }
-    const data=contents.get(key);return data?new Response(data,{headers:{'Content-Length':String(data.length)}}):new Response(null,{status:404});
+    const data=contents.get(key);assert.equal(options.headers['accept-encoding'],'identity');
+    return data?new Response(data,{headers:omitLength?{}:{'Content-Length':String(data.length)}}):new Response(null,{status:404});
   };
   return {contents,calls,fetchImpl,xml,fail:key=>{fault=key;},storage:createPublicationStorage({accessKeyId,secretAccessKey},{fetchImpl,now:()=>now,allowPut:true})};
 }
@@ -79,6 +80,24 @@ test('staging requires approval and only stages missing exact objects; lost resp
   await assert.rejects(()=>stageObjects({...args,storage:unrecorded.storage,load:()=>null}),/Unrecorded/);
   const outOfOrder=fakeStorage();outOfOrder.contents.set(plan.objects[1].key,b);
   await assert.rejects(()=>stageObjects({...args,storage:outOfOrder.storage,load:()=>({...state,phase:'STAGING'})}),/out-of-order/);
+});
+test('recorded partial upload resumes after a 200 streamed GET without Content-Length; digest remains mandatory',async()=>{
+  const plan=localPlan(),f=fakeStorage({omitLength:true});let state=null;
+  const args={plan,storage:f.storage,load:()=>state,save:v=>state=v,confirm:async()=>true,preflight:async()=>{},log:()=>{}};
+  f.fail(plan.objects[0].key);
+  await assert.rejects(()=>stageObjects(args),/transport refused/);assert.equal(state.phase,'STAGING');
+  f.fail(null);
+  assert.deepEqual(await diagnoseObjects(args),{receipt:'STAGING',verified:1});
+  await stageObjects(args);assert.equal(state.phase,'STAGED');
+  assert.deepEqual(f.calls.filter(x=>x[0]==='PUT').map(x=>x[1]),plan.objects.map(x=>x.key));
+  for(const bad of [a.subarray(0,a.length-1),Buffer.concat([a,Buffer.from('x')]),Buffer.alloc(a.length)]){
+    f.contents.set(plan.objects[0].key,bad);
+    await assert.rejects(()=>verifyObject(f.storage,plan.objects[0].key,a.length,digest(a)),/size refused|digest refused/);
+  }
+  for(const [headers,code] of [[{'Content-Length':'1'},'CONTENT_LENGTH_MISMATCH'],[{'Content-Encoding':'gzip'},'CONTENT_ENCODING'],[{'Content-Range':'bytes 0-1/100'},'CONTENT_RANGE']]){
+    const storage=createPublicationStorage({accessKeyId,secretAccessKey},{fetchImpl:async()=>new Response(a,{headers})});
+    await assert.rejects(()=>verifyObject(storage,plan.objects[0].key,a.length,digest(a)),e=>safeStageFailure(e)==='Production object GET refused ('+code+').');
+  }
 });
 test('read-only diagnostics report empty, partial and completed receipts and refuse unrecorded objects',async()=>{
   const plan=localPlan(),f=fakeStorage(),logs=[];let state=null;

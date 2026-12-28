@@ -498,3 +498,29 @@ status/S3 error codes or local filesystem error codes only; it never prints
 provider bodies, tokens, full error messages or stacks. Do not retry merely
 because the diagnostic completed; review the result first. Test coverage
 uses synthetic bytes and mocked transport, not actual cloud storage.
+
+### MO.6.12a recovery — successful GET with streamed object response
+
+The operator's read-only diagnostic reached the authenticated private R2
+object read with an exact `STAGING` receipt, then refused an HTTP 200 response
+on the original strict header/body check. This confirms an expected object
+was found, not that its bytes are verified. The original error did not say
+which header or body condition failed. Both the staging GET and independent
+runtime reader now request `Accept-Encoding: identity`. An omitted
+Content-Length is accepted for a full response, because the signed catalog
+and recorded inventory specify the exact length and the streaming readback
+must still check the number of bytes and the entire SHA-256. A supplied
+mismatching length, range, non-identity encoding or absent body still refuses
+with a fixed safe reason code. No key, SQL, authorization, conditional-write
+or receipt policy changes. The diagnostic prints which known object is being
+read and only marks it verified after the complete digest match.
+
+Resume the same `--upload` command after updating the isolated worktree.
+The known receipt and all existing objects must pass full verification before
+confirmation is offered or any missing object is conditionally created. Do
+not regenerate the signature, delete the previous object, or bypass the
+check. If any header condition or digest still refuses, retain everything
+and report the bounded diagnostic. The isolated tests simulate a lost PUT
+response, a fully valid 200 stream without Content-Length, missing/extra or
+corrupt bytes, and refused conflicting headers. The actual cloud transport
+has not yet been retested.

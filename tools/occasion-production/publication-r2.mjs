@@ -4,6 +4,7 @@ import {createHash,createHmac} from 'node:crypto';
 import {production as p} from './deployment-identity.mjs';
 import {boundedText} from './held-wire.mjs';
 import {digest,hashHex} from './publication-envelope.mjs';
+import {fullObjectResponseFailure} from './runtime-config.mjs';
 const hostname=p.accountId+'.r2.cloudflarestorage.com';
 const check=(v,m)=>{if(!v)throw Error(m);};
 const keyOk=v=>typeof v==='string'&&(/^(?:occasion-(?:370|379)-[a-f0-9]{64}\.zip|catalog-v1-[a-f0-9]{64}-[a-f0-9]{64}\.json)$/.test(v));
@@ -26,6 +27,8 @@ export function publicationRequest({accessKeyId,secretAccessKey,method,key,body,
   const signature=hmac(k,['AWS4-HMAC-SHA256',stamp,scope,digest(canonical)].join('\n')).toString('hex');
   delete headers.host;
   headers.Authorization='AWS4-HMAC-SHA256 Credential='+accessKeyId+'/'+scope+', SignedHeaders='+signed+', Signature='+signature;
+  // Request original bytes; Accept-Encoding is not an x-amz signed header.
+  if(method==='GET')headers['accept-encoding']='identity';
   return {url:'https://'+hostname+path+(query?'?'+query:''),options:{method:verb,headers,redirect:'error',signal:AbortSignal.timeout(method==='LIST'?30000:300000),...(method==='PUT'?{body}:{})}};
 }
 // Reject unknown, duplicate, extra, escaped or truncated keys. The approved
@@ -82,9 +85,8 @@ export function createPublicationStorage(credentials,{fetchImpl=globalThis.fetch
       check(Number.isSafeInteger(expectedBytes)&&expectedBytes>0&&expectedBytes<=128*1024*1024,'Publication size refused.');
       const r=await send('GET',key);
       if(r.status!==200)await httpFailure('GET',r);
-      if(r.headers.get('content-length')!==String(expectedBytes)||
-        r.headers.has('content-range')||(r.headers.get('content-encoding')!==null&&r.headers.get('content-encoding')!=='identity')||
-        !r.body){await cancel(r);throw Error('Production object GET refused (HTTP '+r.status+').');}
+      const failure=fullObjectResponseFailure(r,expectedBytes);
+      if(failure){await cancel(r);throw Error('Production object GET refused ('+failure+').');}
       return r.body;
     }
   });

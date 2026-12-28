@@ -29,6 +29,20 @@ export function signedArchiveGet(accessKeyId,secretAccessKey,objectKey,now=new D
   if(typeof objectKey!=='string'||!/^occasion-[1-9][0-9]{0,18}-[a-f0-9]{64}\.zip$/.test(objectKey))throw Error('Archive key refused');
   return signedGet(accessKeyId,secretAccessKey,'/'+p.bucket+'/'+objectKey,'',now);
 }
+// HTTP/1.1 chunked and HTTP/2 streamed responses can omit Content-Length.
+// The reviewed archive size is authoritative: every consumer must count the
+// actual bytes and check the full SHA-256 before accepting the object. If a
+// length IS supplied it must agree; no range or transformed body is accepted.
+export function fullObjectResponseFailure(response,expectedBytes){
+  if(response.status!==200)return 'HTTP_STATUS';
+  if(response.headers.has('content-range'))return 'CONTENT_RANGE';
+  const encoding=response.headers.get('content-encoding');
+  if(encoding!==null&&encoding.toLowerCase().trim()!=='identity')return 'CONTENT_ENCODING';
+  const length=response.headers.get('content-length');
+  if(length!==null&&length!==String(expectedBytes))return 'CONTENT_LENGTH_MISMATCH';
+  if(typeof response.body?.[Symbol.asyncIterator]!=='function')return 'BODY_MISSING';
+  return null;
+}
 export async function verifyEmptyR2(accessKeyId,secretAccessKey,{fetchImpl=globalThis.fetch,now=new Date()}={}){
   const req=signedEmptyList(accessKeyId,secretAccessKey,now);
   const r=await fetchImpl(req.url,{method:'GET',headers:req.headers,redirect:'error',signal:AbortSignal.timeout(15000)});
