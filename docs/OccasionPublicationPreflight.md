@@ -1718,3 +1718,22 @@ cd platform
 .\gradlew.bat :shared:testAndroidHostTest :androidApp:compileDebugKotlin -PremoteCatalogContractTest=true -PoccasionReaderCompileCheck=true
 .\gradlew.bat :androidApp:compileReleaseKotlin -PoccasionProductionCompileCheck=true
 ```
+
+### MO.6.8 — explicit signed catalog history delivery and safe update path
+
+Author reported successful release compilation (7s, 21 tasks; 2 executed). The latest separate host-test result was not reported.
+
+- Read-only production metadata response candidate: GET /v1/catalog/history, exact bounded SOC1 history framing, independently trusted publication approval, pinned publisher, sequence 1 and trusted current floor. No listener, deployment, production endpoint, archive URLs, receipts or rights.
+- Android explicit HTTPS metadata transport: no redirects, normal TLS, exact media type, no-store, identity encoding, size/time bounds and actual pinned history authentication. A failed refresh yields no candidate and does not write storage.
+- Full exact-prefix verification reused by sandbox owner and production transport. Durable commit once before verified suffix publication under catalog mutex; retire media leases and pending quote. Refuse rollback, altered prefix, gaps and forks before storage. Ambiguous publication failure disables owner until full private-history replay. Whole-file local rollback remains subject to the independent-floor limitation.
+- No production host or startup enabled; no ZIP or cloud state modified. 370 FREE / 379 PAID (occasion_379) unchanged. Packaging and publication held for reviewed production composition and final author review.
+
+Local verification: 33 server Node tests and 5 release/startup checks passed. Includes exact shared binary frame, bounds and refusal of unrelated signer/unapproved delivery. No actual signed production history exists, so a real successful production HTTP exchange is not tested. New Android host tests exercise history prefix and synthetic HTTPS failures; execution requires Windows Android SDK.
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git fetch origin
+git switch --detach origin/feature/occasions-library
+cd platform
+.\gradlew.bat :shared:testAndroidHostTest :androidApp:compileDebugKotlin -PremoteCatalogContractTest=true -PoccasionReaderCompileCheck=true
+```

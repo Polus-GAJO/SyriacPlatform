@@ -44,6 +44,20 @@ internal class RemoteOccasionLibraryRights(
     suspend fun accept(candidate: AuthenticatedRemoteCatalog): RemoteOccasionCatalog =
         catalogMutex.withLock { check(!disabled); catalog.accept(candidate) }
 
+    /** All candidates were prevalidated against exact durable history by the
+     * serialized owner. Readers cannot observe an intermediate catalog. */
+    suspend fun acceptExtension(candidates: List<AuthenticatedRemoteCatalog>): RemoteOccasionCatalog =
+        catalogMutex.withLock {
+            check(!disabled && candidates.isNotEmpty())
+            try {
+                candidates.forEach { catalog.accept(it) }
+                requireNotNull(catalog.current())
+            } catch (failure: Throwable) {
+                disabled = true
+                throw failure
+            }
+        }
+
     suspend fun current(): RemoteOccasionCatalog? = catalogMutex.withLock { if (disabled) null else catalog.current() }
 
     /** Metadata only; the actual store offer and price must come from the store. */

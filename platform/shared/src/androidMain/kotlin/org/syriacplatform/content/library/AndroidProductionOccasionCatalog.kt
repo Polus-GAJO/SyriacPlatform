@@ -6,7 +6,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** The backed-up CONTENT publisher only. No authority key, endpoint,
- * enrollment, catalog delivery, or production runtime activation here.
+ * enrollment or production runtime activation here.
  * Accept exact envelopes, never public keys supplied by the caller/network.
  */
 internal object AndroidProductionOccasionCatalog {
@@ -48,6 +48,14 @@ internal object AndroidProductionOccasionCatalog {
 
     /** The minimum sequence must come from trusted release/owner policy, not
      * from the envelopes. This prepares authenticated content metadata only. */
+    internal fun authenticateExtension(
+        existing: List<OccasionCatalogEnvelope>,
+        proposed: List<OccasionCatalogEnvelope>,
+        minimumCurrentSequence: Long
+    ): List<AuthenticatedRemoteCatalog> =
+        OccasionCatalogHistory(DistributionChannel.PRODUCTION, verifier, 1L, minimumCurrentSequence)
+            .authenticateExtension(existing, proposed)
+
     internal fun authenticate(
         envelopes: List<OccasionCatalogEnvelope>,
         minimumCurrentSequence: Long

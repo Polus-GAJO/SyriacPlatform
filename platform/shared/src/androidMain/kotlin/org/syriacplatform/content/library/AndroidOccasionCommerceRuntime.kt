@@ -176,21 +176,11 @@ internal class AndroidOccasionCommerceRuntime(
                 val source = when {
                     stored == null -> requireNotNull(initialHistory).also { require(registry.snapshot().isEmpty()) }
                     initialHistory == null -> stored
-                    else -> {
-                        // A trusted full update may extend, never replace or
-                        // drop, the already durably recorded exact history.
-                        require(initialHistory.size >= stored.size && stored.indices.all { i ->
-                            val old = stored[i]
-                            val next = initialHistory[i]
-                            old.keyId == next.keyId && old.payload().contentEquals(next.payload()) &&
-                                old.signature().contentEquals(next.signature())
-                        })
-                        initialHistory
-                    }
+                    else -> initialHistory
                 }
-                val checked = history.authenticate(source)
+                val checked = history.authenticateExtension(stored.orEmpty(), source)
                 if (stored == null || source.size > stored.size) historyStore.write(source)
-                checked.forEach { runtime.accept(it) }
+                runtime.acceptExtension(checked)
                 envelopes = source.toList()
                 // A new process owns no old reader/native file leases. Only
                 // exact registry-retired roots are eligible for cleanup.
@@ -211,19 +201,34 @@ internal class AndroidOccasionCommerceRuntime(
         lock.withLock {
             requireReady()
             val next = history.append(envelopes, newEnvelope)
-            if (next.size == envelopes.size) return@withLock
-            val verified = history.authenticate(next).last()
-            readerMedia.retire()
-            try {
-                historyStore.write(next)
-                runtime.accept(verified)
-                envelopes = next
-                runtime.refreshInstalled()
-            } catch (failure: Throwable) {
-                poisoned = true
-                withContext(NonCancellable) { rights.disable() }
-                throw failure
-            }
+            acceptHistoryLocked(next)
+        }
+    }
+
+    /** Explicit full-history update on the same sandbox owner; no automatic
+     * download, checkout or network endpoint is enabled by this method. */
+    suspend fun acceptHistory(candidate: List<OccasionCatalogEnvelope>) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            requireReady()
+            acceptHistoryLocked(candidate.toList())
+        }
+    }
+
+    private suspend fun acceptHistoryLocked(candidate: List<OccasionCatalogEnvelope>) {
+        val next = candidate.toList()
+        val verified = history.authenticateExtension(envelopes, next)
+        if (next.size == envelopes.size) return
+        readerMedia.retire()
+        pendingCheckout = null
+        try {
+            historyStore.write(next)
+            runtime.acceptExtension(verified.drop(envelopes.size))
+            envelopes = next
+            runtime.refreshInstalled()
+        } catch (failure: Throwable) {
+            poisoned = true
+            withContext(NonCancellable) { rights.disable() }
+            throw failure
         }
     }
 

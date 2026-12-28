@@ -56,6 +56,21 @@ internal class OccasionCatalogHistory(
         return verified
     }
 
+    /** A complete update must preserve every previously recorded exact envelope,
+     * including its signature. Verify the whole candidate before any durable
+     * write or reader/rights mutation. A refused update leaves the old history.
+     */
+    fun authenticateExtension(existing: List<OccasionCatalogEnvelope>,
+                              proposed: List<OccasionCatalogEnvelope>): List<AuthenticatedRemoteCatalog> {
+        require(proposed.size >= existing.size && existing.indices.all { i ->
+            val old = existing[i]
+            val next = proposed[i]
+            old.keyId == next.keyId && old.payload().contentEquals(next.payload()) &&
+                old.signature().contentEquals(next.signature())
+        }) { "Catalog history prefix changed." }
+        return authenticate(proposed)
+    }
+
     /** Never overwrite a prior envelope or append a different same-sequence payload. */
     fun append(existing: List<OccasionCatalogEnvelope>, next: OccasionCatalogEnvelope): List<OccasionCatalogEnvelope> {
         if (existing.isEmpty()) return listOf(next).also { authenticate(it) }

@@ -1,6 +1,11 @@
 package org.syriacplatform.content.library
 
+import java.io.ByteArrayInputStream
+import java.net.URI
 import java.security.KeyPairGenerator
+import java.security.cert.Certificate
+import javax.net.ssl.HttpsURLConnection
+import kotlinx.coroutines.runBlocking
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
 import kotlinx.serialization.json.Json
@@ -69,6 +74,66 @@ class AndroidOccasionCommerceBoundaryTest {
     }
 
     @Test
+    fun catalogHistoryWireMatchesNodeFraming() {
+        // Shared synthetic wire fixture. Structurally valid, not a signed catalog.
+        val wire = "534f4331000000010000000474657374000000027b7d000000080001020304050607"
+        val entry = OccasionCatalogEnvelope("test", "{}".encodeToByteArray(), ByteArray(8) { it.toByte() })
+        assertEquals(wire, entitlementBytesHex(encodeOccasionHistory(listOf(entry))))
+        val decoded = decodeOccasionHistory(encodeOccasionHistory(listOf(entry))).single()
+        assertEquals("test", decoded.keyId)
+        assertEquals("{}", decoded.payload().decodeToString())
+        assertFails { AndroidProductionOccasionCatalog.authenticateExtension(emptyList(), listOf(decoded), 1) }
+        assertFails { AndroidProductionCatalogTransport("https://example.invalid", 1) }
+        assertFails { AndroidProductionCatalogTransport("example.invalid/path", 1) }
+        assertFails { AndroidProductionCatalogTransport("example.invalid", 0) }
+    }
+
+    @Test
+    fun productionTransportRefusesRedirectBadHeadersAndForeignSignature() = runBlocking {
+        val foreign = encodeOccasionHistory(listOf(
+            OccasionCatalogEnvelope("test", "{}".encodeToByteArray(), ByteArray(8))))
+        val headers = mapOf("Content-Type" to PRODUCTION_CATALOG_HISTORY_TYPE,
+            "Cache-Control" to "no-store", "Content-Length" to foreign.size.toString())
+        class Response(uri: URI, private val status: Int, private val fields: Map<String, String>) :
+            HttpsURLConnection(uri.toURL()) {
+            var reads = 0
+            var closed = false
+            override fun connect() = Unit
+            override fun disconnect() { closed = true }
+            override fun usingProxy() = false
+            override fun getCipherSuite() = "test"
+            override fun getLocalCertificates(): Array<Certificate>? = null
+            override fun getServerCertificates(): Array<Certificate> = emptyArray()
+            override fun getResponseCode() = status
+            override fun getHeaderField(name: String?) = name?.let { fields[it] }
+            override fun getInputStream(): ByteArrayInputStream {
+                reads++
+                return ByteArrayInputStream(foreign)
+            }
+        }
+        for ((status, fields, expectedReads) in listOf(
+            Triple(302, headers, 0),
+            Triple(200, headers - "Cache-Control", 0),
+            Triple(200, headers + ("Content-Encoding" to "gzip"), 0),
+            Triple(200, headers + ("Content-Length" to "33554433"), 0),
+            Triple(200, headers + ("Content-Length" to "1"), 1),
+            Triple(200, headers, 1)
+        )) {
+            var response: Response? = null
+            val transport = AndroidProductionCatalogTransport("example.invalid", 1) { uri ->
+                assertEquals("https://example.invalid/v1/catalog/history", uri.toString())
+                Response(uri, status, fields).also { response = it }
+            }
+            assertNull(transport.fetchExtension(emptyList()))
+            val actual = requireNotNull(response)
+            assertEquals(expectedReads, actual.reads)
+            assertEquals(true, actual.closed)
+            assertEquals(false, actual.instanceFollowRedirects)
+            assertEquals("GET", actual.requestMethod)
+        }
+    }
+
+    @Test
     fun signedHistorySurvivesOmissionButRejectsRemapRollbackTamperAndTruncation() {
         val channel = DistributionChannel.SANDBOX
         val key = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
@@ -100,6 +165,17 @@ class AndroidOccasionCommerceBoundaryTest {
         policy.authenticate(reopened).forEach { session.accept(it) }
         assertEquals(entry, session.retainedIdentity(entry.revision))
         assertEquals(2, policy.append(reopened, second).size)
+        assertEquals(2, policy.authenticateExtension(reopened, history).size)
+        val third = envelope(3, listOf(entry))
+        assertEquals(3, policy.authenticateExtension(reopened, history + third).size)
+        assertFails { policy.authenticateExtension(reopened, listOf(first)) }
+        val changedSignature = OccasionCatalogEnvelope(second.keyId, second.payload(),
+            second.signature().also { it[it.lastIndex] = (it.last().toInt() xor 1).toByte() })
+        assertFails { policy.authenticateExtension(reopened, listOf(first, changedSignature, third)) }
+        val fork = envelope(2, listOf(entry))
+        assertFails { policy.authenticateExtension(reopened, listOf(first, fork, third)) }
+        assertFails { policy.authenticateExtension(reopened, history + envelope(4, emptyList())) }
+        assertEquals(2, policy.authenticate(reopened).size)
         assertFails { policy.append(reopened, first) }
         assertFails { policy.append(reopened, envelope(3, listOf(entry.copy(androidProductId = "other")))) }
         assertFails { OccasionCatalogHistory(channel, verifier, 1, 2).authenticate(listOf(first)) }

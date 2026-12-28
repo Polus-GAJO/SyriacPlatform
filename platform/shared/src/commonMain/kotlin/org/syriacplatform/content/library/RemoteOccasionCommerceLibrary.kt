@@ -49,6 +49,13 @@ internal class RemoteOccasionCommerceLibrary(
         accepted
     }
 
+    suspend fun acceptExtension(candidates: List<AuthenticatedRemoteCatalog>): RemoteOccasionCatalog =
+        catalogUpdates.withLock {
+            val accepted = rights.acceptExtension(candidates)
+            library.preferOrder(accepted.orderedAvailableEntries().map { OccasionId(it.revision.occasionId) })
+            accepted
+        }
+
     suspend fun rows(): List<RemoteOccasionCommerceRow> = operations.withLock {
         val catalog = rights.current()
         occasionCatalogRows(catalog?.orderedAvailableEntries()?.map { it.toLocalCatalogEntry() } ?: emptyList(),
