@@ -574,3 +574,25 @@ are operator acceptance steps. If a guard refuses, preserve previous
 resources and receipts; do not blindly redeploy or create replacements.
 The pin is candidate-specific; later reviewed updates require their own
 signed version and explicit transition, without altering existing objects.
+
+#### MO.6.12b — local pre-deployment acceptance (2026-12-29)
+
+The author confirmed that the temporary publisher R2 write token used for
+staging was revoked. Preserve the original read-only runtime credential and
+all existing receipts; do not request a replacement publisher token.
+
+From code commit `bfe45383d5d84fba75e415ab7cf3b939008541b0`, the assistant
+retrieved and checked the Git blob identity of 63 relevant source/test files,
+then ran `node --test tools/occasion-production-staged-host.test.mjs` on
+Linux with Node.js v24.24.0 and Bash: **5 passed, 0 failed, 0 skipped**.
+This verifies the staged Worker/host contracts and deployment guards with
+local synthetic fixtures, including the mocked Cloud Shell operator flow.
+It does not verify the live Worker, actual Cloud Run deployment, IAM, or
+real archive access by the newly deployed revision. No cloud service was
+modified during this check.
+
+Next operator action: synchronize the clean isolated Windows occasions
+worktree and execute the staged bridge deployment in step 1 above. Only
+continue to step 2 after reviewing its actual acceptance output. Keep the
+production commerce gate closed; no D1, R2 or Play write, public release,
+checkout, download or genuine entitlement is authorized by this step.
