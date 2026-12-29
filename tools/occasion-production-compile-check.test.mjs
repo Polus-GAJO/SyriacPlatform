@@ -106,3 +106,26 @@ test('one operator action builds exact real-app unsigned bundle in clean detache
     '[ValidateRange(1,10)][int]$Attempt = 1','if ($Attempt -gt 1) { $candidateName += "-$Attempt" }'])assert.ok(script.includes(p),p);
   for(const p of ['jarsigner.exe','keytool.exe','gcloud','curl.exe','Publish-','Remove-Item'])assert.ok(!script.includes(p),p);
 });
+
+test('V3 signing uses the exact reviewed original and pinned existing upload identity',()=>{
+  const script=read('tools/occasion-production/Sign-HeldRealAppV3.ps1');
+  const audit=read('tools/occasion-production/HeldRealAppV3SignedAudit.java');
+  for(const pin of ['95e32d00d2316d80cbc488e9c5080d8a74c1d0e197c09a9145ff1e1c3d8932fa',
+    '99ccf96be992f255ba3fe72bc502fd46fcfab198c0c1325ab915bc0d59488acd','15025022']){
+    assert.ok(script.includes(pin));assert.ok(audit.includes(pin));
+  }
+  assert.match(audit,/e4c068d2276436c7c2b3d6c9b55bbec7152fc9684dd2adfe6c87abb44128953b/);
+  assert.match(audit,/getCodeSigners\(\)/);
+  assert.match(audit,/sha\(b\)\)\.equals\(mf\.getAttributes/);
+  assert.ok(audit.includes('chain.size()==1&&Arrays.equals(chain.get(0).getEncoded(),der)'));
+  assert.ok(audit.includes('jar.size()==all.size()'));
+});
+test('V3 signing is explicitly confirmed, performs read-only review and moves only verified separate output',()=>{
+  const script=read('tools/occasion-production/Sign-HeldRealAppV3.ps1');
+  assert.match(script,/Read-Host 'Type SIGN HELD MADDONO V3 INTERNAL AAB to continue'/);
+  assert.match(script,/& \$audit \| Out-Null/);
+  assert.match(script,/-signedjar \$pending \$bundle \$alias/);
+  assert.match(script,/& \$java \$signedAudit \$bundle \$pending \$cert/);
+  assert.match(script,/\[IO\.File\]::Move\(\$pending,\$signed\)/);
+  assert.doesNotMatch(script,/-storepass|-keypass|gradlew|Invoke-WebRequest|gcloud |wrangler /i);
+});

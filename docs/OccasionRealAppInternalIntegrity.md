@@ -195,3 +195,53 @@ rebuild. Java source-launch was checked locally and its parsing logic was
 rehearsed against the previously accepted V2 artifact (1400 classes),
 not the Windows-resident V3. The 30 existing Node checks still pass.
 No key access, signing, upload, deployment or commerce authorization.
+
+### V3 full retained binary review accepted for local signing
+
+On 29 December 2026 the operator supplied the complete retained read-only
+review output for the pinned 15,025,022-byte AAB at build commit
+`7b5fa176763446885bb984cd58efef7c030ff373`. The review was run from
+`61b9ee15c94b5c45aaf2fa31926208a33d6c5d09`. It confirmed 240 entries,
+38,545,830 expanded bytes, 3 DEX files (25,410 definitions, 2,089 real-app
+classes), actual MainActivity and Standard Play Integrity SDK 1.6.0.
+The sorted entry-name/size/SHA-256 inventory digest is
+`e4c068d2276436c7c2b3d6c9b55bbec7152fc9684dd2adfe6c87abb44128953b`.
+
+The complete reported inventory was reviewed: 17 assets consist of the
+shared UI drawables (including Shhimo shared UI artwork), six fonts,
+three font-license texts, four generated localized UI string tables and
+the parchment README; the four native libraries are the same AndroidX
+graphics-path library for the four ABIs. The two raw resources are Billing
+SDK metadata. No packaged author library/archive, audio, notation or
+development content was reported. The 165 dependency coordinates match
+the expected AndroidX, Compose/Kotlin, Media3 and Google library families,
+including Billing 9.1.0 projection dependencies, Play Services and
+transport dependencies; the presence of libraries alone is not a runtime
+network or privacy audit.
+
+Actual binary manifest: package org.syriacplatform, version 3 /
+1.0-internal, min 26 / target 36. INTERNET, ACCESS_NETWORK_STATE,
+WAKE_LOCK and the app's signature-level nonexported dynamic receiver
+permission only. No Billing permission or location permission. Backup and
+cleartext are disabled. MainActivity is the single exported launcher;
+the only additional exported component is AndroidX ProfileInstallReceiver,
+protected by android.permission.DUMP. Billing proxy activities, Google API
+and Play Core dialogs, resource/startup providers and DataTransport
+services/receiver are nonexported. Billing intent queries are not billing
+permission. The internal diagnostic purpose and closed content/commerce
+restrictions remain unchanged.
+
+Accepted only for local signing of the exact retained bytes with the
+existing registered upload certificate SHA-256
+`99ccf96be992f255ba3fe72bc502fd46fcfab198c0c1325ab915bc0d59488acd`.
+`Sign-HeldRealAppV3.ps1` rechecks the original, source, existing certificate
+and key locally; native password prompts only. It creates a new copy in
+the candidate build's `held-signed-v3` directory, not a rebuild or
+replacement. The independent `HeldRealAppV3SignedAudit.java` verifies
+every one of the 240 payload entries byte-for-byte by SHA-256/size/CRC,
+the aggregate pin, exact three signature entries, all JAR entry signature
+digests and a single pinned certificate, and verifies the original remains
+unchanged. Synthetic signature tests use disposable credentials only.
+The actual Windows signing operation, Play distribution, end-to-end
+Integrity verdict and backend remain unverified. No public release,
+content/commerce enablement, or production admission change.

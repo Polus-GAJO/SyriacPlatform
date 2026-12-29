@@ -3166,3 +3166,21 @@ V3 first build at 3af7e307 stopped on the Android manifest allowBackup conflict.
 
 
 V3 attempt 2 built successfully from 7b5fa176763446885bb984cd58efef7c030ff373. Retained unsigned real-app AAB is 15,025,022 bytes, SHA-256 95e32d00d2316d80cbc488e9c5080d8a74c1d0e197c09a9145ff1e1c3d8932fa. Exact read-only binary/asset/dependency review tool prepared; Java parser rehearsed on accepted V2, 30 existing Node checks pass. Await actual V3 review prior to signing; no rebuild, Play, IAM, cloud or commerce change.
+
+
+#### Retained real-app V3 accepted for local upload signing (29 Dec 2026)
+
+The operator supplied the complete actual retained AAB review. See
+[OccasionRealAppInternalIntegrity.md](OccasionRealAppInternalIntegrity.md)
+for the reviewed exact asset, dependency, binary manifest and component
+inventory. SHA-256 95e32d00d2316d80cbc488e9c5080d8a74c1d0e197c09a9145ff1e1c3d8932fa,
+15,025,022 bytes, 240 entries; inventory SHA-256
+e4c068d2276436c7c2b3d6c9b55bbec7152fc9684dd2adfe6c87abb44128953b.
+The retained original is accepted for local signing only using
+`tools/occasion-production/Sign-HeldRealAppV3.ps1` and the existing pinned
+upload identity. Independent exact-entry and signer verification required.
+32/32 source/host tests pass, and a disposable 240-entry signature rehearsal
+accepted the valid pair, refused modified signed payload and refused
+unreviewed data under the original production pins. No rebuild, cloud
+or Play change, public release, commerce or production admission.
+Actual signing still requires the operator's native local password prompts.
