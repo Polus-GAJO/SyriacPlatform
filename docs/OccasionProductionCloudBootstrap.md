@@ -1289,3 +1289,82 @@ https://support.google.com/googleplay/android-developer/answer/11395166
 and https://developer.android.com/google/play/integrity/setup .
 No provider write or access-token request by this inventory checkpoint;
 the gate, staged host and private R2 remain unchanged.
+
+#### MO.6.13c — exact Play Integrity project linked (2026-12-29)
+
+Operator pre-confirmation screenshot distinguished the intended
+SyriacPlatform Commerce Prod project, number `879756913301`, from the
+test project `686953482788`. After the operator confirmed the reviewed
+Link project action, the Play Integrity API settings screenshot shows
+only `879756913301` listed, daily usage limit 10,000. Accept the real app's
+link to `syriacplatform-commerce-prod`. The three required default
+responses are ON: App licensing (including LICENSED), Application integrity
+(including PLAY_RECOGNIZED), Device integrity (MEETS_DEVICE_INTEGRITY).
+Recent device activity, device attributes, Play Protect status and app
+access risk are OFF; keep the observed response configuration. Classic
+request encryption is managed by Google. No test entry was evidenced;
+do not create simulated verdicts. The link is a specific operator-approved
+Play configuration change, not a provider purchase call, authentication
+proof, entitlement, quota increase, permission grant or publication.
+The first genuine Standard Integrity request/decode and applicable signing
+certificate set still require a separately reviewed internal build.
+No server or D1 gate change was made by this acceptance.
+
+#### MO.6.13d — dedicated local production upload identity (held)
+
+Add `tools/occasion-production/initialize-production-upload-key.mjs` and
+`tools/occasion-production-upload-key.test.mjs`. One Windows-only interactive
+operator command creates a separate RSA-3072 PKCS12 upload identity with
+SHA256withRSA and 10000-day validity. It uses only the native local JDK
+keytool password prompt; no password in arguments, environment, log, Git,
+or chat. The exact identity is scoped to `org.syriacplatform`, independent
+from the already provisioned Google Play distribution signing keys,
+debug keys, fixture keys, server receipt authority, and offline content
+publisher. Keep the release packaging prohibition unchanged. The utility
+has no network or AAB/APK signing/upload capability, and uses
+`%LOCALAPPDATA%\SyriacPlatform\OccasionsProductionUpload` only, outside
+the repository; no arbitrary external path on its CLI. Require explicit
+confirmation, refuse overwrite, unexpected file types, redirected
+directories, concurrent/stale lock or unexpected existing state.
+Export the public DER certificate, check expected self-signed subject/RSA
+key identity and exact file readback, then report the public SHA-256.
+If interrupted after key generation and before certificate export, preserve
+the existing key; `--resume-public-certificate` exclusively exports the
+certificate from the existing key after review. `--verify` re-exports a
+temporary public certificate and compares it byte-for-byte to the existing
+public file, without creating/replacing a key. Preserve the existing
+files/lock on an unexpected failure; do not run a blind retry.
+
+Local verification on Linux Node v24.24.0, OpenJDK 21.0.13.1:
+the previous 129-test selected regression suite plus these three new tests
+passed (**132 passed, 0 failed, 0 skipped**). The new tests exercise an
+actual disposable synthetic RSA key and certificate with real local
+keytool, verified equality, refused overwrite, cancelled confirmation,
+stale-lock refusal, partial certificate export recovery, mismatch and
+redirected directory refusal. Synthetic password is passed only within
+the test as a disposable process-environment value; production invocation
+uses the native interactive password prompt. Actual Windows prompt
+behavior and operator-local key creation are not yet verified; no production
+key or real AAB was created by the assistant.
+
+Next operator action, from the clean isolated Windows occasions worktree:
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git status --short
+git fetch origin
+git switch --detach origin/feature/occasions-library
+node .\tools\occasion-production\initialize-production-upload-key.mjs
+```
+
+Confirm `CREATE MADDONO PRODUCTION UPLOAD KEY` only after checking the
+exact app ID. Choose a strong password privately, store it securely,
+and preserve a separate encrypted/offline backup of the PKCS12 key; never
+upload the private key or send it/password to the assistant or repository.
+Enter the same password for the public export. Return only the nonsecret
+public SHA-256 and the success/STOP lines:
+`MADDONO PRODUCTION UPLOAD KEY READY / AAB NOT SIGNED / NOT UPLOADED / NO PLAY OR CLOUD CHANGE`.
+No real release bundle, Play upload/signing change, purchase registration,
+D1 pin or mode, gate opening, new provider permissions, R2 change or real
+entitlement. The separate held internal-build candidate must be reviewed
+before the first legitimate Play-signed app/Integrity observation.
