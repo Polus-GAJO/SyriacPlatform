@@ -273,3 +273,59 @@ HTTPS verification endpoint is not yet deployed: do not attempt a
 live Integrity check or enter a tester capability until it is ready.
 No production content, payment, entitlement, admission or cloud
 configuration has been enabled by this signing.
+
+
+### V3 internal installed screen and single direct verification deployment
+
+The operator supplied the actual phone screenshot with the real-app
+M'ad'dono verification launcher, the unavailable-library status, masked
+internal verification-code field and explicit Verify installation button.
+This is evidence of the expected V3 UI; it is not yet a server verdict or
+independent installed signer verification. Play review displayed only
+mapping and native debug-symbol warnings, not blocking upload errors.
+
+Use the existing Cloud Shell clone. No new Android build or new app.
+
+```bash
+cd ~/syriac-network-library-src
+git fetch origin
+git switch --detach origin/feature/occasions-library
+bash tools/occasion-production/run-internal-integrity-v3.sh
+```
+
+Confirm `START MADDONO INTEGRITY TEST`. One temporary standalone Cloud Run
+service at the exact HTTPS origin compiled into V3 is created using the
+existing pinned builder and Play read account (no new grants or key files).
+The guarded source upload contains exactly the three reviewed server
+modules and Dockerfile, no content or commerce secrets. Deploy privately,
+verify service account, unique tag/UID, traffic/revision, env and no mounts,
+then disable the platform invoker check **only for that newly created service**
+so the phone's own random expiring application bearer can reach it. The
+existing private production host and its IAM restrictions are checked before
+and after; no changes to any existing deployed resource. The new service is
+configured for zero minimum, one maximum instance, one concurrent request
+and 60-second request timeout; scaling limits are not hard cost guarantees.
+Cloud Build/Artifact Registry/Cloud Run costs may apply; build artifacts and
+local nonsecret receipts remain after service cleanup.
+
+The operator authorization is a random 256-bit secret in Shell memory only;
+only its hash and a 45-minute maximum absolute lease are deployed. The
+script verifies the expected anonymous refusal and privately issues one
+15-minute tester capability on the actual compiled origin, no Play request.
+Paste the capability into the phone's existing verification field (never
+share the code in chat), tap Verify installation once and retain only the
+sanitized screen result. Press Enter in Cloud Shell afterwards; timeout at
+15 minutes also triggers cleanup. The script checks unique label and recorded
+UID before deleting only that temporary service and verifies the original
+private service's revision remains unchanged. If interrupted after deployment,
+the same command with `--close` permits explicit guarded cleanup. No retry
+of a provider-consumed challenge; retain the result, including failure stage
+if any. A restart may lose the in-memory session safely; no cross-instance
+durability claim or production admission. No source change to the Android
+app, no new APK/AAB, no Play writes, R2/D1 change, purchases or entitlement.
+
+37 host/source-contract tests pass, including five new deployment checks;
+shell syntax checked. Live service deployment, attached metadata token
+mint, actual backend request/Google verdict and deletion still await the
+operator's Cloud Shell run. The newly created service is temporary, not an
+approved production architecture.

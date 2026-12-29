@@ -1,0 +1,8 @@
+FROM node:24-bookworm-slim
+WORKDIR /app
+COPY services/occasion-commerce/ ./services/occasion-commerce/
+RUN chmod -R a=rX /app
+USER node
+ENV PORT=8080
+EXPOSE 8080
+CMD ["node","services/occasion-commerce/internal-app-integrity-host.mjs"]
