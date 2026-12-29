@@ -1469,3 +1469,77 @@ public fingerprint and success/STOP lines. Expected:
 `MADDONO PRODUCTION UPLOAD KEY READY / AAB NOT SIGNED / NOT UPLOADED / NO PLAY OR CLOUD CHANGE`.
 No production key creation claimed yet, no release bundle, publication,
 D1/R2 mutation, Play call, or real entitlement.
+
+
+#### MO.6.13d — dedicated production upload identity READY (2026-12-29)
+
+Operator synchronized `38f9e27` in the isolated Windows occasions
+worktree. The first direct script launch was refused by the Windows
+PowerShell execution policy before the script executed; no recovery
+action was evidenced by that refusal. The operator subsequently ran the
+reviewed script in an ordinary Windows PowerShell console with a
+process-scoped `RemoteSigned` policy, not a persistent user or machine
+policy change:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ".\tools\occasion-production\Recover-NativeProductionUploadKey.ps1"
+```
+
+The operator's complete success output shows the exact empty-lock
+precheck, no matching active process, explicit recovery confirmation,
+prior empty lock preserved, native password and confirmation prompts,
+RSA-3072 key generation (SHA256withRSA, 10000 days, reviewed subject),
+separate public DER export and successful canonical certificate readback.
+
+- App ID: `org.syriacplatform`
+- Store display name: **ܡܥܕܥܕܢܐ - M'ad'dono**
+- Public upload certificate SHA-256:
+  `99ccf96be992f255ba3fe72bc502fd46fcfab198c0c1325ab915bc0d59488acd`
+- Local-only PKCS12: `%LOCALAPPDATA%\SyriacPlatform\OccasionsProductionUpload\occasions-production-upload.p12`
+- Public DER: `%LOCALAPPDATA%\SyriacPlatform\OccasionsProductionUpload\occasions-production-upload.cer`
+- Alias: `occasionsproductionupload`
+- Subject: `CN=SyriacPlatform Occasions Production Upload`
+
+Accept the dedicated local upload identity and this successful actual
+Windows PowerShell 5.1 prompt path, based on operator output, not independent
+assistant access to the private key. The upload certificate is distinct
+from all three recorded Google Play app-signing fingerprints. It is not
+a Play Integrity app-signing certificate, a publisher key, a receipt
+authority, or evidence of upload-key registration at Google Play. No
+password or private-key material was requested or received. Do not
+regenerate the identity or rerun recovery after success. Keep an
+encrypted, independently protected local/offline backup and securely
+retain the password; backup completion has not yet been evidenced.
+
+`MADDONO PRODUCTION UPLOAD KEY READY / AAB NOT SIGNED / NOT UPLOADED / NO PLAY OR CLOUD CHANGE`
+
+#### MO.6.13e — first internal candidate review (held, no bundle yet)
+
+Read-only source review at `38f9e27`:
+`platform/androidApp/build.gradle.kts` uses the exact package
+`org.syriacplatform`, versionCode 1 and versionName 1.0, and retains the
+explicit fail-closed dependency on `refuseOccasionsReleasePackaging` for
+release APK/AAB tasks. The release-only MainActivity is a held screen
+("The library is not available yet.") which does not inspect author
+preview markers or sandbox credentials. The isolated
+`occasionProductionCompileCheck` path in `platform/settings.gradle.kts`
+allows only `:androidApp:compileReleaseKotlin` and refuses conflicting
+author/fixture inputs.
+
+Next prepare a separately reviewed, narrowly gated internal-test
+candidate for the actual registered package, without author packages,
+real download/purchase/restore routes, test credentials, private keys,
+real entitlements or public host activation. Preserve the ordinary
+release packaging prohibition; do not bypass it or upload a fixture
+under the real ID. Review version, manifest, permissions, dependencies,
+asset inventory, release task boundaries, actual signing identity, and
+the genuine Integrity test path before a separately confirmed first
+local bundle/signing step. Verify the bundle's exact package, version,
+public upload signer and absent production content before a separately
+confirmed internal Play upload. Any genuine Play-distributed app signing
+certificate set and observed Integrity response must be reviewed as
+evidence, distinct from the local upload fingerprint; no simulated
+production verdict or union of unobserved signing keys. No store
+publication, price/product activation, permission grant, D1 pin or
+mode, gate opening, R2 change, remote deployment or real entitlement
+is authorized by this documentation-only checkpoint.
