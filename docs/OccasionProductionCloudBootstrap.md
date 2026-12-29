@@ -3094,3 +3094,49 @@ or gate change has been established.
 HELD MADDONO V2 MATCHED PROOF TRANSFER CONFIRMED /
 PROVIDER HTTP 400 AFTER CONFIRMATION / EXACT PROVIDER STAGE PENDING /
 NO REAL VERDICT / TEMPORARY BINDING CLEANUP NEXT / GATE HELD
+
+#### MO.6.13s — temporary access removed; close standalone diagnostic round (2026-12-29)
+
+Operator reported `HELD INTEGRITY TEMPORARY BINDING REMOVED / EMPTY
+DIRECT POLICY VERIFIED / ROLE DEFINITION RETAINED / NO PLAY ACCESS`.
+Accept the actual reported cleanup of the exact temporary single-account
+binding, with its custom role definition retained and no Play access in
+the cleanup operation. This is not an independent live IAM query by
+the assistant, and does not erase the earlier provider HTTP 400.
+The requested decode-attempt file-presence status was not supplied;
+the exact failing provider operation remains unconfirmed. Do not
+reopen the grant, repeat the diagnostic, delete the role, or alter
+Play settings solely to resolve that ambiguity. Preserve prior
+session evidence locally and keep all previously accepted milestones.
+
+The operator's requested simplification supersedes the earlier
+standalone diagnostic sequence. Close this *round*, not the genuine
+Integrity acceptance criterion. The next engineering target is the
+actual Occasions app's existing `platform/androidApp` module, not a
+third isolated diagnostic app. Source review confirms its ordinary
+application ID remains `org.syriacplatform`, current source versionCode
+1, and an explicit production APK/AAB release hold. The internal Play
+track already used version codes 1 and 2: review a real-app internal
+candidate using a new version code (at least 3) and the existing dedicated
+upload certificate, without bypassing the release hold. Reuse the
+accepted reader UI, content distribution, purchase-state and offline
+contracts; no unrelated Shhimo or author-database changes.
+
+Before any such rollout, review the actual release composition,
+content/secret exclusion, the held server trust boundary and direct
+client-to-server verification. Design an authenticated narrow
+verification-only path for the real application's internal test, with
+bounded sanitized error classification distinguishing IAM mint vs Play
+decode, no manual proof-file transport, no raw token logging, no real
+purchases or downloads and no production admission. The private staged
+Cloud Run host must not be made publicly invokable as a shortcut.
+The final authority/config pin, exact applicable certificate verdict
+set, reviewed real app version, product registration, content approval,
+server runtime authorization, closed-test requirements and production
+availability remain separate acceptance criteria. No new app build,
+IAM grant, cloud deployment, gate change, or Play write in this
+checkpoint.
+
+HELD INTEGRITY TEMPORARY ACCESS CLOSED / EMPTY DIRECT POLICY VERIFIED /
+STANDALONE ROUND CLOSED / GENUINE SERVER VERDICT STILL PENDING /
+REAL APP INTEGRATION NEXT / NO PUBLIC RELEASE / NO REAL ENTITLEMENT
