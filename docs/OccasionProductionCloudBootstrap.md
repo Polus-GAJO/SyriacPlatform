@@ -2323,3 +2323,40 @@ gate remains held.
 PLAY INTERNAL V1 INSTALLATION IDENTITY OBSERVED / PLAY INSTALLER /
 MATCHES PREVIOUSLY RECORDED POST-QUANTUM SIGNER / LOCAL EVIDENCE ONLY /
 INTEGRITY VERDICT PENDING / GATE HELD
+
+
+#### MO.6.13h — post-install Play signing inventory reconfirmed (2026-12-29)
+
+After the successful Play-installed v1 identity observation, the operator
+reopened App signing and copied the complete SHA-256-only certificate
+fingerprint list again. Exactly three distinct 32-byte digests were
+reported, normalized here without colons:
+
+| Previously identified console certificate | SHA-256 |
+| --- | --- |
+| Classical | `734da7a5684ad2838a228ce02232614f8157c9575aef56000f36dd2afc6a10c6` |
+| Post-quantum | `67d09e9e0fc712590f19ed7a1da629e68f5af3994d5384b8a4ae85c3c3d76fae` |
+| Additional/previous | `c18ca002d0ef12c5eecee3271cb9b382664cb71061256b7dd35b790228aabf93` |
+
+All three exactly match MO.6.13c, with no additions, omissions or
+differences in the reported complete inventory. The installed v1 local
+signer matches only the previously identified post-quantum digest.
+The separate upload certificate is not in this list. Accept this
+fresh post-install inventory check, not any runtime authority pin or
+actual Integrity certificate set. No new key or Play setting changes.
+
+Next milestone: design and review a held, content-free version-code-2
+internal diagnostic for a genuine fresh Standard Play Integrity
+request and secure server-side decode, using the already linked
+production Cloud project, without enabling any content, download,
+purchase, restore, production admission or entitlement. Exact returned
+certificate set(s) and other provider claims remain to be established
+by live evidence; do not substitute a local signer check or the union
+of these three digests. Preserve v1 and both AABs. No deploy, Play
+write, D1/R2/Cloud Run mutation, production authority mode or pin
+change, gate activation or public publication is authorized by this
+checkpoint.
+
+PLAY SIGNING INVENTORY RECONFIRMED / EXACT THREE DIGESTS /
+V1 PLAY INSTALLER AND LOCAL SIGNER OBSERVED / REAL INTEGRITY VERDICT PENDING /
+GATE HELD
