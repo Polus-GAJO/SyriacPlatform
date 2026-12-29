@@ -2972,3 +2972,48 @@ authority/mode/gate activation or real entitlement.
 HELD INTEGRITY TEMPORARY SINGLE-ACCOUNT BINDING VERIFIED /
 EXPIRES 2026-12-29T19:05:02.901Z / SCOPED PREFLIGHT NEXT /
 NO PLAY REQUEST YET / GATE HELD / REAL VERDICT PENDING
+
+#### MO.6.13p — scoped access ready; genuine v2 diagnostic next (2026-12-29)
+
+Operator reported `HELD INTEGRITY READ ACCESS READY / SHORT-LIVED
+SCOPE ONLY / NO PLAY ACCESS / NO IAM CHANGE`. Accept successful
+short-lived scoped token mint preflight following the conditional
+grant; this is not a Play Integrity decode or a provider verdict.
+The supplied production Play Integrity API settings screenshot shows
+the Testing section with the Create new test action and no configured
+test override visible. Classic response encryption remains managed
+by Google. Do not create test overrides or change encryption/settings.
+Actual decoded testing verdicts remain prohibited by the diagnostic.
+
+Next: one genuine held diagnostic in the same private Cloud Shell,
+using the already installed v2 from the internal track. The existing
+integrity-diagnostic.mjs prepare mode requires
+`PREPARE HELD INTEGRITY CHALLENGE`, checks scoped access and generates
+the ephemeral private receiver and public challenge under
+`~/.syriac-occasion-integrity-v2/<SESSION_ID>`. Challenge expires
+after 20 minutes; the decoded token must be fresh (maximum five
+minutes). Prepare USB/local transfer before generating the challenge.
+Download only the exact session challenge.json via Cloud Shell and
+transfer it locally to the phone. Select it using the app's
+SELECT CHALLENGE AND REQUEST control. Save the encrypted proof locally,
+transfer it back via USB and Cloud Shell upload, and place it as
+proof.json in the same private session directory without overwriting
+any evidence. Do not share either the proof, private receiver key,
+access tokens, or raw provider responses through chat or unrelated
+storage; do not use cloud-synced phone/PC folders. Decode once with
+`node tools/occasion-production/integrity-diagnostic.mjs decode <SESSION_ID>`
+and confirmation `DECODE HELD INTEGRITY PROOF ONCE`. A STOP must be
+preserved and reviewed, not retried blindly. The sanitized observation
+only is to be reported; no admission or entitlement follows.
+
+The temporary IAM grant expires at the recorded 19:05:02.901 UTC
+(20:05:02.901 Zurich). Explicitly revoke the exact conditional binding
+after the diagnostic or cancellation with the existing reviewed revoke
+mode and confirmation; require empty direct policy readback. No
+automatic extension, new role, APK rebuild, Play Console setting
+change, public release, D1/R2/Cloud Run change, gate opening or real
+entitlement. Only a one-time diagnostic provider decode request is next.
+
+HELD INTEGRITY SCOPED ACCESS READY / NO CONFIGURED TEST OVERRIDE VISIBLE /
+GENUINE V2 DIAGNOSTIC NEXT / REAL VERDICT PENDING / GATE HELD /
+NO PUBLIC RELEASE / NO REAL ENTITLEMENT
