@@ -2029,3 +2029,43 @@ request real Integrity verdicts or enable any commerce functionality.
 Gate closed; no publication, D1/R2/Cloud Run change, product change,
 real entitlement, or production runtime admission. No Play operation
 has been performed by the assistant.
+
+
+#### MO.6.13g — signed identity AAB accepted into saved internal testing draft (2026-12-29)
+
+The operator supplied screenshots of the intended M'ad'dono Play Console
+app `4976406718028530194`, internal track `4701471269401723394`,
+release `1` on its prepare page. The single app-bundle row shows:
+version code 1 (`1.0-internal-identity`), API levels 26+, target SDK 36,
+four screen layouts, all ABIs, one required feature; the UI marks the
+bundle "Enhanced" with 1 of 4 enhancements active. No conclusion is
+drawn about the specific enhancement from this view alone. The release
+name and en-GB diagnostic-only release notes match the planned values.
+The UI shows saved changes, the draft-discard control and the enabled
+preview/Next control; the Save as draft control is disabled because
+there are no outstanding changes. Acceptance of this uploaded bundle
+into the internal draft is evidenced; there is no rollout, public
+release, tester installation, or proof of Play Integrity/licensing from
+these screenshots. The exact local signed digest was recorded in the
+previous checkpoint, not independently read back from Google's UI.
+
+Preserve the draft and both local AABs; do not re-upload, rebuild or
+change signing keys. Next read the App signing page of the same app
+(Protected with Play > Play Store protection > Manage Play app signing)
+without any settings change. Obtain the registered **upload key
+certificate** SHA-256 and compare with
+`99ccf96be992f255ba3fe72bc502fd46fcfab198c0c1325ab915bc0d59488acd`.
+Reconfirm the distinct Play-managed app-signing key inventory against
+the previously documented classical, PQC, and previous certificate
+fingerprints. Source:
+https://support.google.com/googleplay/android-developer/answer/9842756?hl=en-GB
+The upload-key and app-signing identities must not be conflated.
+If registration has not yet appeared, or any mismatch or new signing
+configuration prompt is shown, stop and review. After certificate
+review, inspect the internal release preview and any errors/warnings
+without clicking rollout, Publish or Send for review; a narrowly
+scoped internal test distribution would require a separate decision.
+No production publication, D1/R2/Cloud Run change, commerce product
+activation, real entitlement or gate change. Operator performed only
+the bounded Play draft upload/save; assistant performed documentation
+only, not any direct Play Console action.
