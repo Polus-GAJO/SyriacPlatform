@@ -1205,3 +1205,19 @@ held, content-free, non-commerce internal build plan if needed. The release
 packaging hold, exact staged archives, private host, and closed D1 gate
 remain in effect. No changes to server runtime, payments, entitlement,
 R2, source code or author data by this documentation-only checkpoint.
+
+#### MO.6.13c — protected-with-Play app settings inventory (2026-12-29)
+
+The operator's screenshots confirm the actual registered display name
+`ܡܥܕܥܕܢܐ - M'ad'dono` and package `org.syriacplatform` in the new
+app's Protected with Play page. Actual displayed initial state:
+Automatic protection OFF (0/1); Play Integrity API not integrated (0/7);
+Play Store protection 6/7 active; Play Billing protection 0/4 active.
+Keep automatic installer protection OFF for the accepted offline-use
+policy, pending release-specific review; this is not a waiver of the
+independent Play Integrity admission, signed content or purchase controls.
+No evidence yet of any app-signing fingerprint or upload certificate.
+Next expand Play Store protection and inspect Manage Play app signing /
+equivalent read-only certificate details; do not start other integrations,
+change signing, upload, or grant permissions. This checkpoint records
+operator-reported settings only. No further Play or cloud changes.
