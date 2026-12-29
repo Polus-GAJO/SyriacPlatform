@@ -2224,3 +2224,25 @@ only, not an Integrity or licensing verdict. No real content,
 download, purchase or restore enabled, no production gate or
 authority mode/pin change, no real entitlement, D1/R2/Cloud Run
 write or public publication. No assistant-side Play action.
+
+
+#### MO.6.13g — initial internal test link not yet usable (2026-12-29)
+
+After confirmed active internal release, operator reports opening the
+copied link on the phone still shows `Item not found`. No successful
+opt-in or installation is evidenced; the exact destination (web opt-in
+versus store listing), account used in browser and Play Store, and
+elapsed propagation time are not yet established. Do not infer build,
+certificate or backend failure from this alone. Google documents that
+the first test link may take several hours to reach testers:
+https://support.google.com/googleplay/android-developer/answer/9845334
+
+Next check the dedicated list remains selected, use the actual
+`Join on the web` opt-in URL from the Testers tab in the phone browser
+with the authorized Google account, confirm the opt-in state before
+following the Play Store link, and ensure the same account is selected
+in Play Store. If opt-in itself is unavailable, allow first-release
+propagation and report the exact screen and elapsed time. No rebuild,
+resigning, re-upload, key or tester-list change, store policy change or
+uninstall is indicated. Production gate, cloud resources, downloads,
+purchases and entitlements remain held.
