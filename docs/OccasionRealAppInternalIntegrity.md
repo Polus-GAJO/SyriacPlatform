@@ -245,3 +245,31 @@ unchanged. Synthetic signature tests use disposable credentials only.
 The actual Windows signing operation, Play distribution, end-to-end
 Integrity verdict and backend remain unverified. No public release,
 content/commerce enablement, or production admission change.
+
+
+### V3 Windows signing accepted — 30 December 2026
+
+Operator reported the guarded local signing completed successfully using
+source commit `5abe8207a49271203fdfe916585728302a03391b`. The independent
+audit verified all 240 original payload entries, exactly three signature
+entries and the single pinned upload signer; the original unsigned AAB
+remains unchanged. The self-signed upload certificate warning is expected
+for this existing upload identity.
+
+- App: `org.syriacplatform`, versionCode 3, versionName `1.0-internal`.
+- Upload certificate SHA-256: `99ccf96be992f255ba3fe72bc502fd46fcfab198c0c1325ab915bc0d59488acd`.
+- Signed AAB SHA-256: `e15d4b11e919a37633947129bc22b3b8fee814488f412398209f9aab95777746`.
+- Signed AAB bytes: 15,048,211.
+- Relative path in the retained attempt-2 worktree:
+  `platform/androidApp/build/held-signed-v3/Maddono-v3-upload-signed.aab`.
+
+Next operator action: upload only this verified signed AAB to the existing
+M'ad'dono internal testing track and update the enrolled device via
+Google Play. No new build, signing, key, track, tester group or public
+release. Publish only to the existing internal testers; stop on any
+blocking error or unexpected package/version. The actual Play upload
+and installed V3 identity have not yet been observed. The isolated
+HTTPS verification endpoint is not yet deployed: do not attempt a
+live Integrity check or enter a tester capability until it is ready.
+No production content, payment, entitlement, admission or cloud
+configuration has been enabled by this signing.
