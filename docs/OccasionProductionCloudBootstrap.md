@@ -3017,3 +3017,37 @@ entitlement. Only a one-time diagnostic provider decode request is next.
 HELD INTEGRITY SCOPED ACCESS READY / NO CONFIGURED TEST OVERRIDE VISIBLE /
 GENUINE V2 DIAGNOSTIC NEXT / REAL VERDICT PENDING / GATE HELD /
 NO PUBLIC RELEASE / NO REAL ENTITLEMENT
+
+#### MO.6.13q — shorten last-mile transfer; retain v2 and stop redundant builds (2026-12-29)
+
+Operator prepared and downloaded the public challenge, selected it from
+the v2 diagnostic on the enrolled phone, and reported difficulty
+locating the newly named saved proof via the phone/Windows file UI.
+No recoverable proof, freshness or decoded verdict has yet been
+confirmed; do not infer a successful Google response from the report.
+User requested the shortest practical path and no further succession
+of diagnostic app builds. Retain the already installed Play v2; do not
+rebuild, re-sign, re-upload, change the Play Integrity configuration or
+open the production gate. Use the existing USB ADB connection to
+locate the named encrypted proof in local shared phone storage and
+pull it to an isolated local folder. Only the encrypted proof, never
+the private receiver, is transferred back to the existing Cloud Shell.
+Use the exact challenge session and check expiration and envelope
+requestHash before initiating the single guarded decode. If evidence
+is missing, stale or mismatched, do not consume the session blindly.
+A fresh challenge with the same installed v2 is sufficient if the
+temporary grant remains valid; otherwise explicitly clean up the prior
+binding and review any narrowly scoped reauthorization separately.
+
+No new application or runtime code required for the ADB transfer.
+Retain the previously verified app identity, signing, staging and IAM
+receipts; no repeat of completed tests. Following the actual verdict
+(or cancellation), revoke the exact temporary grant and confirm empty
+direct policy. Combine remaining functional checks into the real
+application's private test workflow wherever practical; production
+admission, public release, downloads, purchases and entitlement remain
+held pending their distinct acceptance criteria.
+
+HELD MADDONO V2 TRANSFER ISSUE / ADB USB RECOVERY NEXT /
+REAL INTEGRITY VERDICT NOT YET ESTABLISHED / NO NEW BUILD /
+NO GATE OR CLOUD CHANGE / NO REAL ENTITLEMENT
