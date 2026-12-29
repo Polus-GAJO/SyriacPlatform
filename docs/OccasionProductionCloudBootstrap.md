@@ -3051,3 +3051,46 @@ held pending their distinct acceptance criteria.
 HELD MADDONO V2 TRANSFER ISSUE / ADB USB RECOVERY NEXT /
 REAL INTEGRITY VERDICT NOT YET ESTABLISHED / NO NEW BUILD /
 NO GATE OR CLOUD CHANGE / NO REAL ENTITLEMENT
+
+#### MO.6.13r — transfer confirmed; provider rejected later request HTTP 400 (2026-12-29)
+
+The earlier session was diagnosed read-only by the operator:
+CHALLENGE_EXPIRED=true, PROOF_MATCH=true, DECODE_ATTEMPT=false,
+RECEIVER_KEY_PRESENT=true, TEMP_ACCESS_EXPIRED=false. ADB located
+the previously saved encrypted proofs; no successful remote decode
+for the expired challenge was observed. Preserve the private evidence;
+do not retry that session or expose its key.
+
+A fresh challenge was prepared using the existing Play-installed v2.
+After addressing the ambiguity between Download/Downloads and
+selecting the encrypted proof by its challenge hash, the operator
+reached the explicit DECODE HELD INTEGRITY PROOF ONCE confirmation
+and reported STOP: Provider HTTP 400. The current implementation
+uses the same sanitized HTTP error for both IAM token mint and Play
+Integrity decode. The HTTP code alone cannot establish which call
+failed, the provider-specific reason, a successful verdict or an
+admission. The exact stage can be distinguished without another
+request using the session's decode-attempt.lock and receiver-private.pem
+presence: the lock is written only after successful scoped mint;
+the receiver key is removed in the decode attempt's finally block.
+No raw provider response or secret was retained by the tool.
+Preserve evidence and stop standalone retry attempts; explicitly
+remove the exact temporary conditional binding and verify empty
+direct policy using the existing revoke mode, even if it has expired.
+
+The reviewed request uses the documented standard Play Integrity
+endpoint and integrity_token JSON field:
+https://developer.android.com/google/play/integrity/standard
+No evidence justifies new signing keys, tester expansion, settings
+changes, a fresh app build, a policy relaxation or public rollout.
+Any future diagnostic must distinguish mint from decode and retain
+only bounded, allowlisted nonsecret provider error classification
+instead of undifferentiated HTTP status; do not log raw response
+bodies or tokens. Prefer convergence into the real application's
+private test workflow rather than more standalone diagnostic builds.
+No production admission, commerce, content publication, entitlement
+or gate change has been established.
+
+HELD MADDONO V2 MATCHED PROOF TRANSFER CONFIRMED /
+PROVIDER HTTP 400 AFTER CONFIRMATION / EXACT PROVIDER STAGE PENDING /
+NO REAL VERDICT / TEMPORARY BINDING CLEANUP NEXT / GATE HELD
