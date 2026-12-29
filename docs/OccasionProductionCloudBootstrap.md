@@ -2069,3 +2069,28 @@ No production publication, D1/R2/Cloud Run change, commerce product
 activation, real entitlement or gate change. Operator performed only
 the bounded Play draft upload/save; assistant performed documentation
 only, not any direct Play Console action.
+
+
+#### MO.6.13g — production upload certificate registration MATCHED (2026-12-29)
+
+Following the accepted version-1 internal draft upload, the operator
+copied the SHA-256 of the Play Console Upload key certificate:
+`99:CC:F9:6B:E9:92:F2:55:BA:3F:E7:2B:C5:02:FD:46:FC:FA:B1:98:C0:C1:32:5A:B9:15:BC:0D:59:48:8A:CD`.
+Normalize case and remove colon separators; exact equality to the
+previously verified dedicated local DER/signature fingerprint
+`99ccf96be992f255ba3fe72bc502fd46fcfab198c0c1325ab915bc0d59488acd`
+confirmed. Accept Console registration of the upload certificate on the
+basis of operator-provided fingerprint, not as an independently obtained
+Console API response or evidence of the installed APK signer. The
+previously inventoried Play-managed signing certificates remain
+separate; no fresh signing-key inventory or device evidence is supplied
+in this message. Do not change any key or authority configuration.
+
+Next revisit the existing saved internal release draft and select
+Next (preview and confirm only); review all errors/warnings, bundle
+version and target track. No rollout, Publish, Send for review or
+tester change at this checkpoint. Reconfirm the existing distinct
+Play-managed signing certificate inventory before trusting any future
+installed APK signer; no production pin yet. Gate closed; no Play
+write in this read-only certificate check, no production publication,
+D1/R2/Cloud Run change, product enablement or real entitlement.
