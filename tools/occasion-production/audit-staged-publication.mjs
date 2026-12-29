@@ -10,7 +10,10 @@ import {readVerifiedRuntimeConfig,validateRuntimeConfig} from './runtime-config.
 import {createProductionR2Reader} from './r2-reader.mjs';
 import {prepareProductionArchivePublication,isProductionArchivePublicationPolicy} from '../../services/occasion-commerce/production-archive-publication.mjs';
 const check=(v,m)=>{if(!v)throw Error(m);};
-export async function auditPublication({config,payloadSha,envelopeSha,fetchImpl=globalThis.fetch}){
+// Trusted local/host composition input only. Full private verification is not
+// permission to publish, issue grants or create an entitlement authority.
+// The temporary branded archive policy cannot escape this verification.
+export async function readVerifiedPrivatePublication({config,payloadSha,envelopeSha,fetchImpl=globalThis.fetch}){
   const {accessKeyId,secretAccessKey}=validateRuntimeConfig(config).r2;
   const key=catalogObjectKey(payloadSha,envelopeSha);
   const storage=createPublicationStorage({accessKeyId,secretAccessKey},{fetchImpl});
@@ -28,7 +31,13 @@ export async function auditPublication({config,payloadSha,envelopeSha,fetchImpl=
   check(isProductionArchivePublicationPolicy(policy,signed.review,p.accountId,p.bucket),'Readback policy refused.');
   const after=await storage.inventory();
   check(after.length===inventory.length&&inventory.every(o=>after.some(r=>r.key===o.key&&r.size===o.size)),'Production inventory changed during verification.');
-  return {payloadSha,envelopeSha,objects:inventory.length,archives:expected.length};
+  return Object.freeze({signed:Object.freeze(signed),inventory:Object.freeze(after.map(o=>Object.freeze({...o}))),archiveCount:expected.length});
+}
+// Keep the live staged readiness contract unchanged: never return catalog
+// bytes, the internal policy, or object credentials through the health route.
+export async function auditPublication(args){
+  const verified=await readVerifiedPrivatePublication(args);
+  return {payloadSha:verified.signed.payloadSha,envelopeSha:verified.signed.envelopeSha,objects:verified.inventory.length,archives:verified.archiveCount};
 }
 async function main(){
   const [payloadSha,envelopeSha]=process.argv.slice(2);

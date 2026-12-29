@@ -1,0 +1,106 @@
+// Local-only schema rehearsal for an eventual explicitly approved migration.
+// Never connects to D1, opens the RPC gate, initializes mode/authority pins,
+// creates entitlement rows, or invokes a production commerce handler.
+import {DatabaseSync} from 'node:sqlite';
+import {createHash} from 'node:crypto';
+import {isDeepStrictEqual} from 'node:util';
+import {production as p,identityCreate,identityRead,identityMatches} from './deployment-identity.mjs';
+import {mutations,inventory,gateRead,nonceRead,gateRow,verifyClosedSchema} from './prepare-closed-ledger.mjs';
+import {statements} from './rpc-vocabulary.mjs';
+import {vocabulary} from './generate-rpc-vocabulary.mjs';
+
+const check=(v,m)=>{if(!v)throw Error(m);};
+// Explicit order and exact vocabulary, including the held checkout tables.
+// Deliberately omit the ledger-mode and authority INSERTs, nonces, and all
+// business statements. A later reviewed schema transition may use this plan
+// only against the exact already-closed first-production baseline.
+const ids=Object.freeze([
+  'productionSourcesSchema','sourcesIndex','decisionsSchema','productionLedgerModeSchema',
+  'restoreOriginSchema','entitledBindingSchema','entitledBindingIndex',
+  'authority_schema','purchaseChallengeSchema','purchaseChallengeIndex',
+  'downloadChallengeSchema','downloadChallengeIndex','free_schema','free_index',
+  'restoreBindingSchema','restoreChallengeSchema','restoreChallengeIndex',
+  'installation_challengeSchema','installation_challengeIndex',
+  'installation_admissionSchema','installation_admissionIndex','checkout_schema','checkout_index'
+]);
+function reviewedDdl(){
+  check(isDeepStrictEqual(statements,vocabulary),'RPC vocabulary differs from authority modules.');
+  const schemaIds=Object.keys(statements).filter(id=>/(Schema|Index|_schema|_index)$/.test(id));
+  check(ids.length===schemaIds.length&&new Set(ids).size===ids.length&&ids.every(id=>schemaIds.includes(id)),
+    'Held commerce schema vocabulary changed; review required.');
+  return Object.freeze(ids.map(id=>{
+    const sql=statements[id];
+    check(/^CREATE (?:TABLE|INDEX) IF NOT EXISTS occasion_commerce_[a-z0-9_]+\b/.test(sql)&&!sql.includes(';'),
+      'Non-schema statement refused.');
+    return Object.freeze({id,sql});
+  }));
+}
+const normal=rows=>rows.map(r=>({name:r.name,type:r.type,tbl_name:r.tbl_name,sql:r.sql?.replace(/\s+/g,' ').trim()}));
+const read=db=>normal(db.prepare(inventory).all());
+function freshBaseline(){
+  const db=new DatabaseSync(':memory:');
+  try{
+    db.exec('PRAGMA foreign_keys=ON');
+    db.exec(identityCreate);
+    for(const sql of mutations)db.exec(sql);
+    return db;
+  }catch(e){db.close();throw e;}
+}
+function plan(){
+  const ddl=reviewedDdl(),db=freshBaseline();
+  try{
+    const before=read(db);
+    db.exec('BEGIN IMMEDIATE');
+    try{for(const {sql} of ddl)db.exec(sql);db.exec('COMMIT');}
+    catch(e){db.exec('ROLLBACK');throw e;}
+    const after=read(db);
+    const added=after.filter(r=>!before.some(b=>b.name===r.name));
+    check(added.length===ddl.length&&before.every(b=>after.some(a=>isDeepStrictEqual(a,b)))&&added.every(r=>
+      ['table','index'].includes(r.type)&&/^occasion_commerce_[a-z0-9_]+$/.test(r.name)),'Unexpected schema delta.');
+    const tables=added.filter(r=>r.type==='table').map(r=>r.name);
+    const indexes=added.filter(r=>r.type==='index').map(r=>r.name);
+    for(const name of tables)check(db.prepare('SELECT count(*) AS n FROM '+name).get().n===0,'Unexpected local commerce row.');
+    check(db.prepare(gateRead).get().enabled===0&&db.prepare(nonceRead).get().n===0,'Local gate changed.');
+    const sha256=createHash('sha256').update(JSON.stringify(after)).digest('hex');
+    return {ddl,after,tables,indexes,sha256};
+  }finally{db.close();}
+}
+// Only returns reviewed local DDL; no invocation of this plan against a
+// provider exists. Any future operator migration must have its own guarded
+// exact-prefix/transaction and recovery procedure.
+export function heldCommerceDdl(){return reviewedDdl();}
+export async function verifyHeldCommerceSchema(query){
+  const {after,tables,indexes,sha256}=plan();
+  check(identityMatches(await query(identityRead)),'Production sentinel differs.');
+  check(isDeepStrictEqual(normal(await query(inventory)),after),'Held commerce schema differs.');
+  const gate=await query(gateRead),nonces=await query(nonceRead);
+  check(gate.length===1&&isDeepStrictEqual({...gate[0]},gateRow)&&nonces.length===1&&nonces[0].n===0,
+    'Held gate or replay state differs.');
+  for(const name of tables){
+    const rows=await query('SELECT count(*) AS n FROM '+name);
+    check(rows.length===1&&rows[0].n===0,'Nonempty held commerce table.');
+  }
+  // Repeat the schema and control checks after the count checks. A future
+  // live operator must also maintain an isolated, closed migration window;
+  // multiple read statements alone are not a transactional remote snapshot.
+  const endGate=await query(gateRead),endNonce=await query(nonceRead);
+  check(identityMatches(await query(identityRead))&&isDeepStrictEqual(normal(await query(inventory)),after)&&
+    endGate.length===1&&isDeepStrictEqual({...endGate[0]},gateRow)&&endNonce.length===1&&endNonce[0].n===0,
+    'Held schema or gate changed during verification.');
+  return Object.freeze({databaseId:p.databaseId,ddlCount:tables.length+indexes.length,tableCount:tables.length,
+    indexCount:indexes.length,schemaSha256:sha256,gateEnabled:false,nonceCount:0,commerceRows:0});
+}
+export async function rehearseHeldCommerceSchema(){
+  const db=freshBaseline();
+  try{
+    const query=async sql=>db.prepare(sql).all();
+    await verifyClosedSchema(query);
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      for(const {sql} of reviewedDdl())db.exec(sql);
+      const summary=await verifyHeldCommerceSchema(query);
+      db.exec('COMMIT');
+      return summary;
+    }catch(e){db.exec('ROLLBACK');throw e;}
+  }finally{db.close();}
+}

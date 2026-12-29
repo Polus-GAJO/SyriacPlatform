@@ -656,3 +656,72 @@ explicit controlled internal-app acceptance plan. No authorization to open
 the D1 gate, distribute author archives, change IAM, write Play, publish the
 app or create real entitlements is implied by this closeout. No other branch
 or author data changed.
+
+## MO.6.13a — held runtime composition preflight and empty schema rehearsal (2026-12-29)
+
+Source engineering only, from the accepted live staged baseline `54f822b`.
+The existing private Cloud Run revision, Worker, private R2 objects, D1,
+version-1 credentials and all operator receipts remain unchanged.
+
+- Factor the previously accepted full readback into a trusted internal
+  `readVerifiedPrivatePublication` input; `auditPublication` preserves its
+  exact nonsecret health summary and CLI output. The temporary branded archive
+  policy stays inside the private verification and is not returned.
+- The new `held-runtime-preflight.mjs` uses only the fixed first-candidate
+  payload/envelope and archive pins, original scoped read-only R2 credentials,
+  full signature and streamed byte verification, exact inventory before and
+  after, and exact catalog mapping (370 FREE, 379 PAID / `occasion_379`). It
+  constructs the existing Android-compatible SOC1 catalog-history framing
+  privately and returns only its SHA-256, byte count and nonsecret pin/mapping
+  summary. It does not create a catalog-serving handler or activate a
+  production paid policy. Purchase option ID and real Play admission certificate
+  and version must be reviewed separately; no guesses or Play calls.
+- `held-commerce-schema.mjs` derives exactly 23 reviewed DDL statements
+  (14 tables and 9 indexes) from the current typed RPC vocabulary and checks
+  that vocabulary against the actual authority/gate source modules. Rehearsal
+  occurs exclusively in a fresh in-memory SQLite DB constructed from the
+  accepted closed gate baseline. Verify the exact schema, unchanged identity,
+  gate disabled, zero nonces, every commerce table empty (including mode and
+  authority pin), and no additional table/index. No SQL is sent to D1. The
+  normalized full local schema digest is
+  `46793874e9391f54203c3bcb4e464d4a888085ec2f80b30f583b92e4b9d8ef90`
+  on the tested Node/SQLite version. A later live migration must be separately
+  designed and reviewed (exact baseline, recorded intent, partial recovery,
+  verification and no gate opening). Do not invoke the old closed-ledger
+  initializer after commerce schemas have been created.
+- New tests model authenticated typed RPC refusal even after the commerce
+  schema rehearsal, unexpected schema/identity/rows/gate/nonce and mid-check
+  mutation, exact SOC1 bytes with disposable synthetic signature and publication
+  pins, genuine-pin refusal, wrong configuration, catalog/archive tampering,
+  exact inventory and read-only transport. Production pins remain unchanged.
+
+Local verification on Linux, Node.js v24.24.0:
+
+```bash
+node --test services/occasion-commerce/*.test.mjs tools/occasion-production-{held-runtime,publication-stage,r2-reader,rpc,closed-ledger,closed-host,runtime-config,staged-host}.test.mjs
+```
+
+**118 passed, 0 failed, 0 skipped**, including all four new tests. This is
+local synthetic coverage, not a live commerce schema migration or an Android
+release build. The initial selected test run lacked two dependency groups in
+its scratch checkout; after retrieving their exact repository bytes the full
+selected run passed. No actual provider token or real author file was used.
+
+Operator preflight (read only, existing Cloud Shell checkout):
+
+```bash
+cd ~/syriac-network-library-src
+git pull --ff-only origin feature/occasions-library
+node tools/occasion-production/held-runtime-preflight.mjs
+```
+
+It requires the original staged host receipt and verified runtime secret v1
+(using the original locally recorded digest). It reads the private objects
+again to bind the exact real catalog history wire and runs the local schema
+rehearsal. The output is a nonsecret JSON summary followed by
+`PRODUCTION HELD RUNTIME PREFLIGHT VERIFIED / EXACT CATALOG HISTORY / LOCAL EMPTY COMMERCE SCHEMA`
+and `NO D1 CHANGE / NO R2 WRITE / NO DEPLOY / NO PLAY ACCESS / NO PUBLICATION / NO REAL ENTITLEMENT`.
+The command does not claim actual D1 schema verification or re-deploy the
+already accepted host. Preserve all receipts if it refuses. Cloud reads
+may incur usage costs. Continue with a separately reviewed closed schema
+migration and real Play configuration only after this operator result.
