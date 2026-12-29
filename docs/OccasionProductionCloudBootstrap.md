@@ -2924,3 +2924,51 @@ modifications or gate changes in this operation.
 HELD INTEGRITY MINT PERMISSION NOT_GRANTED VERIFIED /
 SINGLE-PERMISSION EXPIRING GRANT PREPARED / NO IAM CHANGE YET /
 NO PLAY ACCESS / GATE HELD / REAL VERDICT PENDING
+
+#### MO.6.13o — actual temporary single-account IAM grant verified (2026-12-29)
+
+The operator reported successful guarded grant precheck, exact human
+operator confirmation, creation and readback of the single-permission
+custom role `maddonoHeldIntegrityTokenMintV2`, and exact conditional
+binding on the dedicated production play-read service account alone.
+Private local grant plan and receipt are retained; do not commit or
+share the operator email/receipt contents. The recorded server condition
+expires at `2026-12-29T19:05:02.901Z` (20:05:02.901 Zurich local time).
+The role contains only `iam.serviceAccounts.getAccessToken`; no
+project-wide binding, keys or changes to other service accounts were
+authorized. Operator receipt confirms no service-account scoped token
+mint, Play request or gate change yet. Accept this actual local
+readback, not independent live policy inspection by the assistant,
+successful eventual permission propagation or a genuine Integrity
+verdict. Do not create another role or extend the binding blindly.
+
+Next, while the grant is still valid, repeat only the approved scoped
+access preflight in the same Cloud Shell checkout:
+
+```bash
+cd ~/syriac-network-library-src
+node tools/occasion-production/integrity-diagnostic.mjs preflight
+```
+
+Confirm `CHECK HELD INTEGRITY READ ACCESS`. Expect
+`HELD INTEGRITY READ ACCESS READY / SHORT-LIVED SCOPE ONLY / NO PLAY
+ACCESS / NO IAM CHANGE`. A refusal may reflect propagation or another
+blocker; report exact STOP, do not mint additional permissions or
+repeat blindly. In parallel with the preflight observation, inspect
+the existing production app's Play Integrity API settings > Testing
+section for any configured test override, without changing it. Report
+the current status/screenshot. No challenge, phone request, proof
+transfer or Play API decode until both preflight and absence of
+test overrides are reviewed. Do not share credentials, private keys
+or tokens.
+
+After the test or if cancelling/expiring, explicitly remove the
+conditional binding using the already reviewed `revoke` mode and
+verify the empty direct policy; expiration is a fallback, not a
+substitute for cleanup. No reauthorization/extension without new
+review. No public release, D1/R2/Cloud Run modification,
+authority/mode/gate activation or real entitlement.
+
+HELD INTEGRITY TEMPORARY SINGLE-ACCOUNT BINDING VERIFIED /
+EXPIRES 2026-12-29T19:05:02.901Z / SCOPED PREFLIGHT NEXT /
+NO PLAY REQUEST YET / GATE HELD / REAL VERDICT PENDING
