@@ -2132,3 +2132,23 @@ and explicit decision. Reconfirm previously documented Play-managed
 signing fingerprints before trusting installed signer evidence. No
 D1/R2/Cloud Run change, gate activation, provider calls, real
 entitlement or production admission is requested or evidenced.
+
+
+#### MO.6.13g — dedicated single-tester list visible; track save pending (2026-12-29)
+
+Operator screenshots of the correct internal testing track show
+`Inactive / Draft release: 1.0-internal-identity`, 1 of 3 setup tasks
+complete. The newly created `Maddono Internal Identity` list contains
+one user and is the only selected list; other available email lists
+remain unselected. The blue Save button is still visible, so the
+track selection has not been verified as persisted. No individual
+email address is recorded. The console's temporary-name notice is
+expected until app setup and review are complete. Test opt-in link
+is not available while the release is unpublished.
+
+Next save only the tester selection on the Testers tab, verify it
+persists, and revisit the existing internal draft preview. Confirm
+only the previously accepted deobfuscation warning remains. No
+publication, no test link sharing, no production authority/commerce
+or cloud mutation. Do not describe the internal release as active
+until its separately approved rollout is actually observed.
