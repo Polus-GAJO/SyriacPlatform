@@ -1573,3 +1573,97 @@ share the private key or password.
 Next narrowly gated internal candidate review remains held as specified
 above. No release assembly, signing, publication, Play write, cloud
 deployment, D1 or R2 change, gate opening or real entitlement.
+
+
+#### MO.6.13e — owner reports secure upload-key backup; first held identity candidate (2026-12-29)
+
+The owner confirmed copying both the production PKCS12 and public DER to
+a safe place. Accept the operator-reported backup; do not request the
+backup path, private key, password or any copy of the files. The precise
+backup encryption and restore capability were not independently verified.
+
+Implement a standalone Android Gradle project
+`platform/occasionProductionInternal`, isolated from the normal
+`:androidApp`, Shhimo, shared engine, author exports and all fixture
+modules. The established ordinary production APK/AAB refusal, existing
+compile-only path and cloud routes remain unchanged. The separate
+project reuses the repository's pinned AGP/SDK versions, but has no
+application dependencies (built-in Kotlin explicitly disabled for this
+Java-only module), no generated content, permissions, network or
+checkout/restore/download functionality, no private key, runtime
+configuration, SDK token, or secret. No debug variant. The release
+candidate has the real registered app ID `org.syriacplatform`,
+versionCode 1, diagnostic versionName `1.0-internal-identity`, minSdk
+26 and targetSdk 36. Version 1 is a proposed first internal identity
+candidate, not an approved or pinned production commerce version.
+If this version is later uploaded to Play it is consumed for release
+versioning; genuine subsequent diagnostic/release builds must use a
+separately reviewed higher version code if required.
+
+The single local launcher displays M'ad'dono, package/version,
+installer source and current installed APK signer public SHA-256
+digest(s) obtained from the platform PackageManager. No actual verdict
+is requested and no token is created or exposed. This local evidence
+does not establish Play licensing or an Integrity app-signing verdict.
+Do not treat it as authority configuration, ownership or access.
+The first candidate is deliberately an identity/install diagnostic
+instead of a stub with guessed backend URL or unsafe token export.
+A genuine fresh Standard Integrity request/decode will require a
+separately reviewed follow-on diagnostic build and secure authenticated
+backend path before a real runtime pin. No verdict simulations or
+server-side writes are enabled now.
+
+The only accepted standalone Gradle invocation is
+`:bundleRelease -PoccasionProductionInternalCandidate=held-v1`
+with cache disabled and rerun tasks, with no injected signing properties
+and no conflicting project mode. The distinct release signing config is
+null, not a fallback to debug or upload credentials. The Windows wrapper
+requires a clean worktree and absent isolated build output and local
+project settings, explicit operator approval, fresh output, checks
+source commit/readback and prints the exact local result. No keys are
+accessed. The new Java source-mode auditor uses standard ZipFile and
+a bounded AAPT2 protobuf XML reader, checks the actual archived manifest
+for exact package/version/SDK, no permissions, single launcher,
+nondebuggable/backup disabled/cleartext disabled, and reads complete
+bounded ZIP entries with size/CRC checks and exact paths. It refuses
+other modules, assets, native libraries, signature entries and
+unexpected file inventory; verifies the identity activity descriptor
+in DEX and reports exact file SHA-256/size. This is an artifact boundary
+check, not a full DEX security audit or a cryptographic signing proof.
+It deliberately fails closed upon unfamiliar AGP entries; preserve and
+review unexpected outputs instead of weakening it or retrying blindly.
+AAPT2 schema reference:
+https://android.googlesource.com/platform/frameworks/base/+/master/tools/aapt2/Resources.proto
+AGP 9.0 Java-only option reference:
+https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/dsl/ApplicationExtension
+
+Local selected tests: 10/10 passed with OpenJDK 21 source-mode audit and
+Node v24, including a **synthetic** proto/ZIP positive fixture and
+wrong-package/version, permission, debug, component, raw/compiled
+mismatch, asset and signature refusals. The standalone Gradle source
+guard test also passed after explicitly disabling built-in Kotlin.
+No Android SDK/Gradle installation or Windows PowerShell runtime is
+available here; the actual Gradle build, PowerShell wrapper, real AAPT2
+manifest and device behavior are not yet validated. The prior ordinary
+app code and release hold were not changed.
+
+Next, operator local unsigned build only, from ordinary Windows
+PowerShell in the isolated repository, if clean:
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git status --short
+git fetch origin
+git switch --detach origin/feature/occasions-library
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ".\tools\occasion-production\Build-HeldProductionInternalCandidate.ps1"
+```
+
+Confirm only `BUILD HELD MADDONO INTERNAL CANDIDATE` after reviewing
+the package/version and source. Do not provide any password. Return
+the local source commit, actual auditor result, unsigned digest/size
+and success or STOP. Expected final marker:
+`HELD MADDONO INTERNAL AAB VERIFIED / UNSIGNED / NOT UPLOADED`.
+The next separately approved action after review of the exact unsigned
+bundle is dedicated local upload-key signing; no Play upload, access
+change or release is implied. No publication / D1 or R2 write /
+provider purchase call / real entitlement / gate change.

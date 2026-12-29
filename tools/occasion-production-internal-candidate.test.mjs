@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync, readFileSync, writeFileSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join, dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+
+const root=join(dirname(fileURLToPath(import.meta.url)),'..');
+const dir=join(root,'platform','occasionProductionInternal');
+const source=join(root,'tools','occasion-production','HeldProductionInternalBundleAudit.java');
+const u='http://schemas.android.com/apk/res/android';
+function vi(n){const a=[];while(n>127){a.push((n&127)|128);n=Math.floor(n/128)}a.push(n);return Buffer.from(a)}
+const f=(n,b)=>{b=Buffer.from(b);return Buffer.concat([vi(n*8+2),vi(b.length),b])};
+const int=(n,v)=>Buffer.concat([vi(n*8),vi(v)]);
+const msg=(...parts)=>Buffer.concat(parts);
+function attr(ns,name,value,typed,omitRaw=false){
+  const primitive=typed==='bool'?f(7,int(8,value==='true'?1:0)):typed==='int'?f(7,int(6,Number(value))):typed==='str'?f(2,f(1,value)):null;
+  return f(4,msg(f(1,ns),f(2,name),omitRaw?Buffer.alloc(0):f(3,value),primitive?f(6,primitive):Buffer.alloc(0)));
+}
+const a=(k,v,t,omit=false)=>attr(u,k,v,t,omit);
+const el=(name,attrs=[],children=[])=>f(1,msg(f(3,name),...attrs,...children.map(c=>f(5,c))));
+function manifest({pkg='org.syriacplatform',version='1',permission=false,debug=false,extraComponent=false,conflict=false}={}){
+  let versionField=conflict?f(4,msg(f(1,u),f(2,'versionCode'),f(3,'1'),f(6,f(7,int(6,2))))):a('versionCode',version,'int',true);
+  const sdk=el('uses-sdk',[a('minSdkVersion','26','int',true),a('targetSdkVersion','36','int')]);
+  const intent=el('intent-filter',[],[el('action',[a('name','android.intent.action.MAIN','str')]),el('category',[a('name','android.intent.category.LAUNCHER')])]);
+  const activity=el('activity',[a('name','org.syriacplatform.internaldiagnostic.IdentityActivity'),a('exported','true','bool',true)],[intent]);
+  const application=el('application',[a('allowBackup','false','bool',true),a('usesCleartextTraffic','false','bool'),...(debug?[a('debuggable','true','bool')]:[])],[activity,...(extraComponent?[el('service',[a('name','UnexpectedService')])]:[])]);
+  return el('manifest',[attr('','package',pkg),versionField,a('versionName','1.0-internal-identity','str',true)],[sdk,...(permission?[el('uses-permission',[a('name','android.permission.INTERNET')])]:[]),application]);
+}
+function crc32(b){let crc=0xffffffff;for(const x of b){crc^=x;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}return (crc^0xffffffff)>>>0}
+function zip(entries){
+  const locals=[],centrals=[];let offset=0;
+  for(const [name,value] of Object.entries(entries)){
+    const n=Buffer.from(name), data=Buffer.from(value), crc=crc32(data);
+    const l=Buffer.alloc(30);l.writeUInt32LE(0x04034b50);l.writeUInt16LE(20,4);l.writeUInt32LE(crc,14);l.writeUInt32LE(data.length,18);l.writeUInt32LE(data.length,22);l.writeUInt16LE(n.length,26);
+    locals.push(l,n,data);
+    const c=Buffer.alloc(46);c.writeUInt32LE(0x02014b50);c.writeUInt16LE(20,4);c.writeUInt16LE(20,6);c.writeUInt32LE(crc,16);c.writeUInt32LE(data.length,20);c.writeUInt32LE(data.length,24);c.writeUInt16LE(n.length,28);c.writeUInt32LE(offset,42);centrals.push(c,n);
+    offset+=l.length+n.length+data.length;
+  }
+  const central=Buffer.concat(centrals),end=Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50);end.writeUInt16LE(Object.keys(entries).length,8);end.writeUInt16LE(Object.keys(entries).length,10);end.writeUInt32LE(central.length,12);end.writeUInt32LE(offset,16);
+  return Buffer.concat([...locals,central,end]);
+}
+function fixture(options={},extra={}){
+  return zip({'BundleConfig.pb':'synthetic','base/manifest/AndroidManifest.xml':manifest(options),'base/resources.pb':'synthetic','base/dex/classes.dex':msg(Buffer.from('dex\n'),Buffer.alloc(112),Buffer.from('Lorg/syriacplatform/internaldiagnostic/IdentityActivity;')),...extra});
+}
+function audit(t,bytes){
+  const folder=mkdtempSync(join(tmpdir(),'held-candidate-audit-'));t.after(()=>rmSync(folder,{recursive:true,force:true}));
+  const bundle=join(folder,'fixture.aab');writeFileSync(bundle,bytes);
+  const result=spawnSync('java',[source,bundle],{encoding:'utf8',timeout:30000});
+  assert.ifError(result.error);return result;
+}
+test('standalone candidate never joins ordinary app or shared/author/test dependencies',()=>{
+  const settings=readFileSync(join(dir,'settings.gradle.kts'),'utf8'),build=readFileSync(join(dir,'build.gradle.kts'),'utf8');
+  assert(settings.includes('listOf(":bundleRelease")'));assert(settings.includes('mapOf("occasionProductionInternalCandidate" to "held-v1")'));
+  assert(!/\binclude\s*\(/.test(settings));assert(!/implementation\s*\(/.test(build));assert(build.includes('signingConfig = null'));assert(build.includes('enableKotlin = false'));
+  assert(build.includes('applicationId = "org.syriacplatform"'));assert(build.includes('versionCode = 1'));
+  assert.match(settings,/android\.injected\.signing/);
+  const manifest=readFileSync(join(dir,'src/main/AndroidManifest.xml'),'utf8');
+  assert(!manifest.includes('uses-permission'));assert(manifest.includes('android:allowBackup="false"'));assert(manifest.includes('android:usesCleartextTraffic="false"'));
+});
+test('synthetic proto/ZIP: exact unsigned base and digest accepted',t=>{
+  const bytes=fixture(),r=audit(t,bytes);
+  assert.equal(r.status,0,r.stderr);assert(r.stdout.includes('UNSIGNED_AAB_SHA256='+createHash('sha256').update(bytes).digest('hex')));
+  assert(r.stdout.includes('UNSIGNED / NOT UPLOADED'));
+});
+for(const [label,options,extra] of [
+  ['wrong package',{pkg:'org.syriacplatform.sandbox'},{}],
+  ['wrong version',{version:'2'},{}],
+  ['unexpected INTERNET permission',{permission:true},{}],
+  ['debuggable application',{debug:true},{}],
+  ['unexpected component',{extraComponent:true},{}],
+  ['mismatched raw and compiled version',{conflict:true},{}],
+  ['author assets',{}, {'base/assets/occasion-370.zip':'bad'}],
+  ['signature entry',{}, {'META-INF/UPLOAD.RSA':'bad'}]
+]){
+  test('synthetic proto/ZIP refuses '+label,t=>{
+    const r=audit(t,fixture(options,extra));assert.equal(r.status,1,r.stdout+r.stderr);assert.match(r.stderr,/STOP: Held unsigned bundle audit refused/);
+  });
+}
