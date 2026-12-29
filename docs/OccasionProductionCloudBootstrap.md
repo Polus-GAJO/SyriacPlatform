@@ -1221,3 +1221,29 @@ Next expand Play Store protection and inspect Manage Play app signing /
 equivalent read-only certificate details; do not start other integrations,
 change signing, upload, or grant permissions. This checkpoint records
 operator-reported settings only. No further Play or cloud changes.
+
+#### MO.6.13c — Play-generated signing keys exist; fingerprint inventory pending (2026-12-29)
+
+The operator's App signing page screenshots for the new `org.syriacplatform`
+app show App signing key In use / Quantum-ready (beta), classical and
+post-quantum cryptography key columns, and a previous app signing key
+entry dated 29 Dec 2026 with 0% install base (current install base 0.0%).
+Thus the signing-key inventory UI exists before our first bundle upload.
+No change key operation is needed. The displayed Digital Asset Links
+JSON for the exact package currently contains a single public SHA-256
+fingerprint `c18ca002d0ef12c5eecee3271cb9b382664cb71061256b7dd35b790228aabf93`
+(transcribed from the screenshot, pending clipboard cross-check). This
+is not sufficient to classify all applicable signing certificates, and
+does not establish the exact certificate set in a real Integrity verdict.
+Do not publish the Digital Asset Links snippet or treat it as a source
+of runtime authorization.
+
+Next copy (not change) the individual SHA-256 fingerprints from the
+current classical and post-quantum key columns and the SHA-256-only
+complete list using Copy all certificate fingerprints, including previous
+keys. Review deduplicated identities, differentiate upload key, and
+later validate the actual Play-delivered build and observed Integrity
+certificate set before an immutable configuration pin. No private key,
+password, SHA-1, app bundle, link change, Play permission, runtime
+activation, or entitlement is needed by this step. No further provider
+changes; screenshots/evidence only.
