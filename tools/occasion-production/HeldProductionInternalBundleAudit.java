@@ -162,9 +162,29 @@ public final class HeldProductionInternalBundleAudit {
         expect(category,"android:name","android.intent.category.LAUNCHER");
         require(action.children.isEmpty() && category.children.isEmpty(), "Unexpected launcher elements");
     }
+    // Operator inventory, 2026-12-29, from actual successful standalone build.
+    // This exact digest is NOT a permission or a signature.
+    static final String RETAINED_SHA256 = "63eb599f0d7ff63d9b0f736d3c52b28084df93f1182e84e2b0ab97645251af79";
+    static final long RETAINED_BYTES = 6710;
+    static final String D8 = "BUNDLE-METADATA/com.android.tools/d8.json";
+    static final String BUNDLE_APP_META = "BUNDLE-METADATA/com.android.tools.build.gradle/app-metadata.properties";
+    static final String ROOT_APP_META = "base/root/META-INF/com/android/build/gradle/app-metadata.properties";
+    static final String ROOT_VCS_META = "base/root/META-INF/version-control-info.textproto";
+    static final Map<String,Long> RETAINED_ENTRIES = Map.of(
+        "BundleConfig.pb", 628L,
+        "BUNDLE-METADATA/com.android.tools.build.libraries/dependencies.pb", 97L,
+        BUNDLE_APP_META, 56L,
+        D8, 78L,
+        "base/dex/classes.dex", 6532L,
+        ROOT_APP_META, 56L,
+        ROOT_VCS_META, 46L,
+        MANIFEST, 2000L,
+        "base/resources.pb", 148L);
+    static final byte[] EXPECTED_D8 = ("{\"options\":{\"minApiLevel\":\"26\",\"isDebugModeEnabled\":false},"
+        + "\"version\":\"9.0.32\"}").getBytes(StandardCharsets.UTF_8);
     static final Set<String> REQUIRED = Set.of("BundleConfig.pb", MANIFEST, "base/dex/classes.dex", "base/resources.pb");
     static final Set<String> META = Set.of(
-        "BUNDLE-METADATA/com.android.tools.build.gradle/app-metadata.properties",
+        BUNDLE_APP_META, D8, ROOT_APP_META, ROOT_VCS_META,
         "BUNDLE-METADATA/com.android.tools.build.libraries/dependencies.pb",
         "BUNDLE-METADATA/com.android.tools.build.gradle/gradle-metadata.pb",
         "BUNDLE-METADATA/com.android.tools.build.bundletool/BundleToolVersion.pb",
@@ -174,13 +194,41 @@ public final class HeldProductionInternalBundleAudit {
     static boolean permittedDirectory(String n) {
         return REQUIRED.stream().anyMatch(x -> x.startsWith(n)) || META.stream().anyMatch(x -> x.startsWith(n));
     }
-    static String audit(Path file) throws Exception {
+    static String sha256(Path file) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = Files.newInputStream(file)) {
+            byte[] b = new byte[8192]; long total = 0;
+            for (int n; (n = in.read(b)) != -1;) {
+                total += n; require(total <= CAP, "AAB file exceeds bound");
+                digest.update(b,0,n);
+            }
+        }
+        return HexFormat.of().formatHex(digest.digest());
+    }
+    static String utf8Metadata(byte[] bytes) throws CharacterCodingException {
+        String value = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+        require(value.codePoints().noneMatch(c -> Character.isISOControl(c) && c != 10 && c != 13 && c != 9),
+            "Unexpected binary/control data in compiler metadata");
+        return value;
+    }
+    static void appMetadata(byte[] bytes) throws Exception {
+        require(bytes.length == 56, "App metadata size refused");
+        List<String> lines = utf8Metadata(bytes).lines().toList();
+        require(lines.size() == 2 &&
+            lines.stream().filter(l -> l.matches("appMetadataVersion=[0-9]+[.][0-9]+")).count() == 1 &&
+            lines.contains("androidGradlePluginVersion=9.0.1"), "Unexpected AGP app metadata");
+    }
+    static String audit(Path file, boolean retained) throws Exception {
         require(Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(file)
             && file.getFileName().toString().endsWith(".aab") && Files.size(file) > 0 && Files.size(file) <= CAP,
             "Not a bounded regular AAB");
+        long fileLength = Files.size(file);
+        String before = sha256(file);
+        if (retained) require(fileLength == RETAINED_BYTES && before.equals(RETAINED_SHA256),
+            "Retained AAB length/SHA-256 differs; preserve it, do not rebuild");
         Set<String> names = new HashSet<>();
         long total = 0;
-        byte[] manifest = null;
+        byte[] manifest = null, bundleAppMeta = null, rootAppMeta = null;
         try (ZipFile zip = new ZipFile(file.toFile(), StandardCharsets.UTF_8)) {
             var entries = zip.entries();
             while (entries.hasMoreElements()) {
@@ -188,11 +236,13 @@ public final class HeldProductionInternalBundleAudit {
                 require(names.size() < 64 && names.add(n) && !n.contains("\\") && !n.startsWith("/")
                     && !n.contains("..") && !n.contains("//"), "Unexpected ZIP path or duplicate entry");
                 if (e.isDirectory()) {
-                    require(permittedDirectory(n) && e.getSize() == 0, "Unexpected bundle directory: " + n);
+                    require(!retained && permittedDirectory(n) && e.getSize() == 0, "Unexpected bundle directory: " + n);
                     continue;
                 }
                 require(permittedFile(n), "Unexpected bundle entry (including assets, signatures, modules, libraries): " + n);
                 long size = e.getSize();
+                if (retained) require(RETAINED_ENTRIES.containsKey(n) && RETAINED_ENTRIES.get(n) == size,
+                    "Retained exact entry inventory mismatch: " + n);
                 require(size >= 0 && size <= CAP && total + size <= CAP, "Bundle output exceeds bound");
                 total += size;
                 byte[] bytes;
@@ -206,22 +256,33 @@ public final class HeldProductionInternalBundleAudit {
                     require(bytes.length >= 112 && new String(bytes,0,4,StandardCharsets.US_ASCII).equals("dex\n")
                         && new String(bytes,StandardCharsets.ISO_8859_1).contains("Lorg/syriacplatform/internaldiagnostic/IdentityActivity;"),
                         "Expected identity activity DEX not found");
+                } else if (n.equals(D8)) {
+                    require(Arrays.equals(bytes, EXPECTED_D8), "Unreviewed D8 compiler metadata");
+                } else if (n.equals(BUNDLE_APP_META)) {
+                    appMetadata(bytes); bundleAppMeta = bytes;
+                } else if (n.equals(ROOT_APP_META)) {
+                    appMetadata(bytes); rootAppMeta = bytes;
+                } else if (n.equals(ROOT_VCS_META)) {
+                    require(size == 46 && !utf8Metadata(bytes).isBlank(), "Unexpected VCS metadata");
                 } else if (REQUIRED.contains(n)) require(size > 0, "Required bundle entry empty");
             }
         }
         require(names.containsAll(REQUIRED) && manifest != null, "Missing base bundle entries");
+        if (retained) require(names.equals(RETAINED_ENTRIES.keySet()), "Incomplete retained exact entry inventory");
+        if (rootAppMeta != null) require(bundleAppMeta != null && Arrays.equals(rootAppMeta,bundleAppMeta),
+            "AGP root/bundle metadata differ");
         manifest(manifest);
-        MessageDigest digest = MessageDigest.getInstance("SHA-256");
-        try (InputStream in = Files.newInputStream(file)) {
-            byte[] b = new byte[8192]; for (int n; (n = in.read(b)) != -1;) digest.update(b,0,n);
-        }
-        return HexFormat.of().formatHex(digest.digest());
+        String after = sha256(file);
+        require(Files.size(file) == fileLength && before.equals(after), "AAB changed during audit");
+        return after;
     }
     public static void main(String[] args) {
         try {
-            require(args.length == 1, "Provide the exact unsigned candidate AAB path");
-            Path file = Path.of(args[0]).toAbsolutePath().normalize();
-            String digest = audit(file);
+            boolean retained = args.length == 2 && args[0].equals("--review-retained");
+            require(retained || args.length == 1, "Provide the unsigned candidate AAB path or --review-retained path");
+            Path file = Path.of(args[retained ? 1 : 0]).toAbsolutePath().normalize();
+            String digest = audit(file, retained);
+            if (retained) System.out.println("RETAINED EXACT SHA-256 / 6710 BYTES / 9 FILES / D8 RELEASE METADATA VERIFIED");
             System.out.println("APP_ID=" + PACKAGE);
             System.out.println("VERSION_CODE=1");
             System.out.println("VERSION_NAME=1.0-internal-identity");

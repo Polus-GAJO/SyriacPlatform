@@ -1696,3 +1696,78 @@ assets, signing and module checks. Re-audit the identical retained
 unsigned bytes, no rebuild. Actual AAPT2 manifest acceptance still
 pending. User's backup remains reported, and all earlier held cloud and
 Play checkpoints are unchanged.
+
+
+#### MO.6.13e — retained unsigned AAB inventory accepted; exact read-only re-audit pending (2026-12-29)
+
+The operator's read-only archive inventory reports the actual retained
+`occasionProductionInternal-release.aab` is 6,710 bytes, SHA-256
+`63eb599f0d7ff63d9b0f736d3c52b28084df93f1182e84e2b0ab97645251af79`.
+Exactly these nine paths and uncompressed lengths were reported:
+
+| Entry | Bytes |
+| --- | ---: |
+| `BundleConfig.pb` | 628 |
+| `BUNDLE-METADATA/com.android.tools.build.libraries/dependencies.pb` | 97 |
+| `BUNDLE-METADATA/com.android.tools.build.gradle/app-metadata.properties` | 56 |
+| `BUNDLE-METADATA/com.android.tools/d8.json` | 78 |
+| `base/dex/classes.dex` | 6532 |
+| `base/root/META-INF/com/android/build/gradle/app-metadata.properties` | 56 |
+| `base/root/META-INF/version-control-info.textproto` | 46 |
+| `base/manifest/AndroidManifest.xml` | 2000 |
+| `base/resources.pb` | 148 |
+
+Exact operator-reported D8 text (78 UTF-8 bytes):
+`{"options":{"minApiLevel":"26","isDebugModeEnabled":false},"version":"9.0.32"}`.
+This is consistent with the reviewed minSdk 26 and release mode, not a
+cryptographic signature or Play Integrity verdict. Android upstream
+identifies the two root META-INF files as AGP app and VCS metadata:
+https://android.googlesource.com/platform/tools/base/+/719b3d9d01b419786f3411dd8f6b4fc4f73b92f5/build-system/builder/src/main/java/com/android/builder/internal/packaging/IncrementalPackager.java
+https://android.googlesource.com/platform/frameworks/support/+/df7f4fe259f69830f0b4b29173bb0d86bbcc8e68/development/aabReport/src/main/kotlin/androidx/aab/AppMetadataPropsInfo.kt
+Inventory and D8 text are operator evidence; the full actual bundle,
+other entries and protobuf manifest have not been independently
+read by the assistant. Do not treat inventory alone as full acceptance.
+
+Narrowly extend the auditor with only these three exact known extra
+entry names. Check literal D8 bytes, strict bounded AGP 9.0.1 app
+metadata, matching root/bundle app metadata, and bounded nonempty UTF-8
+VCS text. No broad root/META-INF or BUNDLE-METADATA prefix permission;
+retain the CRC, DEX, manifest, no permissions/assets/signatures/modules
+and all other original refusal checks. Add `--review-retained` with
+the fixed operator-reported SHA-256, file length, and exact 9-entry
+names/lengths. Hash before/after read. Only that mode is requested for
+this existing candidate. The newly added read-only
+`Verify-RetainedProductionInternalCandidate.ps1` also checks unchanged
+physical file and digest before/after invoking the auditor, with no
+Gradle, signature, key access, upload, ZIP extraction or output mutation.
+
+Selected Java source-mode/Node synthetic audit tests: 16 passed, 0 failed,
+including the 10 original cases, accepted exact observed compiler
+metadata fixture, refused debug/min API changes, inconsistent duplicate
+app metadata, unrelated root metadata and a nonmatching retained bundle.
+The test metadata other than the D8 value is synthetic; tests do not
+claim inspection of actual operator bytes or acceptance of the actual
+protobuf manifest. Windows PowerShell runtime remains unavailable
+here. Normal standalone build and ordinary app packaging guards stay
+unchanged.
+
+Next from the clean isolated worktree (preserve the ignored build
+directory and existing AAB):
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git status --short
+git fetch origin
+git switch --detach origin/feature/occasions-library
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ".\tools\occasion-production\Verify-RetainedProductionInternalCandidate.ps1"
+```
+
+Expected first precheck, then actual manifest/base/entry and unchanged
+digest acceptance:
+`RETAINED EXACT SHA-256 / 6710 BYTES / 9 FILES / D8 RELEASE METADATA VERIFIED`
+and `HELD MADDONO INTERNAL AAB VERIFIED / UNSIGNED / NOT UPLOADED`,
+then `RETAINED AAB UNCHANGED / NO BUILD / NO SIGNING / NO PLAY WRITE / NO CLOUD CHANGE`.
+If any unexpected result occurs, preserve the bundle, do not retry
+blindly or rebuild. Signing is a separate reviewed and approved action
+only after the actual audit succeeds. No publication, real entitlement,
+Play write, D1/R2 change or production gate activation.

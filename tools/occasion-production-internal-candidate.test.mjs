@@ -46,10 +46,10 @@ function zip(entries){
 function fixture(options={},extra={}){
   return zip({'BundleConfig.pb':'synthetic','base/manifest/AndroidManifest.xml':manifest(options),'base/resources.pb':'synthetic','base/dex/classes.dex':msg(Buffer.from('dex\n'),Buffer.alloc(112),Buffer.from('Lorg/syriacplatform/internaldiagnostic/IdentityActivity;')),...extra});
 }
-function audit(t,bytes){
+function audit(t,bytes,flags=[]){
   const folder=mkdtempSync(join(tmpdir(),'held-candidate-audit-'));t.after(()=>rmSync(folder,{recursive:true,force:true}));
   const bundle=join(folder,'fixture.aab');writeFileSync(bundle,bytes);
-  const result=spawnSync('java',[source,bundle],{encoding:'utf8',timeout:30000});
+  const result=spawnSync('java',[source,...flags,bundle],{encoding:'utf8',timeout:30000});
   assert.ifError(result.error);return result;
 }
 test('standalone candidate never joins ordinary app or shared/author/test dependencies',()=>{
@@ -80,3 +80,35 @@ for(const [label,options,extra] of [
     const r=audit(t,fixture(options,extra));assert.equal(r.status,1,r.stdout+r.stderr);assert.match(r.stderr,/STOP: Held unsigned bundle audit refused/);
   });
 }
+
+const D8='BUNDLE-METADATA/com.android.tools/d8.json';
+const AGP='BUNDLE-METADATA/com.android.tools.build.gradle/app-metadata.properties';
+const ROOT='base/root/META-INF/com/android/build/gradle/app-metadata.properties';
+const VCS='base/root/META-INF/version-control-info.textproto';
+const d8='{"options":{"minApiLevel":"26","isDebugModeEnabled":false},"version":"9.0.32"}';
+const agp='appMetadataVersion=1.1\nandroidGradlePluginVersion=9.0.1\n';
+const meta={[D8]:d8,[AGP]:agp,[ROOT]:agp,[VCS]:'x'.repeat(46)};
+test('three exact observed compiler metadata paths and values accepted with the ordinary manifest checks',t=>{
+  const r=audit(t,fixture({},meta));assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/UNSIGNED \/ NOT UPLOADED/);
+});
+test('D8 debug true refused',t=>{
+  const r=audit(t,fixture({},{...meta,[D8]:d8.replace('false','true')}));
+  assert.equal(r.status,1);assert.match(r.stderr,/Unreviewed D8/);
+});
+test('D8 different min API refused',t=>{
+  const r=audit(t,fixture({},{...meta,[D8]:d8.replace('"26"','"25"')}));
+  assert.equal(r.status,1);assert.match(r.stderr,/Unreviewed D8/);
+});
+test('inconsistent root and bundle app metadata refused',t=>{
+  const r=audit(t,fixture({},{...meta,[ROOT]:agp.replace('1.1','1.2')}));
+  assert.equal(r.status,1);assert.match(r.stderr,/metadata differ/);
+});
+test('unexpected metadata sibling refused',t=>{
+  const r=audit(t,fixture({},{...meta,'base/root/META-INF/unreviewed.bin':'bad'}));
+  assert.equal(r.status,1);assert.match(r.stderr,/Unexpected bundle entry/);
+});
+test('retained mode refuses synthetic bundle even if ordinary metadata is accepted',t=>{
+  const r=audit(t,fixture({},meta),['--review-retained']);assert.equal(r.status,1);
+  assert.match(r.stderr,/Retained AAB length\/SHA-256 differs/);
+  assert(!r.stdout.includes('VERIFIED'));
+});
