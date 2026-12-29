@@ -167,3 +167,31 @@ the fresh sibling worktree ending in `-v3-candidate-2`, while preserving
 the failed first worktree. No automatic retry, deletion, signing or upload.
 The 30 source/synthetic tests pass; Gradle merge and V3 packaging must be
 confirmed on Windows.
+
+### V3 successful attempt 2 / retained artifact pinned
+
+The operator reported the corrected build successful at
+`7b5fa176763446885bb984cd58efef7c030ff373`. The exact original remains in
+the detached sibling `SyriacPlatform-Occasions-v3-candidate-2` (not the
+active source worktree):
+
+- AAB: `platform/androidApp/build/outputs/bundle/release/androidApp-release.aab`
+- SHA-256: `95e32d00d2316d80cbc488e9c5080d8a74c1d0e197c09a9145ff1e1c3d8932fa`
+- bytes: 15,025,022
+- unsigned build inventory: `platform/androidApp/build/held-v3-inventory.txt`
+
+Build script baseline checks passed; this result alone does not establish
+the exact binary manifest or full asset/dependency inventory. The new
+`Review-RetainedRealAppV3.ps1` pins the build source, size and digest and
+reviews the original read-only with `HeldRealAppV3Audit.java`: actual
+AAPT2 proto manifest and launcher, package/version/SDK, backup/cleartext,
+Internet and no Billing permission, full permission/component inventory,
+all actual asset/native/raw resource entries with digest, embedded
+dependency coordinates, DEX header/digest/class indexes and real launcher
+and Standard Integrity SDK definitions. It also prints an aggregate
+sorted entry-name/size/digest pin for the subsequent signing comparison.
+Components, dependencies and assets still require review. No rewrite or
+rebuild. Java source-launch was checked locally and its parsing logic was
+rehearsed against the previously accepted V2 artifact (1400 classes),
+not the Windows-resident V3. The 30 existing Node checks still pass.
+No key access, signing, upload, deployment or commerce authorization.

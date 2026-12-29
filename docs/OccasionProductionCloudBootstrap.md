@@ -3163,3 +3163,6 @@ Operator reported BUILD SUCCESSFUL in 30s at 4babb14db3cd149c2ba883c26066b145b7c
 
 
 V3 first build at 3af7e307 stopped on the Android manifest allowBackup conflict. The internal overlay explicitly replaces only allowBackup, retaining false; attempt 2 uses a fresh numbered worktree without deleting the failed first attempt. Source/synthetic checks 30/30; live Windows packaging still pending. No signing or upload.
+
+
+V3 attempt 2 built successfully from 7b5fa176763446885bb984cd58efef7c030ff373. Retained unsigned real-app AAB is 15,025,022 bytes, SHA-256 95e32d00d2316d80cbc488e9c5080d8a74c1d0e197c09a9145ff1e1c3d8932fa. Exact read-only binary/asset/dependency review tool prepared; Java parser rehearsed on accepted V2, 30 existing Node checks pass. Await actual V3 review prior to signing; no rebuild, Play, IAM, cloud or commerce change.
