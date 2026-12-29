@@ -1667,3 +1667,32 @@ The next separately approved action after review of the exact unsigned
 bundle is dedicated local upload-key signing; no Play upload, access
 change or release is implied. No publication / D1 or R2 write /
 provider purchase call / real entitlement / gate change.
+
+
+#### MO.6.13e — first unsigned AAB built, narrow metadata audit STOP (2026-12-29)
+
+The operator reported the reviewed standalone Android build succeeded in
+1m 15s, 46 actionable tasks, all 46 executed. The post-build exact-name
+and source checks reached the independent AAB auditor, which refused
+the previously unlisted ZIP entry
+`BUNDLE-METADATA/com.android.tools/d8.json`. No success marker or final
+unsigned digest/manifest acceptance was printed. Preserve the existing
+unsigned candidate and build outputs. Do not rerun Gradle, sign, upload,
+edit the ZIP, or remove build files. No production release, Play write,
+D1/R2 mutation, gate opening or real entitlement is evidenced.
+
+Read-only upstream review confirms that this path is a recognized D8
+compiler metadata item in Google's bundletool and Android build tests:
+https://github.com/google/bundletool/blob/master/src/main/java/com/android/tools/build/bundletool/model/BundleMetadata.java
+https://android.googlesource.com/platform/tools/base/+/154a6576ba07befb69dc9e9e8fdf42fbffcbb081/build-system/integration-test/application/src/test/java/com/android/build/gradle/integration/r8/R8FromMavenD8MergingTest.kt
+The filename alone does not establish the actual bytes or establish the
+rest of the AAB inventory. The conservative refusal is intentional.
+Next inspect the exact existing bundle read-only: size and SHA-256,
+all ZIP entry names and lengths, and only the bounded D8 compiler
+metadata text. Review its actual options (release, min API) and
+inventory before narrowly accepting that specific compiler metadata.
+Do not accept an unrestricted metadata directory or relax the manifest,
+assets, signing and module checks. Re-audit the identical retained
+unsigned bytes, no rebuild. Actual AAPT2 manifest acceptance still
+pending. User's backup remains reported, and all earlier held cloud and
+Play checkpoints are unchanged.
