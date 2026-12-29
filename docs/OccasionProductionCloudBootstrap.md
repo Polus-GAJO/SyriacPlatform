@@ -1804,3 +1804,65 @@ handling, retaining refusal for non-whitespace text, mixed
 element/text, unknown permission/component and all previous checks.
 Do not change the audit source or claim final acceptance until
 the actual data has been reviewed.
+
+
+#### MO.6.13e — actual retained unsigned production identity AAB independently verified (2026-12-29)
+
+The operator supplied the actual previously retained content-free unsigned
+AAB through the private conversation, not the signing key. Before any
+analysis, the assistant independently matched the complete file length
+(6,710 bytes) and SHA-256
+`63eb599f0d7ff63d9b0f736d3c52b28084df93f1182e84e2b0ab97645251af79`.
+The 2,000-byte archived protobuf manifest has SHA-256
+`3fedaca73849a8906d3763911bd0446ec7ed05bb619d93cb9bd6995526e7a0dd`.
+Read-only field inspection identified the exact parser refusal: AAPT2
+retains indentation/newline child text nodes (direct field 2 with optional
+source-position field 3), not unexpected manifest content. The original
+auditor reproduced the operator STOP on the identical AAB.
+
+Amend only the manifest tree reader to ignore child nodes containing
+exclusively XML whitespace (ASCII space, tab, CR, LF) and no element or
+unknown fields; a text root, mixed text/element, malformed or duplicate
+field, and non-whitespace bytes remain refused. No identity, permission,
+SDK, component, entry allowlist, CRC, metadata, or retained digest
+restriction is removed. The whitespace fixtures reproduce the actual
+AAPT2 text-node structure with a synthetic source position.
+
+The amended auditor ran in `--review-retained` mode on the complete
+operator-provided AAB with OpenJDK 21; it returned exit code 0:
+
+```text
+RETAINED EXACT SHA-256 / 6710 BYTES / 9 FILES / D8 RELEASE METADATA VERIFIED
+APP_ID=org.syriacplatform
+VERSION_CODE=1
+VERSION_NAME=1.0-internal-identity
+MIN_SDK=26 / TARGET_SDK=36
+MANIFEST: SINGLE LAUNCHER / NO PERMISSIONS / NO BACKUP / NONDEBUGGABLE
+BUNDLE: BASE ONLY / NO ASSETS OR NATIVE LIBRARIES / NO SIGNATURE ENTRIES
+UNSIGNED_AAB_SHA256=63eb599f0d7ff63d9b0f736d3c52b28084df93f1182e84e2b0ab97645251af79
+UNSIGNED_AAB_BYTES=6710
+HELD MADDONO INTERNAL AAB VERIFIED / UNSIGNED / NOT UPLOADED
+```
+
+Independent SHA-256 readback after the audit also matched. The actual
+unsigned artifact is independently accepted at the defined audit
+boundary; no full DEX security analysis, official bundletool validation,
+Android installation, Play licensing, or Integrity verdict is claimed.
+No AAB or private-key bytes are committed to GitHub. The Windows wrapper
+is unchanged and not executed here. Next, synchronize the corrected
+auditor in the clean isolated worktree and run only the read-only
+`Verify-RetainedProductionInternalCandidate.ps1` again on the existing
+original AAB to confirm the local copy. No Gradle rebuild. On the
+operator's successful unchanged-file marker, proceed to a separately
+reviewed local signing action using the dedicated upload key, preserving
+the unsigned file. No signing or Play upload has been performed; no
+production publication, Cloud Run, D1/R2 mutation, gate activation,
+commerce provider call, or real entitlement.
+
+Regression suite: **26 passed, 0 failed** (Node v24.24.0, OpenJDK
+21.0.13.1). Includes the original 16 tests plus the new positive
+whitespace/source-position case and nine negative cases (ordinary and
+non-XML whitespace distinctions, invalid UTF-8, mixed element/text,
+unknown and duplicate fields, text root, permission and component
+amid formatting). These synthetic tests complement, not replace, the
+completed actual retained-AAB audit above.

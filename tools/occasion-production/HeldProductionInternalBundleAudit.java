@@ -105,7 +105,17 @@ public final class HeldProductionInternalBundleAudit {
     static Element element(byte[] xml, int depth) {
         require(depth < 12, "Unexpected manifest depth");
         List<Field> node = fields(xml);
-        require(one(node, 2, 2, false) == null, "Unexpected manifest text");
+        Field text = one(node, 2, 2, false);
+        if (text != null) {
+            // Actual AAPT2 output retains indentation as child XmlNodes.
+            // Permit only XML whitespace; never hide an element or other data.
+            require(depth > 0 && node.stream().allMatch(f -> f.n == 2 || f.n == 3),
+                "Unexpected manifest text node structure");
+            one(node, 3, 2, false); // optional source position
+            for (byte b : text.data)
+                require(b == ' ' || b == '\t' || b == '\r' || b == '\n', "Unexpected manifest text");
+            return null;
+        }
         List<Field> el = fields(one(node, 1, 2, true).data);
         require(string(el, 2).isEmpty(), "Unexpected element namespace");
         String name = string(el, 3);
@@ -118,7 +128,10 @@ public final class HeldProductionInternalBundleAudit {
             require(attrs.put((ns.isEmpty() ? "" : "android:") + key, attribute(f)) == null, "Duplicate manifest attribute");
         }
         List<Element> children = new ArrayList<>();
-        for (Field c : many(el, 5)) children.add(element(c.data, depth + 1));
+        for (Field c : many(el, 5)) {
+            Element child = element(c.data, depth + 1);
+            if (child != null) children.add(child);
+        }
         return new Element(name, attrs, children);
     }
     static String value(Element el, String key) {

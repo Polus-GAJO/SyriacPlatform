@@ -21,13 +21,16 @@ function attr(ns,name,value,typed,omitRaw=false){
 }
 const a=(k,v,t,omit=false)=>attr(u,k,v,t,omit);
 const el=(name,attrs=[],children=[])=>f(1,msg(f(3,name),...attrs,...children.map(c=>f(5,c))));
-function manifest({pkg='org.syriacplatform',version='1',permission=false,debug=false,extraComponent=false,conflict=false}={}){
+// AAPT2 emits a direct UTF-8 text field and a separate source position.
+const textNode=(v)=>msg(f(2,v),f(3,msg(int(1,5),int(2,49))));
+function manifest({pkg='org.syriacplatform',version='1',permission=false,debug=false,extraComponent=false,conflict=false,formatting=false,additionalNodes=[],rootText=false}={}){
+  const spaced=children=>formatting?[textNode('\n\n    '),...children.flatMap(c=>[c,textNode('\r\n\t ' )])]:children;
   let versionField=conflict?f(4,msg(f(1,u),f(2,'versionCode'),f(3,'1'),f(6,f(7,int(6,2))))):a('versionCode',version,'int',true);
   const sdk=el('uses-sdk',[a('minSdkVersion','26','int',true),a('targetSdkVersion','36','int')]);
-  const intent=el('intent-filter',[],[el('action',[a('name','android.intent.action.MAIN','str')]),el('category',[a('name','android.intent.category.LAUNCHER')])]);
-  const activity=el('activity',[a('name','org.syriacplatform.internaldiagnostic.IdentityActivity'),a('exported','true','bool',true)],[intent]);
-  const application=el('application',[a('allowBackup','false','bool',true),a('usesCleartextTraffic','false','bool'),...(debug?[a('debuggable','true','bool')]:[])],[activity,...(extraComponent?[el('service',[a('name','UnexpectedService')])]:[])]);
-  return el('manifest',[attr('','package',pkg),versionField,a('versionName','1.0-internal-identity','str',true)],[sdk,...(permission?[el('uses-permission',[a('name','android.permission.INTERNET')])]:[]),application]);
+  const intent=el('intent-filter',[],spaced([el('action',[a('name','android.intent.action.MAIN','str')]),el('category',[a('name','android.intent.category.LAUNCHER')])]));
+  const activity=el('activity',[a('name','org.syriacplatform.internaldiagnostic.IdentityActivity'),a('exported','true','bool',true)],spaced([intent]));
+  const application=el('application',[a('allowBackup','false','bool',true),a('usesCleartextTraffic','false','bool'),...(debug?[a('debuggable','true','bool')]:[])],spaced([activity,...(extraComponent?[el('service',[a('name','UnexpectedService')])]:[])]));
+  return rootText?textNode(' '):el('manifest',[attr('','package',pkg),versionField,a('versionName','1.0-internal-identity','str',true)],spaced([sdk,...(permission?[el('uses-permission',[a('name','android.permission.INTERNET')])]:[]),application,...additionalNodes]));
 }
 function crc32(b){let crc=0xffffffff;for(const x of b){crc^=x;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}return (crc^0xffffffff)>>>0}
 function zip(entries){
@@ -112,3 +115,24 @@ test('retained mode refuses synthetic bundle even if ordinary metadata is accept
   assert.match(r.stderr,/Retained AAB length\/SHA-256 differs/);
   assert(!r.stdout.includes('VERIFIED'));
 });
+
+test('AAPT2-style XML whitespace children with source positions accepted',t=>{
+  const r=audit(t,fixture({formatting:true}));
+  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/MANIFEST: SINGLE LAUNCHER \/ NO PERMISSIONS/);
+});
+for(const [label,options,reason] of [
+  ['non-whitespace text',{additionalNodes:[textNode('content')]},/Unexpected manifest text/],
+  ['non-XML whitespace',{additionalNodes:[textNode('\u00a0')]},/Unexpected manifest text/],
+  ['invalid UTF-8',{additionalNodes:[textNode(Buffer.from([0xff]))]},/Unexpected manifest text/],
+  ['text/element mixture',{additionalNodes:[msg(textNode(' '),el('uses-permission',[a('name','android.permission.INTERNET')]))]},/Unexpected manifest text node structure/],
+  ['unknown text-node field',{additionalNodes:[msg(textNode(' '),f(4,'unexpected'))]},/Unexpected manifest text node structure/],
+  ['duplicate text fields',{additionalNodes:[msg(textNode(' '),f(2,' '))]},/Duplicate or malformed protobuf field/],
+  ['text root',{rootText:true},/Unexpected manifest text node structure/],
+  ['permission amid formatting',{formatting:true,permission:true},/Unexpected manifest elements\/permission/],
+  ['component amid formatting',{formatting:true,extraComponent:true},/Unexpected application component/],
+]){
+  test('AAPT2 style text handling refuses '+label,t=>{
+    const r=audit(t,fixture(options));assert.equal(r.status,1,r.stdout+r.stderr);assert.match(r.stderr,reason);
+    assert(!r.stdout.includes('VERIFIED'));
+  });
+}
