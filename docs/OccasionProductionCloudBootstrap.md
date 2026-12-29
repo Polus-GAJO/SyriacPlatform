@@ -1247,3 +1247,45 @@ certificate set before an immutable configuration pin. No private key,
 password, SHA-1, app bundle, link change, Play permission, runtime
 activation, or entitlement is needed by this step. No further provider
 changes; screenshots/evidence only.
+
+#### MO.6.13c — accepted production signing certificate inventory (2026-12-29)
+
+The operator copied the two current SHA-256 fingerprints separately from
+the new app's signing page and the complete SHA-256-only list. Exactly
+three distinct well-formed 32-byte public certificate digests were
+reported (normalized lower-case hex):
+
+| Console source | SHA-256 |
+| --- | --- |
+| Current classical | `734da7a5684ad2838a228ce02232614f8157c9575aef56000f36dd2afc6a10c6` |
+| Current post-quantum | `67d09e9e0fc712590f19ed7a1da629e68f5af3994d5384b8a4ae85c3c3d76fae` |
+| Additional digest in complete list (also Digital Asset Links) | `c18ca002d0ef12c5eecee3271cb9b382664cb71061256b7dd35b790228aabf93` |
+
+The current two values repeat in the complete list; the third matches the
+previous screenshot transcription exactly. Accept the inventory, not an
+active trusted certificate set. No upload certificate was supplied or
+inferred. Do not change Google's keys. As with the sandbox review, the
+admission implementation currently compares an exact returned certificate
+set. Do not provide the union of all three as if all were simultaneously
+observed. The first genuine Play-delivered, approved-version test build
+and a securely decoded fresh standard Integrity verdict must establish
+the exact applicable set(s), with no entitlement. If multiple sets are
+needed, separately review explicit alternatives before configuration pin;
+no arbitrary subset or client-selected key. The production pin is still
+absent in D1, and no version or certificate is enabled in runtime by this
+documentation change.
+
+Next inspect the Play Integrity API setup for `org.syriacplatform`:
+Protected with Play > Play Integrity API > Get started, then review the
+existing-project linking form. Exact intended project is the separately
+bootstrapped `syriacplatform-commerce-prod`, project number
+`879756913301`; never select the sandbox project or create a new one.
+Do not confirm Link cloud project until the target is verified and the
+operator separately approves that configuration change. Linking is
+independent of Play purchase/acknowledgement permissions and public app
+release. Preserve normal default integrity signals and do not configure
+simulated verdicts. Official references:
+https://support.google.com/googleplay/android-developer/answer/11395166
+and https://developer.android.com/google/play/integrity/setup .
+No provider write or access-token request by this inventory checkpoint;
+the gate, staged host and private R2 remain unchanged.
