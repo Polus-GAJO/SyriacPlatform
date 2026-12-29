@@ -2274,3 +2274,52 @@ No uninstall, clear-data, sideload, key change, re-upload or other
 action has been performed by assistant. Original diagnostic release
 remains available to internal testers only; production gate and
 commerce remain held. Actual Play-installed identity still pending.
+
+
+#### MO.6.13g — Play-delivered v1 installation identity observed (2026-12-29)
+
+The operator confirms the previous installation was the disposable
+Occasions development build generated directly onto the phone by
+Android Studio over USB. The operator intentionally removed it and
+installed the internal identity release from Google Play, reporting
+no issue. The new running diagnostic screenshot reports:
+
+| Local diagnostic field | Observed value |
+| --- | --- |
+| Package | `org.syriacplatform` |
+| Version code | `1` |
+| Version | `1.0-internal-identity` |
+| Installer | `com.android.vending` |
+| Current installed APK signer SHA-256 | `67d09e9e0fc712590f19ed7a1da629e68f5af3994d5384b8a4ae85c3c3d76fae` |
+
+The installed signer digest exactly matches the current post-quantum
+certificate fingerprint previously reported from Play Console in
+MO.6.13c; it is distinct from the classical and additional app-signing
+digests and the locally held upload certificate
+`99ccf96be992f255ba3fe72bc502fd46fcfab198c0c1325ab915bc0d59488acd`.
+Accept the observed local installation identity for the actual
+Play-delivered internal v1 diagnostic. Do not infer an Integrity
+certificate set, signature algorithm used by a specific device,
+app licensing, device integrity, server-side admission, or ownership
+from this screen. The diagnostic explicitly states local evidence
+only, not a Play Integrity verdict; content, download, purchase and
+restore remain disabled. The current complete Play-managed certificate
+inventory has not been freshly reread since installation.
+
+Preserve v1 installed on the test phone and the retained AABs and
+upload key. Do not overwrite it through Android Studio/USB. Before
+any future admission configuration, reconfirm the complete SHA-256
+app-signing inventory (public fingerprints only, not the upload
+certificate), then separately review a content-free next-version
+internal diagnostic for a genuine fresh Standard Play Integrity
+request and secure server-side decode. No automatic trust in the
+union of certificates or local installer evidence, and no production
+authority pin or mode change. No provider response, live admission,
+real purchase or entitlement is evidenced. No new Play write,
+deployment, D1/R2/Cloud Run mutation or public production publication
+is performed by this documentation checkpoint; the existing production
+gate remains held.
+
+PLAY INTERNAL V1 INSTALLATION IDENTITY OBSERVED / PLAY INSTALLER /
+MATCHES PREVIOUSLY RECORDED POST-QUANTUM SIGNER / LOCAL EVIDENCE ONLY /
+INTEGRITY VERDICT PENDING / GATE HELD
