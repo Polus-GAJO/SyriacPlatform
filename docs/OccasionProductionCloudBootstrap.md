@@ -2152,3 +2152,37 @@ only the previously accepted deobfuscation warning remains. No
 publication, no test link sharing, no production authority/commerce
 or cloud mutation. Do not describe the internal release as active
 until its separately approved rollout is actually observed.
+
+
+#### MO.6.13g — one-account internal testing selection saved (2026-12-29)
+
+The operator's latest screenshot of the existing M'ad'dono Internal
+testing Releases tab shows 2 of 3 setup tasks complete, with
+Select testers and Create a new release checked. The preceding
+screenshot showed only the one-user `Maddono Internal Identity` list
+selected; the saved-task indicator now confirms tester selection.
+Release `1.0-internal-identity` remains Draft, version code 1,
+18,551 supported Android devices displayed. This is compatibility
+information, not distribution to that many devices. No active release
+or installation is evidenced.
+
+The next operator decision is expressly limited to internal
+distribution of the existing content-free diagnostic version 1 to
+the sole chosen test account. Reopen Preview and confirm the release
+and verify that only the already accepted no-mapping warning remains
+and no new warnings/errors or alternate track is present. If the
+operator chooses to proceed under this narrow scope, Save and publish
+on this internal track only is the intended real Play release action;
+otherwise preserve the draft. The release action does not authorize
+public production publication, other tracks, new testers, a product
+or authority change, or opening the production gate. If any other
+prompt, warning or problem appears, stop for review. Report the actual
+Console state after confirmation; no opt-in or installed signer is
+claimed yet. Once internal distribution is available, use the
+operator's eligible Play account and its opt-in link, verify package,
+installer and installed signer from the diagnostic; do not sideload
+or uninstall an existing app without separate review. The historic
+Play-managed signer inventory must be rechecked before trusting
+installed identity, distinct from the verified upload certificate.
+No D1/R2/Cloud Run changes, real entitlement, Integrity request or
+production runtime admission at this stage.
