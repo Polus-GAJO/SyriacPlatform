@@ -2828,3 +2828,99 @@ No production gate, mode, purchase, download or entitlement change.
 HELD INTEGRITY PREFLIGHT REFUSED HTTP 403 / EXACT RESOURCE CHECK PASSED /
 READ-ONLY IAM PERMISSION DIAGNOSTIC READY / NO IAM CHANGE /
 NO PLAY ACCESS / GATE HELD / REAL VERDICT PENDING
+
+#### MO.6.13n — missing mint permission confirmed; expiring single-permission access prepared (2026-12-29)
+
+Operator supplied actual read-only diagnostic result
+`IAM_GET_ACCESS_TOKEN_PERMISSION=NOT_GRANTED` and the diagnostic-complete
+receipt. Accept missing effective mint permission for the existing
+Cloud Shell credential on the exact dedicated play-read service account.
+No IAM change, service-account token or Play request occurred. The
+original 403 is consistent with this established blocker; other
+authorization/API checks may still be needed after addressing it.
+
+**Design decision:** use one dedicated project custom role definition,
+`maddonoHeldIntegrityTokenMintV2`, containing only
+`iam.serviceAccounts.getAccessToken`, instead of the broader
+predefined Service Account Token Creator role (which also contains
+signing/other permissions). Grant this role to the confirmed existing
+human operator only on the exact play-read service account resource,
+never at project/folder/organization level; 90-minute expiration
+using a server-enforced request.time condition. This is an IAM write
+that requires the operator's explicit confirmation. The role definition
+itself is a project resource, not a project-level grant; it remains
+defined after cleanup for separate review. IAM permission to mint access
+tokens is not intrinsically limited to the Play Integrity OAuth scope.
+The reviewed diagnostic requests only that scope and 600-second token
+lifetime; the time condition limits mint authorization, not tokens
+already issued. No service account keys, new service accounts, Play
+Console permissions, changes to other account policies or the production
+runtime are authorized. The temporary binding is not an admission or
+entitlement. Revoke the binding explicitly as soon as the diagnostic
+is complete; expiry is a fallback, not a substitute for cleanup.
+
+The separate new `held-integrity-temporary-access.mjs` verifies the
+known project/API/account/subject identities, active local human
+Cloud Shell identity and absence of credential/impersonation overrides;
+the actual operator must inspect the displayed email locally. It
+rechecks the effective permission is absent, requires an empty direct
+service-account policy with etag and absent exact custom role, and
+checks provider-reported support for the custom-role permission.
+Unexpected existing resources, nonempty policy, existing receipt or
+refusal stop rather than widen scope. After explicit confirmation it
+rechecks the same orchestrator identity, policy and role absence,
+preserves a private local nonsecret grant plan (principal and binding,
+no credentials) in `~/.syriac-occasion-integrity-v2-access`, creates
+only the reviewed role, reads it back, then sends a conditional version
+3 service-account allow policy preserving the existing etag. The exact
+single binding and role are independently read back. No retries,
+overwrite, broadening, policy repair or implicit token mint. On partial
+failure preserve the role, policy and grant-plan evidence and report
+STOP. The permission may take time to propagate even after a successful
+policy readback. The separate revoke mode removes only the exact
+recorded single binding with fresh etag and verifies the direct policy
+is empty. It refuses changed/extra bindings and never silently deletes
+the role definition or other state.
+
+References:
+https://docs.cloud.google.com/iam/docs/manage-access-service-accounts
+https://docs.cloud.google.com/iam/docs/conditions-attribute-reference
+https://docs.cloud.google.com/iam/docs/custom-roles-permissions-support
+https://docs.cloud.google.com/iam/docs/reference/rest/v1/projects.roles/create
+https://docs.cloud.google.com/iam/docs/reference/rest/v1/projects.serviceAccounts/setIamPolicy
+
+Local rehearsal: 17/17 tests passed (12 existing diagnostic tests,
+5 new tests for exact role/member/expiry, policy/etag and extra-binding
+refusal, custom role support, fixed REST endpoints/request bodies,
+and sanitized provider refusals). Actual IAM creation/binding,
+propagation and cleanup have not been exercised by the assistant.
+
+Next operator action once ready for the diagnostic within 90 minutes,
+in the existing clean authenticated Cloud Shell:
+
+```bash
+cd ~/syriac-network-library-src
+git status --short
+# Only if clean:
+git pull --ff-only origin feature/occasions-library
+node tools/occasion-production/held-integrity-temporary-access.mjs grant
+```
+
+Verify the displayed email is the intended human account and target
+is the existing play-read account. If accepting the exact IAM role
+creation and expiring grant, type
+`GRANT TEMPORARY MADDONO INTEGRITY TOKEN MINT`.
+Report only the final sanitized receipt and expiration or exact STOP,
+not the local operator email, access tokens or receipt contents.
+Expect `HELD INTEGRITY TEMPORARY ACCESS GRANTED / EXACT CONDITIONAL
+SINGLE-ACCOUNT BINDING VERIFIED`. Then wait for separate review
+before preflight/prepare, do not press challenge on phone yet.
+After the diagnostic (or if cancelling), the reviewed explicit cleanup
+command is `node tools/occasion-production/held-integrity-temporary-access.mjs revoke`
+with confirmation `REVOKE TEMPORARY MADDONO INTEGRITY TOKEN MINT`.
+No Android rebuild, public publication, Play API calls, D1/R2/Cloud Run
+modifications or gate changes in this operation.
+
+HELD INTEGRITY MINT PERMISSION NOT_GRANTED VERIFIED /
+SINGLE-PERMISSION EXPIRING GRANT PREPARED / NO IAM CHANGE YET /
+NO PLAY ACCESS / GATE HELD / REAL VERDICT PENDING
