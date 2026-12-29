@@ -4,7 +4,7 @@ import {mkdirSync,lstatSync,writeFileSync,unlinkSync,openSync,closeSync,constant
 import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {createInterface} from 'node:readline/promises';
-import {PROJECT,PROJECT_ID,ACCOUNT,SUBJECT,hex,makeChallenge,parseChallenge,unwrap,observe,mint,decode} from './integrity-diagnostic-core.mjs';
+import {PROJECT,PROJECT_ID,ACCOUNT,SUBJECT,hex,makeChallenge,parseChallenge,unwrap,observe,mint,decode,testMintPermission} from './integrity-diagnostic-core.mjs';
 
 process.umask(0o077);
 const root=join(homedir(),'.syriac-occasion-integrity-v2');
@@ -56,7 +56,7 @@ const write=(path,data)=>writeFileSync(path,data,{flag:'wx',mode:0o600});
 const access=()=>mint(gcloud('auth','print-access-token'));
 async function main(){
   const [mode,id,...extra]=process.argv.slice(2);
-  if(extra.length||!['preflight','prepare','decode'].includes(mode)||(mode==='decode'?!hex(id):id!==undefined))stop('Use preflight, prepare, or decode SESSION_ID.');
+  if(extra.length||!['preflight','diagnose-access','prepare','decode'].includes(mode)||(mode==='decode'?!hex(id):id!==undefined))stop('Use preflight, diagnose-access, prepare, or decode SESSION_ID.');
   if(process.platform==='win32'||typeof process.getuid!=='function')stop('Use existing Linux Cloud Shell.');
   if(mode==='preflight'){
     resourceCheck();
@@ -64,6 +64,15 @@ async function main(){
     await confirm('CHECK HELD INTEGRITY READ ACCESS');
     await access();
     console.log('HELD INTEGRITY READ ACCESS READY / SHORT-LIVED SCOPE ONLY / NO PLAY ACCESS / NO IAM CHANGE');
+    return;
+  }
+  if(mode==='diagnose-access'){
+    resourceCheck();
+    console.log('Exact production project/API/read account verified. Query only effective IAM permission on the existing read account; no impersonation or Play call.');
+    await confirm('DIAGNOSE HELD INTEGRITY READ ACCESS');
+    const granted=await testMintPermission(gcloud('auth','print-access-token'));
+    console.log('IAM_GET_ACCESS_TOKEN_PERMISSION='+ (granted?'GRANTED':'NOT_GRANTED'));
+    console.log('HELD INTEGRITY ACCESS DIAGNOSTIC COMPLETE / NO SERVICE ACCOUNT TOKEN MINT / NO IAM CHANGE / NO PLAY ACCESS');
     return;
   }
   initRoot();

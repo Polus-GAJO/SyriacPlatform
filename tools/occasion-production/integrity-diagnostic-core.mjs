@@ -131,3 +131,16 @@ export async function mint(operatorToken,fetchImpl=fetch){
 }
 export const decode=(token,accessToken,fetchImpl=fetch)=>jsonCall(
   'https://playintegrity.googleapis.com/v1/'+APP+':decodeIntegrityToken',accessToken,{integrity_token:token},fetchImpl);
+
+const TOKEN_MINT_PERMISSION='iam.serviceAccounts.getAccessToken';
+// Read-only IAM permission query on exactly the preflight's target and caller.
+// Does not mint a service-account token, change policy or call Play.
+export async function testMintPermission(operatorToken,fetchImpl=fetch){
+  const v=await jsonCall('https://iam.googleapis.com/v1/projects/'+PROJECT_ID+'/serviceAccounts/'+ACCOUNT+':testIamPermissions',
+    operatorToken,{permissions:[TOKEN_MINT_PERMISSION]},fetchImpl);
+  if(!record(v)||Object.keys(v).some(k=>k!=='permissions'))fail();
+  if(!Object.hasOwn(v,'permissions'))return false;
+  if(!Array.isArray(v.permissions)||v.permissions.length>1||
+    v.permissions.some(x=>x!==TOKEN_MINT_PERMISSION))fail();
+  return v.permissions.length===1;
+}

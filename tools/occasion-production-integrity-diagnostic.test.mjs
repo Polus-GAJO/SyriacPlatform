@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {createPublicKey,publicEncrypt,constants,randomBytes,createCipheriv} from 'node:crypto';
-import {APP,VERSION,PROJECT,ACCOUNT,SCOPE,INVENTORY,makeChallenge,parseChallenge,unwrap,hash,observe,mint,decode,FRESH,WINDOW} from './occasion-production/integrity-diagnostic-core.mjs';
+import {APP,VERSION,PROJECT,ACCOUNT,PROJECT_ID,SCOPE,INVENTORY,makeChallenge,parseChallenge,unwrap,hash,observe,mint,decode,testMintPermission,FRESH,WINDOW} from './occasion-production/integrity-diagnostic-core.mjs';
 
 const now=Date.now(), c=makeChallenge(now), h=hash(c.bytes), token='synthetic.test-token';
 const envelope=(receiver=c.value.receiverKey,reqHash=h,key=randomBytes(32),iv=randomBytes(12))=>{
@@ -118,4 +118,23 @@ test('v2 source isolated from v1, commerce and content',()=>{
   assert.match(manifest,/android:allowBackup="false"/);assert.match(manifest,/android:usesCleartextTraffic="false"/);
   assert.equal([...manifest.matchAll(/<uses-permission /g)].length,1);
   assert.match(manifest,/android.permission.INTERNET/);
+});
+
+test('read-only exact account token mint permission check, absent or denied result',async()=>{
+  const permission='iam.serviceAccounts.getAccessToken',auth='synthetic-operator-access-token';
+  const mock=value=>async(url,opts)=>{
+    assert.equal(url,'https://iam.googleapis.com/v1/projects/'+PROJECT_ID+'/serviceAccounts/'+ACCOUNT+':testIamPermissions');
+    assert.deepEqual(JSON.parse(opts.body),{permissions:[permission]});
+    assert.equal(opts.headers.authorization,'Bearer '+auth);
+    assert.equal(opts.method,'POST');assert.equal(opts.redirect,'error');
+    return new Response(JSON.stringify(value),{status:200});
+  };
+  assert.equal(await testMintPermission(auth,mock({permissions:[permission]})),true);
+  assert.equal(await testMintPermission(auth,mock({permissions:[]})),false);
+  assert.equal(await testMintPermission(auth,mock({})),false);
+  for(const malformed of [{permissions:['other.permission']},{permissions:[permission,permission]},
+    {permissions:null},{permissions:permission},{unexpected:'field'},null]){
+    await assert.rejects(testMintPermission(auth,mock(malformed)),/Diagnostic contract refused/);
+  }
+  await assert.rejects(testMintPermission(auth,async()=>new Response('private error body',{status:403})),/^Error: Provider HTTP 403$/);
 });

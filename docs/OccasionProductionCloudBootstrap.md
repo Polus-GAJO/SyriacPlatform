@@ -2763,3 +2763,68 @@ HELD MADDONO V2 PLAY INSTALLER AND LOCAL APK SIGNER OBSERVED /
 SCOPED ACCESS PREFLIGHT NEXT / REAL INTEGRITY VERDICT PENDING /
 NO PRODUCTION GATE OR AUTHORITY CHANGE / NO PUBLIC RELEASE /
 NO REAL ENTITLEMENT
+
+#### MO.6.13m — scoped impersonation refused (HTTP 403); read-only diagnosis (2026-12-29)
+
+Operator's actual Cloud Shell preflight verified exact production
+project, the required enabled APIs and exact play-read service account.
+After the explicit `CHECK HELD INTEGRITY READ ACCESS` confirmation,
+the IAM Credentials `generateAccessToken` call returned HTTP 403.
+The operator properly stopped; no successful scoped token mint, Play
+Integrity request/decode, challenge/session creation, policy mutation
+or production gate/authority change was reported. The local v2 APK
+identity checkpoint remains accepted, but no genuine verdict exists.
+
+The earlier bootstrap deliberately left play-read/play-ack ungranted
+(MO.6.11a/b). Missing effective
+`iam.serviceAccounts.getAccessToken` on the existing play-read resource
+is a plausible reason, not established from HTTP 403 alone. The new
+`diagnose-access` mode uses the same existing Cloud Shell credential
+and resource checks as preflight, but instead of calling
+generateAccessToken, queries only that permission using the fixed
+IAM service account testIamPermissions endpoint for
+`syriac-occasion-play-read@syriacplatform-commerce-prod.iam.gserviceaccount.com`
+(subject 107253850214374860027). It prints only GRANTED or NOT_GRANTED
+and sanitized status, not credentials, provider bodies, principal
+email or policy bindings. No token mint for the service account,
+no Play requests, no local challenge files, no API enabling,
+IAM modifications or new resources. A further 403 or unexpected
+response remains a blocker. The existing active gcloud authentication
+is reused, not changed. This is an effective permission check, not
+proof of why a particular policy allows/denies it, or of the eventual
+Play scope/decode succeeding.
+
+Official references:
+https://docs.cloud.google.com/iam/docs/reference/rest/v1/projects.serviceAccounts/testIamPermissions
+https://docs.cloud.google.com/iam/docs/service-account-impersonation
+https://docs.cloud.google.com/docs/authentication/use-service-account-impersonation
+
+Local tests: 12/12 existing plus new test cases passed using actual
+pure Java helper and mock service responses, exact endpoint and
+single permission assertions, granted/empty/omitted, unexpected
+permission/shape rejection and sanitized HTTP 403. No live IAM test
+was executed by the assistant. No Android change or rebuild.
+
+Next operator action (existing clean private Cloud Shell checkout):
+
+```bash
+cd ~/syriac-network-library-src
+git status --short
+# Only if clean:
+git pull --ff-only origin feature/occasions-library
+node tools/occasion-production/integrity-diagnostic.mjs diagnose-access
+```
+
+Type `DIAGNOSE HELD INTEGRITY READ ACCESS`. Return only the permission
+status and diagnostic summary or exact STOP. Do not repeat preflight,
+grant permissions, change project, configure service account keys or
+press the phone challenge button. If NOT_GRANTED, review a separately
+authorized narrowly scoped, time-limited permission for the exact
+operator on this single account; no project-wide grant. If GRANTED,
+diagnose the original 403 further before any remediation. No change
+to Play Console permissions or other service identities is implied.
+No production gate, mode, purchase, download or entitlement change.
+
+HELD INTEGRITY PREFLIGHT REFUSED HTTP 403 / EXACT RESOURCE CHECK PASSED /
+READ-ONLY IAM PERMISSION DIAGNOSTIC READY / NO IAM CHANGE /
+NO PLAY ACCESS / GATE HELD / REAL VERDICT PENDING
