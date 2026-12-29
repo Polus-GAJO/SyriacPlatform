@@ -8,7 +8,7 @@ import org.syriacplatform.presentation.library.AndroidOccasionCommerceManagement
 /**
  * Bridge from the existing guarded owner to the real Occasions library UI.
  * No new library, installer, entitlement or second source of membership.
- * The only factory today is the isolated offline integration APK.
+ * The production factory is held until its reviewed owner is composed.
  */
 class AndroidOccasionCommerceReaderHost private constructor(
     private val runtime: AndroidOccasionCommerceRuntime,
@@ -27,6 +27,15 @@ class AndroidOccasionCommerceReaderHost private constructor(
     }
 
     companion object {
+        /** Same reader, only a genuine production owner. No sandbox fallback,
+         * enrollment, or checkout enabled here. Startup authenticates stored
+         * history (and may fetch signed metadata on an approved first launch). */
+        internal suspend fun openReviewedProduction(runtime: AndroidOccasionCommerceRuntime): AndroidOccasionCommerceReaderHost {
+            require(runtime.isProduction)
+            runtime.start()
+            return AndroidOccasionCommerceReaderHost(runtime, runtime.readableLibrary())
+        }
+
         /** Null only when first-run explicit test enrollment is still needed. */
         suspend fun openOfflineIntegration(context: Context, enroll: Boolean): AndroidOccasionCommerceReaderHost? {
             val app = requireNotNull(context.applicationContext)

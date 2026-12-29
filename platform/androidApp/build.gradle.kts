@@ -118,12 +118,18 @@ android {
             isMinifyEnabled = false
         }
     }
+    // Select the actual release launcher composition. Only the existing exact
+    // non-packaging compile mode includes the native internal check.
+    val internalCompile = providers.gradleProperty("occasionProductionCompileCheck").orNull == "true"
+    sourceSets.getByName("release").kotlin.directories.add(
+        if (internalCompile) "src/productionInternalCompile/kotlin" else "src/heldRelease/kotlin"
+    )
     if (remoteSandboxEnabled) {
         sourceSets.getByName("debug").manifest.srcFile("src/r2Sandbox/AndroidManifest.xml")
     }
     if (readerIntegrationEnabled) {
         sourceSets.getByName("debug").manifest.srcFile("src/commerceReaderIntegration/AndroidManifest.xml")
-        sourceSets.getByName("debug").assets.srcDir(rootProject.file("commerceOfflineSandbox/src/main/assets"))
+        sourceSets.getByName("debug").assets.directories.add(rootProject.file("commerceOfflineSandbox/src/main/assets").absolutePath)
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

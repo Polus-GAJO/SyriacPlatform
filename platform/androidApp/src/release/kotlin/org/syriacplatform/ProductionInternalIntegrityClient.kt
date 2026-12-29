@@ -13,8 +13,8 @@ import org.json.JSONObject
 import org.syriacplatform.content.library.AndroidInternalAppIntegrityTokenSource
 
 /** Real Android app release source, not another APK/module.
- * A future reviewed composition passes a fixed HTTPS origin and an ephemeral
- * tester capability; no URL, secret or automatic invocation is configured today.
+ * The guarded compile-only launcher supplies a fixed HTTPS origin and an ephemeral
+ * tester capability. No deployed host, packaged candidate or automatic invocation.
  * This client can never grant a library, download, purchase or entitlement. */
 internal class ProductionInternalIntegrityClient(
     reviewedOrigin: String,

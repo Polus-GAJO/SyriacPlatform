@@ -53,7 +53,7 @@ test('only guarded native production and existing sandbox SDK modes include shar
   assert.match(shared,/filter\.includeTestsMatching\("org\.syriacplatform\.content\.library\.ProductionOccasionInventoryReaderTest"\)/);
 });
 
-test('real-app version 3 is release-only, without a live launcher or SDK packaging change',()=>{
+test('real-app version 3 is release-only, without a live endpoint or SDK packaging change',()=>{
   assert.match(app,/onVariants\(selector\(\)\.withBuildType\("release"\)\) \{ variant ->\s*variant\.outputs\.forEach \{ output ->\s*output\.versionCode\.set\(3\)/);
   const client=read('platform/androidApp/src/release/kotlin/org/syriacplatform/ProductionInternalIntegrityClient.kt');
   const owner=read('platform/shared/src/occasionProductionIntegrity/kotlin/org/syriacplatform/content/library/AndroidNativeProductionOccasionOwner.kt');
@@ -61,4 +61,19 @@ test('real-app version 3 is release-only, without a live launcher or SDK packagi
   assert.match(client,/instanceFollowRedirects = false/);
   assert.match(client,/body\.opt\("productionAdmission"\) == false && body\.opt\("commerceEnabled"\) == false/);
   assert.match(owner,/fun createNativeInternalAppIntegrityTokenSource[\s\S]*879756913301L, setOf\(3L\)[\s\S]*isReviewedProductionOccasionHost\(app, localCheck\)/);
+});
+
+
+test('verification launcher is selected only in exact compile mode and does not unlock packaging',()=>{
+  assert.ok(app.includes('if (internalCompile) "src/productionInternalCompile/kotlin" else "src/heldRelease/kotlin"'));
+  const launch=read('platform/androidApp/src/productionInternalCompile/kotlin/org/syriacplatform/OccasionReleaseContent.kt');
+  const held=read('platform/androidApp/src/heldRelease/kotlin/org/syriacplatform/OccasionReleaseContent.kt');
+  const activity=read('platform/androidApp/src/release/kotlin/org/syriacplatform/MainActivity.kt');
+  assert.match(activity,/OccasionReleaseContent\(\)/);
+  assert.ok(launch.includes('https://syriac-occasion-integrity-internal-879756913301.europe-west1.run.app'));
+  assert.ok(launch.includes('PasswordVisualTransformation()'));
+  assert.ok(launch.includes('capability = ""'));
+  assert.ok(launch.includes('ProductionInternalIntegrityClient(origin, source).check(oneTime)'));
+  assert.ok(!launch.includes('rememberSaveable')&&!launch.includes('LaunchedEffect'));
+  assert.ok(!held.includes('ProductionInternalIntegrityClient')&&!held.includes('https://'));
 });

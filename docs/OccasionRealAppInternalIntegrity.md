@@ -53,3 +53,58 @@ Acceptance in this checkpoint is source-level only: synthetic Node tests cover
 the request frame, one-use transport, stage classification, invalid inputs,
 genuine verdict requirements and existing admission regression. Actual
 Android compilation, network and Play response remain unverified.
+
+## MO.6.13u — accepted real-app compile; isolated direct verification transport
+
+On 2026-12-29 the operator reported the Windows compile on
+`8710739ffe2140d2b90ebcb114c0818f480a9a6e` successful in 1m13s
+(21 actionable tasks, 4 executed, 17 up-to-date). The sole reported warning
+was the deprecated Android asset source directory API, not a compilation
+failure. The original result is accepted; no v1/v2 reinstall or proof-file
+diagnostic is needed. The prior temporary IAM binding was removed, and
+the custom role definition retained. Earlier Google HTTP 400 does not
+establish an Integrity verdict.
+
+The next source increment replaces the proof-file and human-impersonation
+route, not the app's identity:
+
+- The actual release activity selects its verification-only screen under
+  the existing exact non-packaging compile flag. All ordinary release
+  builds select the held screen instead. The one-time entry is in memory,
+  with an explicit user action, no startup request and no commerce.
+- A separate verification-only HTTP adapter is prepared for a prospective
+  dedicated Cloud Run service named `syriac-occasion-integrity-internal`
+  (project 879756913301, europe-west1). It does not mount or import the
+  private production commerce host, databases, storage, or billing.
+  The scoped metadata token adapter verifies the runtime project and
+  attached read account before requesting the Play Integrity OAuth scope.
+  No new IAM binding, service-account key or human impersonation is needed
+  by the source design. Actual scoped token issuance is not verified live.
+- A short operator lease authorizes one explicit random tester capability
+  per process, valid for at most 15 minutes; a challenge lasts at most two
+  minutes and only one provider call is allowed. A restarted or replacement
+  process cannot accept any prior tester capability or challenge. Operator
+  issuance on a new process creates a fresh session. This is not a durable
+  operator issuance counter or a production admission mechanism.
+  Bounded HTTP routes reject anonymous requests, wrong methods, paths and
+  inputs; only sanitized failure stages/HTTP status or the limited verdict
+  observation are returned. No persistence or raw request logging.
+- An adapter for the existing reader host can accept a future reviewed
+  production owner with checkout off. No caller, enrollment, production
+  configuration, content gate or reader access is enabled.
+- Source/API regression tests: 28 passed (compile source contracts, internal
+  checker, isolated HTTP ingress including real loopback, synthetic scoped
+  metadata and existing admission). These are not live Play results or
+  Android compilation of the new launcher. The deprecation correction
+  retains the debug sandbox asset path.
+
+Next: compile the new real-app composition in the same guarded mode; then
+review exact runtime/manifest/dependencies/content exclusion before permitting
+one version-3 internal AAB. Review the dedicated temporary HTTPS deployment
+and its cleanup separately, before making any network endpoint available.
+Use one explicit phone action and a private short-lived verification code;
+no proof files and no other APK/module. On a genuine server result, review
+certificate-set policy and the independent existing production gates.
+No live endpoint, build packaging, new signing or Play upload was performed
+by this increment. Production stays held; no download, entitlement, checkout,
+public publication, R2/D1 or IAM change.

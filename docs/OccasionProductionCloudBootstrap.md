@@ -3150,3 +3150,8 @@ source-only authenticated handler and stage-separated decoder. 23 synthetic
 Node and source-contract tests passed. Actual Android compile, launcher and
 reviewed ingress composition, deployment and genuine Play verdict remain pending.
 All release and production gates remain closed; no IAM, cloud or Play write.
+
+
+### MO.6.13u — real app compile accepted / direct verification composition held (2026-12-29)
+
+Operator's Windows compile of 8710739ffe2140d2b90ebcb114c0818f480a9a6e succeeded. Next source increment prepares the actual-app explicit verification action and isolated, scoped verification-only HTTPS host; 28 source/synthetic tests pass. No deployment or network authorization, no packaging or Play upload, and no commerce gate change. Temporary human IAM binding remains removed; no new grant. See [real-app checkpoint](OccasionRealAppInternalIntegrity.md#mo613u--accepted-real-app-compile-isolated-direct-verification-transport) for exact next review and limitations. A real server verdict remains pending.

@@ -2,7 +2,7 @@
 // Not registered by any production, staged, or held host. No commerce runtime,
 // admission proof, IAM mutation, content access, or entitlement operation.
 import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
-import {certificate,genuineIntegrityResponse,decodeStandardIntegrityResponse} from './play-integrity-admission.mjs';
+import {certificate,genuineIntegrityResponse,decodeStandardIntegrityResponse} from './play-integrity-transport.mjs';
 
 const APP='org.syriacplatform', VERSION='3', WINDOW=120_000, SKEW=15_000;
 const CERT_INVENTORY=new Set([

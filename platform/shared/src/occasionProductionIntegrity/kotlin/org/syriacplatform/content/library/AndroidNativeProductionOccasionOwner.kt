@@ -59,3 +59,16 @@ fun createNativeInternalAppIntegrityTokenSource(context: Context): AndroidIntern
         override suspend fun requestToken(requestHash: String): String? = provider.requestToken(requestHash)
     }
 }
+
+/** Eventual release owner binds to the existing reader, with checkout off.
+ * No caller today: requires independently reviewed production configuration
+ * and existing explicit installation enrollment. Not the diagnostic path. */
+internal suspend fun openNativeProductionOccasionReader(
+    context: Context, playPolicy: ProductionOccasionPlayPolicy, pricePolicy: ProductionOccasionPricePolicy,
+    minimumCatalogSequence: Long, catalogHost: String, authorityHost: String, r2Host: String,
+    receiptSpki: ByteArray, receiptSpkiSha256: String
+): AndroidOccasionCommerceReaderHost =
+    AndroidOccasionCommerceReaderHost.openReviewedProduction(
+        createNativeProductionOccasionOwner(context, playPolicy, pricePolicy, minimumCatalogSequence,
+            catalogHost, authorityHost, r2Host, receiptSpki, receiptSpkiSha256, checkoutApproved = false)
+    )
