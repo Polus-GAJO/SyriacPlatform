@@ -1368,3 +1368,42 @@ No real release bundle, Play upload/signing change, purchase registration,
 D1 pin or mode, gate opening, new provider permissions, R2 change or real
 entitlement. The separate held internal-build candidate must be reviewed
 before the first legitimate Play-signed app/Integrity observation.
+
+#### MO.6.13d — Windows interactive keytool prompt interruption (2026-12-29)
+
+The operator synchronized source `6a66612`, confirmed
+`CREATE MADDONO PRODUCTION UPLOAD KEY` in the Android Studio integrated
+Windows PowerShell terminal, and reported that keytool displayed
+`Enter keystore password:` but no re-entry prompt/progress after Enter.
+Windows interactive handling is not yet accepted. A Node/readline/native
+keytool terminal-input interaction is a possibility, not a proven cause.
+Do not send the password, type it again without a new explicit prompt,
+run another key creation, remove a lock, or replace a potentially created
+keystore/certificate. If still stalled, interrupt once with Ctrl+C and
+wait for the shell prompt; if not returned, use a separate ordinary
+Windows PowerShell window for the read-only inventory. No forced process
+termination or local-file deletion is authorized.
+
+Inspect only filenames/metadata and process names/IDs, never key bytes,
+password or command-line content:
+
+```powershell
+$dir = Join-Path $env:LOCALAPPDATA 'SyriacPlatform\OccasionsProductionUpload'
+Get-ChildItem -LiteralPath $dir -Force -ErrorAction SilentlyContinue |
+    Select-Object Name,Length,LastWriteTime
+Get-CimInstance Win32_Process |
+    Where-Object {
+        $_.Name -in @('node.exe','keytool.exe','java.exe') -and
+        ($_.CommandLine -like '*initialize-production-upload-key.mjs*' -or
+         $_.CommandLine -like '*occasions-production-upload.p12*')
+    } | Select-Object Name,ProcessId
+```
+
+Review whether the key, public certificate, temporary certificate or stale
+lock exists and whether the specific operation is still running before any
+recovery. If no key was produced, consider a separately reviewed direct
+native PowerShell keytool prompt (the prior fixture workflow used that
+pattern successfully), retaining the exact new local identity and
+no-overwrite behavior. If a key exists, verify/preserve it and never
+regenerate it blindly. No completed key creation, AAB signature, Play
+upload, provider call or remote change is evidenced by this report.
