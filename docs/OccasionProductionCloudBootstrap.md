@@ -927,3 +927,54 @@ Return the actual lines for review; no unqualified migration or other
 production operation is authorized by this checkpoint. Preserve all
 receipts. No cloud write, deploy, R2 write, Play access, public distribution
 or real entitlement was performed by this source correction.
+
+#### MO.6.13b — recovered exact eighth prefix accepted; guarded resume (2026-12-29)
+
+Actual operator read-only result with source `2aca0a7`:
+
+```text
+HELD SCHEMA: CHECKING ACCEPTED LOCAL PREFLIGHT
+LOCAL SCHEMA RECEIPT: MIGRATING / COMPLETED 7/23 / PENDING 8
+TEMPORARY SCHEMA RECEIPT: ABSENT
+HELD SCHEMA DIAGNOSTIC: READING EXACT OBJECT INVENTORY
+REMOTE SCHEMA PREFIX: 8/23
+PENDING OBJECT occasion_commerce_v1_production_authority_pin: PRESENT / EXACT DEFINITION
+CLOSED GATE VERIFIED / ZERO NONCES / EMPTY COMMERCE TABLES
+RECOVERY STATUS: PENDING_APPLIED_AND_VERIFIED
+DIAGNOSTIC COMPLETE / NO D1 WRITE / NO RECEIPT CHANGE / DO NOT RESUME WITHOUT REVIEW
+```
+
+Reviewed and accepted: actual exact remote prefix 8/23 (six empty commerce
+tables and two indexes), matching pending intent, no temporary receipt,
+unchanged production controls, closed gate, zero nonces, empty commerce
+tables. The current read-only diagnostic passed. This demonstrates the
+individual SELECT remedy works for the observed state; it does not establish
+the original provider's precise HTTP 400 cause. The persistent local receipt
+intentionally remains completed 7/23 with eighth intent pending.
+
+The next operator action is the previously reviewed schema-only migration,
+now authorized to be offered for explicit operator confirmation. From the
+clean isolated Windows worktree (no simultaneous operator changes):
+
+```powershell
+node .\tools\occasion-production\prepare-held-commerce-ledger.mjs
+```
+
+Require precheck `EXACT PREFIX 8/23 / GATE CLOSED`, then enter exactly
+`PREPARE HELD PRODUCTION COMMERCE SCHEMA` only if that precheck passes.
+The script rechecks all existing resources and exact closed, empty prefix after
+confirmation, adopts only the verified eighth pending intent into its local
+receipt, and should begin new DDL at step 9/23, `purchaseChallengeSchema`.
+Do not manually edit receipts, replay step 8, use earlier initializers,
+or continue after a refusal. The remaining 15 exact reviewed DDL objects
+are the only permitted remote changes. Each is journaled and read back.
+Individual SELECT requests may take time and incur cloud usage charges.
+
+Return the full result, including the accepted schema SHA-256 and
+`PRODUCTION HELD COMMERCE SCHEMA READY / 14 EMPTY TABLES / 9 INDEXES / GATE CLOSED / ZERO NONCES`
+if successful, or the full safe STOP/progress lines if not. This checkpoint
+records evidence and permits the guarded schema-only operator action;
+it is not final schema READY. No deploy, mode or authority pin INSERT,
+commerce data or entitlement rows, gate opening, R2 write, Play access,
+public release, or real entitlement. No cloud mutation by this
+documentation-only commit.
