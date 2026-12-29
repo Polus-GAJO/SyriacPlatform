@@ -329,3 +329,45 @@ shell syntax checked. Live service deployment, attached metadata token
 mint, actual backend request/Google verdict and deletion still await the
 operator's Cloud Shell run. The newly created service is temporary, not an
 approved production architecture.
+
+
+### Genuine direct V3 Play Integrity observation accepted — 30 December 2026
+
+Operator's phone screenshot from the actual M'ad'dono internal application
+shows `OBSERVED` and all three SHA-256 app-signing certificate digests:
+
+- `67d09e9e0fc712590f19ed7a1da629e68f5af3994d5384b8a4ae85c3c3d76fae`
+- `734da7a5684ad2838a228ce02232614f8157c9575aef56000f36dd2afc6a10c6`
+- `c18ca002d0ef12c5eecee3271cb9b382664cb71061256b7dd35b790228aabf93`
+
+All three exactly match the previous Play App signing certificate inventory
+(PQC, classical, and previous signing certificate respectively). This is
+not the upload certificate. The reviewed V3 client displays OBSERVED only
+after the dedicated verification host returns the successful, bounded
+INTERNAL_INTEGRITY_OBSERVED response. In the reviewed host source this
+requires a successful Google Standard token decode, genuine non-test
+response, matching package/version (org.syriacplatform, versionCode 3),
+challenge-bound request hash, fresh timestamp, PLAY_RECOGNIZED, LICENSED,
+MEETS_DEVICE_INTEGRITY and an approved certificate inventory. The screenshot
+is operator evidence of that verified path, not independently retrieved raw
+Google token data. No raw token, tester capability or personal identity is
+retained here. The new direct transport has now succeeded without any
+proof-file export/import, human impersonation, service-account key or
+another standalone test app.
+
+Accept this genuine end-to-end observation for the tested installation.
+Do not repeat V1/V2/V3 diagnostic tests on the same unchanged installation.
+Do not automatically generalize a certificate set returned on one device
+to all Android versions or future rotated signing keys; review the
+production exact-set policy separately. The screen explicitly confirms
+no production admission or commerce enabled. The library is intentionally
+still unavailable, and no real content delivery, purchase/restore,
+entitlement, closed-test completion or public release has been established.
+
+Next immediate action: finish the temporary service cleanup in the
+already-running Cloud Shell script (press Enter and confirm
+TEMPORARY VERIFICATION SERVICE REMOVED / PRIVATE PRODUCTION HOST UNCHANGED).
+Cleanup has not yet been reported. After cleanup, move to the actual
+reader/library integration and separate guarded content/commerce
+authorization; no more dedicated diagnostic builds are needed for this
+accepted observation.
