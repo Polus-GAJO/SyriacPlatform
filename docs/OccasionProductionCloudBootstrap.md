@@ -2713,3 +2713,53 @@ HELD MADDONO V2 PLAY INTERNAL DRAFT REVIEWED / ONE NONBLOCKING
 WARNING / PRIVATE INTERNAL ROLLOUT ONLY NEXT / NO ROLLOUT OBSERVED YET /
 NO PUBLIC RELEASE / NO D1 OR R2 OR CLOUD RUN CHANGE / GATE HELD /
 NO REAL ENTITLEMENT
+
+#### MO.6.13l — v2 installed on operator phone; local identity accepted (2026-12-29)
+
+Operator supplied the initial M'ad'dono diagnostic screen after the
+internal update. Observed local evidence exactly agrees with the
+reviewed v2: package org.syriacplatform, version 2
+(1.0-internal-integrity), installer com.android.vending, installed APK
+signer SHA-256
+`67d09e9e0fc712590f19ed7a1da629e68f5af3994d5384b8a4ae85c3c3d76fae`.
+The signer exactly matches the previously confirmed post-quantum
+Play App Signing certificate and the v1 local observation, not the
+separate upload certificate. Screen confirms no content, download,
+purchase or restore, and displays the challenge selection control with
+no server verdict established. Accept the updated Play installer and
+local APK identity observation. The separate active-track console
+status was not supplied at this checkpoint; no assertion of a fresh
+server verdict or exact returned certificate set follows from the
+local installer/signature display. Keep both bundles and all prior
+receipts. No re-signing or reinstall required.
+
+Next operator action: independent read-access preflight in the
+existing private Cloud Shell. Confirm clean checkout before sync:
+
+```bash
+cd ~/syriac-network-library-src
+git status --short
+git pull --ff-only origin feature/occasions-library
+node tools/occasion-production/integrity-diagnostic.mjs preflight
+```
+
+Run pull/preflight only when status is empty. The examined existing
+tool checks project ID/number, active service-account email/unique
+ID and enabled Play Integrity/IAM Credentials APIs, then requires
+`CHECK HELD INTEGRITY READ ACCESS` and attempts short-lived
+Play Integrity-scoped impersonation. Access tokens are not printed
+or persisted. Expect `HELD INTEGRITY READ ACCESS READY / SHORT-LIVED
+SCOPE ONLY / NO PLAY ACCESS / NO IAM CHANGE`. Report sanitized
+status or exact STOP, never credentials. Do not repair permissions
+or enable APIs on a refusal. This is a scoped credential minting
+check, not a Play API decode request. Also inspect the existing
+production app's Play Integrity Testing section for any configured
+test response override; report its current state without changes.
+Only after both checks are accepted, prepare a time-limited public
+challenge and obtain/decode one genuine encrypted diagnostic export.
+Until then do not press the phone's challenge button.
+
+HELD MADDONO V2 PLAY INSTALLER AND LOCAL APK SIGNER OBSERVED /
+SCOPED ACCESS PREFLIGHT NEXT / REAL INTEGRITY VERDICT PENDING /
+NO PRODUCTION GATE OR AUTHORITY CHANGE / NO PUBLIC RELEASE /
+NO REAL ENTITLEMENT
