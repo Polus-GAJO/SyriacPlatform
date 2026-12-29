@@ -2360,3 +2360,124 @@ checkpoint.
 PLAY SIGNING INVENTORY RECONFIRMED / EXACT THREE DIGESTS /
 V1 PLAY INSTALLER AND LOCAL SIGNER OBSERVED / REAL INTEGRITY VERDICT PENDING /
 GATE HELD
+
+
+#### MO.6.13h — isolated held v2 Integrity diagnostic source candidate (2026-12-29)
+
+After the exact three-certificate inventory was reconfirmed, prepare a
+separate standalone Android Gradle build
+`platform/occasionProductionIntegrityInternal`. The existing v1 project,
+unsigned and signed bundles, installed internal release, production bridge,
+Cloud Run, D1 and R2 remain unchanged. The v2 source declares
+`org.syriacplatform`, version code 2, `1.0-internal-integrity`, min 26 /
+target 36, nondebuggable unsigned release, no backup or cleartext traffic.
+It uses only the existing catalog-pinned Play Integrity 1.6.0 dependency;
+its merged SDK manifest/dependencies and actual bundle remain to be
+reviewed, not assumed identical to v1. No billing, shared app code, author
+assets, receipt issuance, API endpoint for production commerce or real
+admission. The ordinary application is not modified.
+
+Design decision: run the one-off verifier in the operator's existing Cloud
+Shell, not the deployed production service. There is no new public or
+private HTTP endpoint or Cloud Run deployment. The operator manually
+selects a public challenge on the Play-installed v2 diagnostic, obtains a
+fresh Standard Integrity token using the already linked project
+879756913301 and a SHA-256 digest of the exact original challenge bytes,
+and exports only a receiver-encrypted envelope. The ephemeral RSA-3072
+public key is carried in the challenge; RSA-OAEP SHA-256/MGF1-SHA-256 wraps
+a fresh AES-256-GCM key and the request hash is authenticated as AAD.
+Google's token is never displayed, logged or placed in a plaintext file.
+Only this diagnostic's ephemeral receiver private key is in a mode-0600
+file in the original private Cloud Shell session directory; never
+download/share it. Ordinary SAF file selection cannot guarantee the user
+chooses a local provider, so select only local device storage and
+private operator transfers, never synced drives or chat.
+
+The isolated verifier validates the challenge (20 minutes), one-time local
+attempt lock, receiver key, encrypted envelope, original request hash,
+package, version, provider timestamp (5 minutes, limited clock skew),
+recognition, licensing, device verdict, exact returned certificate
+digests and any reported test override. It records a diagnostic
+observation, NOT an admission or trust-set pin. A positive observation
+requires known certificates and the expected verdicts; even if more than
+one known certificate is returned, the exact set is reported and must
+be reviewed separately. The tool uses the fixed production project
+and existing play-read service-account identity only, requesting a
+short-lived token scoped to Play Integrity via IAM Credentials and
+the fixed Google decode endpoint. No service account keys, permission
+grants, Play Console settings, purchases, ledger operations or new
+resources. Existing impersonation permission is NOT established yet;
+a refusal is a blocker requiring review, never a reason to widen IAM
+blindly. API/quota usage may occur in the later authorized test.
+
+Local rehearsal: 11/11 Node tests pass, including executing the actual
+pure Java envelope helper on JDK 21 with a synthetic token and decrypting
+with Node; changed/malformed/expired input, wrong receiver, wrong
+request, replay-stripped response, unknown/duplicate certificates,
+negative verdicts, testing override, fixed mocked IAM and decode calls,
+and source-isolation checks. No live provider access; Android Gradle
+compilation, Android crypto/provider interoperability, actual merged
+manifest, actual AAB and Windows PowerShell execution were NOT verified
+in this environment. References:
+https://developer.android.com/google/play/integrity/standard
+https://developer.android.com/google/play/integrity/verdicts
+https://developer.android.com/google/play/integrity/setup
+https://cloud.google.com/iam/docs/reference/credentials/rest/v1/projects.serviceAccounts/generateAccessToken
+
+**Next operator action — unsigned inventory only.** In the existing
+isolated Windows worktree, confirm `git status --short` is empty,
+then:
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git fetch origin
+git switch --detach origin/feature/occasions-library
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ".\tools\occasion-production\Build-HeldProductionInternalIntegrityCandidate.ps1"
+```
+
+Type `BUILD HELD MADDONO INTERNAL INTEGRITY CANDIDATE`. The script
+preserves v1, requires a clean source/fresh v2 build folder, prints
+the v2 unsigned ZIP entry inventory, merged manifest(s), exact SHA-256
+and byte length. A build or inventory refusal must preserve the outputs;
+do not retry blindly or use v1 signing tooling. Success at this checkpoint
+is only `HELD MADDONO V2 UNSIGNED INVENTORY READY`, not a complete
+signed-bundle audit. Return the full nonsecret inventory/manifest/summary
+or exact STOP. Do not sign, upload or replace v1 on the phone until
+separate audit/review.
+
+In the existing Cloud Shell checkout, after syncing the same branch,
+an independent later operator preflight is available:
+```bash
+cd ~/syriac-network-library-src
+git pull --ff-only origin feature/occasions-library
+node tools/occasion-production/integrity-diagnostic.mjs preflight
+```
+It checks exact project, service-account subject and enabled API
+inventory, then asks `CHECK HELD INTEGRITY READ ACCESS` before
+attempting ephemeral Play Integrity-only impersonation. No decode,
+Play call or IAM modification. Expected `HELD INTEGRITY READ ACCESS READY`;
+if HTTP 403 or other refusal occurs, stop for review. Do not create a
+key or grant permissions. This preflight can wait until the v2 bundle
+inventory is accepted.
+
+Later, only after the v2 exact bundle audit, separate signing/internal
+rollout, Play installation and confirmation that no Play Integrity test
+override is configured, the same Cloud Shell tool supports `prepare`
+and `decode SESSION_ID`. Prepare stores the original challenge and
+ephemeral private key locally, after access precheck. Download ONLY
+challenge.json to the PC and transfer via USB to local phone storage;
+load it in the v2 app, save encrypted proof to local phone storage,
+transfer via USB back to PC and upload only that envelope as proof.json
+in the session directory under the original Cloud Shell home. Request
+and decode promptly within the five-minute verdict window. Never send
+the private key, encrypted proof, raw token or access credentials to
+chat. Decode requires explicit confirmation, creates an exclusive
+attempt lock before provider submission, and removes the ephemeral
+private key after the attempt. Only the sanitized public observation
+and status are shareable. No blind retry after a refusal; unused or
+expired session keys and transport files require local cleanup after
+review. These later operations have not been performed.
+
+HELD MADDONO V2 SOURCE READY / 11 SYNTHETIC TESTS PASSED /
+UNSIGNED ANDROID BUILD AND INVENTORY PENDING / NO IAM OR PLAY CHANGE /
+NO DEPLOY / NO PUBLICATION / GATE HELD / NO REAL ENTITLEMENT
