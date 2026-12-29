@@ -199,3 +199,18 @@ fi
     const again=run('');assert.equal(again.status,0,again.stdout+'\n'+again.stderr);assert.deepEqual(JSON.parse(readFileSync(mock,'utf8')),after);
   }finally{rmSync(tmp,{recursive:true,force:true});}
 });
+
+import {heldCommerceDdl} from './occasion-production/held-commerce-schema.mjs';
+test('existing authenticated staged probe remains healthy after empty held commerce schema preparation; RPC still closed',async t=>{
+  const f=fixture(t);
+  for(const {sql} of heldCommerceDdl())f.sql.exec(sql);
+  assert.equal(await stagedProbe({fetchImpl:f.transport,now:()=>f.now}),stagedHealth);
+  const raw=canonicalBatch({version:1,phase:rpcPhase,databaseId:p.databaseId,authoritySha256:p.authoritySha256,nonce:'d'.repeat(64),at:f.now,
+    ops:[{id:'ledgerModeRead',args:[]}]});
+  assert.equal((await f.request(rpcUrl,raw,f.jwt(await rpcAudience(raw)))).status,503);
+  assert.equal(f.sql.prepare('SELECT count(*) AS n FROM '+nonceTable).get().n,0);
+  assert.equal(f.sql.prepare('SELECT count(*) AS n FROM occasion_commerce_v1_mode').get().n,0);
+  assert.equal(f.sql.prepare('SELECT count(*) AS n FROM occasion_commerce_v1_production_authority_pin').get().n,0);
+  assert.deepEqual({...f.sql.prepare('SELECT * FROM '+gateTable).get()},closedGateRow);
+  assert.equal(await stagedProbe({fetchImpl:f.transport,now:()=>f.now}),stagedHealth);
+});

@@ -752,3 +752,84 @@ reviewed closed-gate migration of the exact 23 DDL statements (no mode or
 authority pin, business rows or gate changes); retain all existing receipts
 and staged host/Worker. Real Play app/product/purchase option, permission and
 Integrity admission reviews and eventual publication remain separate gates.
+
+## MO.6.13b — operator-held commerce schema migration (2026-12-29)
+
+This source checkpoint prepares the next explicit operator change to the
+already accepted production D1 only. It is not itself a cloud write or an
+authorization to activate the runtime. Pin the accepted operator preflight
+history (1395 bytes and exact history SHA-256), catalog pair, authority and
+database, and exact local schema digest from MO.6.13a. Preserve the prior
+private staged host, staged Worker, original closed gate and R2 objects.
+
+- Extend the in-memory rehearsal to derive every exact schema prefix from
+  the fixed existing closed baseline through 23 reviewed DDL statements.
+  Verify the unchanged sentinel, disabled RPC gate, zero nonces, exact
+  prefix and zero rows in **every** newly created commerce table. Reject
+  unknown/missing/out-of-order objects and nonempty data. Repeat control and
+  schema checks; these remote SELECTs are not one transactional snapshot, so
+  keep the migration window isolated and do not run other operator changes.
+- New Windows operator command `prepare-held-commerce-ledger.mjs` requires
+  all original Cloudflare resource, held/closed ledger/bridge, staging and
+  staged bridge READY receipts. It independently rechecks the production
+  database identity, unchanged Worker bindings and existing test resources,
+  private bucket configuration, the four anonymous HTTP 401 refusals, and
+  the accepted local schema hash before requesting explicit confirmation.
+  Uses existing Wrangler authentication in memory, not the revoked publisher
+  write key. The fixed D1 API allowlist accepts only exact prefix SELECTs
+  and the 23 reviewed DDL statements; no UPDATE, INSERT, DELETE, DROP, gate
+  change, authority/mode pin insert or other request is available.
+- Record a new local migration receipt `held-commerce-schema.json` with a
+  flushed per-step pending intent before each individual DDL; verify the
+  exact next empty prefix after it. A lost response may be resumed only from
+  the corresponding recorded prefix or its one verified next step, after
+  another explicit confirmation. Reject unrecorded partials, differing
+  receipts, orphan temporary receipt, unexpected live state, or other
+  operation locks. READY is recorded and confirmed before success output;
+  subsequent READY runs are read-only. Never delete the lock/receipt, revert
+  schema, execute earlier initializers or blindly retry a refusal.
+
+Local verification on Linux, Node.js v24.24.0:
+
+```bash
+node --test services/occasion-commerce/*.test.mjs tools/occasion-production-{held-ledger,held-runtime,publication-stage,r2-reader,rpc,closed-ledger,closed-host,runtime-config,staged-host}.test.mjs
+```
+
+**124 passed, 0 failed, 0 skipped** (six new tests). The five operator tests
+also passed after adding bounded CLI progress messages. Synthetic SQLite/D1
+and provider mocks verify complete migration, READY rerun, lost response both
+before and after a DDL, unexpected state, malformed receipts, cancellation,
+no premature READY and fixed read/write allowlists. The existing staged
+Worker probe stays healthy with the empty commerce schema while authenticated
+RPC is refused and no modes, pins or nonces are written. Not a live D1 result.
+
+Operator action, isolated Windows worktree only (first confirm clean status):
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git status --short
+git fetch origin
+git switch --detach origin/feature/occasions-library
+node .\tools\occasion-production\prepare-held-commerce-ledger.mjs
+```
+
+After the preflight passes, confirm exactly
+`PREPARE HELD PRODUCTION COMMERCE SCHEMA`. The command creates only the 14
+empty commerce tables and 9 indexes in the pinned production D1, leaving the
+existing schema and closed gate unchanged. It performs many bounded readback
+checks so allow time; usage may incur charges. Expect the accepted schema
+SHA-256 and the following success lines:
+
+```text
+PRODUCTION HELD COMMERCE SCHEMA READY / 14 EMPTY TABLES / 9 INDEXES / GATE CLOSED / ZERO NONCES
+NO AUTHORITY PIN OR MODE / NO ENTITLEMENT ROWS / NO DEPLOY / NO R2 WRITE / NO PLAY ACCESS
+```
+
+After actual acceptance, independently recheck the live private staged host
+using its existing READY deployment receipt (no new deployment). Do not run
+old empty/closed schema initializers or open the gate. Prepare the next
+explicit configuration/authority initialization plan only after the empty
+schema and live readiness are accepted. No production Play app/product or
+purchase-option registration, permission or receipt signing, public catalog,
+package download, app release, or real entitlement is authorized by this
+step. Shhimo, sandbox/test resources and author data remain unchanged.

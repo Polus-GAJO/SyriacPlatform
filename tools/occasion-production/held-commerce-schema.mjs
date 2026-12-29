@@ -1,4 +1,5 @@
-// Local-only schema rehearsal for an eventual explicitly approved migration.
+// Local schema rehearsal and read-only exact-prefix verification for the separately
+// guarded operator migration.
 // Never connects to D1, opens the RPC gate, initializes mode/authority pins,
 // creates entitlement rows, or invokes a production commerce handler.
 import {DatabaseSync} from 'node:sqlite';
@@ -50,10 +51,19 @@ function plan(){
   const ddl=reviewedDdl(),db=freshBaseline();
   try{
     const before=read(db);
+    const prefixes=[before];
     db.exec('BEGIN IMMEDIATE');
-    try{for(const {sql} of ddl)db.exec(sql);db.exec('COMMIT');}
-    catch(e){db.exec('ROLLBACK');throw e;}
-    const after=read(db);
+    try{
+      for(const {sql} of ddl){
+        db.exec(sql);
+        const prior=prefixes.at(-1),next=read(db);
+        check(next.length===prior.length+1&&prior.every(r=>next.some(n=>isDeepStrictEqual(r,n))),
+          'Unexpected schema prefix delta.');
+        prefixes.push(next);
+      }
+      db.exec('COMMIT');
+    }catch(e){db.exec('ROLLBACK');throw e;}
+    const after=prefixes.at(-1);
     const added=after.filter(r=>!before.some(b=>b.name===r.name));
     check(added.length===ddl.length&&before.every(b=>after.some(a=>isDeepStrictEqual(a,b)))&&added.every(r=>
       ['table','index'].includes(r.type)&&/^occasion_commerce_[a-z0-9_]+$/.test(r.name)),'Unexpected schema delta.');
@@ -62,13 +72,44 @@ function plan(){
     for(const name of tables)check(db.prepare('SELECT count(*) AS n FROM '+name).get().n===0,'Unexpected local commerce row.');
     check(db.prepare(gateRead).get().enabled===0&&db.prepare(nonceRead).get().n===0,'Local gate changed.');
     const sha256=createHash('sha256').update(JSON.stringify(after)).digest('hex');
-    return {ddl,after,tables,indexes,sha256};
+    return {ddl,after,tables,indexes,sha256,prefixes};
   }finally{db.close();}
 }
-// Only returns reviewed local DDL; no invocation of this plan against a
-// provider exists. Any future operator migration must have its own guarded
-// exact-prefix/transaction and recovery procedure.
+// Only returns reviewed DDL. The separately guarded operator migration
+// owns remote execution, intent recording and strict prefix recovery.
 export function heldCommerceDdl(){return reviewedDdl();}
+const prefixTables=(prefix,baseline)=>prefix.filter(r=>r.type==='table'&&!baseline.some(b=>b.name===r.name)).map(r=>r.name);
+function countsQuery(tables){
+  check(tables.every(n=>/^occasion_commerce_[a-z0-9_]+$/.test(n)),'Unexpected commerce count table.');
+  return tables.length?tables.map(n=>"SELECT '"+n+"' AS name, count(*) AS n FROM "+n).join(' UNION ALL ')+' ORDER BY name':null;
+}
+// Fixed SELECT allowlist: caller/provider data cannot become SQL.
+export function heldCommercePrefixQueries(){
+  const {prefixes}=plan();
+  return Object.freeze([...new Set([inventory,identityRead,gateRead,nonceRead,
+    ...prefixes.map(x=>countsQuery(prefixTables(x,prefixes[0]))).filter(Boolean)])]);
+}
+export async function inspectHeldCommercePrefix(query){
+  const {prefixes,sha256}=plan();
+  async function controls(){
+    const [identity,gate,nonces]=await Promise.all([query(identityRead),query(gateRead),query(nonceRead)]);
+    check(identityMatches(identity)&&gate.length===1&&isDeepStrictEqual({...gate[0]},gateRow)&&
+      nonces.length===1&&nonces[0].n===0,'Production identity, closed gate or nonce state differs.');
+  }
+  await controls();
+  const snapshot=normal(await query(inventory)),prefix=prefixes.findIndex(x=>isDeepStrictEqual(x,snapshot));
+  check(prefix>=0,'Unexpected commerce schema prefix; preserve it.');
+  const tables=prefixTables(prefixes[prefix],prefixes[0]),countSql=countsQuery(tables);
+  if(countSql){
+    const rows=await query(countSql);
+    check(Array.isArray(rows)&&rows.length===tables.length&&rows.every((r,i)=>
+      Object.keys(r).length===2&&r.name===tables[i]&&r.n===0),'Nonempty or unexpected commerce table.');
+  }
+  await controls();
+  check(isDeepStrictEqual(normal(await query(inventory)),snapshot),'Commerce schema changed during verification.');
+  return Object.freeze({prefix,total:prefixes.length-1,schemaSha256:sha256,tableCount:tables.length,
+    indexCount:prefix-tables.length,gateEnabled:false,nonceCount:0,commerceRows:0});
+}
 export async function verifyHeldCommerceSchema(query){
   const {after,tables,indexes,sha256}=plan();
   check(identityMatches(await query(identityRead)),'Production sentinel differs.');
