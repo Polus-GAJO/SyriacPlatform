@@ -2530,3 +2530,85 @@ change, D1/R2/Cloud Run change, publication or entitlement.
 HELD MADDONO V2 UNSIGNED BUILD SUCCESSFUL / REPORTED INVENTORY AND
 MERGED MANIFEST REVIEWED / RETAINED EXACT AAB AUDIT PENDING /
 NO SIGNING / NO PLAY WRITE / GATE HELD
+
+#### MO.6.13i — exact retained unsigned v2 AAB independently inspected; guarded signing prepared (2026-12-29)
+
+The operator provided only the unsigned v2 AAB for review. The actual
+file independently matches 582823 bytes and SHA-256
+`6018ecf97b41b5a957c6e2c82a274fb567b42f70cb915afdf23e0d547b114194`.
+53 distinct ZIP entries, 1389123 expanded bytes, CRC readback and
+per-entry SHA-256 pins; base only, no assets, native libraries, additional
+modules or signature entries. The file was not rebuilt, repaired or
+modified. Neither the AAB nor any key is added to Git.
+
+The encoded AAPT2 manifest (SHA-256
+`e8bc4ca66acd383b0ce136fdf98b96d20e5a3387ed5418f186d27ec64a02fe63`)
+was decoded and checked against exact attributes and element structure:
+org.syriacplatform, version code 2, 1.0-internal-integrity, min 26 /
+target 36, only INTERNET, one exported diagnostic launcher and one
+non-exported SDK dialog, one Google SDK metadata entry, backup and
+cleartext false, no debuggable attribute, no service/receiver/provider
+or billing permission. The ZIP contains one DEX with 1335268 bytes,
+valid header hashes, 1400 class definitions and exactly 12 own-package
+definitions in the diagnostic namespace (including generated lambdas
+and resource classes). No Billing SDK class definition. DEX SHA-256
+`4005956a85393bf8307085a2509d8eacf32c3734c6eca32513e8a79ef5a7a9fc`.
+The embedded dependency protobuf contains 21 records (17 AndroidX,
+4 Google): Integrity 1.6.0, core-common 2.0.4, basement 18.9.0,
+tasks 18.2.0. Metadata indicates AGP 9.0.1 and D8 9.0.32 release.
+This is an exact artifact/structure/metadata review, not a complete
+semantic audit of every dependency instruction, independent upstream
+provenance certification, genuine Play verdict or device test.
+
+Add dependency-free JDK source-mode exact v2 audit
+`HeldProductionIntegrityV2BundleAudit.java`, plus read-only verification
+and separate guarded signing wrappers. Whole-file and per-entry pins
+fail closed. The signed audit permits exactly the same 53 payload
+entries plus 3 expected JAR signing entries; all payload bytes and
+manifest digests must match, and each completely read payload entry
+must have exactly one verified CodeSigner with the registered RSA3072
+upload leaf certificate, no timestamp or other signer. The actual
+CLI only accepts the production upload pin
+`99ccf96be992f255ba3fe72bc502fd46fcfab198c0c1325ab915bc0d59488acd`.
+This is not the Google-managed APK signing certificate.
+
+Rehearsal in assistant environment on actual retained v2 bytes:
+unsigned Java CLI passed; locally generated disposable RSA3072 key
+signed an isolated copy with SHA256withRSA/SHA-256 and MADDONO signature
+file names; internal signed-audit test with disposable certificate
+passed; changed DEX, extra asset, missing signature entries and wrong
+production certificate were refused. Actual production CLI separately
+refused the disposable signed artifact with its disposable certificate.
+Disposable key/output removed, original hash reconfirmed. Native Windows
+PowerShell execution and actual production key signing have not yet been
+tested. No production key material, Play API access, Cloud Run, D1, R2,
+or gate/authority change.
+
+**Next operator action — local signing only.** Preserve v1, the original
+unsigned v2 and local key backup. Confirm isolated worktree is clean
+(`git status --short` has no output). Then:
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git fetch origin
+git switch --detach origin/feature/occasions-library
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ".\tools\occasion-production\Sign-HeldProductionIntegrityV2Candidate.ps1"
+```
+
+The script first rechecks the exact retained unsigned v2, source
+checkpoint and pinned local public upload certificate. Only after
+`SIGN HELD MADDONO V2 INTERNAL AAB` may it create the fresh
+`platform/occasionProductionIntegrityInternal/build/held-signed-v2`
+directory, export the public certificate from the existing local
+keystore, sign a new copy through native jarsigner and run the
+independent signed-bundle audit. Existing password at native keytool
+and jarsigner prompts only. No passwords in command, files or chat.
+No concurrent build or key operation. Existing output or a refusal:
+preserve all evidence and stop; no blind retry, rebuild, overwrite or
+key regeneration. Expect `HELD MADDONO V2 INTERNAL SIGNED AAB READY`
+and the signed SHA-256/bytes/path. Return nonsecret terminal summary.
+Do not upload or roll out v2 until separate review. Keep v1 installed.
+
+HELD MADDONO V2 EXACT UNSIGNED AAB VERIFIED / SIGNING AUDIT REHEARSED /
+LOCAL SIGNING ONLY NEXT / NO PRODUCTION SIGNING YET / NO PLAY WRITE /
+NO CLOUD CHANGE / NO PUBLICATION / GATE HELD / NO REAL ENTITLEMENT
