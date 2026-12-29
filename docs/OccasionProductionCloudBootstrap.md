@@ -1866,3 +1866,94 @@ non-XML whitespace distinctions, invalid UTF-8, mixed element/text,
 unknown and duplicate fields, text root, permission and component
 amid formatting). These synthetic tests complement, not replace, the
 completed actual retained-AAB audit above.
+
+
+#### MO.6.13e — retained AAB accepted on the operator's Windows machine (2026-12-29)
+
+Operator ran the corrected read-only wrapper at commit
+`a2fdca8b86f35c189a09ef9e26c25cbb73a81102` and reported both final markers:
+`HELD MADDONO INTERNAL AAB VERIFIED / UNSIGNED / NOT UPLOADED` and
+`RETAINED AAB UNCHANGED / NO BUILD / NO SIGNING / NO PLAY WRITE / NO CLOUD CHANGE`.
+All nine exact entries and the full SHA-256
+`63eb599f0d7ff63d9b0f736d3c52b28084df93f1182e84e2b0ab97645251af79`
+(6,710 bytes) matched the independently verified actual attachment.
+Accept the held unsigned identity candidate on both machines. No real
+app installation, Play signer evidence or runtime admission is claimed.
+
+#### MO.6.13f — prepare dedicated local upload signing, still held (2026-12-29)
+
+The next narrowly guarded action is to use the previously created
+dedicated production upload PKCS12 (alias `occasionsproductionupload`)
+only on the exact retained unsigned version 1, not the production
+ordinary app, a sandbox fixture, or a Play app-signing key. The approved
+public upload certificate DER SHA-256 is
+`99ccf96be992f255ba3fe72bc502fd46fcfab198c0c1325ab915bc0d59488acd`.
+It remains distinct from the Play-managed APK signing certificate(s).
+No credential is provided to the assistant or stored in Git.
+
+New `tools/occasion-production/Sign-HeldProductionInternalCandidate.ps1`
+runs the existing retained audit, requires a clean worktree descending
+from the accepted audit source, checks the pinned local public DER, the
+unchanged original AAB and absence of any prior signing output/active
+key operation, and requests exact operator confirmation. It creates an
+exclusive ignored build subdirectory only after consent, then uses
+native keytool and jarsigner prompts directly from Windows PowerShell
+(no password in script, arguments, environment or pipeline). It
+readbacks the public certificate from the actual keystore before using
+the alias. Enter the same existing keystore password at each prompt.
+Jarsigner explicitly uses SHA-256 and SHA256withRSA, writes only the
+separate pending file, and never rewrites the unsigned AAB. The
+self-signed upload certificate and no timestamp are intentional for
+this local upload artifact; no public CA or timestamp service is used.
+Official Java reference:
+https://docs.oracle.com/en/java/javase/21/docs/specs/man/jarsigner.html
+
+New `HeldProductionInternalSignedBundleAudit.java` verifies the whole
+signed archive independently with Java JarFile verification, matching
+each of the nine original entry bytes, size, CRC and SHA-256 manifest
+digest and requiring exactly one verified CodeSigner per payload entry,
+its exact pinned public DER certificate and no timestamp, plus exactly
+three expected root META-INF signature files. No unsigned extra files
+or modified payload permitted. Signed and unsigned files must be
+distinct; hash/length readback plus unchanged key/certificate and
+source are checked. Only then move the pending file (no overwrite)
+to `platform/occasionProductionInternal/build/held-signed-v1/occasionProductionInternal-v1-upload-signed.aab`.
+Never retry over an existing signing directory; preserve partial files.
+The wrapper intentionally does not have upload, build, key generation,
+permission, real purchase or remote operations.
+
+Next, operator in ordinary Windows PowerShell (not an IDE terminal if
+native password input previously stalled), clean isolated worktree:
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git status --short
+git fetch origin
+git switch --detach origin/feature/occasions-library
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ".\tools\occasion-production\Sign-HeldProductionInternalCandidate.ps1"
+```
+
+Confirm only `SIGN HELD MADDONO INTERNAL AAB`, after review, and enter
+the password at native prompts only. Expected final marker:
+`HELD MADDONO INTERNAL SIGNED AAB READY / ORIGINAL UNCHANGED / PINNED UPLOAD SIGNER / NOT UPLOADED`.
+Report the signed file digest/bytes/path and final marker, or STOP.
+No Play submission or publishing is implied. Upload to the internal
+test track of the correct app remains a separate reviewed and approved
+step; production gate remains closed.
+
+
+Signing rehearsal results: **11/11 passed** with a synthetic nine-entry
+ZIP, and **11/11 passed** again using a temporary copy of the actual
+operator-supplied exact retained AAB (OpenJDK 21.0.13.1, Node 24.24.0).
+Both runs used two disposable local RSA-3072 test identities and the
+JDK jarsigner module, not the real production key. The Java signed-audit
+CLI's production pins rejected the disposable identity. Tests covered
+correct signature, public DER mismatch, wrong signer, absent signature,
+changed original, modified signed bytes, extra file, missing signature
+block, and a valid signature on different payload; also wrapper source
+guards. The actual supplied original SHA-256 matched after the rehearsal.
+Temporary signed specimens and test keys were removed, never uploaded.
+Windows PowerShell and the real production keystore were not available
+here; the actual native prompt flow and actual production signing
+remain operator actions. No Play access, production-signer artifact
+creation, deployment or production state change has occurred.
