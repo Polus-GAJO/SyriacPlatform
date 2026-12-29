@@ -3,11 +3,15 @@
 # ignored author assets, development configuration and stale build intermediates
 # from entering this candidate. Preserve every output; do not sign or upload.
 [CmdletBinding()]
-param()
+param([ValidateRange(1,10)][int]$Attempt = 1)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$candidate = Join-Path (Split-Path -Parent $repo) ((Split-Path -Leaf $repo) + '-v3-candidate')
+# Each explicitly selected attempt gets a distinct path. A failed or successful
+# prior attempt is never overwritten or removed, and no retry is automatic.
+$candidateName = (Split-Path -Leaf $repo) + '-v3-candidate'
+if ($Attempt -gt 1) { $candidateName += "-$Attempt" }
+$candidate = Join-Path (Split-Path -Parent $repo) $candidateName
 $accepted = '4babb14db3cd149c2ba883c26066b145b7c0d490'
 function Assert-Clean([string]$Root, [string]$Expected) {
     $status = @(& git -C $Root status --porcelain --untracked-files=all)
@@ -44,6 +48,7 @@ if (-not $env:JAVA_HOME) {
 }
 if (-not (Test-Path -LiteralPath (Join-Path $env:JAVA_HOME 'bin\java.exe') -PathType Leaf)) { throw 'STOP: JDK missing.' }
 Write-Host "SOURCE_COMMIT=$head"
+Write-Host "BUILD_ATTEMPT=$Attempt"
 Write-Host "FRESH_WORKTREE=$candidate"
 Write-Host 'REAL MADDONO APP / VERSION 3 / LOCAL UNSIGNED BUNDLE ONLY'
 Write-Host 'No signing, upload, author content, deployment, purchase or gate change. Dependency downloads may occur.'

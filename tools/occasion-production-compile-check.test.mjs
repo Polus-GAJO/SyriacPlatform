@@ -96,11 +96,13 @@ test('new real-app internal bundle excludes development staging and uses explici
   assert.ok(manifest.includes('android.permission.INTERNET'));
   assert.ok(manifest.includes('android:name="com.android.vending.BILLING" tools:node="remove"'));
   assert.ok(manifest.includes('android:allowBackup="false" android:usesCleartextTraffic="false"'));
+  assert.ok(manifest.includes('tools:replace="android:allowBackup"'));
 });
 test('one operator action builds exact real-app unsigned bundle in clean detached worktree and retains inventory',()=>{
   const script=read('tools/occasion-production/Build-HeldRealAppInternalV3.ps1');
   for(const p of ['worktree add --detach $candidate $head','ls-files --others --ignored --exclude-standard',
     "':androidApp:bundleRelease' '-PoccasionProductionInternalBundle=true'","'--no-build-cache'","'--no-configuration-cache'",
-    'UNSIGNED_AAB_SHA256=','REVIEW BEFORE SIGNING / NOT UPLOADED','com.android.vending.BILLING'])assert.ok(script.includes(p),p);
+    'UNSIGNED_AAB_SHA256=','REVIEW BEFORE SIGNING / NOT UPLOADED','com.android.vending.BILLING',
+    '[ValidateRange(1,10)][int]$Attempt = 1','if ($Attempt -gt 1) { $candidateName += "-$Attempt" }'])assert.ok(script.includes(p),p);
   for(const p of ['jarsigner.exe','keytool.exe','gcloud','curl.exe','Publish-','Remove-Item'])assert.ok(!script.includes(p),p);
 });

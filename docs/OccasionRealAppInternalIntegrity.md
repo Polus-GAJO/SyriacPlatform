@@ -151,3 +151,19 @@ verification endpoint remains undeployed; review and provision it only
 for the explicit tester action after the candidate is available. No new app,
 file-based proof transfer, Play test overrides, production gate change,
 server-side admission, publication or real entitlement is authorized.
+
+### V3 first-build manifest merge correction
+
+The operator's first unsigned V3 build at `3af7e307efb37b566ace3b4161605da444aa49ef`
+stopped in `:androidApp:processReleaseMainManifest` because the
+internal overlay's `allowBackup="false"` conflicted with the unchanged
+main manifest's `allowBackup="true"`. Only the internal overlay now has
+`tools:replace="android:allowBackup"`, explicitly retaining the
+verification-only backup restriction. The ordinary main/debug/held release
+manifests and the release packaging hold are not relaxed.
+
+The build tool accepts an explicit numbered attempt; `-Attempt 2` creates
+the fresh sibling worktree ending in `-v3-candidate-2`, while preserving
+the failed first worktree. No automatic retry, deletion, signing or upload.
+The 30 source/synthetic tests pass; Gradle merge and V3 packaging must be
+confirmed on Windows.
