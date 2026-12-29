@@ -2186,3 +2186,41 @@ Play-managed signer inventory must be rechecked before trusting
 installed identity, distinct from the verified upload certificate.
 No D1/R2/Cloud Run changes, real entitlement, Integrity request or
 production runtime admission at this stage.
+
+
+#### MO.6.13g — first identity release ACTIVE on internal testing only (2026-12-29)
+
+The operator supplied Play Console screenshot after the bounded
+internal rollout decision. The same app and Internal testing track
+`4701471269401723394` now show `Active`, latest release
+`1.0-internal-identity`, `Available to internal testers`, one version
+code (1), `Not reviewed` and 18,551 supported devices. Console displays
+release date 29 Dec, 16:36 (displayed time; timezone not asserted).
+Temporary app name `org.syriacplatform (unreviewed)` is expected.
+Accept the actual internal test publication on the selected track
+only, not public Production publication, review approval, installation
+or real Integrity/commerce validation. The prior selected dedicated
+one-user list limits intended availability; no broader tester list
+or track promotion is requested. Preserve the release and both AABs.
+
+Next go to the Testers tab and use the displayed opt-in link from the
+same Google account authorized on the phone; join the test then
+install through Google Play. Do not sideload, create a new release,
+promote this release or remove an existing conflicting installed app
+without separate review (uninstall may delete local data). If link
+availability/installation fails, wait for processing or report the
+actual message. Official procedure:
+https://support.google.com/googleplay/android-developer/answer/9845334
+
+Open the installed identity diagnostic and report its selectable
+public Package, Version code, Version, Installer and Current installed
+APK signer SHA-256 fields. Expected package `org.syriacplatform`,
+version code 1, version `1.0-internal-identity`, Play installer
+`com.android.vending`. Compare current installed signer(s) with the
+previous Play-managed app-signing certificate inventory, rechecking
+that inventory in Play Console; do not compare against the local
+upload-key certificate as an authority. This screen is local evidence
+only, not an Integrity or licensing verdict. No real content,
+download, purchase or restore enabled, no production gate or
+authority mode/pin change, no real entitlement, D1/R2/Cloud Run
+write or public publication. No assistant-side Play action.
