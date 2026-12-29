@@ -1762,7 +1762,7 @@ content publication or hosting decision is implied by this acceptance.
 ## 2026-12-19 — MO.6 distribution decisions: R2 and per-Occasion access
 
 Author explicitly approves Cloudflare R2 as the proposed storage provider and
-a free Ma'da'dono/Occasions application with individually priced digital
+a free M'ad'dono/Occasions application with individually priced digital
 Occasions and the ability to offer some free of charge. The rationale is that
 the rites vary substantially in scope and resource volume. Neither specific
 prices, price tiers, publication dates nor a live deployment are approved yet.

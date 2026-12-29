@@ -1154,3 +1154,54 @@ on draft creation and review the form first. No app bundle, Play signing
 key decision, product, price, release track, public listing, project link,
 Play permission, live D1 pin/gate, deployment, R2 write, or real entitlement
 is authorized by this documentation checkpoint.
+
+#### MO.6.13c — real app draft created; author-approved name (2026-12-29)
+
+Operator's create-app form showed the exact package `org.syriacplatform`,
+App (not Game), Free, and English (United Kingdom), en-GB. Subsequent
+screenshots show the new real app dashboard, Play Console app ID
+`4976406718028530194`, with the initial internal-testing, setup and
+closed-testing tasks. Accept the real app registration as a draft;
+no bundle or active release is evidenced by these screenshots. Do not
+create another app or reuse the two internal-test fixtures.
+
+The author explicitly corrected the Latin transliteration and confirmed
+the final display name **ܡܥܕܥܕܢܐ - M'ad'dono**. In the author's Syriac
+explanation, ܥܰܕܥܶܕ is the verb associated with celebrating/participating
+in a feast, and ܡܥܰܕܥܕܳܢܳܐ is that which is used in the feast. The vowel
+belongs to the ayin, not the initial mim. The older suggested spelling
+`Ma'da'dono` is superseded, not an alternate accepted brand spelling.
+Use `M'ad'dono` in all new documentation and store metadata; the existing
+Syriac launcher label and package ID are unchanged.
+
+The dashboard explicitly requires a closed-testing release, at least 12
+continuously opted-in testers for at least 14 days, and a subsequent
+application/review for production access. Current screenshot counts zero
+opted-in testers. Internal testing remains an available separate step;
+it does not satisfy the closed-test requirement. Recruit genuine intended
+testers and plan meaningful feedback after a suitable verified build and
+app setup; no test release or public production access has been authorized.
+Official reference:
+https://support.google.com/googleplay/android-developer/answer/14151465
+
+The automatic installer protection choice was discussed because the agreed
+offline policy has no time limit; the actual selected setting is not shown
+in the post-creation screenshots and remains to be checked. It is separate
+from the app's signed catalog, purchase entitlement, and Play Integrity
+admission. Do not assume a setting or alter it during an inventory check.
+
+Next read-only operator review: in the new app, inspect Protected with Play
+/ Play App Signing (or the equivalent App integrity screen) and determine
+whether the actual Play app-signing certificate inventory is already
+available or requires first bundle upload. Record all distinct applicable
+public app-signing SHA-256 fingerprints including classical/hybrid where
+shown, distinguishing the upload certificate; do not change or reuse keys,
+enroll/link a new project, accept new signing choices, add products or
+upload a bundle during this inventory. Official reference:
+https://support.google.com/googleplay/android-developer/answer/9842756
+
+Prepare a separately reviewed dedicated production upload-key process and
+held, content-free, non-commerce internal build plan if needed. The release
+packaging hold, exact staged archives, private host, and closed D1 gate
+remain in effect. No changes to server runtime, payments, entitlement,
+R2, source code or author data by this documentation-only checkpoint.
