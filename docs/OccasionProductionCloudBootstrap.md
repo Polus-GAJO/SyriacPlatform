@@ -1543,3 +1543,33 @@ production verdict or union of unobserved signing keys. No store
 publication, price/product activation, permission grant, D1 pin or
 mode, gate opening, R2 change, remote deployment or real entitlement
 is authorized by this documentation-only checkpoint.
+
+
+#### MO.6.13e — held production release compilation accepted (2026-12-29)
+
+The operator reported executing the isolated compile-only check from
+the Windows occasions worktree's platform directory:
+
+```powershell
+.\gradlew.bat :androidApp:compileReleaseKotlin -PoccasionProductionCompileCheck=true
+```
+
+Result: `BUILD SUCCESSFUL in 18s`; 21 actionable tasks, 2 executed,
+1 from cache, 18 up-to-date, configuration cache entry reused. Gradle
+started a compatible daemon; this is not a failure. Accept the operator's
+successful compile-only baseline, not a clean uncached build, package,
+signature, installed-device run or verification of actual Play Integrity.
+The exact local synchronized commit was not reprinted in this result.
+Existing release packaging prohibition remains in effect.
+
+The operator asked where to find the dedicated PKCS12 for backup. Open
+`%LOCALAPPDATA%\SyriacPlatform\OccasionsProductionUpload` directly via
+the Windows Run dialog; AppData is normally hidden. Copy (do not move)
+the PKCS12 and optionally its public DER certificate to independently
+protected encrypted offline storage; retain the original and keep the
+password securely separate. No backup completion is claimed; never
+share the private key or password.
+
+Next narrowly gated internal candidate review remains held as specified
+above. No release assembly, signing, publication, Play write, cloud
+deployment, D1 or R2 change, gate opening or real entitlement.
