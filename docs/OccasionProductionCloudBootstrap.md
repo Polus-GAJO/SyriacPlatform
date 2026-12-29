@@ -1111,3 +1111,46 @@ configuration change or cloud operation. Prepare a separately reviewed held
 configuration/composition test once the real identities and missing inputs
 are known; any production pin insertion, gate change, IAM or Play write,
 deployment, product activation, publication and real entitlement remain held.
+
+#### MO.6.13c — production Play app inventory review (2026-12-29)
+
+The operator reported that the intended production Google Play app is absent
+and provided a Play Console app inventory screenshot. It shows the two
+separate internal-test applications `org.syriacplatform.sandbox.commerce`
+(Syriac Commerce Network Test) and `org.syriacplatform.commerce.fixture`
+(SyriacPlatform Commerce Test), and the unrelated published Tahra Baghdede
+app `com.polusgajo.tahra`. The operator confirmed that
+`org.syriacplatform` is not present in this account. This is operator
+evidence, not a global package-availability query. Do not reuse the existing
+test or Tahra applications for Occasions.
+
+Read-only source review at `4b041b3` confirms
+`platform/androidApp/build.gradle.kts` applicationId and namespace
+`org.syriacplatform`, versionCode 1 / versionName 1.0;
+`platform/androidApp/src/main/res/values/strings.xml` launcher name
+`ܡܥܕܥܕܢܐ`. The existing production APK/AAB packaging guard deliberately
+refuses release assembly. Do not bypass it, upload a fixture bundle under
+the real ID, or reuse the debug signing key.
+
+Proposed next explicit operator action: create only the new real app
+**draft** (no release), using the fixed package ID if the form requests it,
+App (not Game), Free download with individual paid in-app occasions
+(the previously approved business model, 370 FREE / 379 PAID).
+The author's final store display name, default listing language and contact
+email are to be confirmed on the Create app form before submission.
+Use truthful declarations after operator review. The store display name
+need not be identical to the launcher title; proposed bilingual label
+`ܡܥܕܥܕܢܐ - Ma'da'dono` is a suggestion, not accepted metadata.
+Package IDs are unique and permanent, and an app already offered free
+cannot later be converted to a paid-download app under the same ID;
+the chosen model is a free app with optional digital in-app purchases.
+Official Play Console references reviewed:
+https://support.google.com/googleplay/android-developer/answer/9859152
+and https://support.google.com/googleplay/android-developer/answer/6334373.
+
+Registration is a distinct Play Console write, not included in the earlier
+read-only review or cloud schema acceptance. Obtain the author's decision
+on draft creation and review the form first. No app bundle, Play signing
+key decision, product, price, release track, public listing, project link,
+Play permission, live D1 pin/gate, deployment, R2 write, or real entitlement
+is authorized by this documentation checkpoint.
