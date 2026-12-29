@@ -725,3 +725,30 @@ The command does not claim actual D1 schema verification or re-deploy the
 already accepted host. Preserve all receipts if it refuses. Cloud reads
 may incur usage costs. Continue with a separately reviewed closed schema
 migration and real Play configuration only after this operator result.
+
+#### MO.6.13a — operator preflight acceptance (2026-12-29)
+
+The author ran the Cloud Shell preflight at code checkpoint `300a1d3` and
+reported the exact successful held result. The first publication remains
+sequence 1, payload/envelope equal to the staged pins, archived objects 2,
+370 FREE, 379 PAID, product `occasion_379`, app `org.syriacplatform`.
+The exact SOC1 history is **1395 bytes**, SHA-256
+`47069ccd5c5dbb6ae297957048857ae5ef7942209661f45f0f461e22cf3df76d`.
+The actual Cloud Shell in-memory schema rehearsal returned 23 DDL statements,
+14 tables, 9 indexes, schema SHA-256
+`46793874e9391f54203c3bcb4e464d4a888085ec2f80b30f583b92e4b9d8ef90`,
+matching the assistant's local run exactly; gate disabled, zero nonces and
+zero commerce rows. Purchase option and Play admission reviews remain false.
+Publication and commerce flags remain false. The operator confirmed:
+
+```text
+PRODUCTION HELD RUNTIME PREFLIGHT VERIFIED / EXACT CATALOG HISTORY / LOCAL EMPTY COMMERCE SCHEMA
+NO D1 CHANGE / NO R2 WRITE / NO DEPLOY / NO PLAY ACCESS / NO PUBLICATION / NO REAL ENTITLEMENT
+```
+
+Accept the private read-only/locally rehearsed preflight only. No remote D1
+schema has been prepared by this acceptance. Next prepare a separately
+reviewed closed-gate migration of the exact 23 DDL statements (no mode or
+authority pin, business rows or gate changes); retain all existing receipts
+and staged host/Worker. Real Play app/product/purchase option, permission and
+Integrity admission reviews and eventual publication remain separate gates.
