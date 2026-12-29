@@ -2663,3 +2663,53 @@ admission, entitlement, ledger, D1/R2/Cloud Run changes.
 HELD MADDONO V2 LOCAL SIGNED AAB READY / EXACT PINNED UPLOAD SIGNER /
 ORIGINAL UNCHANGED / INTERNAL DRAFT UPLOAD NEXT / NO ROLLOUT YET /
 GATE HELD / NO PUBLICATION / NO REAL ENTITLEMENT
+
+#### MO.6.13k — Play v2 internal draft preview accepted (2026-12-29)
+
+Operator supplied four screenshots of the existing production app's
+Internal testing release review (app console ID 4976406718028530194,
+internal track ID 4701471269401723394, release 2). Observed draft
+preview contains exactly one new bundle, version code 2
+(1.0-internal-integrity), API 26+, target SDK 36, all ABIs,
+four screen layouts, one required feature. Prior code 1
+(1.0-internal-identity) is explicitly not included, as intended for the
+replacement release. Play reports 613 KB for new installations and
+608 KB for updates (+591 KB versus the identity-only release).
+These are Play delivery estimates, not the unsigned/signed archive
+byte length. The current device comparison shows zero losses and
+zero gains in every displayed form factor (phone, tablet, TV,
+wearable, car, desktop, Android XR). The en-GB release notes match the
+reviewed content-free diagnostic description.
+
+One nonblocking warning is shown for the missing deobfuscation file;
+no errors or additional warnings appear in the preview. The v2
+standalone source at the current checkpoint explicitly sets
+`isMinifyEnabled = false` in the release build type; no app-generated
+R8 mapping file is expected. Do not rebuild or enable minification
+for this warning. Official reference:
+https://support.google.com/googleplay/android-developer/answer/9848633
+https://developer.android.com/blog/posts/use-r8-to-shrink-optimize-and-fast-track-your-app
+
+Accept the operator's draft-preview evidence, not proof of active
+delivery, the exact uploaded archive SHA-256 from Play, installed v2
+identity or a real Integrity response. The existing dedicated
+one-person internal tester list was established at v1; these screenshots
+do not re-show that list. Manual next action is limited to Save and
+publish **on this Internal testing track only**, conditional on the
+same dedicated tester list remaining unchanged and the reviewed
+version/track being correct. No public publication, promotion, tester
+expansion, new Play settings, signing changes or production gate work.
+If any new error, unexpected track, tester-list change or different
+bundle appears, stop for review. After confirmation, verify the
+internal track reports version 2 available to internal testers and
+update v1 via Google Play on the same enrolled phone, without sideload
+or uninstall. If no update appears, wait for Play propagation rather
+than rebuilding; report exact state. Supply release-track status and
+the initial v2 diagnostic screen; do not create or transmit a proof
+yet. Independent scoped Cloud Shell access preflight and absence of
+Integrity overrides remain pending before the real verdict test.
+
+HELD MADDONO V2 PLAY INTERNAL DRAFT REVIEWED / ONE NONBLOCKING
+WARNING / PRIVATE INTERNAL ROLLOUT ONLY NEXT / NO ROLLOUT OBSERVED YET /
+NO PUBLIC RELEASE / NO D1 OR R2 OR CLOUD RUN CHANGE / GATE HELD /
+NO REAL ENTITLEMENT
