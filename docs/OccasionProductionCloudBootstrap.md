@@ -2246,3 +2246,31 @@ propagation and report the exact screen and elapsed time. No rebuild,
 resigning, re-upload, key or tester-list change, store policy change or
 uninstall is indicated. Production gate, cloud resources, downloads,
 purchases and entitlements remain held.
+
+
+#### MO.6.13g — Play listing reachable; existing non-Play installation blocks installation (2026-12-29)
+
+Operator phone screenshot now shows Google Play listing
+`org.syriacplatform (unreviewed)`; prior Item not found resolved at
+least to listing visibility. Play shows Uninstall rather than Install
+and states that the app currently installed on this device did not
+come from Google Play. This is consistent with a prior development
+installation of the same package. Its specific installed version,
+signer, local content, installer source details and update
+compatibility are not independently established yet; do not infer
+successful installation of the Play identity build.
+
+Preferred data-safe route: use a separate compatible Android test
+device with the authorized tester account and no existing
+`org.syriacplatform` installation, then install the internal
+diagnostic directly from Play. If using this phone, establish whether
+the current app and its local content/settings are disposable or
+safely preserved before operator explicitly chooses to uninstall.
+Uninstall removes app-specific data; the new identity diagnostic is
+not the full content app and is not a data migration.
+https://developer.android.com/training/data-storage/app-specific
+
+No uninstall, clear-data, sideload, key change, re-upload or other
+action has been performed by assistant. Original diagnostic release
+remains available to internal testers only; production gate and
+commerce remain held. Actual Play-installed identity still pending.
