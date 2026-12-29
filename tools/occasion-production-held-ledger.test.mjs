@@ -10,7 +10,7 @@ import {stagedBridgeReceipt} from './occasion-production/deploy-staged-bridge.mj
 import {exactReceipt,stateValue,wranglerConfig} from './occasion-production/deploy-held-bridge.mjs';
 import {receiptValue,inventory} from './occasion-production/prepare-closed-ledger.mjs';
 import {heldCommerceDdl,inspectHeldCommercePrefix,heldCommercePrefixQueries} from './occasion-production/held-commerce-schema.mjs';
-import {prepareHeldCommerceLedger,makeHeldCommerceQuery,commerceSchemaReceipt,acceptedPreflight} from './occasion-production/prepare-held-commerce-ledger.mjs';
+import {prepareHeldCommerceLedger,diagnoseHeldCommerceLedger,makeHeldCommerceQuery,commerceSchemaReceipt,acceptedPreflight,safeHeldSchemaFailure} from './occasion-production/prepare-held-commerce-ledger.mjs';
 import {statements} from './occasion-production/rpc-vocabulary.mjs';
 const ddl=heldCommerceDdl(),allowedReads=new Set(heldCommercePrefixQueries()),total=ddl.length;
 const staging={kind:'OCCASION_PRODUCTION_FIRST_STAGE_V1',accountId:p.accountId,bucket:p.bucket,databaseId:p.databaseId,...publication,
@@ -130,4 +130,43 @@ test('fixed D1 adapter allows only known reads and exact DDL, fixed account and 
   }
   await assert.rejects(()=>f.query(ddl[0].sql));await assert.rejects(()=>f.execute(inventory));
   assert.deepEqual(calls,[inventory,ddl[0].sql]);
+});
+
+test('read-only diagnosis distinguishes exact lost response before/after pending eighth DDL without receipt or schema change',async t=>{
+  for(const order of ['before','after']){
+    const f=operator(t);f.fault({index:7,order});
+    await assert.rejects(()=>prepareHeldCommerceLedger(f.args));
+    const before=f.stats(),snapshot=f.sql.prepare(inventory).all();
+    const args={...f.args,execute:()=>assert.fail('diagnostic may not write DDL'),save:()=>assert.fail('diagnostic may not save'),ask:()=>assert.fail('diagnostic may not ask')};
+    const result=await diagnoseHeldCommerceLedger(args);
+    assert.deepEqual(result,{prefix:order==='before'?7:8,status:order==='before'?'PENDING_NOT_APPLIED':'PENDING_APPLIED_AND_VERIFIED'});
+    assert(f.logs.includes('LOCAL SCHEMA RECEIPT: MIGRATING / COMPLETED 7/23 / PENDING 8'));
+    assert(f.logs.includes('TEMPORARY SCHEMA RECEIPT: ABSENT'));
+    assert(f.logs.includes('PENDING OBJECT occasion_commerce_v1_production_authority_pin: '+(order==='before'?'ABSENT':'PRESENT / EXACT DEFINITION')));
+    assert.deepEqual(f.stats(),before);assert.deepEqual(f.sql.prepare(inventory).all(),snapshot);
+    const orphan=await diagnoseHeldCommerceLedger({...args,loadTemporary:()=>commerceSchemaReceipt('MIGRATING',8,null)});
+    assert.equal(orphan.status,'REVIEW_REQUIRED');assert.deepEqual(f.stats(),before);
+  }
+});
+test('diagnosis of unknown schema reports only known pending object, not provider SQL, and refuses unsafe continuation',async t=>{
+  const f=operator(t);for(const s of ddl.slice(0,7))f.sql.exec(s.sql);
+  f.setReceipt(commerceSchemaReceipt('MIGRATING',7,7));
+  f.sql.exec('CREATE TABLE occasion_commerce_v1_production_authority_pin(wrong TEXT)');
+  const before=f.sql.prepare(inventory).all();
+  await assert.rejects(()=>diagnoseHeldCommerceLedger(f.args),/prefix/);
+  assert(f.logs.includes('REMOTE SCHEMA PREFIX: UNRECOGNIZED'));
+  assert(f.logs.includes('PENDING OBJECT occasion_commerce_v1_production_authority_pin: PRESENT / DEFINITION DIFFERS'));
+  assert(!f.logs.join(' ').includes('wrong TEXT'));assert.equal(f.stats().writes.length,0);
+  assert.deepEqual(f.sql.prepare(inventory).all(),before);
+});
+test('diagnostic API cannot send DDL and reports bounded HTTP, API and transport reasons without arbitrary provider data',async()=>{
+  const token='synthetic-wrangler-bearer-not-real',secret='NEVER_LOG_PROVIDER_BODY';let requests=0;
+  const a=makeHeldCommerceQuery(token,async()=>{requests++;return new Response(secret,{status:429});},{readOnly:true});
+  await assert.rejects(()=>a.execute(ddl[7].sql));assert.equal(requests,0);
+  await assert.rejects(()=>a.query(inventory),e=>safeHeldSchemaFailure(e)==='D1 SELECT refused (HTTP 429).');assert.equal(requests,1);
+  const b=makeHeldCommerceQuery(token,async()=>Response.json({success:false,errors:[{code:7500,message:secret},{code:secret}]}));
+  await assert.rejects(()=>b.execute(ddl[7].sql),e=>safeHeldSchemaFailure(e)==='D1 schema result refused (API codes 7500).');
+  const c=makeHeldCommerceQuery(token,async()=>{throw Object.assign(Error(secret),{code:'ECONNRESET'});});
+  await assert.rejects(()=>c.query(inventory),e=>safeHeldSchemaFailure(e)==='D1 SELECT transport refused (ECONNRESET).');
+  assert(!safeHeldSchemaFailure(Error(secret)).includes(secret));
 });

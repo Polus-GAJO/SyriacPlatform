@@ -833,3 +833,46 @@ schema and live readiness are accepted. No production Play app/product or
 purchase-option registration, permission or receipt signing, public catalog,
 package download, app release, or real entitlement is authorized by this
 step. Shhimo, sandbox/test resources and author data remain unchanged.
+
+#### MO.6.13b — interrupted eighth DDL, read-only diagnostic (2026-12-29)
+
+Operator reported successful exact prefix checks 1/23 through 7/23, after
+explicit confirmation. The next logged operation was `HELD SCHEMA 8/23
+authority_schema`, followed by the generic STOP before a verified prefix 8.
+The last confirmed prefix is 7; whether the eighth DDL was applied and
+whether its verification failed are not yet known. Do not claim READY,
+execute another DDL, open the gate, delete receipts, or blindly retry.
+
+Add `--diagnose` to the same Windows operator script. The diagnostic has
+no write/receipt-save/confirmation callback, and its D1 adapter explicitly
+refuses every DDL. It reports the validated main and temporary receipts
+(or absent/invalid), actual exact remote schema prefix, presence and exact
+local-definition match of the recorded pending object, then independently
+checks existing staged resources, closed gate, zero nonces and all empty
+commerce tables. `PENDING_NOT_APPLIED` or `PENDING_APPLIED_AND_VERIFIED`
+reflects only the read-only actual result; unrecognized prefixes, mismatched
+receipts or orphan temporary files require review. No continuation is
+authorized by diagnosis alone. If it refuses, preserve every receipt/file.
+The normal operation now separates accepted DDL response from subsequent
+prefix verification in progress logs and emits only fixed safe failure
+reasons, bounded HTTP status/numeric API codes and allowlisted transport
+codes; never provider error messages, secrets or arbitrary schema SQL.
+No reviewed DDL, baseline, receipt contract or pin was changed.
+
+Local verification: the same selected Node suite plus three diagnostic
+tests passed (**127 passed, 0 failed, 0 skipped**, Node v24.24.0 on Linux).
+Tests reproduce a lost eighth DDL response before and after creation with
+no diagnostic writes or receipt changes; wrong pending definition or orphan
+receipt is not adopted; diagnostic transport refuses DDL and never prints
+raw provider/body information. This is synthetic coverage; the exact reason
+for the operator's real interruption remains undetermined.
+
+From the isolated Windows worktree, synchronize the clean checkout and run
+only:
+
+```powershell
+node .\tools\occasion-production\prepare-held-commerce-ledger.mjs --diagnose
+```
+
+Return all diagnostic lines. Do not execute the unqualified migration until
+review of this read-only result. No cloud change by this source checkpoint.

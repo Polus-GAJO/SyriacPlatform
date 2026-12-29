@@ -89,6 +89,21 @@ export function heldCommercePrefixQueries(){
   return Object.freeze([...new Set([inventory,identityRead,gateRead,nonceRead,
     ...prefixes.map(x=>countsQuery(prefixTables(x,prefixes[0]))).filter(Boolean)])]);
 }
+// Describe only locally known schema identities; never log provider SQL
+// or arbitrary object names. This does not establish a valid closed state.
+export function heldCommerceInventoryEvidence(rows,pending=null){
+  const {prefixes}=plan(),snapshot=normal(rows);
+  const prefix=prefixes.findIndex(x=>isDeepStrictEqual(x,snapshot));
+  check(pending===null||(Number.isInteger(pending)&&pending>=0&&pending<prefixes.length-1),'Unexpected pending schema index.');
+  let pendingObject=null;
+  if(pending!==null){
+    const expected=prefixes[pending+1].find(r=>!prefixes[pending].some(a=>a.name===r.name));
+    const actual=snapshot.filter(r=>r.name===expected.name);
+    pendingObject=Object.freeze({name:expected.name,present:actual.length>0,
+      definitionMatches:actual.length===1&&isDeepStrictEqual(actual[0],expected)});
+  }
+  return Object.freeze({prefix:prefix<0?null:prefix,pendingObject});
+}
 export async function inspectHeldCommercePrefix(query){
   const {prefixes,sha256}=plan();
   async function controls(){
