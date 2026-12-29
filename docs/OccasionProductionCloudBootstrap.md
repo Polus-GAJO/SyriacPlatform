@@ -1032,3 +1032,82 @@ full readback can take time and may incur usage charges. Return the two
 actual staged-host READY lines or the refusal. Do not initialize pins,
 enable commerce, access Play or activate runtime/publication until this
 independent post-DDL acceptance and a separate held transition review.
+
+#### MO.6.13b — independent post-DDL staged host acceptance and closeout (2026-12-29)
+
+Operator returned the two success lines from the guarded existing staged
+Cloud Run revision verification after the complete live D1 schema migration:
+
+```text
+PRODUCTION STAGED HOST READY / FULL ARCHIVE READBACK / GATE CLOSED
+PRIVATE CLOUD RUN / DOWNLOAD AND CHECKOUT CLOSED / NO PLAY WRITE / NO REAL ENTITLEMENT
+```
+
+Accept the independent post-DDL check and close MO.6.13b. In addition to the
+exact local READY receipt and previously verified live 23-object D1 schema,
+the existing private staged host and authenticated Worker probe remain
+healthy with the new empty commerce schema. The exact signed sequence-1
+catalog and both author archive objects (370 FREE, 379 PAID) have passed
+full byte readback again. The private host continues refusing business
+routes, the D1 gate remains closed, the runtime R2 credential is read-only,
+and the revoked staging uploader is not needed. These are operator-reported
+results from the existing verification path, not direct assistant access to
+the cloud dashboards. No new deployment, Play write, entitlement, mode or
+authority pin insertion, or public distribution is accepted by this closeout.
+
+## MO.6.13c — held runtime integration inputs and transition review (2026-12-29)
+
+The production configuration must be reviewed before computing or storing
+the immutable authority configuration pin. The existing
+`createProductionCommerceAuthority` in
+`services/occasion-commerce/production-authority.mjs` derives this pin from
+the actual authority hostname, dedicated D1/account/bucket identities,
+reviewed paid-policy digest, receipt public key, persistent source HMAC key,
+Play app-signing certificate digest set and allowed version codes. It
+initializes the ledger/mode, authority pin and gate modules via typed RPC.
+It must not be invoked against the live primary database when merely
+reviewing configuration: its initializer is not a read-only operation,
+and the currently closed RPC gate correctly refuses it.
+The configuration review must therefore remain separate from invocation,
+pin INSERTs, commerce activation and rollout.
+
+Known, pinned facts to retain:
+
+- `org.syriacplatform` is the intended production Google Play package
+  (not the separate commerce fixture or Shhimo); catalog mapping 370 FREE,
+  379 PAID / `occasion_379` and the exact signed first catalog/history are
+  already verified. No actual production app existence, product registration
+  or option ID has been established by these cloud checks.
+- The pinned receipt public key and the version-1 Secret Manager receipts
+  remain unchanged. The runtime-config version 1 contains the designated
+  persistent purchase-source HMAC key from MO.6.11d. The separate authority
+  secret also contains source-key material from the original bootstrap;
+  explicitly freeze/review the runtime key selection before pin calculation,
+  never silently switch or rotate either secret, and never expose secret values.
+- The distinct read and acknowledgement service identities were bootstrapped.
+  No real Play permissions or calls are implied; acknowledgement approval
+  and checkout readiness remain disabled.
+- Existing private staged Cloud Run hostname is not automatically the final
+  public authority endpoint; review endpoint, host admission, bounded traffic,
+  provider credentials and Android trust together before any immutable pin
+  or deployment. Do not enable public access to the staged service.
+
+First operator review, strictly read-only: open Google Play Console and
+inspect the app inventory. Determine whether the intended production app
+`org.syriacplatform` exists, distinguish it from the test/fixture app, and
+record its current status (draft/internal test/other track, or absent).
+Do not create the app, upload a bundle, create a product, change permissions,
+link a project, or publish anything in this review. If present, next review
+the exact product and purchase-option identity (if any), current actual
+app-signing certificate rather than upload certificate, intended approved
+real version code(s), and Play Integrity project/admission configuration.
+No guessing from sandbox values. If absent, separately plan its held
+registration and internal test setup with explicit operator authorization.
+No passwords, private keys, purchase tokens, access tokens or service account
+JSON are needed for this inventory check.
+
+This checkpoint is documentation and requirements review only, not a
+configuration change or cloud operation. Prepare a separately reviewed held
+configuration/composition test once the real identities and missing inputs
+are known; any production pin insertion, gate change, IAM or Play write,
+deployment, product activation, publication and real entitlement remain held.
