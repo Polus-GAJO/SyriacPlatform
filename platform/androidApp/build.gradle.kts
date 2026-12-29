@@ -131,6 +131,18 @@ android {
     }
 }
 
+// Play internal versions 1 and 2 already belong to the same app ID.
+// Reserve the next real-app candidate identity without changing debug builds.
+// This sets metadata only; the release packaging hold below is unchanged.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.outputs.forEach { output ->
+            output.versionCode.set(3)
+            output.versionName.set("1.0-internal")
+        }
+    }
+}
+
 // A typed output property lets AGP wire generated assets and their producing task together.
 @DisableCachingByDefault(because = "Local preview stages existing author packages")
 abstract class PrepareOccasionLibraryPreviewAssets : DefaultTask() {

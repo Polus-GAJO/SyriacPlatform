@@ -3140,3 +3140,13 @@ checkpoint.
 HELD INTEGRITY TEMPORARY ACCESS CLOSED / EMPTY DIRECT POLICY VERIFIED /
 STANDALONE ROUND CLOSED / GENUINE SERVER VERDICT STILL PENDING /
 REAL APP INTEGRATION NEXT / NO PUBLIC RELEASE / NO REAL ENTITLEMENT
+
+
+#### MO.6.13t — real-app direct Integrity source checkpoint (2026-12-29)
+
+See [OccasionRealAppInternalIntegrity.md](OccasionRealAppInternalIntegrity.md).
+The real app reserves release version 3 and has a direct verification client,
+source-only authenticated handler and stage-separated decoder. 23 synthetic
+Node and source-contract tests passed. Actual Android compile, launcher and
+reviewed ingress composition, deployment and genuine Play verdict remain pending.
+All release and production gates remain closed; no IAM, cloud or Play write.

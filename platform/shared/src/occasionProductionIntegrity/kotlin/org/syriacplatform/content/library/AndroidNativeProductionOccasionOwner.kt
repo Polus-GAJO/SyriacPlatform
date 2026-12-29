@@ -40,3 +40,22 @@ internal fun createNativeProductionOccasionOwner(
  * on its serialized background path. No launcher calls this function today. */
 internal fun enrollNativeProductionOccasionInstallation(context: Context, policy: ProductionOccasionPlayPolicy): String =
     requireNotNull(AndroidProductionInstallationEnrollment.prepare(context, policy, explicitEnrollment = true))
+
+/** Only available in the explicitly non-packaging production compile mode.
+ * Local gate for the first real-app internal candidate on the already
+ * observed Play PQC-signed phone. That local observation is NOT a server
+ * verdict or the eventual production certificate policy. */
+fun createNativeInternalAppIntegrityTokenSource(context: Context): AndroidInternalAppIntegrityTokenSource {
+    val app = requireNotNull(context.applicationContext)
+    val localCheck = ProductionOccasionPlayPolicy(
+        879756913301L, setOf(3L),
+        setOf("67d09e9e0fc712590f19ed7a1da629e68f5af3994d5384b8a4ae85c3c3d76fae")
+    )
+    val provider = createStandardOccasionIntegrityProvider(app, localCheck.cloudProjectNumber) {
+        isReviewedProductionOccasionHost(app, localCheck)
+    }
+    return object : AndroidInternalAppIntegrityTokenSource {
+        override suspend fun prepare(): Boolean = provider.prepare()
+        override suspend fun requestToken(requestHash: String): String? = provider.requestToken(requestHash)
+    }
+}

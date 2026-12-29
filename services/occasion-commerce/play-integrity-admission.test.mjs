@@ -147,3 +147,12 @@ test('production installation frame matches Kotlin; distinct sandbox and restore
   assert.deepEqual(await sandbox.verify(b,'synthetic.integrity'),denied);
   assert.equal(calls,0);
 });
+
+test('test overrides and malformed testingDetails cannot create an admission',async()=>{
+  for(const details of [{isTestingResponse:true},{},{isTestingResponse:'false'},null,{isTestingResponse:false,extra:true}]){
+    const g=good();g.tokenPayloadExternal.testingDetails=details;
+    assert.deepEqual(await reader(g).verify(binding(),'synthetic'),denied);
+  }
+  const g=good();g.tokenPayloadExternal.testingDetails={isTestingResponse:false};
+  assert.equal((await reader(g).verify(binding(),'synthetic')).status,'RESTORE_APP_INTEGRITY_VERIFIED');
+});
