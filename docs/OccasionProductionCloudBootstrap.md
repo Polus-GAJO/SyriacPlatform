@@ -2481,3 +2481,52 @@ review. These later operations have not been performed.
 HELD MADDONO V2 SOURCE READY / 11 SYNTHETIC TESTS PASSED /
 UNSIGNED ANDROID BUILD AND INVENTORY PENDING / NO IAM OR PLAY CHANGE /
 NO DEPLOY / NO PUBLICATION / GATE HELD / NO REAL ENTITLEMENT
+
+
+#### MO.6.13h — actual Windows v2 unsigned build and inventory observed (2026-12-29)
+
+Operator executed the guarded v2 build at exact source commit
+`4b8545b9247464ca69bd3312f7ba2536f544861a`. Gradle reports BUILD
+SUCCESSFUL (1m 12s, 46/46 tasks executed). The deprecation notices
+relate to Gradle compatibility, not a current build failure.
+The reported retained unsigned bundle:
+
+- Path: `platform/occasionProductionIntegrityInternal/build/outputs/bundle/release/occasionProductionIntegrityInternal-release.aab`
+- SHA-256: `6018ecf97b41b5a957c6e2c82a274fb567b42f70cb915afdf23e0d547b114194`
+- File length: 582823 bytes
+- One base dex (1335268 bytes uncompressed), no signature entries,
+  assets, native libraries, additional modules or author content
+  identified in the reported ZIP inventory.
+- SDK support metadata: integrity.properties (54 bytes),
+  play-services-basement.properties (82), play-services-tasks.properties
+  (76), core-common.properties (58), AndroidX version markers and
+  notification layouts/drawables; dependency protobuf 2050 bytes.
+  These names are consistent with the intended dependency, but their
+  contents, actual dex and binary manifest have NOT been independently
+  read from the v2 AAB.
+
+Both printed merged manifests agree: app `org.syriacplatform`,
+version 2, `1.0-internal-integrity`, min 26 / target 36; the only
+declared permission is INTERNET. Backup and cleartext disabled,
+no debug attribute, native extraction false. The only exported
+activity is the intended diagnostic launcher, with
+`androidx.core.app.CoreComponentFactory`, Google Play Services version
+metadata, and one additional `PlayCoreDialogWrapperActivity`
+explicitly non-exported. No service, receiver, provider, other intent
+filter or billing permission appears in the supplied text.
+
+Accept successful Android compilation and the reported manifest and
+archive inventory checkpoint; this is not yet an independent audit of
+the actual retained AAB. Preserve this exact file, the v1 artifacts
+and the installed v1 release. Next supply the retained v2 UNSIGNED
+AAB itself for independent hash, ZIP, encoded manifest and dependency
+inspection; the AAB contains the diagnostic, not the upload private
+key. Do not send any key, password, access token, proof envelope,
+authority secret or content archive. Do not rebuild, sign, upload or
+run v1 signing tooling. A subsequent exact-v2 audit and local signing
+step require separate review. No new Play write, gate or admission
+change, D1/R2/Cloud Run change, publication or entitlement.
+
+HELD MADDONO V2 UNSIGNED BUILD SUCCESSFUL / REPORTED INVENTORY AND
+MERGED MANIFEST REVIEWED / RETAINED EXACT AAB AUDIT PENDING /
+NO SIGNING / NO PLAY WRITE / GATE HELD
