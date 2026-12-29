@@ -44,8 +44,9 @@ kotlin {
             "Restore SDK requires the isolated network fixture."
         }
         val restoreSdk = checkoutHost || (networkFixture && restoreSdkFlag == "true")
-        // Settings restrict this to the exact non-packaging release compile task.
-        val productionSdk = providers.gradleProperty("occasionProductionCompileCheck").orNull == "true"
+        // Settings restrict this to the exact guarded compile or unsigned AAB task.
+        val productionSdk = providers.gradleProperty("occasionProductionCompileCheck").orNull == "true" ||
+            providers.gradleProperty("occasionProductionInternalBundle").orNull == "true"
         if (restoreSdk || productionSdk) {
             getByName("androidMain").kotlin.srcDir("src/occasionIntegritySdk/kotlin")
         }
@@ -79,7 +80,7 @@ kotlin {
                 implementation(libs.play.billing)
             }
             // Ordinary debug apps do not include the SDK. Production SDK is
-            // compile-only; the sandbox retains its own explicit SDK path.
+            // explicit internal verification; the sandbox retains its own SDK path.
             if (restoreSdk || productionSdk) {
                 implementation(libs.play.integrity)
             }
@@ -172,7 +173,8 @@ require(readerCompileCheck == null || (readerCompileCheck == "true" &&
 }
 
 // The exact-task and conflict guard lives in settings; this mode stages no author resources.
-val productionCompileCheck = providers.gradleProperty("occasionProductionCompileCheck").orNull == "true"
+val productionCompileCheck = providers.gradleProperty("occasionProductionCompileCheck").orNull == "true" ||
+    providers.gradleProperty("occasionProductionInternalBundle").orNull == "true"
 val readerIntegrationEnabled = providers.gradleProperty("occasionCommerceReaderIntegration").orNull == "true"
 val developmentContentEnabled =
     !productionCompileCheck && readerCompileCheck == null && !readerIntegrationEnabled && !libraryPreviewEnabled && !remoteSandboxDeviceEnabled &&

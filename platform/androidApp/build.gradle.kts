@@ -57,6 +57,8 @@ val remoteSandboxSetting = providers.gradleProperty("remoteSandboxDevicePreview"
 val remoteSandboxRunId = providers.gradleProperty("remoteSandboxCandidateRunId").orNull
 val remoteSandboxEnabled = remoteSandboxSetting != null
 val readerIntegrationEnabled = providers.gradleProperty("occasionCommerceReaderIntegration").orNull == "true"
+val internalBundleOnly = providers.gradleProperty("occasionProductionInternalBundle").orNull == "true"
+val internalVerification = providers.gradleProperty("occasionProductionCompileCheck").orNull == "true" || internalBundleOnly
 require(!remoteSandboxEnabled || (remoteSandboxSetting == "true" &&
     remoteSandboxRunId?.matches(Regex("[0-9a-f]{32}")) == true &&
     gradle.startParameter.taskNames.map { it.trimStart(':') } == listOf("androidApp:assembleDebug") &&
@@ -87,7 +89,7 @@ android {
     // unchanged when no property is provided.
     // The separate reader test must never use the ordinary Occasions key,
     // even if occasionsDebugKeystore is inherited from user Gradle settings.
-    if (!readerIntegrationEnabled) {
+    if (!readerIntegrationEnabled && !internalVerification) {
         providers.gradleProperty("occasionsDebugKeystore").orNull?.let { path ->
             require(path.isNotBlank()) { "occasionsDebugKeystore must not be blank" }
             val debugKey = file(path)
@@ -99,8 +101,10 @@ android {
                 keyPassword = "android"
             }
         }
-    } else {
+    } else if (readerIntegrationEnabled) {
         logger.lifecycle("READER INTEGRATION USES DEFAULT DEBUG SIGNING / NORMAL APP KEY IGNORED")
+    } else {
+        logger.lifecycle("INTERNAL VERIFICATION / NORMAL DEBUG KEY IGNORED")
     }
     packaging {
         resources {
@@ -116,14 +120,16 @@ android {
         }
         getByName("release") {
             isMinifyEnabled = false
+            if (internalBundleOnly) signingConfig = null
         }
     }
-    // Select the actual release launcher composition. Only the existing exact
-    // non-packaging compile mode includes the native internal check.
-    val internalCompile = providers.gradleProperty("occasionProductionCompileCheck").orNull == "true"
+    // The same real release launcher in both explicitly guarded modes.
     sourceSets.getByName("release").kotlin.directories.add(
-        if (internalCompile) "src/productionInternalCompile/kotlin" else "src/heldRelease/kotlin"
+        if (internalVerification) "src/productionInternalCompile/kotlin" else "src/heldRelease/kotlin"
     )
+    if (internalVerification) {
+        sourceSets.getByName("release").manifest.srcFile("src/productionInternalCompile/AndroidManifest.xml")
+    }
     if (remoteSandboxEnabled) {
         sourceSets.getByName("debug").manifest.srcFile("src/r2Sandbox/AndroidManifest.xml")
     }
@@ -139,7 +145,7 @@ android {
 
 // Play internal versions 1 and 2 already belong to the same app ID.
 // Reserve the next real-app candidate identity without changing debug builds.
-// This sets metadata only; the release packaging hold below is unchanged.
+// The only packaging exception below is the exact unsigned internal AAB.
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         variant.outputs.forEach { output ->
@@ -396,10 +402,10 @@ if (remoteSandboxEnabled) {
 }
 
 
-// The release MainActivity is an isolated held entry point, not yet a
-// production commerce owner. Until composition/authorization is reviewed,
-// prevent APK/AAB assembly even via aggregate tasks. This deliberately does
-// not block manifest/resource processing, compilation or ordinary debug builds.
+// General release packaging remains held, including aggregate tasks.
+// The exact internal bundle mode may run AGP's required bundle tasks only:
+// signReleaseBundle is AGP's unsigned-output task too, not permission to sign.
+// APK assembly/install are never enabled by this exception.
 val refuseOccasionsReleasePackaging = tasks.register("refuseOccasionsReleasePackaging") {
     group = "verification"
     description = "Fails closed until the production Occasions release is approved and wired."
@@ -412,8 +418,9 @@ val heldOccasionsReleaseTasks = setOf(
     "buildReleasePreBundle", "packageReleaseUniversalApk",
     "assembleRelease", "bundleRelease", "installRelease"
 )
+val internalUnsignedBundleTasks = setOf("bundleRelease", "packageReleaseBundle", "signReleaseBundle", "buildReleasePreBundle")
 tasks.configureEach {
-    if (name in heldOccasionsReleaseTasks) {
+    if (name in heldOccasionsReleaseTasks && !(internalBundleOnly && name in internalUnsignedBundleTasks)) {
         dependsOn(refuseOccasionsReleasePackaging)
     }
 }

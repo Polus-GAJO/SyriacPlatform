@@ -193,8 +193,12 @@ if (publicationDraftRun != null) {
     require(conflicts.isEmpty()) { "Publication draft refused conflicting property names: ${conflicts.joinToString(", ")}" }
 }
 
-// Production Occasions compile only: no author export, fixture, package or publish task.
-providers.gradleProperty("occasionProductionCompileCheck").orNull?.let { flag ->
+// Real-app production internal candidate: exact compile or unsigned AAB only.
+val productionCompileFlag = providers.gradleProperty("occasionProductionCompileCheck").orNull
+val productionBundleFlag = providers.gradleProperty("occasionProductionInternalBundle").orNull
+if (productionCompileFlag != null || productionBundleFlag != null) {
+    val compileOnly = productionCompileFlag == "true" && productionBundleFlag == null
+    val bundleOnly = productionBundleFlag == "true" && productionCompileFlag == null
     val requested = gradle.startParameter.taskNames.map { it.trimStart(':') }
     val conflicts = listOf("occasionId", "occasionReaderCompileCheck", "occasionCommerceReaderIntegration",
         "libraryPreviewOccasionIds", "libraryDurablePreview", "libraryManagementPreview",
@@ -206,7 +210,17 @@ providers.gradleProperty("occasionProductionCompileCheck").orNull?.let { flag ->
         "compareOldPackageDir", "compareNewPackageDir", "sandboxCandidateId", "sandboxCandidateOccasion",
         "sandboxDownloadedRunId", "searchBenchmarkPackage", "publicationDraftRunId", "publicationDraftSourceRoot",
         "mediaLibraryRoot").filter { providers.gradleProperty(it).isPresent }
-    require(flag == "true" && requested == listOf("androidApp:compileReleaseKotlin") && conflicts.isEmpty()) {
-        "Production Occasions compile check requires only :androidApp:compileReleaseKotlin and no author/fixture properties."
+    require(conflicts.isEmpty() &&
+        ((compileOnly && requested == listOf("androidApp:compileReleaseKotlin")) ||
+         (bundleOnly && requested == listOf("androidApp:bundleRelease")))) {
+        "Production Occasions requires exactly its guarded compile or unsigned internal bundle task, without author/fixture properties."
+    }
+    if (bundleOnly) {
+        val signingProperties = listOf("android.injected.signing.store.file", "android.injected.signing.store.password",
+            "android.injected.signing.key.alias", "android.injected.signing.key.password", "android.injected.signing.store.type")
+        require(signingProperties.none { providers.gradleProperty(it).isPresent } &&
+            gradle.startParameter.projectProperties.keys.none { it.startsWith("android.injected.signing.") }) {
+            "Internal AAB must be unsigned; injected signing is refused."
+        }
     }
 }

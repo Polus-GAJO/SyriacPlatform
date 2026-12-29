@@ -6,11 +6,16 @@ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const settings=read('platform/settings.gradle.kts');
 const shared=read('platform/shared/build.gradle.kts');
 const app=read('platform/androidApp/build.gradle.kts');
-const policy=settings.slice(settings.indexOf('// Production Occasions compile only:'));
+const policy=settings.slice(settings.indexOf('// Real-app production internal candidate:'));
 
-test('production compile check permits exactly one non-packaging release task',()=>{
+test('production internal modes permit only mutually exclusive exact compile or unsigned AAB task',()=>{
   assert.match(policy,/gradleProperty\("occasionProductionCompileCheck"\)/);
-  assert.match(policy,/flag == "true" && requested == listOf\("androidApp:compileReleaseKotlin"\) && conflicts\.isEmpty\(\)/);
+  assert.ok(policy.includes('productionCompileFlag == "true" && productionBundleFlag == null'));
+  assert.ok(policy.includes('productionBundleFlag == "true" && productionCompileFlag == null'));
+  assert.ok(policy.includes('compileOnly && requested == listOf("androidApp:compileReleaseKotlin")'));
+  assert.ok(policy.includes('bundleOnly && requested == listOf("androidApp:bundleRelease")'));
+  assert.ok(policy.includes('conflicts.isEmpty()'));
+  assert.ok(policy.includes('android.injected.signing.store.password'));
   for(const prop of ['occasionId','occasionReaderCompileCheck','occasionCommerceReaderIntegration',
     'remoteSandboxDevicePreview','occasionCommerceNetworkSandbox','occasionCommerceRestoreSdk',
     'publicationDraftRunId','publicationDraftSourceRoot','libraryPreviewOccasionIds','remoteCatalogContractTest']){
@@ -23,20 +28,22 @@ test('explicit shell compile never stages the existing development package',()=>
   assert.match(shared,/if \(\s*!productionCompileCheck && readerCompileCheck == null && !readerIntegrationEnabled && androidAppRequested/);
   assert.match(shared,/if \(developmentContentEnabled\) \{\s*customDirectory\(/);
 });
-test('Occasions APK and AAB packaging tasks depend on an unconditional failing guard',()=>{
-  const block=app.slice(app.indexOf('// The release MainActivity is an isolated held entry point'));
+test('general release packaging stays blocked, including APK and install in internal unsigned mode',()=>{
+  const block=app.slice(app.indexOf('// General release packaging remains held'));
   assert.match(block,/tasks\.register\("refuseOccasionsReleasePackaging"\)/);
   assert.match(block,/doLast \{\s*throw GradleException\(/);
-  const match=block.match(/val heldOccasionsReleaseTasks = setOf\(([\s\S]+?)\)\s*tasks\.configureEach/);
+  const match=block.match(/val heldOccasionsReleaseTasks = setOf\(([\s\S]+?)\)\s*val internalUnsignedBundleTasks/);
   assert.ok(match);
   const tasks=[...match[1].matchAll(/"([^"]+)"/g)].map(x=>x[1]);
   for(const name of ['packageRelease','packageReleaseBundle','signReleaseBundle','assembleRelease',
     'bundleRelease','installRelease'])assert.ok(tasks.includes(name),name);
   assert.ok(tasks.every(name=>!name.includes('Debug')&&!name.includes('compile')&&!name.includes('Manifest')));
-  assert.match(block,/if \(name in heldOccasionsReleaseTasks\) \{\s*dependsOn\(refuseOccasionsReleasePackaging\)/);
+  assert.ok(block.includes('if (name in heldOccasionsReleaseTasks && !(internalBundleOnly && name in internalUnsignedBundleTasks))'));
+  assert.deepEqual([...block.match(/val internalUnsignedBundleTasks = setOf[(]([^)]*)[)]/)[1].matchAll(/"([^"]+)"/g)].map(x=>x[1]),['bundleRelease','packageReleaseBundle','signReleaseBundle','buildReleasePreBundle']);
+  assert.ok(app.includes('if (internalBundleOnly) signingConfig = null'));
 });
 
-test('native production Integrity SDK included only in guarded compile; both prior wire tests actually selected',()=>{
+test('native production Integrity SDK included only in guarded modes; prior wire tests selected',()=>{
   assert.match(shared,/val productionSdk = providers\.gradleProperty\("occasionProductionCompileCheck"\)\.orNull == "true"/);
   assert.match(shared,/if \(restoreSdk \|\| productionSdk\) \{\s*getByName\("androidMain"\)\.kotlin\.srcDir\("src\/occasionIntegritySdk\/kotlin"\)/);
   assert.match(shared,/if \(productionSdk\) \{\s*getByName\("androidMain"\)\.kotlin\.srcDir\("src\/occasionProductionIntegrity\/kotlin"\)/);
@@ -53,7 +60,7 @@ test('only guarded native production and existing sandbox SDK modes include shar
   assert.match(shared,/filter\.includeTestsMatching\("org\.syriacplatform\.content\.library\.ProductionOccasionInventoryReaderTest"\)/);
 });
 
-test('real-app version 3 is release-only, without a live endpoint or SDK packaging change',()=>{
+test('real-app version 3 is release-only, without a live endpoint',()=>{
   assert.match(app,/onVariants\(selector\(\)\.withBuildType\("release"\)\) \{ variant ->\s*variant\.outputs\.forEach \{ output ->\s*output\.versionCode\.set\(3\)/);
   const client=read('platform/androidApp/src/release/kotlin/org/syriacplatform/ProductionInternalIntegrityClient.kt');
   const owner=read('platform/shared/src/occasionProductionIntegrity/kotlin/org/syriacplatform/content/library/AndroidNativeProductionOccasionOwner.kt');
@@ -64,8 +71,8 @@ test('real-app version 3 is release-only, without a live endpoint or SDK packagi
 });
 
 
-test('verification launcher is selected only in exact compile mode and does not unlock packaging',()=>{
-  assert.ok(app.includes('if (internalCompile) "src/productionInternalCompile/kotlin" else "src/heldRelease/kotlin"'));
+test('verification launcher selected only in guarded modes and ordinary release remains held',()=>{
+  assert.ok(app.includes('if (internalVerification) "src/productionInternalCompile/kotlin" else "src/heldRelease/kotlin"'));
   const launch=read('platform/androidApp/src/productionInternalCompile/kotlin/org/syriacplatform/OccasionReleaseContent.kt');
   const held=read('platform/androidApp/src/heldRelease/kotlin/org/syriacplatform/OccasionReleaseContent.kt');
   const activity=read('platform/androidApp/src/release/kotlin/org/syriacplatform/MainActivity.kt');
@@ -76,4 +83,24 @@ test('verification launcher is selected only in exact compile mode and does not 
   assert.ok(launch.includes('ProductionInternalIntegrityClient(origin, source).check(oneTime)'));
   assert.ok(!launch.includes('rememberSaveable')&&!launch.includes('LaunchedEffect'));
   assert.ok(!held.includes('ProductionInternalIntegrityClient')&&!held.includes('https://'));
+});
+
+
+test('new real-app internal bundle excludes development staging and uses explicit verification-only manifest',()=>{
+  for(const marker of ['val productionSdk','val productionCompileCheck']) {
+    const start=shared.indexOf(marker);
+    assert.ok(shared.slice(start,start+250).includes('gradleProperty("occasionProductionInternalBundle").orNull == "true"'));
+  }
+  assert.ok(app.includes('sourceSets.getByName("release").manifest.srcFile("src/productionInternalCompile/AndroidManifest.xml")'));
+  const manifest=read('platform/androidApp/src/productionInternalCompile/AndroidManifest.xml');
+  assert.ok(manifest.includes('android.permission.INTERNET'));
+  assert.ok(manifest.includes('android:name="com.android.vending.BILLING" tools:node="remove"'));
+  assert.ok(manifest.includes('android:allowBackup="false" android:usesCleartextTraffic="false"'));
+});
+test('one operator action builds exact real-app unsigned bundle in clean detached worktree and retains inventory',()=>{
+  const script=read('tools/occasion-production/Build-HeldRealAppInternalV3.ps1');
+  for(const p of ['worktree add --detach $candidate $head','ls-files --others --ignored --exclude-standard',
+    "':androidApp:bundleRelease' '-PoccasionProductionInternalBundle=true'","'--no-build-cache'","'--no-configuration-cache'",
+    'UNSIGNED_AAB_SHA256=','REVIEW BEFORE SIGNING / NOT UPLOADED','com.android.vending.BILLING'])assert.ok(script.includes(p),p);
+  for(const p of ['jarsigner.exe','keytool.exe','gcloud','curl.exe','Publish-','Remove-Item'])assert.ok(!script.includes(p),p);
 });

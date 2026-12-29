@@ -3155,3 +3155,8 @@ All release and production gates remain closed; no IAM, cloud or Play write.
 ### MO.6.13u — real app compile accepted / direct verification composition held (2026-12-29)
 
 Operator's Windows compile of 8710739ffe2140d2b90ebcb114c0818f480a9a6e succeeded. Next source increment prepares the actual-app explicit verification action and isolated, scoped verification-only HTTPS host; 28 source/synthetic tests pass. No deployment or network authorization, no packaging or Play upload, and no commerce gate change. Temporary human IAM binding remains removed; no new grant. See [real-app checkpoint](OccasionRealAppInternalIntegrity.md#mo613u--accepted-real-app-compile-isolated-direct-verification-transport) for exact next review and limitations. A real server verdict remains pending.
+
+
+### MO.6.13v — actual verification launcher compile accepted; unsigned real-app V3 packaging guard (2026-12-29)
+
+Operator reported BUILD SUCCESSFUL in 30s at 4babb14db3cd149c2ba883c26066b145b7c0d490. The exact internal unsigned bundle path and fresh detached-worktree build/inventory script are prepared; 30 source/synthetic tests pass. Ordinary release/installation stays held. No new bundle has been built, signed or uploaded by this increment. Inspect exact retained V3 bundle before signing; verifier deployment and live Play verdict are still pending. See [real-app checkpoint](OccasionRealAppInternalIntegrity.md#mo613v--real-app-verification-launcher-compile-accepted-held-v3-build). No cloud/IAM/Play/commerce change.

@@ -108,3 +108,46 @@ certificate-set policy and the independent existing production gates.
 No live endpoint, build packaging, new signing or Play upload was performed
 by this increment. Production stays held; no download, entitlement, checkout,
 public publication, R2/D1 or IAM change.
+
+## MO.6.13v — real-app verification launcher compile accepted; held V3 build
+
+Operator successfully compiled the new real-app verification launcher from
+`4babb14db3cd149c2ba883c26066b145b7c0d490` on Windows on 2026-12-29:
+BUILD SUCCESSFUL in 30s, 21 actionable tasks (4 executed, 17 up-to-date).
+The cache invalidation after the Gradle source edit was expected; the
+previous deprecated source-directory warning was no longer reported.
+This is accepted compilation, not a packaged or live server verdict.
+
+This increment permits exactly one additional explicit Gradle mode:
+`:androidApp:bundleRelease -PoccasionProductionInternalBundle=true`.
+The original compile-only mode still permits only its compile task. The modes
+are mutually exclusive, conflict with author/fixture settings, and reject
+injected signing for the internal bundle. Normal release APK/AAB, aggregate
+release packaging and installation remain held; the four AGP bundle-only
+tasks are exempt only for the exact internal bundle request. The same actual
+app launcher and native SDK source sets are selected in both guarded modes.
+Only the internal manifest overlay adds INTERNET, removes the Billing
+permission and disables backup and cleartext; the ordinary source, debug
+and Shhimo manifests are unchanged. No purchase or reader owner is invoked.
+
+`tools/occasion-production/Build-HeldRealAppInternalV3.ps1` creates a new
+detached sibling Git worktree (the original worktree, V1/V2 files and upload
+identity remain untouched). It checks clean tracked sources and absence of
+ignored inputs, disables Gradle build/configuration cache for the build and
+uses the workstation's existing SDK/JDK. It produces only an unsigned AAB
+of the real module, rejects obvious signature/private/content entries and
+unexpected modules, reports asset SHA-256, native files, manifest and
+metadata, and retains the complete entry inventory with the original
+candidate hash. The source and synthetic tests pass (30/30); the new
+Windows packaging command and its generated artifacts have not yet run.
+A clean-worktree build is deliberately used instead of risking a stale
+development resource tree. No password/keystore is touched.
+
+The first inventory is not final approval. Before signing, inspect the
+retained exact bytes, binary manifest, resource/asset inventory and
+dependencies. Do not rebuild an accepted candidate. Then use the existing
+production upload identity for the internal track only. The dedicated HTTPS
+verification endpoint remains undeployed; review and provision it only
+for the explicit tester action after the candidate is available. No new app,
+file-based proof transfer, Play test overrides, production gate change,
+server-side admission, publication or real entitlement is authorized.
