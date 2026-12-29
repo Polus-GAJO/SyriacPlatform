@@ -1957,3 +1957,75 @@ Windows PowerShell and the real production keystore were not available
 here; the actual native prompt flow and actual production signing
 remain operator actions. No Play access, production-signer artifact
 creation, deployment or production state change has occurred.
+
+
+#### MO.6.13f — actual dedicated production upload signature READY (2026-12-29)
+
+The operator ran the native Windows signing wrapper at
+`667b38bc0ee4735f3d134b8afb400949ed20b6df` and explicitly confirmed
+`SIGN HELD MADDONO INTERNAL AAB`. The retained unsigned audit passed
+again with the same 6,710-byte digest. Native keytool exported the
+public certificate from the actual keystore, native jarsigner returned
+`jar signed.` with the expected self-signed certificate warning,
+and the independent signed-AAB audit and final unchanged readback
+succeeded. Operator reported:
+
+- App: `org.syriacplatform`, version code 1,
+  version name `1.0-internal-identity`, min SDK 26 / target SDK 36.
+- Original unsigned SHA-256:
+  `63eb599f0d7ff63d9b0f736d3c52b28084df93f1182e84e2b0ab97645251af79`
+  (6,710 bytes), unchanged.
+- Public upload certificate SHA-256:
+  `99ccf96be992f255ba3fe72bc502fd46fcfab198c0c1325ab915bc0d59488acd`.
+- Exact signed AAB SHA-256:
+  `d79cd9fa71f2c6112327f1506d70ac4cae0c83b47f132309b08b7298fd1f6be7`
+  (9,958 bytes).
+- Signed artifact:
+  `platform/occasionProductionInternal/build/held-signed-v1/occasionProductionInternal-v1-upload-signed.aab`.
+- `SIGNED AAB: EXACT 9 PAYLOAD ENTRIES / 3 SIGNATURE ENTRIES / VERIFIED SINGLE UPLOAD SIGNER`.
+- `HELD MADDONO INTERNAL SIGNED AAB READY / ORIGINAL UNCHANGED / PINNED UPLOAD SIGNER / NOT UPLOADED`.
+- `NO PLAY WRITE / NO CLOUD CHANGE / NO PUBLICATION / NO REAL ENTITLEMENT`.
+
+Accept the actual local signing checkpoint based on the operator's
+verified output. The assistant independently audited the unsigned
+attachment and previously rehearsed with temporary test keys, but has
+not received or independently read the actual signed artifact bytes
+(fingerprint reported by the operator's audited script). Do not rebuild,
+sign again, reuse the password, or upload the unsigned candidate.
+No real Play upload or registration, Play-distributed APK signer,
+Integrity response, licensing evidence, purchase or entitlement is
+established. Keep the dedicated private key and backups local.
+
+#### MO.6.13g — bounded next action: internal testing draft only (2026-12-29)
+
+The next operator-approved Play change is intentionally limited to
+creating/saving the first internal testing release draft for the exact
+existing M'ad'dono app (`org.syriacplatform`, Play Console app ID
+`4976406718028530194`) and uploading ONLY the above 9,958-byte
+upload-signed AAB after read-only hash verification. This can register
+the uploaded artifact/version and, for the first upload, the upload
+identity/package with Google Play, so it is a real Play Console write,
+not publication; do not re-upload or change keys if any issue is shown.
+Use Test and release > Testing > Internal testing > Create new release
+(or edit its known draft) > App bundles; retain the existing Play-managed
+app-signing configuration. If asked to change a signing key, configure a
+new identity, accept unexpected terms, or complete unrelated setup,
+stop and review the screen before proceeding. Use the version name as
+release name and minimal factual diagnostic-only notes if required.
+Save as draft only; no Next/rollout/Publish/Send for review action,
+no other track, no testers or service-account permission changes, no
+products, no policy declarations beyond existing setup. If the draft
+option or upload validation is unclear, stop and report screenshots.
+Official workflow:
+https://support.google.com/googleplay/android-developer/answer/9859348?hl=en
+https://support.google.com/googleplay/android-developer/answer/9845334?hl=en
+
+After the draft is accepted, separately review the console artifact
+and upload certificate; do not infer that a draft is installed or
+published. The actual internal distribution to the operator's test
+account and Play-installed signer/installer observation require a
+separate approved step. The identity launcher intentionally does not
+request real Integrity verdicts or enable any commerce functionality.
+Gate closed; no publication, D1/R2/Cloud Run change, product change,
+real entitlement, or production runtime admission. No Play operation
+has been performed by the assistant.
