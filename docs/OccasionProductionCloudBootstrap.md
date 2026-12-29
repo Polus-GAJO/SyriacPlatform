@@ -2612,3 +2612,54 @@ Do not upload or roll out v2 until separate review. Keep v1 installed.
 HELD MADDONO V2 EXACT UNSIGNED AAB VERIFIED / SIGNING AUDIT REHEARSED /
 LOCAL SIGNING ONLY NEXT / NO PRODUCTION SIGNING YET / NO PLAY WRITE /
 NO CLOUD CHANGE / NO PUBLICATION / GATE HELD / NO REAL ENTITLEMENT
+
+#### MO.6.13j — actual guarded Windows v2 signing completed (2026-12-29)
+
+Operator supplied the successful native Windows signing/audit receipt at
+exact source commit `16904549cc9064a4c4f62fc3a082155e3fcf29d2`.
+The original retained unsigned AAB passed the exact whole-file and
+53-entry audit again: 582823 bytes, SHA-256
+`6018ecf97b41b5a957c6e2c82a274fb567b42f70cb915afdf23e0d547b114194`.
+After explicit confirmation, native keytool exported only the public
+certificate and jarsigner generated a separate local signed copy.
+The self-signed certificate notice is expected for the registered
+upload identity; the independent per-entry signature audit reported
+53 unchanged payload entries, 3 expected signature entries and the
+single pinned upload signer:
+`99ccf96be992f255ba3fe72bc502fd46fcfab198c0c1325ab915bc0d59488acd`.
+
+Accepted operator receipt for the exact local signed v2 candidate:
+
+- Path: `platform/occasionProductionIntegrityInternal/build/held-signed-v2/occasionProductionIntegrityInternal-v2-upload-signed.aab`
+- SHA-256: `22221d5541be1b66aa3b66f6098fd70dd7518e209311b6d5bc6d9464ef55c1c4`
+- Size: 589922 bytes
+- Package: org.syriacplatform; version code 2, 1.0-internal-integrity,
+  min 26 / target 36.
+- Original unsigned AAB unchanged; no rebuild, Play write, cloud change,
+  publication or real entitlement reported by the script.
+
+This is acceptance of the actual local guarded audit receipt, not a
+second independent examination of the signed file by the assistant or
+a Play acceptance/delivery/Integrity verdict. Preserve both v2 bundles,
+all v1 evidence and the original local upload identity.
+
+Next operator action: prepare only an Internal testing **draft** in
+the existing M'ad'dono Play Console app (org.syriacplatform), not
+either sandbox, using the existing active internal track and the
+existing dedicated one-person tester list. Recheck the local signed
+file length and SHA-256 immediately before selecting the exact above
+file. Do not rebuild, change the signing key, alter tester lists,
+modify Integrity options, add products, or promote to another track.
+Release name: 1.0-internal-integrity. Proposed en-GB release notes:
+"Internal Play Integrity diagnostic. No content, downloads, purchases
+or restore enabled." Save draft and inspect Preview and confirm;
+stop before Save and publish, Start rollout or any equivalent release
+activation. Report version/track, bundle inventory and any warnings
+or errors for review. This limited manual draft upload is a Play
+write, not a public release or authorization for internal rollout yet.
+Keep v1 installed pending review. No production gate, authority,
+admission, entitlement, ledger, D1/R2/Cloud Run changes.
+
+HELD MADDONO V2 LOCAL SIGNED AAB READY / EXACT PINNED UPLOAD SIGNER /
+ORIGINAL UNCHANGED / INTERNAL DRAFT UPLOAD NEXT / NO ROLLOUT YET /
+GATE HELD / NO PUBLICATION / NO REAL ENTITLEMENT
