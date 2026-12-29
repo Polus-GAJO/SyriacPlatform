@@ -367,7 +367,16 @@ entitlement, closed-test completion or public release has been established.
 Next immediate action: finish the temporary service cleanup in the
 already-running Cloud Shell script (press Enter and confirm
 TEMPORARY VERIFICATION SERVICE REMOVED / PRIVATE PRODUCTION HOST UNCHANGED).
-Cleanup has not yet been reported. After cleanup, move to the actual
+Cleanup was confirmed by the operator on 30 December 2026:
+
+```
+CLOSING TEMPORARY VERIFICATION SERVICE
+Deleted service [syriac-occasion-integrity-internal].
+TEMPORARY VERIFICATION SERVICE REMOVED / PRIVATE PRODUCTION HOST UNCHANGED
+```
+
+The temporary service is closed according to the guarded script's reported
+checks. This concludes the V3 diagnostic milestone. Move to the actual
 reader/library integration and separate guarded content/commerce
 authorization; no more dedicated diagnostic builds are needed for this
 accepted observation.
