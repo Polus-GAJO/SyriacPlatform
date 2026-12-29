@@ -2094,3 +2094,41 @@ Play-managed signing certificate inventory before trusting any future
 installed APK signer; no production pin yet. Gate closed; no Play
 write in this read-only certificate check, no production publication,
 D1/R2/Cloud Run change, product enablement or real entitlement.
+
+
+#### MO.6.13g — internal release preview reviewed; single tester needed (2026-12-29)
+
+The operator supplied preview-and-confirm screenshots for the same
+internal release 1 (track `4701471269401723394`). The console shows
+two warnings and no displayed blocking errors: no testers specified,
+and no deobfuscation mapping for version code 1. Release delivery
+estimate for new installations is 22 KB; exact bundle table shows
+version 1 (`1.0-internal-identity`), API 26+, target SDK 36, four
+screen layouts, all ABIs, one required feature, Enhanced. Diagnostic
+en-GB notes are unchanged. The visible "Save and publish" action
+would publish immediately to the selected testing track; it has not
+been taken. Do not click it yet.
+
+The mapping warning is accepted for this diagnostic candidate only:
+verified `platform/occasionProductionInternal/build.gradle.kts` at
+`e2f252d02603fb944cb58887c7c9b3b1c5b0e483` explicitly sets
+`isMinifyEnabled = false` for release and uses no obfuscation
+configuration. No mapping file is expected; do not rebuild or generate
+a fictitious mapping. Before actual internal distribution, authorize
+only the operator's own Google account used on the intended test
+phone, through Internal testing > Testers. A dedicated email list
+(e.g. `Maddono Internal Identity`) containing only that account limits
+the initial scope; do not select a shared fixture list or add other
+people. Use the official required feedback email if prompted, chosen
+by the operator. Save tester configuration only, then review the
+existing draft preview to confirm the no-testers warning is resolved.
+No credentials or tester email need be shared with assistant.
+Official procedure:
+https://support.google.com/googleplay/android-developer/answer/9845334?hl=en
+
+No other track, no public release, no license tester or billing
+permission change. Actual internal rollout remains a separate review
+and explicit decision. Reconfirm previously documented Play-managed
+signing fingerprints before trusting installed signer evidence. No
+D1/R2/Cloud Run change, gate activation, provider calls, real
+entitlement or production admission is requested or evidenced.
