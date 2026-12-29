@@ -170,3 +170,42 @@ test('diagnostic API cannot send DDL and reports bounded HTTP, API and transport
   await assert.rejects(()=>c.query(inventory),e=>safeHeldSchemaFailure(e)==='D1 SELECT transport refused (ECONNRESET).');
   assert(!safeHeldSchemaFailure(Error(secret)).includes(secret));
 });
+
+test('eighth-prefix diagnosis uses individual reviewed table counts even when a transport refuses compound SELECTs',async t=>{
+  const f=operator(t),baseline=f.sql.prepare(inventory).all();
+  for(const s of ddl.slice(0,8))f.sql.exec(s.sql);
+  f.setReceipt(commerceSchemaReceipt('MIGRATING',7,7));
+  const queries=[],before=f.stats(),snapshot=f.sql.prepare(inventory).all();
+  const token='synthetic-wrangler-bearer-not-real';
+  const adapter=makeHeldCommerceQuery(token,async(url,o)=>{
+    const {sql}=JSON.parse(o.body);
+    queries.push(sql);
+    if(sql.includes('UNION ALL'))return new Response('synthetic compound refusal',{status:400});
+    assert(allowedReads.has(sql));
+    return Response.json({success:true,result:[{success:true,results:f.sql.prepare(sql).all()}]});
+  },{readOnly:true});
+  const result=await diagnoseHeldCommerceLedger({...f.args,query:adapter.query});
+  assert.deepEqual(result,{prefix:8,status:'PENDING_APPLIED_AND_VERIFIED'});
+  const tables=snapshot.filter(r=>r.type==='table'&&!baseline.some(b=>b.name===r.name)).map(r=>r.name);
+  assert.equal(tables.length,6);
+  const counts=queries.filter(sql=>tables.some(n=>sql==='SELECT count(*) AS n FROM '+n));
+  assert.deepEqual([...counts].sort(),tables.map(n=>'SELECT count(*) AS n FROM '+n).sort());
+  await assert.rejects(()=>adapter.query("SELECT count(*) AS n FROM "+tables[0]+" UNION ALL SELECT count(*) AS n FROM "+tables[1]),/SQL refused/);
+  assert(!queries.some(sql=>sql.includes('UNION ALL')));
+  assert.deepEqual(f.stats(),before);assert.deepEqual(f.sql.prepare(inventory).all(),snapshot);
+});
+
+test('individual table SELECT refusal identifies only its reviewed table and cannot advance the receipt',async t=>{
+  const f=operator(t);
+  for(const s of ddl.slice(0,8))f.sql.exec(s.sql);
+  f.setReceipt(commerceSchemaReceipt('MIGRATING',7,7));
+  const before=f.stats(),sql='SELECT count(*) AS n FROM occasion_commerce_v1_production_authority_pin';
+  const query=async s=>{
+    if(s===sql)throw Error('D1 SELECT refused (HTTP 400).');
+    return f.args.query(s);
+  };
+  await assert.rejects(()=>diagnoseHeldCommerceLedger({...f.args,query}),/HTTP 400/);
+  assert(f.logs.includes('HELD SCHEMA SELECT FAILED: COUNT occasion_commerce_v1_production_authority_pin'));
+  assert(!f.logs.some(x=>x.startsWith('RECOVERY STATUS:')));
+  assert.deepEqual(f.stats(),before);
+});

@@ -82,7 +82,7 @@ export async function diagnoseHeldCommerceLedger({cloud,held,ledger,closed,stagi
     const o=evidence.pendingObject;
     log('PENDING OBJECT '+o.name+': '+(!o.present?'ABSENT':o.definitionMatches?'PRESENT / EXACT DEFINITION':'PRESENT / DEFINITION DIFFERS'));
   }
-  const seen=await inspectHeldCommercePrefix(query);
+  const seen=await inspectHeldCommercePrefix(query,{log});
   check(seen.prefix===evidence.prefix&&seen.schemaSha256===acceptedPreflight.schemaSha256,'Commerce schema changed during diagnosis.');
   log('CLOSED GATE VERIFIED / ZERO NONCES / EMPTY COMMERCE TABLES');
   let status='REVIEW_REQUIRED';
@@ -96,7 +96,7 @@ export async function diagnoseHeldCommerceLedger({cloud,held,ledger,closed,stagi
 export async function prepareHeldCommerceLedger({cloud,held,ledger,closed,staging,staged,
     api,query,execute,anonymous,load,save,ask,log=console.log}){
   const ddl=await reviewedContext({cloud,held,ledger,closed,staging,staged,log});
-  const inspect=()=>inspectHeldCommercePrefix(query);
+  const inspect=()=>inspectHeldCommercePrefix(query,{log});
   const liveResources=()=>checkLiveResources(api,anonymous);
   let receipt=load();
   check(receipt===null||receiptValid(receipt),'Held commerce schema receipt differs.');

@@ -876,3 +876,54 @@ node .\tools\occasion-production\prepare-held-commerce-ledger.mjs --diagnose
 
 Return all diagnostic lines. Do not execute the unqualified migration until
 review of this read-only result. No cloud change by this source checkpoint.
+
+#### MO.6.13b — actual eighth object readback; individual SELECT recovery (2026-12-29)
+
+Operator read-only diagnosis returned:
+
+```text
+LOCAL SCHEMA RECEIPT: MIGRATING / COMPLETED 7/23 / PENDING 8
+TEMPORARY SCHEMA RECEIPT: ABSENT
+REMOTE SCHEMA PREFIX: 8/23
+PENDING OBJECT occasion_commerce_v1_production_authority_pin: PRESENT / EXACT DEFINITION
+STOP: D1 SELECT refused (HTTP 400). Preserve receipts and existing resources; do not retry blindly.
+```
+
+The exact eighth DDL object exists; the local intent remains pending, with no
+temporary receipt. The live control and empty-table verification did not
+complete. Do not treat the eighth prefix as fully accepted, advance the
+receipt, or resume migration yet. The failing SELECT category and exact
+provider reason were not determined by that report.
+
+Replace the compound UNION ALL count query with a fixed, individual
+`SELECT count(*) AS n FROM <reviewed table>` for each table in the exact
+verified prefix, using at most three simultaneous count requests. Require
+one exact numeric zero row per table; retain the before/after sentinel,
+closed gate, zero nonce and exact inventory checks and the isolated
+operator window. The SELECT allowlist derives only from the locally
+reviewed schema, not remote names or arbitrary SQL. Failure reports the
+fixed SELECT category (identity, gate, nonces, inventory or reviewed table
+count), without provider bodies or secret material. The compound query is
+no longer accepted by the adapter. This avoids a potential compound-query
+restriction without claiming it was the confirmed cause of HTTP 400; if a
+read still fails, the new label identifies the category. Individual count
+requests may increase the time and number of D1 API requests. No DDL,
+receipt format, schema digest, pinned identity, gate or permission changed.
+
+Local verification: the selected Node v24.24.0 suite above passed
+**129 tests, 0 failed, 0 skipped**. Two new regressions reproduce an exact
+eight-object prefix with six empty tables through the read-only adapter,
+refuse compound queries, and reproduce a single authority-table count
+HTTP 400 without any receipt/schema change or recovery-success output.
+These are local simulated provider tests, not a live D1 acceptance.
+
+Synchronize the clean isolated Windows worktree and run only
+`node .\tools\occasion-production\prepare-held-commerce-ledger.mjs --diagnose`.
+If the actual readback passes, expect exact prefix 8/23, closed gate,
+zero nonces, empty commerce tables, and
+`RECOVERY STATUS: PENDING_APPLIED_AND_VERIFIED`, followed by
+`DIAGNOSTIC COMPLETE / NO D1 WRITE / NO RECEIPT CHANGE / DO NOT RESUME WITHOUT REVIEW`.
+Return the actual lines for review; no unqualified migration or other
+production operation is authorized by this checkpoint. Preserve all
+receipts. No cloud write, deploy, R2 write, Play access, public distribution
+or real entitlement was performed by this source correction.

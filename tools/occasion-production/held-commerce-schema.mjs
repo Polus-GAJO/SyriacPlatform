@@ -79,15 +79,15 @@ function plan(){
 // owns remote execution, intent recording and strict prefix recovery.
 export function heldCommerceDdl(){return reviewedDdl();}
 const prefixTables=(prefix,baseline)=>prefix.filter(r=>r.type==='table'&&!baseline.some(b=>b.name===r.name)).map(r=>r.name);
-function countsQuery(tables){
-  check(tables.every(n=>/^occasion_commerce_[a-z0-9_]+$/.test(n)),'Unexpected commerce count table.');
-  return tables.length?tables.map(n=>"SELECT '"+n+"' AS name, count(*) AS n FROM "+n).join(' UNION ALL ')+' ORDER BY name':null;
+function countQuery(name){
+  check(/^occasion_commerce_[a-z0-9_]+$/.test(name),'Unexpected commerce count table.');
+  return 'SELECT count(*) AS n FROM '+name;
 }
-// Fixed SELECT allowlist: caller/provider data cannot become SQL.
+// Fixed SELECT allowlist: caller/provider data cannot become SQL. Use one
+// SELECT per reviewed table, not a compound UNION ALL across the prefix.
 export function heldCommercePrefixQueries(){
-  const {prefixes}=plan();
-  return Object.freeze([...new Set([inventory,identityRead,gateRead,nonceRead,
-    ...prefixes.map(x=>countsQuery(prefixTables(x,prefixes[0]))).filter(Boolean)])]);
+  const {tables}=plan();
+  return Object.freeze([inventory,identityRead,gateRead,nonceRead,...tables.map(countQuery)]);
 }
 // Describe only locally known schema identities; never log provider SQL
 // or arbitrary object names. This does not establish a valid closed state.
@@ -104,24 +104,37 @@ export function heldCommerceInventoryEvidence(rows,pending=null){
   }
   return Object.freeze({prefix:prefix<0?null:prefix,pendingObject});
 }
-export async function inspectHeldCommercePrefix(query){
+export async function inspectHeldCommercePrefix(query,{log=()=>{}}={}){
   const {prefixes,sha256}=plan();
+  // Labels come only from locally reviewed definitions, never a provider
+  // error body, dynamic inventory name, or returned SQL.
+  async function read(sql,label){
+    try{return await query(sql);}
+    catch(e){log('HELD SCHEMA SELECT FAILED: '+label);throw e;}
+  }
   async function controls(){
-    const [identity,gate,nonces]=await Promise.all([query(identityRead),query(gateRead),query(nonceRead)]);
+    const [identity,gate,nonces]=await Promise.all([
+      read(identityRead,'IDENTITY'),read(gateRead,'GATE'),read(nonceRead,'NONCES')]);
     check(identityMatches(identity)&&gate.length===1&&isDeepStrictEqual({...gate[0]},gateRow)&&
       nonces.length===1&&nonces[0].n===0,'Production identity, closed gate or nonce state differs.');
   }
   await controls();
-  const snapshot=normal(await query(inventory)),prefix=prefixes.findIndex(x=>isDeepStrictEqual(x,snapshot));
+  const snapshot=normal(await read(inventory,'INVENTORY')),prefix=prefixes.findIndex(x=>isDeepStrictEqual(x,snapshot));
   check(prefix>=0,'Unexpected commerce schema prefix; preserve it.');
-  const tables=prefixTables(prefixes[prefix],prefixes[0]),countSql=countsQuery(tables);
-  if(countSql){
-    const rows=await query(countSql);
-    check(Array.isArray(rows)&&rows.length===tables.length&&rows.every((r,i)=>
-      Object.keys(r).length===2&&r.name===tables[i]&&r.n===0),'Nonempty or unexpected commerce table.');
+  const tables=prefixTables(prefixes[prefix],prefixes[0]);
+  // Bound remote concurrency to the same maximum as the control checks.
+  // Every count must be exactly one row with the numeric value zero.
+  for(let i=0;i<tables.length;i+=3){
+    await Promise.all(tables.slice(i,i+3).map(async name=>{
+      const rows=await read(countQuery(name),'COUNT '+name);
+      if(!Array.isArray(rows)||rows.length!==1||!isDeepStrictEqual({...rows[0]},{n:0})){
+        log('HELD SCHEMA COUNT REFUSED: '+name);
+        throw Error('Nonempty or unexpected commerce table.');
+      }
+    }));
   }
   await controls();
-  check(isDeepStrictEqual(normal(await query(inventory)),snapshot),'Commerce schema changed during verification.');
+  check(isDeepStrictEqual(normal(await read(inventory,'FINAL INVENTORY')),snapshot),'Commerce schema changed during verification.');
   return Object.freeze({prefix,total:prefixes.length-1,schemaSha256:sha256,tableCount:tables.length,
     indexCount:prefix-tables.length,gateEnabled:false,nonceCount:0,commerceRows:0});
 }
