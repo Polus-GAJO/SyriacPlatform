@@ -1407,3 +1407,65 @@ pattern successfully), retaining the exact new local identity and
 no-overwrite behavior. If a key exists, verify/preserve it and never
 regenerate it blindly. No completed key creation, AAB signature, Play
 upload, provider call or remote change is evidenced by this report.
+
+
+#### MO.6.13d — accepted lock-only interruption; native prompt recovery (2026-12-29)
+
+The operator's separate Windows PowerShell inventory returned exactly
+`.upload-key.lock` (directory, no file length, last write 29 Dec 2026
+11:02:53 AM local), no PKCS12, final public certificate or temporary
+export, and no matching node/keytool/java process. Accept this evidence
+as a stopped lock-only attempt, not a completed identity. The cause of
+the integrated terminal's stalled prompt is not proven. Recovery must
+recheck the empty lock itself and active operations before changing
+anything.
+
+Add `tools/occasion-production/Recover-NativeProductionUploadKey.ps1`.
+Run only in a separate ordinary Windows PowerShell 5.1 console, never
+under Node's interactive readline or the Android Studio integrated
+terminal. It refuses anything other than the exact empty stale-lock
+inventory and no matching active process. After explicit operator
+confirmation, preserve the old lock by moving its empty directory to
+a unique sibling archive; acquire a recovery guard and a fresh exclusive
+local lock. The original Node CLI also refuses a recovery guard. No
+concurrent key operations are permitted. The native PowerShell call to
+keytool uses the same direct invocation pattern that succeeded for
+the separate fixture upload identity. Never delete or replace any
+existing key or certificate. Only the exact production upload identity
+may be generated. The native certificate export is checked by a
+bounded noninteractive public-only Node verifier (no keytool/password
+prompt under Node, no alternate file/path, no directory creation),
+then the canonical public file is read back by SHA-256. Remove the
+new empty owned locks only after successful completion; on interruption,
+preserve all generated files and recovery locks for review. Preserve
+the prior archived lock even on success.
+
+Selected local Linux regression: 132 tests passed, 0 failed, 0 skipped
+(Node v24.24.0, OpenJDK 21.0.13.1); the three upload-identity tests also
+passed after adding a read-only-path refusal assertion. Coverage includes
+real disposable RSA certificate verification, exact temporary public
+export name and digest, refusal of arbitrary/oversized files and absent
+read-only directory creation. Windows PowerShell 5.1 is unavailable in
+the test environment; the native orchestration and prompts remain
+unverified until the operator completes them.
+
+Operator next step, only if the isolated Windows worktree is clean:
+
+```powershell
+cd D:\SyriacPlatform-Occasions
+git status --short
+git fetch origin
+git switch --detach origin/feature/occasions-library
+.\tools\occasion-production\Recover-NativeProductionUploadKey.ps1
+```
+
+Require `MADDONO PRODUCTION UPLOAD RECOVERY PRECHECK / EMPTY LEGACY LOCK ONLY / NO ACTIVE KEY OPERATION`
+and confirm `RECOVER EMPTY MADDONO UPLOAD KEY`. Enter the strong private
+password only at native keytool prompts, re-enter for confirmation and
+again for the public certificate export. If there is another unexpected
+stall or refusal, stop and preserve the files; do not retry, remove locks,
+or switch to the original interactive Node command. Only return the
+public fingerprint and success/STOP lines. Expected:
+`MADDONO PRODUCTION UPLOAD KEY READY / AAB NOT SIGNED / NOT UPLOADED / NO PLAY OR CLOUD CHANGE`.
+No production key creation claimed yet, no release bundle, publication,
+D1/R2 mutation, Play call, or real entitlement.

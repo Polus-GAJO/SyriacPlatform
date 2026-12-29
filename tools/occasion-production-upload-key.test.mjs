@@ -5,7 +5,7 @@ import { existsSync,mkdtempSync,mkdirSync,readFileSync,rmSync,writeFileSync,syml
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { uploadIdentity,uploadKeyFolder,findKeytool,prepareProductionUploadKey,reviewedUploadCertificate } from './occasion-production/initialize-production-upload-key.mjs';
+import { uploadIdentity,uploadKeyFolder,findKeytool,prepareProductionUploadKey,reviewedUploadCertificate,inspectLocalPublicExport } from './occasion-production/initialize-production-upload-key.mjs';
 
 function local(t){
   const root=mkdtempSync(join(tmpdir(),'occasion-upload-key-test-'));
@@ -33,6 +33,9 @@ test('explicit local approval, no overwrite, no partial adoption and no stale-lo
   await assert.rejects(()=>prepareProductionUploadKey({...args,mode:'resume-certificate'}),/lock exists/);
   assert(existsSync(join(f.folder,'.upload-key.lock')));
   assert.throws(()=>uploadKeyFolder(f.repo,f.repo),/outside repository/);
+  const absent=join(f.root,'absent-app-data');mkdirSync(absent);
+  assert.throws(()=>uploadKeyFolder(absent,f.repo,{create:false}));
+  assert(!existsSync(join(absent,'SyriacPlatform')));
 });
 
 test('real disposable local RSA upload certificate: create, exact verification, refused replacement, interrupted export recovery',async t=>{
@@ -53,6 +56,17 @@ test('real disposable local RSA upload certificate: create, exact verification, 
   assert.equal(result.key,f.key);assert.equal(result.cert,f.cert);
   assert.equal(result.fingerprint,createHash('sha256').update(readFileSync(f.cert)).digest('hex'));
   assert.equal(reviewedUploadCertificate(readFileSync(f.cert)),result.fingerprint);
+  // The native recovery companion reads only the exact bounded temporary
+  // public export, never the key file or arbitrary paths.
+  const tempName='public-00000000-1234-5678-90ab-000000000000.tmp';
+  const tempPath=join(f.folder,tempName);
+  writeFileSync(tempPath,readFileSync(f.cert));
+  assert.equal(inspectLocalPublicExport(f.folder,tempName),result.fingerprint);
+  assert.throws(()=>inspectLocalPublicExport(f.folder,uploadIdentity.key),/name/);
+  assert.throws(()=>inspectLocalPublicExport(f.folder,'../'+tempName),/name/);
+  writeFileSync(tempPath,Buffer.alloc(65537));
+  assert.throws(()=>inspectLocalPublicExport(f.folder,tempName),/file/);
+  rmSync(tempPath);
   assert.equal(calls.length,2);assert.equal(calls[0][0],'-genkeypair');assert.equal(calls[1][0],'-exportcert');
   assert.equal((await prepareProductionUploadKey({...args,mode:'verify',confirm:fail})).fingerprint,result.fingerprint);
   assert.equal(calls.length,3);

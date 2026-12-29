@@ -37,14 +37,24 @@ export function reviewedUploadCertificate(bytes) {
     'Unexpected upload certificate.');
   return hash(cert.raw);
 }
+// Native PowerShell recovery does the password prompts itself. This
+// companion reviews only a bounded temporary PUBLIC DER export, never a
+// PKCS12 file, credential or alternate path.
+export function inspectLocalPublicExport(folder,name) {
+  check(typeof name==='string'&&/^public-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp$/.test(name),
+    'Unexpected public export name.');
+  const file=join(folder,name);
+  check(plainFile(file)&&lstatSync(file).size>0&&lstatSync(file).size<=65536,'Unexpected public export file.');
+  return reviewedUploadCertificate(readFileSync(file));
+}
 // Exact identity and local storage; paths may not be supplied by the CLI.
-export function uploadKeyFolder(localAppData, repoRoot) {
+export function uploadKeyFolder(localAppData, repoRoot, {create=true}={}) {
   check(isAbsolute(localAppData), 'Absolute LOCALAPPDATA required.');
   const data = realpathSync(localAppData), root = realpathSync(repoRoot);
   const parent = join(data, 'SyriacPlatform'), folder = join(parent, uploadIdentity.folder);
   check(outside(root, folder), 'Upload identity must be outside repository.');
   for (const dir of [parent,folder]) {
-    if (!present(dir)) mkdirSync(dir);
+    if (!present(dir) && create) mkdirSync(dir);
     const stat = lstatSync(dir);
     check(stat.isDirectory() && !stat.isSymbolicLink() && same(realpathSync(dir),dir),
       'Unexpected upload identity directory; preserve it.');
@@ -111,13 +121,20 @@ export async function prepareProductionUploadKey({folder, mode='create', run, co
 }
 async function main() {
   check(process.platform==='win32','Use the isolated Windows occasions worktree.');
+  const flags=process.argv.slice(2);
+  const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
+  if(flags.length===2&&flags[0]==='--inspect-local-public-export'){
+    const folder=uploadKeyFolder(process.env.LOCALAPPDATA??'',root,{create:false});
+    console.log(inspectLocalPublicExport(folder,flags[1]));
+    return;
+  }
   check(process.stdin.isTTY&&process.stdout.isTTY,'Interactive terminal required.');
-  const flags=process.argv.slice(2), mode=flags.length===0?'create':
+  const mode=flags.length===0?'create':
     flags.length===1&&flags[0]==='--resume-public-certificate'?'resume-certificate':
     flags.length===1&&flags[0]==='--verify'?'verify':null;
   check(mode,'No argument except --resume-public-certificate or --verify accepted.');
-  const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
   const folder=uploadKeyFolder(process.env.LOCALAPPDATA??'',root);
+  check(!present(join(dirname(folder),'OccasionsProductionUploadRecovery.lock')), 'Native recovery lock exists; preserve it.');
   const keytool=findKeytool();
   await prepareProductionUploadKey({folder,mode,
     confirm:async()=>{
