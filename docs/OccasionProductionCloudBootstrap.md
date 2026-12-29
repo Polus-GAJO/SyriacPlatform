@@ -978,3 +978,57 @@ it is not final schema READY. No deploy, mode or authority pin INSERT,
 commerce data or entitlement rows, gate opening, R2 write, Play access,
 public release, or real entitlement. No cloud mutation by this
 documentation-only commit.
+
+#### MO.6.13b — live held commerce schema READY (2026-12-29)
+
+Operator returned successful DDL response and exact verified-prefix results
+for each remaining step from 9/23 (`purchaseChallengeSchema`) through
+23/23 (`checkout_index`), then the final resource and empty-schema check:
+
+```text
+HELD SCHEMA: FINAL RESOURCE AND EMPTY SCHEMA CHECK
+SCHEMA_SHA256=46793874e9391f54203c3bcb4e464d4a888085ec2f80b30f583b92e4b9d8ef90
+PRODUCTION HELD COMMERCE SCHEMA READY / 14 EMPTY TABLES / 9 INDEXES / GATE CLOSED / ZERO NONCES
+NO AUTHORITY PIN OR MODE / NO ENTITLEMENT ROWS / NO DEPLOY / NO R2 WRITE / NO PLAY ACCESS
+```
+
+Accept MO.6.13b: actual pinned production D1 has the complete exact 23-object
+held schema, including 14 empty commerce tables and 9 indexes, matching the
+accepted normalized local schema SHA-256 exactly. The existing sentinel,
+gate and nonce controls remain unchanged. The eighth pending intent was
+recovered, and only the missing 15 DDLs followed. The success path confirms
+the durable local READY receipt completed 23/23 with no pending intent.
+This is operator-reported live evidence, not independent dashboard access.
+No mode or authority pin row, business data, entitlement, gate opening,
+R2 write, Play access, deployment or publication. Do not rerun old
+initializers or delete any receipts. This is schema acceptance only, not
+launch readiness or runtime activation.
+
+Next independent post-DDL check: in the existing Cloud Shell occasions
+checkout, synchronize the clean branch and reuse the already-recorded private
+staged-host receipt. The existing guarded staged-host operator script
+has an idempotent verification-only READY-receipt path, previously tested
+with synthetic provider mocks. Do not authorize its deployment branch.
+Require the exact recorded receipt before invoking it:
+
+```bash
+cd ~/syriac-network-library-src
+git pull --ff-only origin feature/occasions-library
+if [[ "$(cat "$HOME/.syriac-occasion-production-v1/staged-host-deploy-v1" 2>/dev/null)" == "syriac-occasion-production-staged-v1" ]]; then
+  bash tools/occasion-production/deploy-staged-google.sh
+else
+  echo 'STOP: exact existing staged host receipt required; no deployment.'
+fi
+```
+
+The script independently rechecks the pinned project, service, revision,
+private IAM, existing secret versions and Worker anonymous refusals.
+The private authenticated host reads the exact signed catalog and both
+archives in full, checks the gate remains closed, and refuses the held
+catalog, purchase challenge and download routes. There should be no
+deployment confirmation prompt and no deployment. If any prompt, unexpected
+state or refusal occurs, stop and preserve all resources and receipts. The
+full readback can take time and may incur usage charges. Return the two
+actual staged-host READY lines or the refusal. Do not initialize pins,
+enable commerce, access Play or activate runtime/publication until this
+independent post-DDL acceptance and a separate held transition review.
