@@ -1771,3 +1771,36 @@ If any unexpected result occurs, preserve the bundle, do not retry
 blindly or rebuild. Signing is a separate reviewed and approved action
 only after the actual audit succeeds. No publication, real entitlement,
 Play write, D1/R2 change or production gate activation.
+
+
+#### MO.6.13e — retained AAB hash/ZIP review reached manifest parser; text-node STOP (2026-12-29)
+
+The operator synchronized audit commit `50ea110111d1525d035eb22ba07bca95f740938f`.
+The read-only retained precheck of the 6,710-byte AAB completed and
+the Java auditor reached the protobuf manifest parsing stage; there it
+refused with `Unexpected manifest text`. By the audited control flow
+the exact hash/size precheck, nine-entry inventory, bounded CRC
+readback, D8/AGP metadata checks and identity DEX check have passed
+before the parser refusal. The final re-read and full acceptance
+marker have not yet been emitted. The AAPT2 XmlNode schema explicitly
+permits text nodes:
+https://android.googlesource.com/platform/frameworks/base/+/master/tools/aapt2/Resources.proto
+Whitespace formatting is a plausible explanation but is not proven
+until the actual 2,000-byte compiled manifest is reviewed. Do not
+blindly suppress text-node errors or relax permission/component/identity
+checks. No new build, signing, Play upload, publication, gate/D1/R2
+change or entitlement was made. Preserve the exact existing AAB,
+not a recreated file.
+
+Next obtain the actual compiled manifest bytes via a bounded read-only
+ZipFile read of `base/manifest/AndroidManifest.xml` (size exactly 2000),
+encoded as Base64 for transfer, or if the operator chooses, the small
+unsigned content-free diagnostic AAB as a private chat attachment.
+Never request the PKCS12, password or any signing material. Verify
+the manifest byte count, and if the actual AAB is provided, the full
+previously reported SHA-256 before local analysis. Inspect the actual
+protobuf structure and test any narrowly scoped whitespace-node
+handling, retaining refusal for non-whitespace text, mixed
+element/text, unknown permission/component and all previous checks.
+Do not change the audit source or claim final acceptance until
+the actual data has been reviewed.
