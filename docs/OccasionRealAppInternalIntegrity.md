@@ -650,3 +650,30 @@ The independent signed verifier is unchanged and must verify every payload
 entry including the two profiles. Retry only the guarded signing command;
 do not rebuild or redeploy. Local source/header checks pass; Windows actual
 artifact comparison and signing are pending.
+
+
+### MO.6.14g — V4 signed artifact accepted for internal Play testing
+
+The operator reported successful local signing using the existing registered
+upload certificate, SHA-256
+`99ccf96be992f255ba3fe72bc502fd46fcfab198c0c1325ab915bc0d59488acd`.
+The reviewed V3 baseline comparison passed and the independent signed
+verifier confirmed 240 exact payload entries, 3 signature entries and one
+pinned upload signer. Original unsigned artifact unchanged. Signing source
+`e96a0e5ec77542f790b89e6a86b29e56902da940`; signed artifact:
+- `Maddono-v4-upload-signed.aab`, 15,052,739 bytes.
+- SHA-256 `a83684d4131cbf3c72f18017e9018dd2f9c059f85f16059c1325a69753183b5c`.
+- Retained sibling worktree `SyriacPlatform-Occasions-v4-candidate`,
+  `platform/androidApp/build/held-signed-v4/Maddono-v4-upload-signed.aab`.
+
+The next operator action is uploading that exact AAB as version code 4
+(`1.0-internal-library`) on the existing M'ad'dono INTERNAL testing track,
+not Production, and updating the installed app using Google Play with the
+existing tester account. There is no new package or installation fixture.
+Do not uninstall, clear app data, or use Android Studio install. On the
+fresh V4 startup screen use Initialize library, then Copy tester ID
+(the public installation fingerprint only), and retain it for the exact
+free-only tester allowlist. No private keys or tokens are to be shared.
+The catalog is live, but the private authority and all download/commerce
+gates are still closed. Upload, internal rollout, V4 enrollment and
+first free archive access have not yet been verified.
