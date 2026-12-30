@@ -61,7 +61,7 @@ test('only guarded native production and existing sandbox SDK modes include shar
 });
 
 test('real-app version 3 is release-only, without a live endpoint',()=>{
-  assert.match(app,/onVariants\(selector\(\)\.withBuildType\("release"\)\) \{ variant ->\s*variant\.outputs\.forEach \{ output ->\s*output\.versionCode\.set\(3\)/);
+  assert.match(app,/onVariants\(selector\(\)\.withBuildType\("release"\)\) \{ variant ->\s*variant\.outputs\.forEach \{ output ->\s*if \(firstFreeLibraryCompile\) \{[\s\S]*?\} else \{\s*output\.versionCode\.set\(3\)/);
   const client=read('platform/androidApp/src/release/kotlin/org/syriacplatform/ProductionInternalIntegrityClient.kt');
   const owner=read('platform/shared/src/occasionProductionIntegrity/kotlin/org/syriacplatform/content/library/AndroidNativeProductionOccasionOwner.kt');
   assert.match(client,/tokenSource\.prepare\(\)[\s\S]*post\("\/internal-integrity\/challenge"[\s\S]*tokenSource\.requestToken\(internalAppRequestHash\(id\)\)[\s\S]*post\("\/internal-integrity\/verify"/);
