@@ -811,3 +811,47 @@ Following the prescribed internal Play update and offline acceptance checklist, 
 ### MO.6.15a — retire first-free test infrastructure (2026-12-30)
 
 V5 device acceptance stands. Operator authorized proceeding toward the real application; retire only the completed temporary first-free service `syriac-occasion-library-free` and its single temporary GET-signature secret `syriac-occasion-first-free-get-v1`. Before Cloud Shell retirement, run the existing Windows `first-free-gate.mjs close` to confirm the exact primary gate is closed (read-only when already closed; explicit confirmation if not). Do not reopen it. The Cloud Shell retirement tool `retire-first-free-library.mjs` uses the original protected READY host/identity/plan receipts, exact production project/region and dedicated numeric subject, the exact original lease ending 2026-12-31T08:52:29.992Z, revision and service config, secret labels/replication/version metadata and exact unique dedicated secret grant. It does not access the secret value. After explicit confirmation it records intent, deletes the exact temporary Cloud Run service, verifies absence, deletes the sole disposable secret with its metadata ETag, then verifies both absent and protected resources unchanged. Unexpected resource/receipt changes stop; recover a partial delete only by matching the recorded intent. Secret deletion is irreversible; the signatures were issued only for the finite test lease. No other service, secret, account, archive, ledger, user identity, receipt, catalog, Play release or V5 app data changes. Preserve the original account for possible reviewed reuse. The existing Worker stays closed; its temporary restriction also independently expires, and its configuration will be replaced in the subsequent reviewed distribution stage, not redeployed unnecessarily here. No cloud operation has yet been performed for this retirement checkpoint. Local synthetic retirement and existing first-free host tests: 12 passed, including cancellation, wrong receipt, changed protected/temporary identity, interruption/recovery and exact secret metadata. Actual Cloud Shell deletion and final readback are pending. Official CLI references: https://docs.cloud.google.com/sdk/gcloud/reference/run/services/delete and https://docs.cloud.google.com/sdk/gcloud/reference/secrets/delete.
+
+### MO.6.15b — first-free retirement accepted; move to the real store item (2026-12-30)
+
+The operator reported `TEMPORARY GET CAPABILITY SECRET REMOVED` and
+`MADDONO FIRST FREE TEST RETIRED / PROTECTED RESOURCES UNCHANGED / ACCOUNT RETAINED / NO D1 R2 PLAY OR WORKER WRITE`.
+Record the completed narrow retirement as operator-reported evidence, not a
+new independent cloud probe. The temporary service and capability secret
+are retired; the dedicated account is retained. The primary gate was last
+verified closed and the existing restricted Worker lease independently ends
+at 2026-12-31T08:52:29.992Z. Keep the private staged authority, live metadata
+catalog, approved archives, V5 reader and its installed 370 untouched.
+
+Next milestone is the existing real app's first paid occasion, not another
+diagnostic or commerce-fixture app. The first signed catalog and
+`publication-envelope.mjs` fix 370 FREE and 379 PAID, with exact product
+ID `occasion_379`, package `org.syriacplatform.occasion379`, entitlement
+`occasion-379`. The previously proposed Google Play purchase option is
+`occasion-379-buy` (see OccasionPublicationPreflight.md); its actual
+registration/readback is still to be established. It is a permanent one-time
+Buy, not a rental, subscription, or repeatable consumable. Do not turn 379
+free, republish content, or substitute a synthetic product to avoid this
+step. The final display title, description, price and regional availability
+are author/store inputs, not supplied by the signed product ID.
+
+First inspect the REAL app `org.syriacplatform` in Play Console,
+Monetize with Play > Products > One-time products. Check whether the
+product exists or whether the console requires a billing-enabled bundle or
+merchant setup first. Report only that status; no product activation or
+permission change yet. If creation is available, prepare a draft only after
+author review of its price/title and region. Existing V5 intentionally
+lacks BILLING permission and uses the retired free-only runtime; the later
+real app revision must preserve the exact accepted UI, installed archive,
+installation key and library registry, while integrating the reviewed
+billing/authority paths. The current production Google Play verifier
+explicitly refuses test purchase contexts; an ordinary license test must
+never become a production entitlement. Plan any no-charge test with
+separate test authority/decision scope on the same real app, or separately
+obtain explicit consent for any real paid transaction, before enabling
+checkout. No test purchase or real charge is authorized by this
+checkpoint. No live authority, Worker, D1, R2, IAM, Play write, app build
+or public release in this documentation-only change. Official references:
+https://support.google.com/googleplay/android-developer/answer/16430488,
+https://support.google.com/googleplay/android-developer/answer/1153481,
+https://developer.android.com/google/play/billing/test.
