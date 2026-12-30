@@ -35,7 +35,7 @@ test('no paid coordinator, receipt verifier, paid media, native price or checkou
   assert.match(owner,/priceReader = null, checkoutPort = null, firstFreeOnly = true/);
 });
 test('same reader owner, explicit enrollment, public ID only and Standard Integrity, no diagnostic transfer',()=>{
-  assert.match(owner,/879756913301L, setOf\(4L\)/);
+  assert.match(owner,/879756913301L, setOf\(4L, 5L\)/);
   assert.match(owner,/createStandardOccasionIntegrityProvider/);
   assert.match(owner,/openReviewedProduction/);
   assert.match(owner,/com.android.vending.BILLING/);
@@ -82,4 +82,30 @@ test('only the two observed DEX-dependent ART profile changes may differ in reta
   assert.match(audit,/else if\(REVIEWED_PROFILES.contains\(name\)\)\{[\s\S]*checkProfile\(name,b\)[\s\S]*checkProfile\(name,updated\)/);
   assert.match(audit,/require\(changedProfiles.equals\(REVIEWED_PROFILES\)/);
   assert.match(audit,/require\(changes.isEmpty\(\)/);
+});
+
+test('V5 preserves guarded V4 identity and accepts only the author-confirmed visual asset',()=>{
+  assert.match(settings,/firstFreeLibraryUiFlag == "true" &&[\s\S]*firstFreeLibraryBundleFlag == "true" && productionBundleFlag == "true"/);
+  assert.match(settings,/parchment.length\(\) == 404122L[\s\S]*MessageDigest.getInstance\("SHA-256"\)/);
+  assert.match(app,/if \(firstFreeLibraryUiBundle\) \{[\s\S]*assets.directories.add\([\s\S]*held-v5-ui-assets/);
+  assert.match(app,/output.versionCode.set\(5\)[\s\S]*output.versionCode.set\(4\)[\s\S]*output.versionCode.set\(3\)/);
+  const build=read('tools/occasion-production/Build-HeldRealAppInternalV5.ps1');
+  const audit=read('tools/occasion-production/HeldRealAppV5Audit.java');
+  for(const code of [settings,build,audit])assert.ok(code.includes('a892d6a9928ce3f250ed2254619caf5e10b4d93492259c7'));
+  assert.match(build,/Assert-Parchment \$image[\s\S]*\[IO.File\]::Copy\(\$image,\$stagedImage,\$false\)[\s\S]*Assert-Parchment \$stagedImage/);
+  assert.match(build,/& \$java \$audit \$aab.FullName \$hash[\s\S]*held-v5-review.json/);
+  assert.match(audit,/normalizedManifest\(bytes,"4","1.0-internal-library"\)/);
+  assert.match(audit,/!seen.contains\(n\)&&!n.equals\(PARCHMENT\)/);
+  assert.match(audit,/require\(unexpected.isEmpty\(\)/);
+  assert.doesNotMatch(build,/-storepass|-keypass|jarsigner|gcloud|Invoke-WebRequest/);
+});
+
+test('V5 signed copy is tied to the retained audited receipt and existing upload certificate',()=>{
+  const sign=read('tools/occasion-production/Sign-HeldRealAppV5.ps1');
+  const signed=read('tools/occasion-production/HeldRealAppV5SignedAudit.java');
+  assert.match(sign,/\(Hash \$receipt\) -cne \$receiptHash/);
+  assert.match(sign,/& \$java \$audit \$bundle \$unsignedPin \(\[string\]\$unsignedBytes\) \$v4 \$parchmentSha[\s\S]*Read-Host 'Type SIGN HELD MADDONO V5 INTERNAL AAB[\s\S]*& \$keytool -exportcert[\s\S]*& \$jarsigner[\s\S]*& \$java \$signedAudit \$bundle \$pending \$cert \$unsignedPin \(\[string\]\$unsignedBytes\) \$payloadPin/);
+  assert.match(signed,/getCodeSigners\(\)/);
+  assert.match(signed,/equals\(PAYLOAD\)/);
+  assert.doesNotMatch(sign,/-storepass|-keypass|gradlew|gcloud|Invoke-WebRequest/);
 });

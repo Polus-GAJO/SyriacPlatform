@@ -60,6 +60,7 @@ val readerIntegrationEnabled = providers.gradleProperty("occasionCommerceReaderI
 val internalBundleOnly = providers.gradleProperty("occasionProductionInternalBundle").orNull == "true"
 val firstFreeLibraryCompile = providers.gradleProperty("occasionProductionFreeLibraryCompileCheck").orNull == "true" ||
     providers.gradleProperty("occasionProductionFreeLibraryInternalBundle").orNull == "true"
+val firstFreeLibraryUiBundle = providers.gradleProperty("occasionProductionFreeLibraryUiInternalBundle").orNull == "true"
 val internalVerification = providers.gradleProperty("occasionProductionCompileCheck").orNull == "true" || internalBundleOnly
 require(!remoteSandboxEnabled || (remoteSandboxSetting == "true" &&
     remoteSandboxRunId?.matches(Regex("[0-9a-f]{32}")) == true &&
@@ -130,6 +131,13 @@ android {
         if (firstFreeLibraryCompile) "src/productionFreeLibraryCompile/kotlin"
         else if (internalVerification) "src/productionInternalCompile/kotlin" else "src/heldRelease/kotlin"
     )
+    if (firstFreeLibraryUiBundle) {
+        // Only this guarded V5 release gets the image copied from the author's
+        // accepted local asset. It must pass the settings pin and bundle audit.
+        sourceSets.getByName("release").assets.directories.add(
+            file("build/held-v5-ui-assets").absolutePath
+        )
+    }
     if (internalVerification) {
         sourceSets.getByName("release").manifest.srcFile("src/productionInternalCompile/AndroidManifest.xml")
     }
@@ -152,7 +160,10 @@ android {
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         variant.outputs.forEach { output ->
-            if (firstFreeLibraryCompile) {
+            if (firstFreeLibraryUiBundle) {
+                output.versionCode.set(5)
+                output.versionName.set("1.0-internal-library-ui")
+            } else if (firstFreeLibraryCompile) {
                 output.versionCode.set(4)
                 output.versionName.set("1.0-internal-library")
             } else {

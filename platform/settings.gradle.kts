@@ -1,3 +1,7 @@
+import java.nio.file.Files
+import java.security.MessageDigest
+import java.util.HexFormat
+
 rootProject.name = "SyriacPlatform"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
@@ -198,6 +202,29 @@ val productionCompileFlag = providers.gradleProperty("occasionProductionCompileC
 val productionBundleFlag = providers.gradleProperty("occasionProductionInternalBundle").orNull
 val firstFreeLibraryCompileFlag = providers.gradleProperty("occasionProductionFreeLibraryCompileCheck").orNull
 val firstFreeLibraryBundleFlag = providers.gradleProperty("occasionProductionFreeLibraryInternalBundle").orNull
+// V5 is the same Play application, with the accepted reader UI and exactly
+// one explicitly staged visual asset. Prior modes keep their original identity.
+val firstFreeLibraryUiFlag = providers.gradleProperty("occasionProductionFreeLibraryUiInternalBundle").orNull
+val parchmentSha = providers.gradleProperty("occasionProductionParchmentSha256").orNull
+require(firstFreeLibraryUiFlag == null || (firstFreeLibraryUiFlag == "true" &&
+    firstFreeLibraryBundleFlag == "true" && productionBundleFlag == "true" &&
+    firstFreeLibraryCompileFlag == null && productionCompileFlag == null &&
+    gradle.startParameter.taskNames.map { it.trimStart(':') } == listOf("androidApp:bundleRelease") &&
+    parchmentSha?.matches(Regex("[a-f0-9]{64}")) == true &&
+    parchmentSha?.startsWith("a892d6a9928ce3f250ed2254619caf5e10b4d93492259c7") == true)) {
+    "V5 requires the exact guarded unsigned bundle and approved parchment SHA-256."
+}
+require(firstFreeLibraryUiFlag != null || parchmentSha == null) {
+    "Parchment pin is only valid for the V5 held internal bundle."
+}
+if (firstFreeLibraryUiFlag == "true") {
+    val parchment = rootDir.resolve("androidApp/build/held-v5-ui-assets/shhimo-parchment.jpg")
+    require(parchment.isFile && !Files.isSymbolicLink(parchment.toPath()) &&
+        parchment.length() == 404122L &&
+        HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(parchment.readBytes())) == parchmentSha) {
+        "Exactly the accepted original parchment image is required for V5."
+    }
+}
 require(firstFreeLibraryBundleFlag == null || (firstFreeLibraryBundleFlag == "true" &&
     firstFreeLibraryCompileFlag == null && productionBundleFlag == "true" && productionCompileFlag == null &&
     gradle.startParameter.taskNames.map { it.trimStart(':') } == listOf("androidApp:bundleRelease"))) {

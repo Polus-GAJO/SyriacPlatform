@@ -11,7 +11,10 @@ private const val R2_HOST = "fd9f2e4fe4c195f9cd5d08340037b5e0.r2.cloudflarestora
 
 // Exact current local APK signer observed on the known internal test phone.
 // Google server admission separately checks the genuine complete three-cert set.
-private val playPolicy = ProductionOccasionPlayPolicy(879756913301L, setOf(4L),
+// V5 is the reviewed presentation-only in-place update. This local check
+// admits the same Play signer and preserves the stored installation identity;
+// it does not add V5 to the remote Play Integrity or download allowlist.
+private val playPolicy = ProductionOccasionPlayPolicy(879756913301L, setOf(4L, 5L),
     setOf("67d09e9e0fc712590f19ed7a1da629e68f5af3994d5384b8a4ae85c3c3d76fae"))
 
 private fun checkedApp(context: Context): Context =
