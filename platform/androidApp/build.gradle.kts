@@ -58,6 +58,7 @@ val remoteSandboxRunId = providers.gradleProperty("remoteSandboxCandidateRunId")
 val remoteSandboxEnabled = remoteSandboxSetting != null
 val readerIntegrationEnabled = providers.gradleProperty("occasionCommerceReaderIntegration").orNull == "true"
 val internalBundleOnly = providers.gradleProperty("occasionProductionInternalBundle").orNull == "true"
+val firstFreeLibraryCompile = providers.gradleProperty("occasionProductionFreeLibraryCompileCheck").orNull == "true"
 val internalVerification = providers.gradleProperty("occasionProductionCompileCheck").orNull == "true" || internalBundleOnly
 require(!remoteSandboxEnabled || (remoteSandboxSetting == "true" &&
     remoteSandboxRunId?.matches(Regex("[0-9a-f]{32}")) == true &&
@@ -125,7 +126,8 @@ android {
     }
     // The same real release launcher in both explicitly guarded modes.
     sourceSets.getByName("release").kotlin.directories.add(
-        if (internalVerification) "src/productionInternalCompile/kotlin" else "src/heldRelease/kotlin"
+        if (firstFreeLibraryCompile) "src/productionFreeLibraryCompile/kotlin"
+        else if (internalVerification) "src/productionInternalCompile/kotlin" else "src/heldRelease/kotlin"
     )
     if (internalVerification) {
         sourceSets.getByName("release").manifest.srcFile("src/productionInternalCompile/AndroidManifest.xml")
@@ -149,8 +151,13 @@ android {
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         variant.outputs.forEach { output ->
-            output.versionCode.set(3)
-            output.versionName.set("1.0-internal")
+            if (firstFreeLibraryCompile) {
+                output.versionCode.set(4)
+                output.versionName.set("1.0-internal-library")
+            } else {
+                output.versionCode.set(3)
+                output.versionName.set("1.0-internal")
+            }
         }
     }
 }
