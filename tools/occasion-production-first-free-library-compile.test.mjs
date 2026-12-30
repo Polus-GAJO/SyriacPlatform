@@ -35,7 +35,7 @@ test('no paid coordinator, receipt verifier, paid media, native price or checkou
   assert.match(owner,/priceReader = null, checkoutPort = null, firstFreeOnly = true/);
 });
 test('same reader owner, explicit enrollment, public ID only and Standard Integrity, no diagnostic transfer',()=>{
-  assert.match(owner,/879756913301L, setOf\(4L, 5L\)/);
+  assert.match(owner,/879756913301L, setOf\(4L, 5L, 6L\)/);
   assert.match(owner,/createStandardOccasionIntegrityProvider/);
   assert.match(owner,/openReviewedProduction/);
   assert.match(owner,/com.android.vending.BILLING/);

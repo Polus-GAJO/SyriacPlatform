@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- V6 real Play registration only. This permission does not activate checkout. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="com.android.vending.BILLING" />
+    <application android:allowBackup="false" android:usesCleartextTraffic="false"
+        tools:replace="android:allowBackup"
+        android:fullBackupContent="@xml/occasions_release_backup"
+        android:dataExtractionRules="@xml/occasions_release_data_extraction" />
+</manifest>

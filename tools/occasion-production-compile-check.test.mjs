@@ -61,7 +61,7 @@ test('only guarded native production and existing sandbox SDK modes include shar
 });
 
 test('real-app version 3 is release-only, without a live endpoint',()=>{
-  assert.match(app,/onVariants\(selector\(\)\.withBuildType\("release"\)\) \{ variant ->\s*variant\.outputs\.forEach \{ output ->\s*if \(firstFreeLibraryCompile\) \{[\s\S]*?\} else \{\s*output\.versionCode\.set\(3\)/);
+  assert.match(app,/onVariants\(selector\(\)\.withBuildType\("release"\)\) \{ variant ->\s*variant\.outputs\.forEach \{ output ->\s*if \(billingInternalBundle\) \{\s*output\.versionCode\.set\(6\)[\s\S]*?\} else if \(firstFreeLibraryUiBundle\) \{\s*output\.versionCode\.set\(5\)[\s\S]*?\} else if \(firstFreeLibraryCompile\) \{\s*output\.versionCode\.set\(4\)[\s\S]*?\} else \{\s*output\.versionCode\.set\(3\)/);
   const client=read('platform/androidApp/src/release/kotlin/org/syriacplatform/ProductionInternalIntegrityClient.kt');
   const owner=read('platform/shared/src/occasionProductionIntegrity/kotlin/org/syriacplatform/content/library/AndroidNativeProductionOccasionOwner.kt');
   assert.match(client,/tokenSource\.prepare\(\)[\s\S]*post\("\/internal-integrity\/challenge"[\s\S]*tokenSource\.requestToken\(internalAppRequestHash\(id\)\)[\s\S]*post\("\/internal-integrity\/verify"/);
@@ -91,7 +91,7 @@ test('new real-app internal bundle excludes development staging and uses explici
     const start=shared.indexOf(marker);
     assert.ok(shared.slice(start,start+250).includes('gradleProperty("occasionProductionInternalBundle").orNull == "true"'));
   }
-  assert.ok(app.includes('sourceSets.getByName("release").manifest.srcFile("src/productionInternalCompile/AndroidManifest.xml")'));
+  assert.match(app,/if \(internalVerification\) \{\s*sourceSets.getByName\("release"\).manifest.srcFile\(\s*if \(billingInternalBundle\) "src\/productionBillingInternal\/AndroidManifest.xml"\s*else "src\/productionInternalCompile\/AndroidManifest.xml"\s*\)/);
   const manifest=read('platform/androidApp/src/productionInternalCompile/AndroidManifest.xml');
   assert.ok(manifest.includes('android.permission.INTERNET'));
   assert.ok(manifest.includes('android:name="com.android.vending.BILLING" tools:node="remove"'));

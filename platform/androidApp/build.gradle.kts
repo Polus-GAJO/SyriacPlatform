@@ -61,6 +61,7 @@ val internalBundleOnly = providers.gradleProperty("occasionProductionInternalBun
 val firstFreeLibraryCompile = providers.gradleProperty("occasionProductionFreeLibraryCompileCheck").orNull == "true" ||
     providers.gradleProperty("occasionProductionFreeLibraryInternalBundle").orNull == "true"
 val firstFreeLibraryUiBundle = providers.gradleProperty("occasionProductionFreeLibraryUiInternalBundle").orNull == "true"
+val billingInternalBundle = providers.gradleProperty("occasionProductionBillingInternalBundle").orNull == "true"
 val internalVerification = providers.gradleProperty("occasionProductionCompileCheck").orNull == "true" || internalBundleOnly
 require(!remoteSandboxEnabled || (remoteSandboxSetting == "true" &&
     remoteSandboxRunId?.matches(Regex("[0-9a-f]{32}")) == true &&
@@ -132,14 +133,17 @@ android {
         else if (internalVerification) "src/productionInternalCompile/kotlin" else "src/heldRelease/kotlin"
     )
     if (firstFreeLibraryUiBundle) {
-        // Only this guarded V5 release gets the image copied from the author's
+        // Only these guarded V5/V6 releases get the image copied from the author's
         // accepted local asset. It must pass the settings pin and bundle audit.
         sourceSets.getByName("release").assets.directories.add(
             file("build/held-v5-ui-assets").absolutePath
         )
     }
     if (internalVerification) {
-        sourceSets.getByName("release").manifest.srcFile("src/productionInternalCompile/AndroidManifest.xml")
+        sourceSets.getByName("release").manifest.srcFile(
+            if (billingInternalBundle) "src/productionBillingInternal/AndroidManifest.xml"
+            else "src/productionInternalCompile/AndroidManifest.xml"
+        )
     }
     if (remoteSandboxEnabled) {
         sourceSets.getByName("debug").manifest.srcFile("src/r2Sandbox/AndroidManifest.xml")
@@ -160,7 +164,10 @@ android {
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         variant.outputs.forEach { output ->
-            if (firstFreeLibraryUiBundle) {
+            if (billingInternalBundle) {
+                output.versionCode.set(6)
+                output.versionName.set("1.0-internal-library-billing")
+            } else if (firstFreeLibraryUiBundle) {
                 output.versionCode.set(5)
                 output.versionName.set("1.0-internal-library-ui")
             } else if (firstFreeLibraryCompile) {

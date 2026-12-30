@@ -206,6 +206,14 @@ val firstFreeLibraryBundleFlag = providers.gradleProperty("occasionProductionFre
 // one explicitly staged visual asset. Prior modes keep their original identity.
 val firstFreeLibraryUiFlag = providers.gradleProperty("occasionProductionFreeLibraryUiInternalBundle").orNull
 val parchmentSha = providers.gradleProperty("occasionProductionParchmentSha256").orNull
+// V6 adds the manifest BILLING permission for real Play product registration.
+// It inherits all the V5 held-bundle restrictions and exact accepted visual asset.
+val billingInternalFlag = providers.gradleProperty("occasionProductionBillingInternalBundle").orNull
+require(billingInternalFlag == null || (billingInternalFlag == "true" &&
+    firstFreeLibraryUiFlag == "true" &&
+    parchmentSha == "a892d6a9928ce3f250ed2254619caf5e10b4d93492259c7a503b070a56d4dd89")) {
+    "V6 requires the guarded V5 unsigned-bundle mode and exact accepted parchment."
+}
 require(firstFreeLibraryUiFlag == null || (firstFreeLibraryUiFlag == "true" &&
     firstFreeLibraryBundleFlag == "true" && productionBundleFlag == "true" &&
     firstFreeLibraryCompileFlag == null && productionCompileFlag == null &&

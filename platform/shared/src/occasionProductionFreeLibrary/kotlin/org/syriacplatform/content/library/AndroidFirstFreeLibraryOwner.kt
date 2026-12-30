@@ -2,6 +2,7 @@ package org.syriacplatform.content.library
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 
 // Proposed fixed service identities. Neither endpoint is deployed by this
 // compile-only source. Bind/verify both exact HTTPS origins before packaging.
@@ -13,14 +14,24 @@ private const val R2_HOST = "fd9f2e4fe4c195f9cd5d08340037b5e0.r2.cloudflarestora
 // Google server admission separately checks the genuine complete three-cert set.
 // V5 is the reviewed presentation-only in-place update. This local check
 // admits the same Play signer and preserves the stored installation identity;
-// it does not add V5 to the remote Play Integrity or download allowlist.
-private val playPolicy = ProductionOccasionPlayPolicy(879756913301L, setOf(4L, 5L),
+// V6 adds the store permission only; no paid runtime or remote admission
+// change. V4/V5 remain the earlier local identities without Billing.
+private val playPolicy = ProductionOccasionPlayPolicy(879756913301L, setOf(4L, 5L, 6L),
     setOf("67d09e9e0fc712590f19ed7a1da629e68f5af3994d5384b8a4ae85c3c3d76fae"))
 
+@Suppress("DEPRECATION")
 private fun checkedApp(context: Context): Context =
     requireNotNull(context.applicationContext).also {
         require(isReviewedProductionOccasionHost(it, playPolicy))
-        require(it.checkSelfPermission("com.android.vending.BILLING") != PackageManager.PERMISSION_GRANTED)
+        val info = it.packageManager.getPackageInfo(it.packageName, PackageManager.GET_PERMISSIONS)
+        val version = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+        val billingDeclared = info.requestedPermissions?.contains("com.android.vending.BILLING") == true
+        require(billingDeclared == (version == 6L))
+        if (version != 6L) {
+            require(it.checkSelfPermission("com.android.vending.BILLING") != PackageManager.PERMISSION_GRANTED)
+        }
+        // Only the declaration is required on V6: offline reading must not
+        // depend on the Play service being available. All paid ports stay null.
     }
 
 /** Returns only the PUBLIC fingerprint, never a key, token or proof file.

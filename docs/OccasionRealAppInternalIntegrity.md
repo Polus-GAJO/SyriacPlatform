@@ -855,3 +855,45 @@ or public release in this documentation-only change. Official references:
 https://support.google.com/googleplay/android-developer/answer/16430488,
 https://support.google.com/googleplay/android-developer/answer/1153481,
 https://developer.android.com/google/play/billing/test.
+
+### MO.6.16 — V6 real app Billing registration (2026-12-30)
+
+The author showed the real app's One-time products page requiring the
+BILLING permission before any one-time product can be added. The accepted
+V5 already contains Google Play Billing 9.1.0 but explicitly removes
+that permission in its internal manifest. V6 is a minimal registration
+update on the same app and same internal track (versionCode 6,
+versionName 1.0-internal-library-billing). It alone adds
+com.android.vending.BILLING, reusing the existing SDK. It retains the
+exact accepted V5 presentation, local installed archive, identity and
+registry. Local admission recognizes V6 but still enforces the existing
+Play signing/installer policy and exact declared billing permission.
+The free-only reader has no paid price, receipt, checkout or inventory
+provider, no new remote admission, and no active free-service URL:
+the previous temporary host has been retired. No server, gate, IAM,
+R2, Worker, D1, Play write, or commerce change is performed by this
+source update.
+
+Build-HeldRealAppInternalV6.ps1 creates a fresh detached candidate
+worktree and verifies the retained V5 unsigned baseline
+(15437275 bytes, SHA-256 6c35e1299079fffcdc967f2d1093d5b577f772ab9fa18281e1c8c76642935a7e)
+and exact approved parchment (404122 bytes, full SHA-256
+a892d6a9928ce3f250ed2254619caf5e10b4d93492259c7a503b070a56d4dd89).
+Its independent binary audit allows only the one manifest permission
+and version difference, DEX changes, and generated ART/VCS metadata;
+all other baseline policy and payload components must match.
+Sign-HeldRealAppV6.ps1 requires the exact build receipt, repeats the
+audit, and creates a separate locally signed AAB using the existing
+pinned upload signer. Both source and exact signed bytes remain reviewed
+before manual upload to the existing internal track. Preserve prior V5
+and V6 artifacts; never clear app data or create a new package or track.
+
+Local targeted source tests: 20 existing tests and 4 new V6 tests passed,
+including execution of the Java manifest normalizer on synthetic binary
+manifests and refusal of any other permission/policy change. Actual Android
+Gradle build, binary audit of its output, local signing, manual internal
+Play release and Play Console registration readiness remain pending.
+After Play processes V6, check One-time products again; if creation is
+available, review the exact existing catalog product ID occasion_379,
+author title/price/regions and permanent Buy option before creating it.
+No purchase, real entitlement or public release is authorized here.
