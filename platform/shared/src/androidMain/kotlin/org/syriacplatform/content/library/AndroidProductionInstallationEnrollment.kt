@@ -51,7 +51,8 @@ internal object AndroidProductionInstallationEnrollment {
         "occasion-commerce-runtime-production-v1", "occasion-entitlements-v1",
         "occasion-commerce-runtime-sandbox-v1", "occasion-commerce-runtime-sandbox-v2",
         "occasion-network-fixture-config-v1", "occasion-network-fixture-config-v2",
-        "occasion-checkout-one-attempt-v1"
+        "occasion-checkout-one-attempt-v1", "occasion-internal-test-checkout-v1",
+        AndroidInternalTestReceiptPersistence.ROOT_NAME
     )
     private val crypto = AndroidOccasionInstallationProofCrypto
 
@@ -75,7 +76,8 @@ internal object AndroidProductionInstallationEnrollment {
             { verifiedFingerprint(AndroidOccasionInstallationKeys.createNew(DistributionChannel.PRODUCTION)) },
             { readPin(pin) }, { writePin(root, pin, it) },
             { otherState.all { Files.notExists(root.resolve(it), NOFOLLOW_LINKS) } &&
-                !AndroidProductionDecisionMarkerStore.hasAnyProductionMarker() })
+                !AndroidProductionDecisionMarkerStore.hasAnyProductionMarker() &&
+                !AndroidInternalTestReceiptPersistence.hasAnyMarker() })
             .prepare(explicitEnrollment)
     }
 

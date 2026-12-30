@@ -64,6 +64,43 @@ internal fun invokeProductionCheckoutOnce(
     attempts: ProductionCheckoutAttemptStore,
     launch: (correlation: String) -> Unit
 ): OccasionCheckoutLaunchOutcome {
+    return invokeScopedCheckoutOnce(quote, metadata, access, reviewedOption, fresh, inventory, attempts,
+        ::productionCheckoutCorrelation, launch)
+}
+
+/** Only the isolated test has a fixed temporary price and distinct correlation.
+ * Signed readiness must have been checked by the native owner. */
+internal fun invokeInternalTestCheckoutOnce(
+    quote: OccasionCommerceCheckoutQuote,
+    metadata: OccasionPurchaseMetadata,
+    access: RemoteOccasionReadAccess,
+    reviewedOption: String?,
+    fresh: OccasionCheckoutOffer?,
+    inventory: GooglePlayOccasionObservation?,
+    attempts: ProductionCheckoutAttemptStore,
+    launch: (correlation: String) -> Unit
+): OccasionCheckoutLaunchOutcome {
+    if (!isInternalTestTarget(quote.target) || !isInternalTestScope(quote.approval.scope) ||
+        reviewedOption != INTERNAL_TEST_OPTION || !isInternalTestPrice(quote.approval.price))
+        return OccasionCheckoutLaunchOutcome.REFUSED
+    return invokeScopedCheckoutOnce(quote, metadata, access, reviewedOption, fresh, inventory, attempts,
+        { internalTestCheckoutCorrelation(it.installationKeyFingerprint) }, launch)
+}
+
+internal fun isInternalTestPrice(price: OccasionCheckoutPrice): Boolean =
+    price.optionId == INTERNAL_TEST_OPTION && price.currency == "CHF" && price.micros == 1_000_000L
+
+private fun invokeScopedCheckoutOnce(
+    quote: OccasionCommerceCheckoutQuote,
+    metadata: OccasionPurchaseMetadata,
+    access: RemoteOccasionReadAccess,
+    reviewedOption: String?,
+    fresh: OccasionCheckoutOffer?,
+    inventory: GooglePlayOccasionObservation?,
+    attempts: ProductionCheckoutAttemptStore,
+    correlationFor: (PaidOccasionInstallationScope) -> String,
+    launch: (correlation: String) -> Unit
+): OccasionCheckoutLaunchOutcome {
     val scope = quote.approval.scope
     val binding = scope.binding
     val target = quote.target
@@ -78,7 +115,7 @@ internal fun invokeProductionCheckoutOnce(
         fresh == null || !fresh.oneTime || !fresh.regularBaseOption ||
         fresh.productId != product.productId || fresh.price != quote.approval.price)
         return OccasionCheckoutLaunchOutcome.REFUSED
-    val correlation = productionCheckoutCorrelation(scope)
+    val correlation = correlationFor(scope)
     if (!(try { attempts.reserve(scope) } catch (_: Exception) { false })) return OccasionCheckoutLaunchOutcome.REFUSED
     return try {
         launch(correlation)
@@ -87,3 +124,4 @@ internal fun invokeProductionCheckoutOnce(
         OccasionCheckoutLaunchOutcome.LAUNCH_OUTCOME_UNKNOWN
     }
 }
+

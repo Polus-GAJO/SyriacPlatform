@@ -1213,3 +1213,50 @@ public shared code, a price override, or the licence-tester list. No
 alternate payment route. Keep complimentary grants distinguishable from
 real sales and do not alter the public price. For launch, use the official
 promo-code path unless a separately reviewed owner grant is ready.
+
+### Held next real-app native paid-test adapters (source-only)
+
+V6 remains installed and the existing downloaded free 370 remains untouched.
+The next candidate now has a separate Android internal-test client and
+signed-proof verifier for exactly 379, product occasion_379, regular Buy
+option occasion-379-buy and temporary CHF 1.00. The client signs the six
+isolated challenge/submit routes with the existing installation key,
+requires the independently pinned test verification key and lease, and
+validates exact target, decision sequence/source, request nonce and short
+GET capability before handing it to the existing strict archive stager.
+It cannot convert test-only decisions into production entitlement objects.
+The isolated attempt marker and Android no-backup receipt cache + distinct
+AndroidKeyStore ordering markers preserve fail-closed state across normal
+process restarts; a partial write, changed identity, denial, stale proof or
+expired lease cannot be treated as new ownership. This is temporary test
+access, not the final permanent offline customer entitlement; the local
+wall clock and OS are not a hardware-backed trusted clock. Allow up to five
+seconds of issuance-time clock skew but never extend a signed expiry.
+The SDK adapter requires one fresh exact price and empty inventory,
+explicit foreground checkout and a signed short readiness statement,
+with the distinct internal-test account correlation and durable reservation.
+Only fresh native inventory enters server reconciliation; no SDK consume,
+acknowledge or callback-derived ownership. The operator must see the
+Google test payment instrument and cancel otherwise.
+
+The source-only Android paid port now composes the local test verifier,
+receipt cache, price/inventory/checkout and exact R2 staging. No runtime
+or release launcher calls it. Its eventual serialized owner must check
+the current authenticated catalog and access on reader/media reopening,
+and recheck canCommit just before guarded install publication. No
+production/free route is opened, no credentials/pins/lease are provisioned,
+no product activated and no version built, signed, or uploaded here.
+
+Validation performed: 103 existing Node commerce service tests passed;
+3 new Node golden-vector tests passed against the Kotlin fixtures (request
+hashes, correlation and synthetic ECDSA signed receipt/readiness/grant
+payloads). No genuine receipt or usable R2 capability in fixtures. The
+new Kotlin Android host test also covers expiry, tamper, scope and cache
+floor ordering/partial write, but has NOT been compiled or executed in
+this environment (no Android SDK/Kotlin toolchain). Required next: wire
+the test port to the existing reader/management owner with dedicated
+test-only configuration and deployment/admission, keep installed 370
+and the closed primary gate intact, then run native compile and host
+tests before preparing a single combined candidate. Do not upload this
+source checkpoint or activate the draft product yet. Gift redemption and
+permanent production restore remain separate release acceptance items.

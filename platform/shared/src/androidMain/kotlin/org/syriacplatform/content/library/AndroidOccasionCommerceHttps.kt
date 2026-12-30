@@ -147,6 +147,10 @@ internal class AndroidOccasionCommerceHttps(
     // validate its distinct signed proof before a checkout.
     internal suspend fun fixtureReadiness(body: ByteArray): ByteArray? = post("/v1/fixture/readiness", body)
 
+    // Only the separately composed internal test client can request this port.
+    internal fun internalTestEndpoint(): InternalTestEndpoint =
+        InternalTestEndpoint { route, body -> post(route.path, body) }
+
     private suspend fun post(path: String, body: ByteArray): ByteArray? = withContext(Dispatchers.IO) {
         var connection: HttpsURLConnection? = null
         try {
@@ -156,7 +160,8 @@ internal class AndroidOccasionCommerceHttps(
                 "/v1/free-download/challenge", "/v1/free-download/grant", "/v1/restore/challenge", "/v1/restore/submit",
                 "/v1/migration/challenge", "/v1/migration/submit", "/v1/diagnostic/integrity",
                 "/v1/installation/challenge", "/v1/installation/admit",
-                "/v1/checkout-ready/challenge", "/v1/checkout-ready/check"))
+                "/v1/checkout-ready/challenge", "/v1/checkout-ready/check") ||
+                InternalTestRoute.entries.any { it.path == path })
             currentCoroutineContext().ensureActive()
             val http = openConnection(URI("https://$authorityHost$path"))
             connection = http
@@ -335,3 +340,4 @@ internal class AndroidPaidOccasionArchiveTransport(
         }
     }
 }
+

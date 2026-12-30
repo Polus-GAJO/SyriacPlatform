@@ -24,12 +24,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Production only, separate from the permanent single-test reservation.
- * Small per-scope marker in the already existing private runtime namespace.
+/** Separate production and isolated real-app test attempt namespaces.
+ * Small per-scope marker, never shared between these two modes.
  * No purchase token or signed receipt is written by this adapter. */
-private class AndroidProductionCheckoutAttempts(context: Context) : ProductionCheckoutAttemptStore {
-    private val root = context.noBackupFilesDir.resolve("occasion-commerce-runtime-production-v1")
-    private fun file(scope: PaidOccasionInstallationScope) = root.resolve("checkout-" + productionCheckoutCorrelation(scope))
+private class AndroidProductionCheckoutAttempts(context: Context, private val internalTest: Boolean) : ProductionCheckoutAttemptStore {
+    private val root = context.noBackupFilesDir.resolve(if (internalTest)
+        "occasion-internal-test-checkout-v1" else "occasion-commerce-runtime-production-v1")
+    private fun file(scope: PaidOccasionInstallationScope) = root.resolve("checkout-" +
+        (if (internalTest) internalTestCheckoutCorrelation(scope.installationKeyFingerprint) else productionCheckoutCorrelation(scope)))
     private fun syncDirectory(path: java.io.File = root) {
         val directory = Os.open(path.absolutePath, OsConstants.O_RDONLY, 0)
         try {
@@ -75,16 +77,18 @@ internal class AndroidProductionOccasionCheckout(
     private val playPolicy: ProductionOccasionPlayPolicy,
     private val pricePolicy: ProductionOccasionPricePolicy,
     private val currentActivity: () -> Activity?,
-    private val inventory: AndroidProductionOccasionInventory
+    private val inventory: AndroidProductionOccasionInventory,
+    private val internalTestClient: InternalTestOccasionClient? = null
 ) : ProductionOccasionCheckoutPort {
     private val app = requireNotNull(context.applicationContext)
-    private val attempts = AndroidProductionCheckoutAttempts(app)
+    private val attempts = AndroidProductionCheckoutAttempts(app, internalTestClient != null)
 
     private fun pinned(scope: PaidOccasionInstallationScope) =
         AndroidProductionInstallationEnrollment.hasPinnedIdentity(app, playPolicy, scope.installationKeyFingerprint)
 
     override fun supports(scope: PaidOccasionInstallationScope): Boolean =
-        pricePolicy.optionFor(scope.binding) != null && pinned(scope) && attempts.available(scope)
+        pricePolicy.optionFor(scope.binding) != null && pinned(scope) &&
+            (internalTestClient?.matchesScope(scope) != false) && attempts.available(scope)
 
     private fun foreground(): Activity? = currentActivity()?.takeIf { activity ->
         activity.applicationContext == app && !activity.isFinishing && !activity.isDestroyed &&
@@ -94,7 +98,7 @@ internal class AndroidProductionOccasionCheckout(
     override suspend fun recover(scope: PaidOccasionInstallationScope, allowEmptyReset: Boolean): GooglePlayOccasionVerificationCandidate? {
         val observation = inventory.observe(scope)
         return withContext(Dispatchers.IO) {
-            if (!pinned(scope)) null else recoverProductionCheckout(scope, observation, attempts, allowEmptyReset)
+            if (!pinned(scope) || internalTestClient?.matchesScope(scope) == false) null else recoverProductionCheckout(scope, observation, attempts, allowEmptyReset)
         }
     }
 
@@ -103,6 +107,8 @@ internal class AndroidProductionOccasionCheckout(
         withContext(Dispatchers.Main.immediate) {
             val scope = quote.approval.scope
             val optionId = pricePolicy.optionFor(scope.binding) ?: return@withContext OccasionCheckoutLaunchOutcome.REFUSED
+            if (internalTestClient != null && (!isInternalTestTarget(quote.target) || !isInternalTestPrice(quote.approval.price)))
+                return@withContext OccasionCheckoutLaunchOutcome.REFUSED
             if (foreground() == null || !withContext(Dispatchers.IO) { supports(scope) })
                 return@withContext OccasionCheckoutLaunchOutcome.REFUSED
             val dirty = AtomicBoolean(false)
@@ -168,15 +174,23 @@ internal class AndroidProductionOccasionCheckout(
                 } ?: return@withContext OccasionCheckoutLaunchOutcome.REFUSED
                 if (dirty.get() || !ready() || dirty.get() || !withContext(Dispatchers.IO) { pinned(scope) })
                     return@withContext OccasionCheckoutLaunchOutcome.REFUSED
+                val testReadinessUntil = if (internalTestClient == null) null else {
+                    withContext(Dispatchers.IO) { internalTestClient.checkoutReadyUntil(quote.target) }
+                        ?: return@withContext OccasionCheckoutLaunchOutcome.REFUSED
+                }
                 val host = foreground() ?: return@withContext OccasionCheckoutLaunchOutcome.REFUSED
                 if (dirty.get()) return@withContext OccasionCheckoutLaunchOutcome.REFUSED
-                outcome = invokeProductionCheckoutOnce(quote, metadata, access, optionId, prepared.second,
-                    prepared.third, attempts) { correlation ->
-                    check(!dirty.get() && foreground() === host && pinned(scope))
+                val launchFlow: (String) -> Unit = { correlation ->
+                    check(!dirty.get() && foreground() === host && pinned(scope) &&
+                        (internalTestClient?.matchesScope(scope) != false) &&
+                        (testReadinessUntil == null || System.currentTimeMillis() < testReadinessUntil))
                     val params = BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(prepared.first))
                         .setObfuscatedAccountId(correlation).build()
                     check(active.launchBillingFlow(host, params).responseCode == BillingClient.BillingResponseCode.OK)
                 }
+                outcome = if (internalTestClient == null)
+                    invokeProductionCheckoutOnce(quote, metadata, access, optionId, prepared.second, prepared.third, attempts, launchFlow)
+                else invokeInternalTestCheckoutOnce(quote, metadata, access, optionId, prepared.second, prepared.third, attempts, launchFlow)
                 if (outcome == OccasionCheckoutLaunchOutcome.LAUNCH_INVOCATION_RETURNED &&
                     withTimeoutOrNull(120_000L) { checkoutEvent.await() } != true)
                     outcome = OccasionCheckoutLaunchOutcome.LAUNCH_OUTCOME_UNKNOWN
@@ -191,3 +205,4 @@ internal class AndroidProductionOccasionCheckout(
             }
         }
 }
+

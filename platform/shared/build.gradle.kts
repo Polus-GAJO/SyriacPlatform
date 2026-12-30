@@ -321,6 +321,7 @@ tasks.withType<Test>().configureEach {
             filter.includeTestsMatching("org.syriacplatform.content.library.ProductionOccasionPriceReaderTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.OccasionProductionCheckoutReadinessTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.ProductionOccasionCheckoutTest")
+            filter.includeTestsMatching("org.syriacplatform.content.library.InternalTestOccasionProtocolTest")
             filter.includeTestsMatching("org.syriacplatform.content.library.OccasionCommerceManagementTest")
             testLogging.showStandardStreams = true
             outputs.upToDateWhen { false }
@@ -440,3 +441,4 @@ compose.resources {
         )
     }
 }
+
