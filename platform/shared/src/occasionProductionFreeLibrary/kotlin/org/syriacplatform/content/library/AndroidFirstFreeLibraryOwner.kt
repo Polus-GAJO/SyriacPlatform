@@ -1,0 +1,47 @@
+package org.syriacplatform.content.library
+
+import android.content.Context
+import android.content.pm.PackageManager
+
+// Proposed fixed service identities. Neither endpoint is deployed by this
+// compile-only source. Bind/verify both exact HTTPS origins before packaging.
+private const val CATALOG_HOST = "syriac-occasion-library-catalog-879756913301.europe-west1.run.app"
+private const val AUTHORITY_HOST = "syriac-occasion-library-free-879756913301.europe-west1.run.app"
+private const val R2_HOST = "fd9f2e4fe4c195f9cd5d08340037b5e0.r2.cloudflarestorage.com"
+
+// Exact current local APK signer observed on the known internal test phone.
+// Google server admission separately checks the genuine complete three-cert set.
+private val playPolicy = ProductionOccasionPlayPolicy(879756913301L, setOf(4L),
+    setOf("67d09e9e0fc712590f19ed7a1da629e68f5af3994d5384b8a4ae85c3c3d76fae"))
+
+private fun checkedApp(context: Context): Context =
+    requireNotNull(context.applicationContext).also {
+        require(isReviewedProductionOccasionHost(it, playPolicy))
+        require(it.checkSelfPermission("com.android.vending.BILLING") != PackageManager.PERMISSION_GRANTED)
+    }
+
+/** Returns only the PUBLIC fingerprint, never a key, token or proof file.
+ * Only an explicit first action can create the durable local identity. */
+fun firstFreeLibraryInstallationId(context: Context, explicitEnrollment: Boolean): String? =
+    AndroidProductionInstallationEnrollment.prepare(checkedApp(context), playPolicy, explicitEnrollment)
+
+/** One retained real reader. Stored history/installed free content loads offline.
+ * The first metadata fetch is separate from the server admission for download.
+ * No receipt pin, price inventory, paid transport, checkout or restore. */
+suspend fun openFirstFreeLibraryReader(context: Context): AndroidOccasionCommerceReaderHost {
+    val app = checkedApp(context)
+    requireNotNull(firstFreeLibraryInstallationId(app, explicitEnrollment = false))
+    val integrity = createStandardOccasionIntegrityProvider(app, playPolicy.cloudProjectNumber) {
+        isReviewedProductionOccasionHost(app, playPolicy)
+    }
+    val production = AndroidProductionOccasionRuntimeConfig(
+        app, playPolicy, 1L, CATALOG_HOST, AUTHORITY_HOST, R2_HOST,
+        receiptSpki = null, receiptSpkiSha256 = null, inventory = { null },
+        integrity = integrity, priceReader = null, checkoutPort = null, firstFreeOnly = true
+    )
+    return AndroidOccasionCommerceReaderHost.openReviewedProduction(
+        AndroidOccasionCommerceRuntime(app, OCCASION_PRODUCTION_FREE_APP, publisher = null,
+            decisionVerifier = null, initialCatalogSequence = 1, minimumCurrentSequence = 1,
+            network = null, production = production) { _, _ -> error("No bundled archive fallback.") }
+    )
+}
