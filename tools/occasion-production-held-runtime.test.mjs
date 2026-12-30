@@ -12,6 +12,9 @@ import {heldCommerceDdl,rehearseHeldCommerceSchema,verifyHeldCommerceSchema} fro
 import {rpcFixture} from './occasion-production/test-support/rpc-fixture.mjs';
 import {publication,stagedArchives} from './occasion-production/staged-wire.mjs';
 import {prepareHeldRuntimePreflight} from './occasion-production/held-runtime-preflight.mjs';
+import {prepareLibraryCatalog} from './occasion-production/prepare-library-catalog.mjs';
+import {createLibraryCatalogHost} from './occasion-production/library-catalog-host.mjs';
+import {CATALOG_HISTORY_PATH,CATALOG_HISTORY_TYPE} from '../services/occasion-commerce/production-catalog-delivery.mjs';
 const digest=b=>createHash('sha256').update(b).digest('hex');
 const install=f=>{for(const {sql} of heldCommerceDdl())f.sql.exec(sql);};
 const verify=f=>verifyHeldCommerceSchema(async sql=>f.sql.prepare(sql).all());
@@ -121,7 +124,9 @@ async function fixture(t){
   const word=n=>{const b=Buffer.alloc(4);b.writeUInt32BE(n);return b;};
   const fields=[Buffer.from(keyId,'ascii'),payload,sig];
   const history=Buffer.concat([word(0x534f4331),word(1),...fields.flatMap(b=>[word(b.length),b])]);
-  return {prepare,contents,calls,fetchImpl,key,envelope,archiveKeys,history};
+  const {prepareLibraryCatalog:prepareCatalog}=await import(pathToFileURL(join(tools,'prepare-library-catalog.mjs')).href);
+  const {createLibraryCatalogHost:catalogHost}=await import(pathToFileURL(join(tools,'library-catalog-host.mjs')).href);
+  return {prepare,prepareCatalog,catalogHost,contents,calls,fetchImpl,key,envelope,archiveKeys,history};
 }
 test('held runtime binds exact signed catalog to client wire and both private readbacks; no delivery or store approval',async t=>{
   const f=await fixture(t);
@@ -154,4 +159,62 @@ test('held runtime refuses genuine pin mismatch, wrong config, catalog tamper, a
   const late=async(url,o)=>{const response=await f.fetchImpl(url,o);
     if(url.endsWith(f.archiveKeys[1]))f.contents.delete(f.archiveKeys[0]);return response;};
   await assert.rejects(()=>f.prepare({...args,fetchImpl:late}),/inventory changed/);
+});
+
+test('actual library metadata preparation only reads the pinned signed catalog; explicit approval and genuine pins required',async t=>{
+  const f=await fixture(t),args={config,fetchImpl:f.fetchImpl};
+  await assert.rejects(()=>f.prepareCatalog(args),/not approved/);
+  assert.deepEqual(f.calls,[]);
+  await assert.rejects(()=>prepareLibraryCatalog({...args,catalogPublicationApproved:true}),/inventory/);
+  f.calls.length=0;
+  const bytes=await f.prepareCatalog({...args,catalogPublicationApproved:true});
+  assert.deepEqual(bytes,f.envelope);
+  assert.deepEqual(f.calls,['',f.key,'']);
+  // No archive read, no write, no secret or access key in deployment input.
+  assert(!bytes.includes(config.r2.secretAccessKey));
+  f.contents.set(f.key,Buffer.alloc(f.envelope.length));
+  await assert.rejects(()=>f.prepareCatalog({...args,catalogPublicationApproved:true}),/digest/);
+  f.contents.set(f.key,f.envelope);
+  const changed=async(url,o)=>{
+    const reply=await f.fetchImpl(url,o);
+    if(url.endsWith(f.key))f.contents.delete(f.archiveKeys[0]);
+    return reply;
+  };
+  await assert.rejects(()=>f.prepareCatalog({...args,fetchImpl:changed,catalogPublicationApproved:true}),/inventory changed/);
+});
+
+test('library catalog gateway serves exact Android SOC1 history, refuses all business routes and cannot use a foreign catalog',async t=>{
+  const f=await fixture(t),args={envelopeBytes:Buffer.from(f.envelope),catalogPublicationApproved:true};
+  assert.throws(()=>f.catalogHost({envelopeBytes:f.envelope}),/not approved/);
+  assert.throws(()=>createLibraryCatalogHost(args),/envelope bytes/);
+  assert.throws(()=>f.catalogHost({...args,envelopeBytes:Buffer.alloc(f.envelope.length)}));
+  const server=f.catalogHost(args);
+  // The receiving gateway verified and copied the input; an operator-side
+  // buffer mutation must not change what the already prepared handler serves.
+  args.envelopeBytes.fill(0);
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+  t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const origin='http://127.0.0.1:'+server.address().port;
+  const r=await fetch(origin+CATALOG_HISTORY_PATH,{headers:{Accept:CATALOG_HISTORY_TYPE}});
+  assert.equal(r.status,200);
+  assert.equal(r.headers.get('content-type'),CATALOG_HISTORY_TYPE);
+  assert.equal(r.headers.get('cache-control'),'no-store');
+  assert.equal(Number(r.headers.get('content-length')),f.history.length);
+  assert.deepEqual(Buffer.from(await r.arrayBuffer()),f.history);
+  for(const [path,options,status] of [
+    [CATALOG_HISTORY_PATH+'?x=1',{},404],
+    [CATALOG_HISTORY_PATH,{},406],
+    [CATALOG_HISTORY_PATH,{method:'POST',body:'ignored'},405],
+    [CATALOG_HISTORY_PATH,{headers:{Accept:CATALOG_HISTORY_TYPE,Range:'bytes=0-2'}},400],
+    ['/v1/installation/challenge',{method:'POST'},404],
+    ['/v1/free-download/challenge',{method:'POST'},404],
+    ['/v1/purchase/submit',{method:'POST'},404],
+    ['/occasion-370.zip',{},404],
+    ['/health',{},404]
+  ]){
+    const refused=await fetch(origin+path,options);
+    assert.equal(refused.status,status,path);
+    assert.equal((await refused.arrayBuffer()).byteLength,0,path);
+  }
+  assert.deepEqual(f.calls,[]); // Gateway has no R2, provider or DB transport.
 });
