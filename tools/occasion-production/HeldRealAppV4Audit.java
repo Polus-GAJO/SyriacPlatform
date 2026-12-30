@@ -314,11 +314,22 @@ public final class HeldRealAppV4Audit {
         return entries;
     }
     // Only the already-reviewed V3 bytes are a valid baseline. Except for
-    // version identity, DEX and generated VCS metadata, every ZIP entry must
-    // remain exactly identical; changes must be separately reviewed.
+    // version identity, DEX, generated VCS metadata and the two reviewed
+    // DEX-dependent ART profile files, every ZIP entry must be identical.
     static final String V3_PIN="95e32d00d2316d80cbc488e9c5080d8a74c1d0e197c09a9145ff1e1c3d8932fa";
     static final String V4_PIN="52835237bfb94afa5c7d98e881c7b6010d22d78359da755bd51f9d6ddddc1aa7";
     static final String V4_PAYLOAD="5aa07507bad25f5b67db349c090edfaf6390fba2c343471ed02ad6a5b9eaa5a0";
+    static final String PROFILE="BUNDLE-METADATA/com.android.tools.build.profiles/baseline.prof";
+    static final String PROFILE_METADATA="BUNDLE-METADATA/com.android.tools.build.profiles/baseline.profm";
+    static final Set<String> REVIEWED_PROFILES=Set.of(PROFILE,PROFILE_METADATA);
+    static void checkProfile(String name,byte[] bytes){
+        require(REVIEWED_PROFILES.contains(name),"Unexpected profile path");
+        // AndroidX ProfileTranscoder binary ART profile/metadata headers.
+        require(bytes.length>8&&bytes.length<=1500000&&bytes[0]=='p'&&bytes[1]=='r'&&
+            bytes[2]==(name.equals(PROFILE)?'o':'m')&&bytes[3]==0&&bytes[7]==0&&
+            bytes[4]>='0'&&bytes[4]<='9'&&bytes[5]>='0'&&bytes[5]<='9'&&bytes[6]>='0'&&bytes[6]<='9',
+            "Unexpected ART profile header or size");
+    }
     static Element normalizedManifest(byte[] b,String version,String name){
         Element el=element(b,0);
         expect(el,"android:versionCode",version);expect(el,"android:versionName",name);
@@ -337,6 +348,7 @@ public final class HeldRealAppV4Audit {
             require(old.size()==entries.size(),"Baseline entry count differs");
             Set<String> seen=new TreeSet<>();
             List<String> changes=new ArrayList<>();
+            Set<String> changedProfiles=new TreeSet<>();
             for(var all=old.entries();all.hasMoreElements();){
                 ZipEntry e=all.nextElement();String name=e.getName();
                 require(seen.add(name)&&entries.containsKey(name),"Unexpected baseline inventory");
@@ -346,13 +358,23 @@ public final class HeldRealAppV4Audit {
                     Element before=normalizedManifest(b,"3","1.0-internal");
                     Element after=normalizedManifest(read(next,next.getEntry(name),CAP),"4","1.0-internal-library");
                     require(before.equals(after),"Manifest differs beyond version; review manually");
+                }else if(REVIEWED_PROFILES.contains(name)){
+                    checkProfile(name,b);
+                    byte[] updated=read(next,next.getEntry(name),1500000);
+                    checkProfile(name,updated);
+                    require(pin.bytes()==updated.length&&pin.sha().equals(hash(updated)),"Profile readback differs");
+                    if(pin.bytes()!=b.length||!pin.sha().equals(hash(b))){
+                        changedProfiles.add(name);
+                        System.out.println("REVIEWED_ART_PROFILE_UPDATED="+name);
+                    }
                 }else if(!name.matches("base/dex/classes[0-9]*[.]dex")&&!name.equals("base/root/META-INF/version-control-info.textproto")){
                     if(pin.bytes()!=b.length||!pin.sha().equals(hash(b)))changes.add(name);
                 }
             }
             require(seen.equals(entries.keySet()),"Candidate entry names differ");
             for(String c:changes)System.out.println("BASELINE_CHANGED="+c);
-            require(changes.isEmpty(),"Non-DEX payload differs from reviewed V3; review before signing");
+            require(changes.isEmpty(),"Unexpected non-DEX payload differs from reviewed V3; review before signing");
+            require(changedProfiles.equals(REVIEWED_PROFILES),"Observed two ART profile changes do not match");
         }
         require(fileHash(v3,15025022L).equals(V3_PIN)&&fileHash(v4,UNSIGNED_BYTES).equals(UNSIGNED),"Artifact changed during comparison");
         System.out.println("V4 BASELINE MATCH / SAME MANIFEST POLICY, DEPENDENCIES, ASSETS, NATIVE AND RESOURCES / VERSION AND DEX UPDATED");
