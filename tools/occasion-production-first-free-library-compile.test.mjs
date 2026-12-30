@@ -73,3 +73,13 @@ test('V4 signing requires exact observed retained AAB and V3 policy/assets basel
   assert.doesNotMatch(sign,/-storepass|-keypass|gradlew|gcloud|Invoke-WebRequest/);
   assert.match(signed,/getCodeSigners\(\)/);
 });
+
+test('only the two observed DEX-dependent ART profile changes may differ in retained V4',()=>{
+  const audit=read('tools/occasion-production/HeldRealAppV4Audit.java');
+  assert.match(audit,/static final String PROFILE="BUNDLE-METADATA\/com.android.tools.build.profiles\/baseline.prof";/);
+  assert.match(audit,/static final String PROFILE_METADATA="BUNDLE-METADATA\/com.android.tools.build.profiles\/baseline.profm";/);
+  assert.match(audit,/REVIEWED_PROFILES=Set.of\(PROFILE,PROFILE_METADATA\)/);
+  assert.match(audit,/else if\(REVIEWED_PROFILES.contains\(name\)\)\{[\s\S]*checkProfile\(name,b\)[\s\S]*checkProfile\(name,updated\)/);
+  assert.match(audit,/require\(changedProfiles.equals\(REVIEWED_PROFILES\)/);
+  assert.match(audit,/require\(changes.isEmpty\(\)/);
+});
