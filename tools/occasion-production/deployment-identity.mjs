@@ -25,3 +25,12 @@ export const identityMatches=rows=>Array.isArray(rows)&&rows.length===1&&
 export const publicPinText='PRODUCTION_AUTHORITY_SPKI_HEX='+production.authoritySpkiHex+'\nPRODUCTION_AUTHORITY_SPKI_SHA256='+production.authoritySha256;
 export const heldHealth=Object.freeze({status:'PRODUCTION_HELD_READY',databaseId:production.databaseId,
   authoritySha256:production.authoritySha256,r2Empty:true,commerceEnabled:false});
+
+// Exact public unique ID confirmed by the operator after isolated creation.
+// Not accepted for the legacy held, staged or paid-capable RPC routes.
+export const firstFreeRuntime=Object.freeze({
+  email:'syriac-occasion-free@'+production.project+'.iam.gserviceaccount.com',
+  subject:'102675293657294803433',
+  service:'syriac-occasion-library-free',
+  origin:'https://syriac-occasion-library-free-'+production.projectNumber+'.'+production.region+'.run.app'
+});
