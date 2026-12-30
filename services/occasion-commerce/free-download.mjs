@@ -5,6 +5,7 @@ import {createHash,randomBytes,verify} from 'node:crypto';
 import {exact,identifier,nonceValid,positiveLong} from './scope.mjs';
 import {keyInfo} from './installation-request.mjs';
 import {createExactR2Signer} from './paid-download.mjs';
+import {isFirstFreeCapabilities} from './first-free-capabilities.mjs';
 import {isVerifiedSandboxCatalogReview,isVerifiedProductionCatalogReview} from './production-catalog-review.mjs';
 
 import {PRODUCTION_FREE_APP,PRODUCTION_ARCHIVE_BUCKET,isProductionArchivePublicationPolicy,isProductionFreeArchivePublicationPolicy} from './production-archive-publication.mjs';
@@ -86,7 +87,11 @@ function createGate({channel,storeAppId,db,currentReview,publicationApproved,
   if(typeof db?.prepare!=='function'||typeof db?.batch!=='function'||typeof currentReview!=='function'||
     typeof publicationApproved!=='function'||typeof installationAdmitted!=='function'||typeof now!=='function')
     throw Error('Invalid or disabled free delivery configuration');
-  const presign=createExactR2Signer(r2),q=(sql,...args)=>db.prepare(sql).bind(...args);
+  const pool=r2.capabilities;
+  if(pool!==undefined&&(channel!=='PRODUCTION'||!isFirstFreeCapabilities(pool)||pool.accountId!==r2.accountId||
+    pool.bucket!==r2.bucket||!isProductionFreeArchivePublicationPolicy(publicationApproved,currentReview(),r2.accountId,r2.bucket)))
+    throw Error('Free capabilities refused');
+  const presign=pool===undefined?createExactR2Signer(r2):null,q=(sql,...args)=>db.prepare(sql).bind(...args);
   const seconds=()=>{
     const n=now();if(!Number.isSafeInteger(n)||n<0||n>253402300679)throw Error('Clock');return n;
   };
@@ -142,10 +147,10 @@ function createGate({channel,storeAppId,db,currentReview,publicationApproved,
         // never produce two grants from the same exact signed challenge.
         const rows=checked(await db.batch([q(FREE_DOWNLOAD_SQL.consume,hash(challenge),hash(message),seconds())]),1);
         if(rows[0].meta?.changes!==1||!await allowed(s)||!stillCurrent(s))return refused();
-        const t=seconds(),url=presign(s.target,t);
+        const t=seconds(),signed=pool?pool.sign(s.target,t):{url:presign(s.target,t),issuedAt:t};
         return Object.freeze({status:'FREE_DOWNLOAD_GRANTED',grant:Object.freeze({schemaVersion:1,target:s.target,
-          installationKeyFingerprint:s.fingerprint,requestNonce:s.nonce,url,
-          expiresAt:new Date((t+ttl)*1000).toISOString(),expiresInSeconds:ttl})});
+          installationKeyFingerprint:s.fingerprint,requestNonce:s.nonce,url:signed.url,
+          expiresAt:new Date((signed.issuedAt+ttl)*1000).toISOString(),expiresInSeconds:ttl})});
       }catch{return refused();}
     }
   });
