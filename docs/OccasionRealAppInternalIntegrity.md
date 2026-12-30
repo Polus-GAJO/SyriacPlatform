@@ -677,3 +677,31 @@ free-only tester allowlist. No private keys or tokens are to be shared.
 The catalog is live, but the private authority and all download/commerce
 gates are still closed. Upload, internal rollout, V4 enrollment and
 first free archive access have not yet been verified.
+
+
+### MO.6.14h — V4 public tester installation identity received (30 December 2026)
+
+The operator supplied a well-formed public SHA-256 installation fingerprint
+from V4. Do not commit the fingerprint in repository source; retain the
+single exact value only in an operator-local receipt and future narrow
+service configuration. This is enrollment input, not an accepted Play
+Integrity verdict or download entitlement.
+
+The first operator action is now the identity-only
+`prepare-free-library-identity.mjs` on Cloud Shell. It verifies the exact
+production project, private service identity and no public/private-secret
+or project grant for the new account, the unchanged Play-read identity and
+empty direct policy, and absence of the new service/account or prior
+identity receipt. With explicit approval it creates only
+`syriac-occasion-free`, checks its unique numeric ID and absence of keys or
+direct grants, rechecks the private/project baseline, and saves the
+approved tester fingerprint and public account subject in the protected
+local receipt. The new account has no project or secret binding and no
+user-managed key. Its permanent unique numeric subject will be pinned in
+the next restricted free-only Worker and isolated runtime composition,
+without adopting the original private runtime identity. Local syntax and
+pure identity/fail-closed policy assertions passed. Actual Cloud Shell
+creation/readback not yet exercised. No live download, IAM grant, R2/D1
+write, Cloud Run deployment, Play write, commerce or gate change. V4 remains
+the only required internal app; no new APK is planned for the first 370
+installation and offline check.
