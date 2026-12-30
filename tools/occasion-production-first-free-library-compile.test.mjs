@@ -11,7 +11,7 @@ const config=read(base+'AndroidProductionOccasionRuntimeConfig.kt');
 const policy=read(base+'FirstFreeLibraryPolicy.kt');
 const owner=read('platform/shared/src/occasionProductionFreeLibrary/kotlin/org/syriacplatform/content/library/AndroidFirstFreeLibraryOwner.kt');
 const ui=read('platform/androidApp/src/productionFreeLibraryCompile/kotlin/org/syriacplatform/OccasionReleaseContent.kt');
-test('V4 is separate compile-only selection, existing V3 bundle path remains unchanged',()=>{
+test('V4 is a separate exact compile or unsigned bundle selection; existing V3 path is unchanged',()=>{
   assert.match(settings,/firstFreeLibraryCompileFlag == "true" &&\s*productionCompileFlag == "true" && productionBundleFlag == null &&\s*gradle.startParameter.taskNames.map \{ it.trimStart\(':\'\) \} == listOf\("androidApp:compileReleaseKotlin"\)/);
   assert.match(app,/if \(firstFreeLibraryCompile\) "src\/productionFreeLibraryCompile\/kotlin"/);
   assert.match(app,/output.versionCode.set\(4\)[\s\S]*output.versionCode.set\(3\)/);
@@ -44,4 +44,17 @@ test('same reader owner, explicit enrollment, public ID only and Standard Integr
   assert.match(ui,/reader.start\(app, commerceBinding = host\)/);
   assert.match(ui,/OccasionLibraryPreviewContent\(reader\)/);
   assert.doesNotMatch(ui,/challenge\.json|proof\.json|receiver-private|ProductionInternalIntegrityClient/);
+});
+
+test('V4 unsigned bundle is a separate explicit flag and produces a binary reviewed inventory before signing',()=>{
+  assert.match(settings,/firstFreeLibraryBundleFlag == "true" &&\s*firstFreeLibraryCompileFlag == null && productionBundleFlag == "true" && productionCompileFlag == null/);
+  assert.match(app,/gradleProperty\("occasionProductionFreeLibraryInternalBundle"\)\.orNull == "true"/);
+  const build=read('tools/occasion-production/Build-HeldRealAppInternalV4.ps1');
+  const audit=read('tools/occasion-production/HeldRealAppV4Audit.java');
+  assert.ok(build.includes("':androidApp:bundleRelease' '-PoccasionProductionInternalBundle=true' '-PoccasionProductionFreeLibraryInternalBundle=true'"));
+  assert.ok(build.includes('worktree add --detach $candidate $head'));
+  assert.match(build,/HeldRealAppV4Audit.java[\s\S]*& \$java \$audit \$aab.FullName \$hash/);
+  assert.match(audit,/expect\(m,"android:versionCode","4"\)/);
+  for(const name of ['FirstFreeLibraryStartupModel','AndroidFirstFreeLibraryOwnerKt','OccasionLibraryPreviewModel','StandardIntegrityManager'])assert.ok(audit.includes(name));
+  assert.doesNotMatch(build,/-storepass|-keypass|jarsigner|gcloud|Invoke-WebRequest/);
 });
