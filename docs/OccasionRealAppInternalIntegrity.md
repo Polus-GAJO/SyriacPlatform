@@ -897,3 +897,54 @@ After Play processes V6, check One-time products again; if creation is
 available, review the exact existing catalog product ID occasion_379,
 author title/price/regions and permanent Buy option before creating it.
 No purchase, real entitlement or public release is authorized here.
+
+
+### MO.6.16a — V6 internal release and real product draft accepted (2026-12-30)
+
+The operator reported V6 native build and retained binary review success
+from source `ebd3acc48888adf1aeed344180bc74e7789d776a`. Unsigned AAB
+`fd71fa3c3d15c3f70731af44e9a6827130685bd168b8178064dd2d8b5012955b`
+(15437341 bytes), signed AAB
+`6f66cf9dadbc351dcb8dad125a1620290a2346ee415f3f8b660dcefd91254b68`
+(15460625 bytes), 241 identical payload entries + 3 signature entries,
+one pinned existing upload signer
+`99ccf96be992f255ba3fe72bc502fd46fcfab198c0c1325ab915bc0d59488acd`.
+Keep both originals in the existing V6 candidate worktree. The author
+showed V6 (1.0-internal-library-billing) available to internal testers
+and the One-time products creation page unlocked. Device V6 update and
+offline acceptance are not separately reported.
+
+The real app's product was created as a draft, not activated. Console
+screenshot confirms `occasion_379`, `occasion-379-buy`, Buy, Switzerland
+only, Draft, with the author-approved Syriac + English display name
+(Veneration of the Cross) and English description of the Good Friday
+afternoon rite. CHF 1.00 is an operator-reported temporary test price,
+not a final business decision. No real purchase, checkout, entitlement,
+or publication. Merchant payments profile was confirmed Switzerland
+(CH), individual, existing verified identity/address, CHF balance zero,
+no payout method configured. The phone's consumer Play country was
+Lebanon with an existing Switzerland profile; these are independent
+of the merchant profile. No account migration or payout setup is needed
+for this milestone. Before a live test confirm the purchasing account's
+actual Swiss Play region and license tester membership (internal testing
+membership alone does not prevent real charges).
+
+Author priority: complete the real application and its technical
+commerce/distribution workflow now, defer final product prices,
+availability, translations, content editing and publication until the
+author approves release. Keep the fixed catalog product/option identities,
+fetch localized prices from Play rather than hardcoding the test amount,
+and preserve the V5 reader and installation registry across updates.
+The planned next milestone is a scoped no-charge test on the same
+org.syriacplatform app, no additional diagnostic APK. Use a separate
+test-only authority and entitlement/receipt decision domain, verify
+Google's authoritative test purchase context, never allow test evidence
+to become a production paid receipt. Keep the production purchase gate
+closed, and prohibit checkout/acknowledgement until the scoped runtime,
+grant, test account, and temporary activation are reviewed. Confirm a
+Play test payment method and absence of real charges before any purchase.
+The draft is not returned by the Billing Library until activated; leave
+it in Draft until ready. No real commercial launch or live financial
+operation is authorized. Source: official Play Billing test guidance
+(https://developer.android.com/google/play/billing/test), one-time
+product options (https://support.google.com/googleplay/android-developer/answer/16430488).
