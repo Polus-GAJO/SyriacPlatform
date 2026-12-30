@@ -535,3 +535,52 @@ and scoped live gate handling, then compile/build/audit a single real V4
 candidate; obtain the first tester public identity after installing V4
 and exercise the library download, reader and offline usage. No more
 standalone diagnostics.
+
+### MO.6.14d — first catalog deployment and unsigned functional V4 operator actions (30 December 2026)
+
+The next operator actions are now prepared. This is the genuine library
+release, not a fourth diagnostic APK. There is a sequencing dependency:
+the signed metadata service can be published under the existing explicit
+370/379 metadata approval; the V4 reader creates the tester's public
+installation fingerprint; only then can a free-download authority have its
+exact nonempty tester allowlist. Therefore the V4 **local unsigned** build
+can be prepared now, before the live download gate is opened. It does not
+authorize signing or Play upload by itself.
+
+- `node tools/occasion-production/deploy-library-catalog.mjs` in the existing
+  Cloud Shell checkout: after the explicit metadata-publication confirmation,
+  reads the pinned original runtime secret into operator memory (never copies
+  it to the build), verifies the exact catalog against the private R2 inventory,
+  and stages only the signed metadata, public publisher pin and verifier
+  source. Creates a dedicated no-project-role/no-secret-role/no-user-key
+  catalog service identity and a separate Cloud Run service with scale 0–1.
+  First deploys private, verifies exact signed SOC1 bytes/length and refusal
+  of business routes, then disables the invoker check only on that metadata
+  service. Verifies anonymous exact-byte readback and original private host
+  configuration. On failed public verification attempts to re-enable the
+  catalog-only invoker check; no resource deletion or blind retry. Its
+  `CATALOG_URL` must equal the pinned Android catalog origin. The operator
+  may incur Cloud Run/build charges. Existing signed archives stay private;
+  no Play, Worker, D1 gate, private runtime, credential version or paid state
+  changes. The deployment script has not been run against Google here.
+- `Build-HeldRealAppInternalV4.ps1`: exact guarded local unsigned AAB task only,
+  clean detached worktree from accepted V4 source, unchanged app ID and
+  versionCode 4. The V4-specific flag cannot enable other tasks or injected
+  signing; the V3 path stays unchanged. It produces an inventory and runs the
+  reused binary manifest/DEX parser adapted to the freshly observed V4 hash,
+  size, actual library classes and SDK. This is an initial audit, not a
+  pre-approved artifact digest or authorization to sign. Review before signing
+  and preserve the previous versions. No author content staged and no Play upload.
+- Local verification: 16 native source-contract tests and 9 held-runtime
+  tests passed (including synthetic private/public catalog service checks,
+  exact signed history, wrong-byte refusal and metadata-only image input).
+  Java source launcher compiled the new binary inspector and refused missing
+  inputs. Actual Android build and live Cloud Run deployment remain pending
+  operator actions; there is no Android SDK or production cloud access here.
+
+After the operator reports the successful metadata URL and unsigned AAB
+inventory, verify the exact retained artifact, prepare signing/upload once
+for V4 internal testing, then use its one-time Initialize library and Copy
+tester ID. Do not re-run V3 proof export or create another diagnostic app.
+The scoped free-only Worker deployment, runtime account/secret isolation,
+live gate and allowlisted free archive service are not active yet.
