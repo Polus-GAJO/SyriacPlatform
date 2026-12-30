@@ -235,3 +235,25 @@ test('first free bridge deployment writes only the worker once and preserves clo
   assert.equal(f.sql.prepare('SELECT enabled FROM '+gateTable).get().enabled,0);
   assert.equal(count(f,nonceTable),0);
 });
+
+test('first free gate requires exact closed host and schema, changes one row and closes even after expiry',async t=>{
+  const f=operator(t);await prepareHeldCommerceLedger(f.args);
+  const {receipt}=await import('./occasion-production/deploy-first-free-bridge.mjs');
+  const {changeFreeGate,gateChange}=await import('./occasion-production/first-free-gate.mjs');
+  const tester='sha256:'+'a'.repeat(64),expires=f.time+3600000,bridge=receipt(tester,expires,'READY');
+  const {api,query}=f.args,enabled=()=>f.sql.prepare('SELECT enabled FROM '+gateTable).get().enabled;
+  const snapshot=f.sql.prepare(inventory).all();let saved=null,clock=f.time,mutations=[];
+  const args={bridge,api:async path=>{const r=await api(path);if(path.endsWith('/settings'))return {bindings:[...r.bindings,
+    ...Object.entries({FREE_TESTER_FINGERPRINT:tester,FREE_EXPIRES_AT_MS:String(expires)}).map(([name,text])=>({name,type:'plain_text',text}))]};return r;},
+    query,change:async open=>{mutations.push(open);assert.equal(Number(f.sql.prepare(gateChange(open)).run().changes),1);},
+    ready:async ({gate,expiresAtMs})=>{assert.equal(expiresAtMs,expires);assert.equal(gate,enabled()?'FREE_BRIDGE_OPEN':'FREE_BRIDGE_CLOSED');},
+    ask:async q=>q.includes('OPEN')?'OPEN MADDONO FIRST FREE TEST':'CLOSE MADDONO FREE GATE',
+    load:()=>saved,save:v=>{saved=structuredClone(v);},now:()=>clock,log:()=>{}};
+  await assert.rejects(()=>changeFreeGate({...args,open:true,ready:async()=>{throw Error('unavailable');}}));
+  assert.equal(enabled(),0);assert.deepEqual(mutations,[]);
+  await changeFreeGate({...args,open:true});assert.equal(enabled(),1);assert.equal(saved.phase,'OPEN');
+  clock=expires+1000;
+  await changeFreeGate({...args,open:false,ready:()=>assert.fail('closing must not need live host')});
+  assert.equal(enabled(),0);assert.equal(saved.phase,'CLOSED');assert.deepEqual(mutations,[true,false]);
+  assert.deepEqual(f.sql.prepare(inventory).all(),snapshot);assert.equal(count(f,nonceTable),0);
+});
