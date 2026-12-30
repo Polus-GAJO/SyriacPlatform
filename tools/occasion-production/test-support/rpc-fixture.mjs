@@ -5,8 +5,9 @@ import {production as p,identityCreate} from '../deployment-identity.mjs';
 import {rpcPhase,rpcUrl} from '../rpc-contract.mjs';
 import {createProductionRpcWorker,gateTable,gateSchema,nonceSchema,nonceIndex,rpcAudience} from '../rpc-worker.mjs';
 import {createProductionRpcClient} from '../rpc-client.mjs';
+import {createFirstFreeLibraryWorker} from '../first-free-library-worker.mjs';
 
-export function rpcFixture(t,{enabled=true,time=Date.now()}={}){
+export function rpcFixture(t,{enabled=true,time=Date.now(),firstFreeOnly=false}={}){
   const sql=new DatabaseSync(':memory:');
   t.after(()=>sql.close());sql.exec('PRAGMA foreign_keys=ON');sql.exec(identityCreate);
   sql.exec(gateSchema);sql.exec(nonceSchema);sql.exec(nonceIndex);
@@ -31,7 +32,7 @@ export function rpcFixture(t,{enabled=true,time=Date.now()}={}){
     }catch(e){sql.exec('ROLLBACK');throw e;}}};
   }};
   const env={TARGET_DB:p.databaseId,RUNTIME_SUBJECT:p.runtimeSubject,AUTHORITY_SHA256:p.authoritySha256,PRODUCTION_PHASE:rpcPhase,PRODUCTION_DB:storage};
-  const worker=createProductionRpcWorker({now:()=>time,fetchImpl:async url=>{
+  const worker=(firstFreeOnly?createFirstFreeLibraryWorker:createProductionRpcWorker)({now:()=>time,fetchImpl:async url=>{
     if(url!=='https://www.googleapis.com/oauth2/v3/certs')throw Error('Unexpected verifier endpoint');
     return Response.json({keys:[jwk]});
   }});
