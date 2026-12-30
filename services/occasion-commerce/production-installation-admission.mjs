@@ -5,6 +5,7 @@ import {createHash,randomBytes,verify} from 'node:crypto';
 import {exact,nonceValid} from './scope.mjs';
 import {keyInfo} from './installation-request.mjs';
 import {isProductionPaidPolicy,PRODUCTION_STORE_APP} from './production-paid-policy.mjs';
+import {isProductionFreeLibraryPolicy} from './production-free-library-policy.mjs';
 import {installationAdmissionInput,isProductionInstallationIntegrityAdmission} from './play-integrity-admission.mjs';
 
 const CHANNEL='PRODUCTION', CHALLENGE_TTL=120, ADMISSION_TTL=900, MAX_VERIFY_SECONDS=60;
@@ -54,7 +55,7 @@ export const PRODUCTION_INSTALLATION_SQL=Object.freeze({
  */
 export function createProductionInstallationAdmission({policy,db,authorityPin,integrity,live,installationAllowed,
     now=()=>Math.floor(Date.now()/1000)}={}){
-  if(!isProductionPaidPolicy(policy)||!isProductionInstallationIntegrityAdmission(integrity,policy)||
+  if(!(isProductionPaidPolicy(policy)||isProductionFreeLibraryPolicy(policy))||!isProductionInstallationIntegrityAdmission(integrity,policy)||
       !nonceValid(authorityPin)||typeof db?.prepare!=='function'||typeof db?.batch!=='function'||
       ![live,installationAllowed,now].every(f=>typeof f==='function'))throw Error('Production installation admission disabled');
   const sql=PRODUCTION_INSTALLATION_SQL;
