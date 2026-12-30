@@ -745,3 +745,42 @@ No live Worker deployment or first download is claimed yet. The subsequent
 isolated host and its exact occasion 370 storage access still require
 preparation; the production gate remains closed, V4 is unchanged, and no
 payment or public publication is authorized by this step.
+
+
+### First free library: isolated host and single-device test (2026-12-30)
+
+Operator confirmed `MADDONO FREE BRIDGE READY`, with exact lease expiry
+`2026-12-31T08:52:29.992Z`, primary gate closed and no D1 or Play write.
+The next action is Cloud Shell `node tools/occasion-production/deploy-first-free-library.mjs 2026-12-31T08:52:29.992Z`
+with confirmation `DEPLOY HELD MADDONO FREE HOST`. On the existing V4 HTTPS
+origin, this prepares the isolated, bounded Cloud Run service and checks the
+exact signed catalog and complete archive 370 readback. The service receives
+only a finite, exact GET-only capability pool for the approved 370 archive,
+with individual 120-second presigned URLs issued on a 60-second grid,
+ending no later than the existing Worker lease. No parent R2 secret, paid
+receipt signing key, project-level grant, user-managed key, or source HMAC
+is provided to the new service. The single new secret is accessible only
+to the dedicated runtime account (apart from existing inherited operator
+permissions); public HTTPS ingress is enabled only after private readiness
+verification. The only application routes are installation admission and
+free download challenge/grant. Paid/restore/checkout routes are refused.
+The existing private production host and SQL gate are unchanged by host
+deployment. The new host incurs ordinary possible Cloud Run/build costs.
+
+After successful host readback, from the Windows Occasions checkout run
+`node .\tools\occasion-production\first-free-gate.mjs open` and confirm
+`OPEN MADDONO FIRST FREE TEST`. This checks exact closed schema, existing
+bridge receipt, host readiness and paid refusal, then modifies only the
+existing gate row with an exact compare-and-swap and verifies the open
+state. An open verification failure attempts safe reclosure after readback.
+On the **existing Play-installed V4**, download occasion 370, open the
+installed content and verify offline. Do not rebuild/reinstall or clear app
+data. Close promptly after the download (even if the test fails) with
+`node .\tools\occasion-production\first-free-gate.mjs close` and confirmation
+`CLOSE MADDONO FREE GATE`. The Worker expiry independently refuses new
+free RPCs but does not itself reset the D1 gate. Closing does not delete
+legitimately installed content. The temporary service and capability secret
+will require later cleanup. No paid activity or public app release is
+approved. Local targeted tests: 35 passed, including exact capability and
+HTTP fences, retained schema, and gate open/reclosure after expiry. Live host
+deployment, admission, download and offline acceptance remain pending.
