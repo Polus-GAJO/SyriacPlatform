@@ -380,3 +380,55 @@ checks. This concludes the V3 diagnostic milestone. Move to the actual
 reader/library integration and separate guarded content/commerce
 authorization; no more dedicated diagnostic builds are needed for this
 accepted observation.
+
+
+### MO.6.14a — actual library metadata gateway prepared (30 December 2026)
+
+The operator removed the six obsolete test-only Android packages
+(`org.syriacplatform.commerce.fixture`, `org.syriacplatform.entitlementsandbox`,
+`org.syriacplatform.commerceintegration`, `org.syriacplatform.sandbox.commerce`,
+`org.syriacplatform.commerceoffline`, `org.syriacplatform.r2sandbox`).
+The real Play-installed M'ad'dono remains in place. Do not ask the operator
+to reinstall the old fixtures or repeat completed identity tests.
+
+Begin the real library runtime rather than another Android diagnostic.
+Preserve the previously verified private staging, empty commerce schema and
+closed D1 gate. The actual Android production catalog transport already
+requires GET /v1/catalog/history, the SOC1 signed-history wire and no-store
+response; use that contract, not a second catalog format or fake metadata.
+
+- `prepare-library-catalog.mjs` requires explicit trusted operator publication
+  approval, validates the runtime config, checks the exact three-object
+  inventory, reads/hashes only the exact first signed catalog envelope,
+  authenticates it with the existing pinned publisher, and checks inventory
+  again. It returns only the verified catalog envelope, not R2 credentials,
+  the receipt key, source HMAC, archive bytes or publication policy.
+- `library-catalog-host.mjs` independently verifies the exact retained
+  envelope/publisher and uses the existing production SOC1 response factory.
+  Its sole route is the bounded GET catalog history; all upload, grant,
+  admission, purchase, restore, archive and unknown paths refuse. The gateway
+  holds immutable metadata in memory and does not call R2, D1 or Play.
+  There is no automatic listener, deployment or public access. Authorization
+  must be a trusted composition decision, never a request field.
+- This separates catalog metadata from the secret-bearing private authority.
+  The existing staged host is unchanged and must not be made public.
+  Distribution of metadata and archive 370 (FREE) and of archive 379 (PAID)
+  are distinct approvals; a catalog route available to arbitrary HTTPS
+  clients would expose only the signed titles and associated metadata, not
+  the archives. Before deployment, obtain explicit author approval for that
+  metadata exposure, consider ingress quotas/costs, and resolve the remaining
+  author/translation rights hold for any content delivered.
+- Nine local Node tests pass: the earlier framing and held runtime checks
+  plus exact catalog-only read, approval/pin/tamper/inventory refusal, real
+  loopback HTTP SOC1 equality, method/body/range/unknown/business route
+  refusal, immutable snapshot and no runtime storage/provider requests.
+  Synthetic disposable signatures/metadata only, no real author bytes.
+  Actual Cloud Run deployment, production URL/Android release binding,
+  installed-reader composition and free archive delivery are still pending.
+
+No new Android application or bundle, no password/key access, no production
+publication, Cloud Run, Play, R2 or D1 mutation. Next implement the real
+reader and free-only authority composition together for one functional
+internal-release candidate; keep paid routes/checkout and public store
+release held. Do not use this catalog-only source milestone as grounds for
+another standalone installation or repeat of the V3 diagnostic.
