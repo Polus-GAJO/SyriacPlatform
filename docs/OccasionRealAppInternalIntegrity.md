@@ -1078,3 +1078,100 @@ signed checkout readiness, the accepted native Android billing/library
 ports with the test receipt verifier and separate test cache, and the
 server-owned scoped runtime/admission configuration. Do not upload an
 intermediate app or activate the store item to test an incomplete flow.
+
+### Exact paid test archive and checkout readiness (source checkpoint)
+
+V6 remains the installed accepted baseline: the user confirmed the Swiss
+Play profile, V6 Play update and offline reopening of previously downloaded
+occasion 370. The store product remains a Swiss-only CHF 1 **draft**, not
+approved for activation or a real charge. No additional Android candidate
+is requested until the purchase and download flow is integrated.
+
+The new internal-test-archive-delivery module requires the authentic
+publisher review, the exact sequence-one compact catalog digest and the
+existing content-addressed private 379 archive (76,775,490 bytes). It
+derives the exact canonical target, never accepts an arbitrary object key
+or URL, and deliberately cannot create a production publication-policy
+brand. An explicitly approved operator can generate a finite pool of
+120-second exact GET capabilities with the existing read signer; the
+parent R2 secret does not enter the runtime pool. The pool is sensitive
+and must be treated as a short-lived secret. Before issuing any readiness
+or grant, a trusted host must independently stream the complete exact
+private object and check size and SHA-256, with the current reviewed
+catalog and bounded lease (at most 24 hours); the runtime capability must
+have at least 30 seconds remaining. That readback is point-in-time, not
+a proof of subsequent immutability. The Android installer must also
+validate the signed catalog, exact archive digest and expanded content.
+No real object was opened during this source checkpoint.
+
+Purchase authority now optionally accepts only the branded verified
+delivery policy, with its pool digest and readiness flag in the test DB
+pin. It refuses the known production DB ID and both real publisher and
+production receipt keys. Checkout readiness requires explicit separate
+approval, acknowledgement capability, an admitted installation, a live
+checkout-specific window, an exact current archive target and no
+unacknowledged or acknowledged source in the test ledger. Readiness is
+a 30-second signed observation (not a purchase guarantee); the client
+must independently check Play inventory including pending purchases,
+prevent concurrent billing launches, verify the test proof, and use
+a licence tester/test payment instrument only. No live consumer checkout
+is authorized by this source change.
+
+Six exact test-only HTTP POST paths are supported when explicitly enabled:
+purchase/challenge, purchase/reconcile, checkout-ready/challenge,
+checkout-ready/check, download/challenge, download/grant, all under
+/internal-test/v1/. The two new pairs default to disabled (HTTP 404);
+all paths require the existing bounded admission and no-store handling.
+Delivery challenge requests have publicKeySpki, target, requestNonce,
+signature, plus tokenHash for DOWNLOAD. Submissions have the same
+identity and target, challenge and signature, plus token for DOWNLOAD
+(instead of tokenHash). Checkout uses 64 zero hex digits as its token
+digest. Both share the durable global nonce budget and one-use challenge
+storage, with the distinct InternalTestDeliveryIssue/v1 and
+InternalTestDeliveryRequest/v1 signature domains. Their ordered LF-separated
+ASCII fields are the usual test identity fields (kind, store app, product,
+option, package, occasion, entitlement, region, installation fingerprint),
+operation, eight canonical targetParts from paid-download.mjs, nonce,
+token digest and (submission only) challenge. There is no trailing LF.
+The response domains InternalTestCheckoutReady/v1 and
+InternalTestDownloadGrant/v1 use the same dedicated test key ID but
+cannot be verified as an entitlement or ordinary production decision.
+The hex-encoded signed readiness payload fields are version "1", test
+identity, exact targetParts, request nonce, issuedAtMs, expiresAtMs.
+Grant payload fields are version "1", test identity, targetParts, sourceId,
+decision sequence, request nonce, SHA-256 of exact returned URL, issuedAtMs,
+expiresAtMs. Each signature input prefixes its domain and key ID followed
+by LF and payload. Response is TEST_CHECKOUT_READY/testReady (proof)
+or TEST_DOWNLOAD_GRANTED/testGrant (target, url, expiresAtMs, proof);
+refused requests contain no URL or credential.
+
+The download path performs an independently fresh test-only
+Google Play provider read after consuming the signed challenge. It
+requires an existing committed ACK source and aggregate TEST_OWNED;
+it cannot acknowledge, create ownership or accept a production token.
+Cancellation/refund can revoke the source, and stale ACK cannot revive
+it. An already issued short GET URL cannot be recalled until expiry.
+The client must authenticate the grant fields and check the exact signed
+catalog before using it; ordinary production receipt/cache semantics
+are unchanged.
+
+Local verification: all 103 Node service tests passed, including 62
+selected purchase/restoration/HTTP integration tests and three new
+archive/readiness/delivery tests. Synthetic positive coverage uses an
+ephemeral publisher only in a disposable copied module tree and synthetic
+archive bytes and provider responses, with atomic local SQLite batches.
+Coverage includes invalid archive/target/capability, readiness gate and
+owned-source refusal, changed signed request, replay, pre-purchase,
+acknowledgement and fresh grant, wrong/unbound token, refund and stale
+ACK, catalog invalidation, disabled paths and lease expiry. No live Play
+API call, real archive access, new entitlement, D1/R2/cloud change,
+product activation, build or deployment.
+
+Remaining work: native one-time product checkout with test proof
+verification, an isolated local receipt/cache and the existing strict
+archive installer; then the actual scoped runtime, operator capability
+provisioning, test DB/identity and credential admission; new-installation
+restore needs its own reviewed binding (same-key recheck already exists).
+A real Google Play licence-test transaction and downloaded 379 offline
+acceptance still remain. Do not open the production gate or upload an
+intermediate build.

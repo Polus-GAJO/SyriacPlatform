@@ -1,13 +1,15 @@
 // Source-only authority for the real M'ad'dono app's one-tester license test.
 // NOT a production or fixture entitlement authority. Requires a separate,
 // primary, persistent test DB, explicit short lease and operator-approved
-// installation admission. No credentials, deployment, routes or grants here.
+// installation admission. No credentials, deployment or ordinary production grants here.
 import {createHash,createPrivateKey,createPublicKey,randomBytes,sign,verify} from 'node:crypto';
 import {exact,nonceValid} from './scope.mjs';
 import {keyInfo} from './installation-request.mjs';
 import {INTERNAL_TEST_BINDING as B,createInternalTestGooglePlayPurchaseReader,
   isInternalTestGoogleObservation,validGooglePlayToken} from './google-play-read.mjs';
 import {readProductionPublisherPinCandidate} from './production-catalog-review.mjs';
+import {canonicalTarget,targetParts} from './paid-download.mjs';
+import {isInternalTestArchiveDelivery} from './internal-test-archive-delivery.mjs';
 
 export const INTERNAL_TEST_RECEIPT_KEY_ID='occasion-internal-test-entitlement-v1';
 const authorities=new WeakSet();
@@ -27,6 +29,10 @@ const assert=(v,message='Internal test authority refused')=>{if(!v)throw Error(m
 const result=(status,testDecision=null)=>Object.freeze({status,testDecision});
 const stateOf=v=>({PURCHASED_UNACKNOWLEDGED:'UNACKNOWLEDGED',PURCHASED_ACKNOWLEDGED:'ACKNOWLEDGED',
   CANCELLED:'REVOKED',REFUNDED:'REVOKED'})[v];
+const DELIVERY_ISSUE=BASE+'InternalTestDeliveryIssue/v1',DELIVERY_REQUEST=BASE+'InternalTestDeliveryRequest/v1',
+  READY_DOMAIN=BASE+'InternalTestCheckoutReady/v1',GRANT_DOMAIN=BASE+'InternalTestDownloadGrant/v1',
+  ZERO='0'.repeat(64),PRODUCTION_DB='18dd4f4c-20a6-414a-ac5e-e46c6085c18d',
+  PRODUCTION_RECEIPT_SHA='f70adb3d0e7def5e0be86f980ba9fe4b03c525da96b9b4c495aef528777dd3cd';
 const CHALLENGE_TTL_MS=120000,MAX_REQUESTS=512,ACK_COOLDOWN_MS=30000,ACK_RESERVATION_MS=10000;
 export function internalTestPurchaseIssueInput(fp,operation,nonce,tokenHash){
   assert(fingerprintValid(fp)&&operationValid(operation)&&nonceValid(nonce)&&nonceValid(tokenHash));
@@ -49,6 +55,25 @@ export function internalTestReceiptSignatureInput(payload){
   assert(Buffer.isBuffer(payload)&&payload.length>0&&payload.length<=2048);
   return Buffer.concat([Buffer.from(RECEIPT_DOMAIN+'\n'+INTERNAL_TEST_RECEIPT_KEY_ID+'\n','ascii'),payload]);
 }
+
+export function internalTestDeliveryIssueInput(fp,operation,target,nonce,tokenHash){
+  assert(fingerprintValid(fp)&&['CHECKOUT_READY','DOWNLOAD'].includes(operation)&&nonceValid(nonce)&&
+    nonceValid(tokenHash)&&(operation==='CHECKOUT_READY'?tokenHash===ZERO:tokenHash!==ZERO));
+  const t=canonicalTarget(target,'PRODUCTION');
+  assert(t.revision.occasionId===B.occasionId&&t.revision.packageId===B.packageId&&t.entitlementId===B.entitlementId);
+  return Buffer.from([DELIVERY_ISSUE,...bindingParts(fp),operation,...targetParts(t),nonce,tokenHash].join('\n'),'ascii');
+}
+export function internalTestDeliveryRequestInput(fp,operation,target,nonce,tokenHash,challenge){
+  assert(nonceValid(challenge));
+  const issue=internalTestDeliveryIssueInput(fp,operation,target,nonce,tokenHash).toString('ascii');
+  return Buffer.from([DELIVERY_REQUEST,issue.slice(DELIVERY_ISSUE.length+1),challenge].join('\n'),'ascii');
+}
+function isolatedSignatureInput(domain,payload){
+  assert(Buffer.isBuffer(payload)&&payload.length>0&&payload.length<=2048);
+  return Buffer.concat([Buffer.from(domain+'\n'+INTERNAL_TEST_RECEIPT_KEY_ID+'\n','ascii'),payload]);
+}
+export const internalTestCheckoutReadySignatureInput=p=>isolatedSignatureInput(READY_DOMAIN,p);
+export const internalTestDownloadGrantSignatureInput=p=>isolatedSignatureInput(GRANT_DOMAIN,p);
 
 // Deliberately new names and SQL vocabulary. Never pass these to the existing
 // production bridge, use production tables, or form statements from requests.
@@ -101,6 +126,8 @@ export const INTERNAL_TEST_SQL=Object.freeze({
       AND EXISTS(SELECT 1 FROM maddono_internal_test_v1_pin WHERE singleton=1 AND config_hash=?)
     ON CONFLICT(singleton) DO UPDATE SET verdict=excluded.verdict,sequence=maddono_internal_test_v1_decision.sequence+1
       WHERE maddono_internal_test_v1_decision.verdict<>excluded.verdict`,
+  checkoutClear:`SELECT NOT EXISTS(SELECT 1 FROM maddono_internal_test_v1_sources
+    WHERE state IN ('UNACKNOWLEDGED','ACKNOWLEDGED')) AS clear`,
   reserve:`UPDATE maddono_internal_test_v1_sources SET ack_attempts=ack_attempts+1,ack_last_ms=?
     WHERE source_id=? AND state='UNACKNOWLEDGED' AND ack_attempts<8
       AND (ack_attempts=0 OR ack_last_ms<=?)
@@ -110,24 +137,27 @@ export const INTERNAL_TEST_SQL=Object.freeze({
 export async function createInternalTestPurchaseAuthority({
   approved,databaseId,db,installationKeyFingerprint,expiresAtMs,sourceKey,receiptAuthority,
   installationAdmitted,windowOpen,getPublisherAccessToken,fetchPublisher,
-  acknowledgementApproved=false,getAcknowledgementAccessToken=null,fetchAcknowledgement=null,now=Date.now
+  acknowledgementApproved=false,getAcknowledgementAccessToken=null,fetchAcknowledgement=null,delivery=null,checkoutApproved=false,checkoutWindowOpen=null,now=Date.now
 }={}){
-  assert(approved===true&&idValid(databaseId)&&db?.databaseId===databaseId&&
+  assert(approved===true&&idValid(databaseId)&&databaseId!==PRODUCTION_DB&&db?.databaseId===databaseId&&
     typeof db?.prepare==='function'&&typeof db?.batch==='function'&&fingerprintValid(installationKeyFingerprint)&&
     Buffer.isBuffer(sourceKey)&&sourceKey.length===32&&
     exact(receiptAuthority,['keyId','privateKey'])&&receiptAuthority.keyId===INTERNAL_TEST_RECEIPT_KEY_ID&&
     [installationAdmitted,windowOpen,getPublisherAccessToken,fetchPublisher,now].every(f=>typeof f==='function')&&
     typeof acknowledgementApproved==='boolean'&&(acknowledgementApproved?
       [getAcknowledgementAccessToken,fetchAcknowledgement].every(f=>typeof f==='function'):
-      getAcknowledgementAccessToken===null&&fetchAcknowledgement===null));
+      getAcknowledgementAccessToken===null&&fetchAcknowledgement===null)&&
+    (delivery===null||isInternalTestArchiveDelivery(delivery))&&typeof checkoutApproved==='boolean'&&
+    (checkoutApproved?acknowledgementApproved&&delivery!==null&&typeof checkoutWindowOpen==='function':checkoutWindowOpen===null));
   const key=receiptAuthority.privateKey?.type==='private'?receiptAuthority.privateKey:createPrivateKey(receiptAuthority.privateKey);
   assert(key.type==='private'&&key.asymmetricKeyType==='ec'&&key.asymmetricKeyDetails?.namedCurve==='prime256v1');
   const publicSpki=createPublicKey(key).export({type:'spki',format:'der'}).toString('hex');
-  assert(publicSpki!==readProductionPublisherPinCandidate().publicKeySpkiHex);
+  assert(publicSpki!==readProductionPublisherPinCandidate().publicKeySpkiHex&&sha(Buffer.from(publicSpki,'hex'))!==PRODUCTION_RECEIPT_SHA);
+  assert(delivery===null||delivery.expiresAtMs<=expiresAtMs&&delivery.isCurrent());
   const start=now();assert(safeTime(start)&&safeTime(expiresAtMs)&&expiresAtMs>start&&expiresAtMs-start<=86400000);
   const fp=installationKeyFingerprint;
   const pin=sha(JSON.stringify(['maddono-internal-test-authority-v1',databaseId,...bindingParts(fp),
-    expiresAtMs,sha(sourceKey),INTERNAL_TEST_RECEIPT_KEY_ID,publicSpki,acknowledgementApproved]));
+    expiresAtMs,sha(sourceKey),INTERNAL_TEST_RECEIPT_KEY_ID,publicSpki,acknowledgementApproved,delivery?.configurationDigest??null,checkoutApproved]));
   const identity=Object.freeze({kind:KIND,storeAppId:B.storeAppId,installationKeyFingerprint:fp});
   const clock=()=>{const t=now();assert(safeTime(t)&&t>=start);return t;};
   const active=()=>clock()<expiresAtMs;
@@ -243,7 +273,80 @@ export async function createInternalTestPurchaseAuthority({
     }
     return signedResult(request,r);
   }
+  // Readiness is a short signed observation, not a purchase authorization:
+  // the client must also check its inventory (including pending purchases),
+  // ensure the test payment instrument and avoid concurrent billing flows.
+  async function deliveryLive(operation,target){
+    if(!delivery||!delivery.matches(target)||!await live())return false;
+    if(operation==='CHECKOUT_READY'){
+      if(!checkoutApproved||await checkoutWindowOpen(identity,target)!==true)return false;
+      if(one((await batch(q(sql.checkoutClear)))[0])?.clear!==1)return false;
+    }
+    return delivery.matches(target)&&active();
+  }
+  const signedProof=(payload,input)=>Object.freeze({keyId:INTERNAL_TEST_RECEIPT_KEY_ID,payload:payload.toString('hex'),
+    signature:sign('sha256',input(payload),key).toString('hex')});
+  async function issueDelivery(operation,request){
+    try{
+      const download=operation==='DOWNLOAD';
+      if(!exact(request,['publicKeySpki','target','requestNonce','signature',...(download?['tokenHash']:[])])||
+        !signatureValid(request.signature))return null;
+      const target=canonicalTarget(request.target,'PRODUCTION'),publicKey=checkedKey(request.publicKeySpki),
+        tokenHash=download?request.tokenHash:ZERO;
+      const issue=internalTestDeliveryIssueInput(fp,operation,target,request.requestNonce,tokenHash);
+      if(!verify('sha256',issue,publicKey,Buffer.from(request.signature,'hex'))||!await deliveryLive(operation,target))return null;
+      const challenge=randomBytes(32).toString('hex'),t=clock(),expiry=Math.min(t+CHALLENGE_TTL_MS,expiresAtMs,delivery.expiresAtMs);
+      if(expiry<=t)return null;
+      const message=internalTestDeliveryRequestInput(fp,operation,target,request.requestNonce,tokenHash,challenge);
+      const [row]=await batch(q(sql.issue,request.requestNonce,sha(challenge),sha(message),expiry,pin));
+      return row.meta?.changes===1&&await deliveryLive(operation,target)?Object.freeze({challenge,expiresAtMs:expiry}):null;
+    }catch{return null;}
+  }
+  async function submitDelivery(operation,request){
+    try{
+      const download=operation==='DOWNLOAD';
+      if(!exact(request,['publicKeySpki','target','requestNonce','challenge','signature',...(download?['token']:[])])||
+        !signatureValid(request.signature)||download&&!validGooglePlayToken(request.token))return null;
+      const target=canonicalTarget(request.target,'PRODUCTION'),publicKey=checkedKey(request.publicKeySpki),
+        message=internalTestDeliveryRequestInput(fp,operation,target,request.requestNonce,download?sha(request.token):ZERO,request.challenge);
+      if(!verify('sha256',message,publicKey,Buffer.from(request.signature,'hex'))||!await deliveryLive(operation,target))return null;
+      const [row]=await batch(q(sql.consume,request.requestNonce,sha(request.challenge),sha(message),clock(),pin));
+      if(row.meta?.changes!==1||!await deliveryLive(operation,target))return null;
+      if(!download){
+        const t=clock(),expiry=Math.min(t+30000,expiresAtMs,delivery.expiresAtMs);
+        if(t>=expiry)return null;
+        const payload=Buffer.from(['1',...bindingParts(fp),...targetParts(target),request.requestNonce,
+          String(t),String(expiry)].join('\n'),'ascii');
+        return Object.freeze({status:'TEST_CHECKOUT_READY',testReady:signedProof(payload,internalTestCheckoutReadySignatureInput)});
+      }
+      // A download never creates or acknowledges an entitlement. A fresh
+      // test-only provider read must match an earlier durable ACK source.
+      const r=await reader.read({occasionId:B.occasionId,installationKeyFingerprint:fp,operation:'RECHECK',token:request.token});
+      const e=accepted(r);
+      if(!e||!await deliveryLive(operation,target))return null;
+      if(['CANCELLED','REFUNDED'].includes(e.state)){await record(e);return null;}
+      if(e.state!=='PURCHASED_ACKNOWLEDGED')return null;
+      const [s,d]=await batch(q(sql.sourceRead,e.sourceId),q(sql.decisionRead)),
+        source=one(s),decision=one(d);
+      if(source?.state!=='ACKNOWLEDGED'||decision?.verdict!=='TEST_OWNED'||!Number.isSafeInteger(decision.sequence))return null;
+      if(!await deliveryLive(operation,target)||!isInternalTestGoogleObservation(e,reader))return null;
+      const [s2,d2]=await batch(q(sql.sourceRead,e.sourceId),q(sql.decisionRead));
+      if(one(s2)?.state!=='ACKNOWLEDGED'||one(d2)?.verdict!=='TEST_OWNED'||one(d2)?.sequence!==decision.sequence||
+        !await deliveryLive(operation,target)||!isInternalTestGoogleObservation(e,reader))return null;
+      const capability=delivery.getExactCapability(target),t=clock();
+      if(capability.expiresAtMs<=t||capability.expiresAtMs>expiresAtMs)return null;
+      const payload=Buffer.from(['1',...bindingParts(fp),...targetParts(target),e.sourceId,String(decision.sequence),
+        request.requestNonce,sha(capability.url),String(t),String(capability.expiresAtMs)].join('\n'),'ascii');
+      return Object.freeze({status:'TEST_DOWNLOAD_GRANTED',testGrant:Object.freeze({target,...capability,
+        proof:signedProof(payload,internalTestDownloadGrantSignatureInput)})});
+    }catch{return null;}
+  }
   const authority=Object.freeze({
+    deliveryEnabled:delivery!==null,checkoutEnabled:checkoutApproved,
+    issueCheckout:request=>issueDelivery('CHECKOUT_READY',request),
+    submitCheckout:request=>submitDelivery('CHECKOUT_READY',request),
+    issueDownload:request=>issueDelivery('DOWNLOAD',request),
+    submitDownload:request=>submitDelivery('DOWNLOAD',request),
     async issue(request){
       try{
         if(!exact(request,['publicKeySpki','operation','requestNonce','tokenHash','signature'])||

@@ -229,7 +229,8 @@ test('isolated HTTP surface: exact HTTPS routes, ingress budget, body limits and
   const req=(path,body,overrides={})=>new Request('https://'+host+path,{
     method:'POST',headers:{'Content-Type':'application/json'},body:typeof body==='string'?body:JSON.stringify(body),...overrides});
   const challengePath='/internal-test/v1/purchase/challenge',submitPath='/internal-test/v1/purchase/reconcile';
-  for(const path of ['/v1/purchase/reconcile','/v1/download/grant','/v1/free-download/grant',submitPath+'?x=1']){
+  for(const path of ['/v1/purchase/reconcile','/v1/download/grant','/v1/free-download/grant','/internal-test/v1/download/challenge','/internal-test/v1/download/grant',
+    '/internal-test/v1/checkout-ready/challenge','/internal-test/v1/checkout-ready/check',submitPath+'?x=1']){
     assert.equal((await handler(req(path,{}))).status,404);
   }
   assert.equal((await handler(new Request('https://wrong.example.com'+challengePath,{method:'POST',body:'{}'}))).status,404);
@@ -251,4 +252,147 @@ test('isolated HTTP surface: exact HTTPS routes, ingress budget, body limits and
   const r=await response.json();f.readDecision(r,nonce,'TEST_OWNED');
   assert.equal(Object.hasOwn(r,'signedDecision'),false);
   assert.equal(releases,4);
+});
+
+// Positive archive tests use an isolated copy with a disposable publisher
+// and synthetic bytes. Never change a deployed publisher/real archive pin.
+async function archiveFixture(t,f){
+  const {mkdtempSync,readdirSync,copyFileSync,readFileSync,writeFileSync,rmSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os'),{join}=await import('node:path');
+  const {fileURLToPath,pathToFileURL}=await import('node:url');
+  const dir=mkdtempSync(join(tmpdir(),'maddono-internal-test-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const source=fileURLToPath(new URL('./',import.meta.url));
+  for(const name of readdirSync(source))if(name==='production-publisher-pin.json'||name.endsWith('.mjs')&&!name.endsWith('.test.mjs'))
+    copyFileSync(join(source,name),join(dir,name));
+  const publisher=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),pub=publisher.publicKey.export({format:'der',type:'spki'});
+  const pinFile=join(dir,'production-publisher-pin.json'),pin=JSON.parse(readFileSync(pinFile,'utf8'));
+  function replace(file,from,to){
+    const path=join(dir,file),original=readFileSync(path,'utf8');assert.equal(original.split(from).length,2);
+    writeFileSync(path,original.replace(from,to));
+  }
+  replace('production-catalog-review.mjs',pin.spkiSha256,'sha256:'+sha(pub));
+  writeFileSync(pinFile,JSON.stringify({...pin,publicKeySpkiHex:pub.toString('hex'),spkiSha256:'sha256:'+sha(pub)}));
+  const data=Buffer.from('Synthetic archive bytes for test only. No author content.');
+  const e={revision:{packageId:'org.syriacplatform.occasion379',occasionId:379,contentVersion:'sha256:'+sha('mock-version')},
+    entitlementId:'occasion-379',title:'Synthetic 379',displayOrder:1,releaseNumber:1,
+    artifact:{format:'ZIP',archiveSha256:'sha256:'+sha(data),downloadSizeBytes:data.length,installedSizeBytes:100},
+    compatibility:{targetSchemaVersion:'1.0',minimumCoreVersion:'1.0.0'},accessType:'PAID',availability:'AVAILABLE',androidProductId:'occasion_379'};
+  const payload=Buffer.from(JSON.stringify({schemaVersion:1,channel:'PRODUCTION',catalogSequence:1,entries:[e]}));
+  const original=await import('./internal-test-archive-delivery.mjs');
+  const filename='internal-test-archive-delivery.mjs',A=original.INTERNAL_TEST_ARCHIVE;
+  replace(filename,A.catalogPayloadSha,sha(payload));replace(filename,A.archiveSha,sha(data));replace(filename,'bytes:'+A.bytes,'bytes:'+data.length);
+  const load=name=>import(pathToFileURL(join(dir,name)).href);
+  const {verifyProductionCatalogReview,catalogSigningInput}=await load('production-catalog-review.mjs');
+  const review=verifyProductionCatalogReview({initialSequence:1,minimumCurrentSequence:1,envelopes:[
+    {keyId:pin.keyId,payload,signature:sign('sha256',catalogSigningInput('PRODUCTION',pin.keyId,payload),publisher.privateKey)}]});
+  const archive=await load(filename),auth=await load('internal-test-purchase-authority.mjs'),
+    {createInternalTestPurchaseHttpBoundary}=await load('internal-test-purchase-http.mjs');
+  let current=review,checks=0;
+  const r2={accountId:A.accountId,bucket:A.bucket,accessKeyId:'a'.repeat(32),secretAccessKey:'b'.repeat(64)};
+  const expiresAtMs=f.options.expiresAtMs;
+  const raw=archive.buildInternalTestArchiveCapabilities({approved:true,review,r2,expiresAtMs,nowMs:f.options.now()});
+  assert(!raw.includes(r2.secretAccessKey));
+  const target=archive.exactInternalTestArchive(review).target;
+  const config={approved:true,review,currentReview:()=>current,rawCapabilities:raw,expiresAtMs,now:f.options.now,
+    fetchImpl:async(url,o)=>{
+      checks++;assert.equal(o.method,'GET');assert.equal(o.redirect,'error');
+      const parsed=new URL(url);assert.equal(parsed.hostname,A.accountId+'.r2.cloudflarestorage.com');
+      assert.equal(parsed.pathname,'/'+A.bucket+'/occasion-379-'+sha(data)+'.zip');
+      assert.equal(parsed.searchParams.get('X-Amz-Expires'),'120');
+      return new Response(data,{headers:{'content-length':String(data.length)}});
+    }};
+  const delivery=await archive.prepareInternalTestArchiveDelivery(config);
+  return {archive,auth,createInternalTestPurchaseHttpBoundary,config,raw,delivery,target,data,review,
+    invalidate:()=>{current=null;},checks:()=>checks};
+}
+test('exact archive readback, private capability pin, expiry and catalog substitution',async t=>{
+  const f=fixture(t),a=await archiveFixture(t,f);
+  assert.equal(a.checks(),1);assert(a.delivery.isCurrent());
+  const wrong={...a.target,revision:{...a.target.revision,occasionId:'370'}};
+  assert.equal(a.delivery.matches(wrong),false);assert.throws(()=>a.delivery.getExactCapability(wrong));
+  assert.throws(()=>a.archive.exactInternalTestArchive({catalog:a.review.catalog}));
+  for(const rawCapabilities of [a.raw+' ',JSON.stringify({...JSON.parse(a.raw),target:wrong}),
+    JSON.stringify({...JSON.parse(a.raw),signatures:'AAAA'})])
+    await assert.rejects(a.archive.prepareInternalTestArchiveDelivery({...a.config,rawCapabilities}));
+  for(const fetchImpl of [async()=>new Response('wrong'),async()=>new Response(a.data,{status:206}),
+    async()=>new Response(Buffer.alloc(a.data.length)),async()=>new Response(a.data,{headers:{'content-encoding':'gzip'}})])
+    await assert.rejects(a.archive.prepareInternalTestArchiveDelivery({...a.config,fetchImpl}));
+  f.advance(61000);assert(a.delivery.isCurrent());
+  const cap=a.delivery.getExactCapability(a.target);assert(cap.expiresAtMs-f.options.now()<=120000);
+  a.invalidate();assert(!a.delivery.isCurrent());assert.throws(()=>a.delivery.getExactCapability(a.target));
+});
+test('checkout readiness and grant require signed requests, approved exact archive, fresh ACK and durable ownership',async t=>{
+  const f=fixture(t),a=await archiveFixture(t,f),W=a.auth;
+  let checkoutOpen=true,count=0;
+  const opts={...f.options,delivery:a.delivery,checkoutApproved:true,checkoutWindowOpen:async()=>checkoutOpen};
+  const authority=await W.createInternalTestPurchaseAuthority(opts);
+  await assert.rejects(W.createInternalTestPurchaseAuthority({...opts,databaseId:'18dd4f4c-20a6-414a-ac5e-e46c6085c18d',
+    db:{...opts.db,databaseId:'18dd4f4c-20a6-414a-ac5e-e46c6085c18d'}}));
+  await assert.rejects(W.createInternalTestPurchaseAuthority({...opts,delivery:{...a.delivery}}));
+  await assert.rejects(W.createInternalTestPurchaseAuthority({...opts,checkoutApproved:false,checkoutWindowOpen:null}),/pin mismatch/);
+  const host='internal-test.example.com',handler=a.createInternalTestPurchaseHttpBoundary({authorityHost:host,authority,admit:async()=>()=>{}});
+  const http=(path,body)=>handler(new Request('https://'+host+'/internal-test/v1/'+path,
+    {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));
+  async function prepare(operation,value=token,target=a.target){
+    const download=operation==='DOWNLOAD',tokenHash=download?sha(value):'0'.repeat(64),nonce=sha('delivery-'+ ++count),
+      base={target,publicKeySpki:spki,requestNonce:nonce};
+    const issue={...base,...(download?{tokenHash}:{}),signature:signed(W.internalTestDeliveryIssueInput(fp,operation,target,nonce,tokenHash))};
+    const path=download?'download':'checkout-ready',res=await http(path+'/challenge',issue);
+    if(res.status!==200)return null;
+    const c=await res.json(),request={...base,...(download?{token:value}:{}),challenge:c.challenge,
+      signature:signed(W.internalTestDeliveryRequestInput(fp,operation,target,nonce,tokenHash,c.challenge))};
+    return {request,submit:body=>http(path+(download?'/grant':'/check'),body??request)};
+  }
+  const no=await prepare('DOWNLOAD');assert(no);assert.equal((await no.submit()).status,403);
+  assert.equal(f.calls().writes,0);
+  checkoutOpen=false;assert.equal(await prepare('CHECKOUT_READY'),null);checkoutOpen=true;
+  let p=await prepare('CHECKOUT_READY');assert(p);
+  const bad=await p.submit({...p.request,signature:'00'.repeat(8)});assert.equal(bad.status,403);
+  const ready=await (await p.submit()).json();assert.equal(ready.status,'TEST_CHECKOUT_READY');
+  const rp=Buffer.from(ready.testReady.payload,'hex'),rs=Buffer.from(ready.testReady.signature,'hex');
+  assert(verify('sha256',W.internalTestCheckoutReadySignatureInput(rp),receiptKey.publicKey,rs));
+  assert(!verify('sha256',W.internalTestReceiptSignatureInput(rp),receiptKey.publicKey,rs));
+  assert.equal(rp.toString('ascii').split('\n').at(-3),p.request.requestNonce);
+  assert.equal(Number(rp.toString('ascii').split('\n').at(-1))-f.options.now(),30000);
+  assert.equal((await p.submit()).status,403);
+  const purchase=await f.proof(authority);
+  const owned=f.readDecision(await authority.submit(purchase.request),purchase.request.requestNonce,'TEST_OWNED');
+  assert.equal(await prepare('CHECKOUT_READY'),null);
+  p=await prepare('DOWNLOAD');assert(p);
+  assert.equal((await p.submit({...p.request,token:'different'})).status,403);
+  const grant=await (await p.submit()).json();assert.equal(grant.status,'TEST_DOWNLOAD_GRANTED');
+  const g=grant.testGrant,bytes=Buffer.from(g.proof.payload,'hex'),sig=Buffer.from(g.proof.signature,'hex');
+  assert.deepEqual(g.target,a.target);
+  assert(verify('sha256',W.internalTestDownloadGrantSignatureInput(bytes),receiptKey.publicKey,sig));
+  assert(!verify('sha256',W.internalTestReceiptSignatureInput(bytes),receiptKey.publicKey,sig));
+  const fields=bytes.toString('ascii').split('\n');
+  assert.deepEqual(fields.slice(-6),[owned.source,String(owned.sequence),p.request.requestNonce,sha(g.url),
+    String(f.options.now()),String(g.expiresAtMs)]);
+  assert.deepEqual({url:g.url,expiresAtMs:g.expiresAtMs},a.delivery.getExactCapability(a.target));
+  assert.equal((await p.submit()).status,403);
+  p=await prepare('DOWNLOAD','different-token');assert.equal((await p.submit()).status,403);
+  f.state('REFUNDED');p=await prepare('DOWNLOAD');assert.equal((await p.submit()).status,403);
+  f.state('PURCHASED_ACKNOWLEDGED');p=await prepare('DOWNLOAD');assert.equal((await p.submit()).status,403);
+  assert.equal(f.d.raw.prepare('SELECT verdict FROM maddono_internal_test_v1_decision').get().verdict,'TEST_DENIED');
+  p=await prepare('DOWNLOAD');a.invalidate();assert.equal((await p.submit()).status,403);
+  assert.equal(f.calls().writes,1);
+  assert.equal(await prepare('DOWNLOAD'),null);
+});
+
+test('capability lease expires, and checkout remains separately disabled even with an approved archive',async t=>{
+  const f=fixture(t),a=await archiveFixture(t,f);
+  const authority=await a.auth.createInternalTestPurchaseAuthority({...f.options,delivery:a.delivery});
+  assert.equal(authority.checkoutEnabled,false);assert.equal(authority.deliveryEnabled,true);
+  assert.equal(await authority.issueCheckout({}),null);
+  const p=await f.proof(authority);
+  f.readDecision(await authority.submit(p.request),p.request.requestNonce,'TEST_OWNED');
+  const target=a.target,requestNonce=sha('lease-close'),tokenHash=sha(token);
+  const c=await authority.issueDownload({target,publicKeySpki:spki,requestNonce,tokenHash,
+    signature:signed(a.auth.internalTestDeliveryIssueInput(fp,'DOWNLOAD',target,requestNonce,tokenHash))});
+  assert(c);
+  f.advance(f.options.expiresAtMs-f.options.now());
+  assert(!a.delivery.isCurrent());assert.throws(()=>a.delivery.getExactCapability(target));
+  const request={target,publicKeySpki:spki,requestNonce,token,challenge:c.challenge,
+    signature:signed(a.auth.internalTestDeliveryRequestInput(fp,'DOWNLOAD',target,requestNonce,tokenHash,c.challenge))};
+  const before=f.calls();assert.equal(await authority.submitDownload(request),null);assert.deepEqual(f.calls(),before);
 });
