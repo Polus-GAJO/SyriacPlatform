@@ -432,3 +432,48 @@ reader and free-only authority composition together for one functional
 internal-release candidate; keep paid routes/checkout and public store
 release held. Do not use this catalog-only source milestone as grounds for
 another standalone installation or repeat of the V3 diagnostic.
+
+
+### MO.6.14b — first internal free library authority prepared (30 December 2026)
+
+The operator explicitly approved exposing the signed catalog metadata for
+370 and 379 and enabling only the free 370 download for internal testers.
+Paid 379, checkout, restore, actual paid entitlements and public store
+release remain held. No blanket approval for subsequent catalog revisions.
+
+The first-free authority source now separates the branded, exact 370 archive
+readback from the full paid-capable publication policy. It uses the same
+production installation challenge/signature/Standard Integrity request hash
+wire, the exact three Google-observed V3 signing certificate digests and
+versionCode 4 only. A trusted installation fingerprint allowlist (1–100
+entries, default refusal) is independently required in addition to a genuine
+fresh PLAY_RECOGNIZED, LICENSED, MEETS_DEVICE_INTEGRITY verdict. The existing
+durable installation and free download challenges remain one-use; admission
+lasts 900 seconds and the exact-object R2 grant 120 seconds. Installed free
+content is not subject to online admission expiry. The free HTTP boundary
+does not instantiate paid, restore or checkout handlers, or reference the
+source HMAC, receipt signer or Play Publisher API.
+
+The pinned preparation reads/authenticates only the exact signed catalog
+and complete private archive 370, validates the three-object inventory,
+and returns a handler with a nine-statement typed SQL facade. No paid archive
+read, mode/authority pin write, purchase row or DDL is needed. Existing
+immutable paid policy stays separate; an expired or revoked first-free
+admission cannot constitute paid authority. Before any later authority
+migration, allow outstanding 900-second admission rows to expire.
+
+Local checks: 133 passing Node tests across retained commerce and production
+staging/bridge suites, including the new actual wire composition with a
+synthetic publisher, private R2 and Google response, typed worker/SQLite
+primary, allowlisted test installation, wrong version and simulated verdict
+rejection, replay refusal, exact grant, 379 refusal, gate closure and zero
+paid ledger state. No real Google, R2, D1 or author data was called or changed.
+
+Source only: no deployment, public ingress, live gate activation, package
+build, signing or Play upload. Before live use the remote Worker must also
+enforce a free-only SQL batch allowlist (do not just open its broad existing
+gate), and the reviewed host must implement bounded ingress, live checks,
+temporary tester enrollment and scoped Integrity transport. Keep the staged
+private host unchanged. Next bind the existing native reader/library and
+the signed catalog/free authority to one functional internal V4 candidate;
+do not request another diagnostic-only APK or proof-file transfer.
