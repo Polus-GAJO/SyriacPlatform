@@ -196,6 +196,12 @@ if (publicationDraftRun != null) {
 // Real-app production internal candidate: exact compile or unsigned AAB only.
 val productionCompileFlag = providers.gradleProperty("occasionProductionCompileCheck").orNull
 val productionBundleFlag = providers.gradleProperty("occasionProductionInternalBundle").orNull
+val firstFreeLibraryCompileFlag = providers.gradleProperty("occasionProductionFreeLibraryCompileCheck").orNull
+require(firstFreeLibraryCompileFlag == null || (firstFreeLibraryCompileFlag == "true" &&
+    productionCompileFlag == "true" && productionBundleFlag == null &&
+    gradle.startParameter.taskNames.map { it.trimStart(':') } == listOf("androidApp:compileReleaseKotlin"))) {
+    "First free library V4 is compile-only until the reviewed authority and ingress are ready."
+}
 if (productionCompileFlag != null || productionBundleFlag != null) {
     val compileOnly = productionCompileFlag == "true" && productionBundleFlag == null
     val bundleOnly = productionBundleFlag == "true" && productionCompileFlag == null
