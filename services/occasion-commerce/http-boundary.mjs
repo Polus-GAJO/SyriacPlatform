@@ -67,10 +67,13 @@ function decision(v){
  * function, not a request field; false/error -> no gate call. The returned
  * release function accounts for in-flight work until the handler completes.
  * This is NOT the rate limiter implementation or deployed ingress. */
-export function createCommerceHttpBoundary({authorityHost,purchaseGate,downloadGate,admit,fixtureReadiness=null,freeDownloadGate=null,restoreGate=null,installationGate=null,checkoutReadiness=null}){
+export function createCommerceHttpBoundary({authorityHost,purchaseGate,downloadGate,admit,fixtureReadiness=null,freeDownloadGate=null,restoreGate=null,installationGate=null,checkoutReadiness=null,freeLibraryOnly=false}){
   if(typeof authorityHost!=='string'||!(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]{2,63}$/).test(authorityHost)||
-    typeof purchaseGate?.issue!=='function'||typeof purchaseGate?.submit!=='function'||
-    typeof downloadGate?.issue!=='function'||typeof downloadGate?.submit!=='function'||typeof admit!=='function'||
+    typeof freeLibraryOnly!=='boolean'||typeof admit!=='function'||
+    (freeLibraryOnly?(purchaseGate!==null||downloadGate!==null||fixtureReadiness!==null||restoreGate!==null||
+      checkoutReadiness!==null||freeDownloadGate===null||installationGate===null):
+      (typeof purchaseGate?.issue!=='function'||typeof purchaseGate?.submit!=='function'||
+       typeof downloadGate?.issue!=='function'||typeof downloadGate?.submit!=='function'))||
     (fixtureReadiness!==null&&typeof fixtureReadiness!=='function')||
     (freeDownloadGate!==null&&(typeof freeDownloadGate?.issue!=='function'||typeof freeDownloadGate?.submit!=='function'))||
     (restoreGate!==null&&(typeof restoreGate?.issue!=='function'||typeof restoreGate?.submit!=='function'))||
@@ -82,6 +85,10 @@ export function createCommerceHttpBoundary({authorityHost,purchaseGate,downloadG
     try{
       const url=new URL(request.url);
       const kind=Object.hasOwn(paths,url.pathname)?paths[url.pathname]:null;
+      // Independent route fence, evaluated before body, budgets or DB/provider.
+      // Only the existing installation and free grant protocols are reachable.
+      if(freeLibraryOnly&&!['installationIssue','installationSubmit','freeIssue','freeSubmit'].includes(kind))
+        return refused(404);
       if(url.protocol!=='https:'||url.host!==authorityHost||url.username||url.password||url.search||url.hash||!kind||(kind==='fixtureReadiness'&&!fixtureReadiness)||
         ((kind==='freeIssue'||kind==='freeSubmit')&&!freeDownloadGate)||
         ((kind==='restoreIssue'||kind==='restoreSubmit')&&!restoreGate)||
