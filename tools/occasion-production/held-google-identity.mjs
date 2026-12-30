@@ -1,6 +1,6 @@
 // Production-only Google identity verifier; same fixed JWKS/RS256 proof
 // design as the validated sandbox, with a different immutable identity.
-import {production as p} from './deployment-identity.mjs';
+import {production as p,firstFreeRuntime} from './deployment-identity.mjs';
 import {boundedText} from './held-wire.mjs';
 const JWKS = 'https://www.googleapis.com/oauth2/v3/certs';
 const b64url = /^[A-Za-z0-9_-]+$/;
@@ -13,10 +13,12 @@ function bytes(value) {
   return result;
 }
 const decode=value=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes(value)));
-export async function authenticateProductionRuntime(jwt,{audience,now=Date.now(),fetchImpl=globalThis.fetch,batch=false,closed=false,staged=false}) {
+export async function authenticateProductionRuntime(jwt,{audience,now=Date.now(),fetchImpl=globalThis.fetch,batch=false,closed=false,staged=false,firstFree=false,freeReady=false}) {
   try {
-    if([batch,closed,staged].filter(v=>v===true).length>1)return false;
-    const endpoint=batch===true?p.workerUrl.replace(/\/probe$/,'/batch'):closed===true?p.workerUrl.replace(/\/probe$/,'/closed'):staged===true?p.workerUrl.replace(/\/probe$/,'/staged'):p.workerUrl;
+    if([batch,closed,staged,freeReady].filter(v=>v===true).length>1||
+      (firstFree===true&&batch!==true&&freeReady!==true)||(freeReady===true&&firstFree!==true))return false;
+    const identity=firstFree===true?firstFreeRuntime:{subject:p.runtimeSubject,email:p.runtimeEmail};
+    const endpoint=freeReady===true?p.workerUrl.replace(/\/probe$/,'/free-ready'):batch===true?p.workerUrl.replace(/\/probe$/,'/batch'):closed===true?p.workerUrl.replace(/\/probe$/,'/closed'):staged===true?p.workerUrl.replace(/\/probe$/,'/staged'):p.workerUrl;
     if(typeof audience!=='string'||!audience.startsWith(endpoint+'?sha256=')||!(/^[a-f0-9]{64}$/.test(audience.slice(endpoint.length+8)))||typeof jwt!=='string'||jwt.length>8192)return false;
     const parts=jwt.split('.');
     if(parts.length!==3)return false;
@@ -25,8 +27,8 @@ export async function authenticateProductionRuntime(jwt,{audience,now=Date.now()
       h.alg!=='RS256'||(h.typ!==undefined&&h.typ!=='JWT')||
       typeof h.kid!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(h.kid)||sig.length<256||sig.length>512)return false;
     const seconds=Math.floor(now/1000);
-    if(c.iss!=='https://accounts.google.com'||c.aud!==audience||c.sub!==p.runtimeSubject||c.azp!==p.runtimeSubject||
-      (c.email!==undefined&&(c.email!==p.runtimeEmail||c.email_verified!==true))||
+    if(c.iss!=='https://accounts.google.com'||c.aud!==audience||c.sub!==identity.subject||c.azp!==identity.subject||
+      (c.email!==undefined&&(c.email!==identity.email||c.email_verified!==true))||
       !Number.isSafeInteger(c.iat)||!Number.isSafeInteger(c.exp)||c.exp<=seconds||
       c.iat>seconds+30||c.iat<seconds-300||c.exp<=c.iat||c.exp-c.iat>3660||
       (c.nbf!==undefined&&(!Number.isSafeInteger(c.nbf)||c.nbf>seconds)))return false;
