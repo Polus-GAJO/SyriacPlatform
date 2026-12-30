@@ -13,6 +13,10 @@ import {rpcFixture} from './occasion-production/test-support/rpc-fixture.mjs';
 import {publication,stagedArchives} from './occasion-production/staged-wire.mjs';
 import {prepareHeldRuntimePreflight} from './occasion-production/held-runtime-preflight.mjs';
 import {prepareLibraryCatalog} from './occasion-production/prepare-library-catalog.mjs';
+import {restrictFreeLibraryDatabase} from './occasion-production/prepare-free-library-authority.mjs';
+import {FIRST_LIBRARY_CERTIFICATES} from '../services/occasion-commerce/production-free-library-policy.mjs';
+import {installationAdmissionInput,installationIntegrityRequestHash} from '../services/occasion-commerce/play-integrity-admission.mjs';
+import {freeDownloadRequestInput} from '../services/occasion-commerce/free-download.mjs';
 import {createLibraryCatalogHost} from './occasion-production/library-catalog-host.mjs';
 import {CATALOG_HISTORY_PATH,CATALOG_HISTORY_TYPE} from '../services/occasion-commerce/production-catalog-delivery.mjs';
 const digest=b=>createHash('sha256').update(b).digest('hex');
@@ -126,7 +130,8 @@ async function fixture(t){
   const history=Buffer.concat([word(0x534f4331),word(1),...fields.flatMap(b=>[word(b.length),b])]);
   const {prepareLibraryCatalog:prepareCatalog}=await import(pathToFileURL(join(tools,'prepare-library-catalog.mjs')).href);
   const {createLibraryCatalogHost:catalogHost}=await import(pathToFileURL(join(tools,'library-catalog-host.mjs')).href);
-  return {prepare,prepareCatalog,catalogHost,contents,calls,fetchImpl,key,envelope,archiveKeys,history};
+  const {prepareFreeLibraryAuthority:prepareFree}=await import(pathToFileURL(join(tools,'prepare-free-library-authority.mjs')).href);
+  return {prepare,prepareCatalog,catalogHost,prepareFree,contents,calls,fetchImpl,key,envelope,archiveKeys,history};
 }
 test('held runtime binds exact signed catalog to client wire and both private readbacks; no delivery or store approval',async t=>{
   const f=await fixture(t);
@@ -217,4 +222,83 @@ test('library catalog gateway serves exact Android SOC1 history, refuses all bus
     assert.equal((await refused.arrayBuffer()).byteLength,0,path);
   }
   assert.deepEqual(f.calls,[]); // Gateway has no R2, provider or DB transport.
+});
+
+test('free-only primary facade refuses DDL, paid SQL and foreign handles before transport',async t=>{
+  const f=rpcFixture(t),db=restrictFreeLibraryDatabase(f.client);
+  assert.throws(()=>db.prepare(statements.free_schema),/SQL refused/);
+  assert.throws(()=>db.prepare(statements.ledgerModeRead),/SQL refused/);
+  await assert.rejects(()=>db.batch([f.client.prepare(statements.free_expire).bind(1)]),/batch refused/);
+  assert.equal(f.batches(),0);
+});
+
+test('internal V4 free library: exact 370 readback, allowlisted device, genuine bound verdict, one-use 370 grant; 379 and commerce stay closed',async t=>{
+  const f=await fixture(t),d=rpcFixture(t);install(d);
+  const device=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),publicKeySpki=device.publicKey.export({format:'der',type:'spki'}).toString('hex');
+  const fingerprint='sha256:'+digest(Buffer.from(publicKeySpki,'hex'));
+  const now=Math.floor(d.time/1000),storeAppId='org.syriacplatform';
+  let providerCalls=0,budgetCalls=0,live=true,verdict;
+  const args={config,fetchImpl:f.fetchImpl,db:d.client,catalogPublicationApproved:true,freeLibraryApproved:true,
+    testerFingerprints:[fingerprint],authorityHost:'library.example.com',live:()=>live,now:()=>now,
+    admit:async()=>{budgetCalls++;return ()=>{};},getIntegrityAccessToken:async()=>'synthetic-access-token',
+    fetchIntegrity:async(url,opts)=>{
+      providerCalls++;
+      assert.equal(url,'https://playintegrity.googleapis.com/v1/org.syriacplatform:decodeIntegrityToken');
+      assert.deepEqual(JSON.parse(opts.body),{integrity_token:'synthetic-integrity-token'});
+      return Response.json({tokenPayloadExternal:verdict});
+    }};
+  await assert.rejects(()=>f.prepareFree({...args,testerFingerprints:[]}),/tester list/);
+  await assert.rejects(()=>f.prepareFree({...args,freeLibraryApproved:false}),/approval/);
+  assert.deepEqual(f.calls,[]);
+  const handler=await f.prepareFree(args);
+  assert.deepEqual(f.calls,['',f.key,'',f.archiveKeys[0],'']);
+  assert.equal(d.batches(),0);
+  const post=(path,body)=>handler(new Request('https://library.example.com'+path,{method:'POST',
+    headers:{'content-type':'application/json'},body:JSON.stringify(body)}));
+  for(const path of ['/v1/purchase/challenge','/v1/download/challenge','/v1/restore/challenge','/v1/checkout/readiness/challenge'])
+    assert.equal((await post(path,{})).status,404);
+  assert.equal(budgetCalls,0);
+  const other=generateKeyPairSync('ec',{namedCurve:'prime256v1'}).publicKey.export({format:'der',type:'spki'}).toString('hex');
+  assert.equal((await post('/v1/installation/challenge',{publicKeySpki:other,requestNonce:'a'.repeat(64)})).status,403);
+  const target=i=>({channel:'PRODUCTION',catalogSequence:'1',revision:{...entries[i].revision,occasionId:String(entries[i].revision.occasionId)},
+    entitlementId:entries[i].entitlementId,releaseNumber:'1',archiveSha256:entries[i].artifact.archiveSha256});
+  const free={target:target(0),publicKeySpki,requestNonce:'b'.repeat(64)};
+  assert.equal((await post('/v1/free-download/challenge',free)).status,403);
+  const installReq=async(n,versionCode,testing=false)=>{
+    const requestNonce=n.repeat(64),req={publicKeySpki,requestNonce};
+    const response=await post('/v1/installation/challenge',req);assert.equal(response.status,200);
+    const {challenge}=await response.json();
+    const binding={channel:'PRODUCTION',storeAppId,installationKeyFingerprint:fingerprint,challenge,requestNonce};
+    verdict={requestDetails:{requestPackageName:storeAppId,requestHash:installationIntegrityRequestHash(binding),timestampMillis:String(now*1000)},
+      appIntegrity:{appRecognitionVerdict:'PLAY_RECOGNIZED',packageName:storeAppId,versionCode,
+        certificateSha256Digest:FIRST_LIBRARY_CERTIFICATES.map(h=>Buffer.from(h,'hex').toString('base64url'))},
+      deviceIntegrity:{deviceRecognitionVerdict:['MEETS_DEVICE_INTEGRITY']},accountDetails:{appLicensingVerdict:'LICENSED'},
+      ...(testing?{testingDetails:{isTestingResponse:true}}:{})};
+    const body={...req,challenge,signature:sign('sha256',installationAdmissionInput(binding),device.privateKey).toString('hex'),
+      integrityToken:'synthetic-integrity-token'};
+    const result=await post('/v1/installation/admit',body);
+    assert.equal((await post('/v1/installation/admit',body)).status,403);
+    return result;
+  };
+  assert.equal((await installReq('c','3')).status,403);
+  assert.equal((await installReq('d','4',true)).status,403);
+  const accepted=await installReq('e','4');assert.equal(accepted.status,200);
+  assert.equal((await accepted.json()).status,'INSTALLATION_ADMITTED');
+  assert.equal(providerCalls,3);
+  assert.equal((await post('/v1/free-download/challenge',{...free,target:target(1)})).status,403);
+  const challengeResponse=await post('/v1/free-download/challenge',free);assert.equal(challengeResponse.status,200);
+  const {challenge}=await challengeResponse.json();
+  const body={...free,challenge,signature:sign('sha256',freeDownloadRequestInput(storeAppId,free.target,fingerprint,challenge,free.requestNonce),device.privateKey).toString('hex')};
+  const granted=await post('/v1/free-download/grant',body);assert.equal(granted.status,200);
+  const g=await granted.json();assert.equal(g.status,'FREE_DOWNLOAD_GRANTED');
+  assert.equal(g.grant.expiresInSeconds,120);assert.equal(new URL(g.grant.url).pathname,'/'+p.bucket+'/'+f.archiveKeys[0]);
+  assert(!g.grant.url.includes(config.r2.secretAccessKey));
+  assert.equal((await post('/v1/free-download/grant',body)).status,403);
+  live=false;assert.equal((await post('/v1/free-download/challenge',{...free,requestNonce:'f'.repeat(64)})).status,429);
+  live=true;d.sql.exec('UPDATE '+gateTable+' SET enabled=0');
+  assert.equal((await post('/v1/free-download/challenge',{...free,requestNonce:'f'.repeat(64)})).status,403);
+  assert.equal(rowCount(d,'occasion_commerce_v1_mode'),0);
+  assert.equal(rowCount(d,'occasion_commerce_v1_production_authority_pin'),0);
+  assert.equal(rowCount(d,'occasion_commerce_v1_sources'),0);
+  assert(!f.calls.includes(f.archiveKeys[1]));
 });
