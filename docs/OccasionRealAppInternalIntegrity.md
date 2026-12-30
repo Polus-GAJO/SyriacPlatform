@@ -623,3 +623,30 @@ V4 remain unchanged. Both Java source launchers compile locally, and the
 synthetic catalog/runtime and native source checks pass. Actual comparison
 and signing require the operator's Windows-resident artifacts. No free
 download authority, paid access or Play release is enabled by these actions.
+
+
+### MO.6.14f — live catalog accepted and two generated profile differences
+
+The operator's read-only existing deployment check succeeded:
+`CATALOG_URL=https://syriac-occasion-library-catalog-879756913301.europe-west1.run.app`,
+1395 bytes, SHA-256
+`47069ccd5c5dbb6ae297957048857ae5ef7942209661f45f0f461e22cf3df76d`.
+The signed catalog is live, the private authority is unchanged, business
+routes were refused, and the prior empty deployment lock remains preserved.
+No repeat deployment or change to the download/commerce gate is necessary.
+
+The V4 signing preflight refused before signing and reported only
+`BUNDLE-METADATA/com.android.tools.build.profiles/baseline.prof` and
+`BUNDLE-METADATA/com.android.tools.build.profiles/baseline.profm` as changed.
+These are binary ART optimization profile files dependent on compiled DEX
+(Android Developers Baseline Profiles overview and AndroidX
+ProfileTranscoder). The exact V3 and V4 artifact/payload pins remain
+unchanged. Permit only those two named metadata changes and check the
+bounded profile/metadata magic and version header in both archives,
+plus exact V4 readback hashes. Require precisely the two observed profile
+changes; no new entry or other difference is accepted. Full comparison
+of manifest policy, dependency, resource, asset and native bytes remains.
+The independent signed verifier is unchanged and must verify every payload
+entry including the two profiles. Retry only the guarded signing command;
+do not rebuild or redeploy. Local source/header checks pass; Windows actual
+artifact comparison and signing are pending.
