@@ -2,7 +2,7 @@
 // Run authority, R2 objects, D1 gate/Worker, Play and secret versions are untouched.
 // All gcloud stdout/stderr containing credentials or provider details stays local.
 import {spawnSync} from 'node:child_process';
-import {readFileSync,writeFileSync,mkdirSync,mkdtempSync,copyFileSync,rmSync,existsSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdirSync,mkdtempSync,copyFileSync,rmSync,rmdirSync,existsSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {homedir,tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
@@ -72,6 +72,68 @@ export async function verifyCatalogResponse({envelopeBytes,fetchImpl=globalThis.
 function privateBaseline(){
   const v=describe(p.service);check(stagedService(v));privatePolicy(policy(p.service));
   return {url:v.status.url,revision:v.status.latestReadyRevisionName};
+}
+// Reconstruct the exact canonical signed envelope from the public SOC1
+// response, verify both pinned digests and signature, and check the receipt.
+// No private runtime config, R2, Play, IAM write or service update.
+export function catalogEnvelopeFromHistory(wire){
+  check(Buffer.isBuffer(wire)&&wire.length>=20&&wire.length<=2*1024*1024+1024,
+    'Catalog history size refused.');
+  check(wire.readUInt32BE(0)===0x534f4331&&wire.readUInt32BE(4)===1,'Catalog history frame refused.');
+  let offset=8;
+  const take=(max)=>{
+    check(offset+4<=wire.length,'Truncated catalog field.');
+    const n=wire.readUInt32BE(offset);offset+=4;
+    check(n>0&&n<=max&&offset+n<=wire.length,'Catalog field refused.');
+    const value=wire.subarray(offset,offset+n);offset+=n;return value;
+  };
+  const keyId=take(64).toString('utf8'),payload=take(2*1024*1024),signature=take(80);
+  check(offset===wire.length,'Trailing catalog history data.');
+  const bytes=Buffer.from(JSON.stringify({keyId,payloadHex:payload.toString('hex'),signatureHex:signature.toString('hex')})+'\n');
+  const {envelope}=readFirstEnvelope(bytes,publication.payloadSha,publication.envelopeSha);
+  check(encodeCatalogHistory([envelope]).equals(wire),'Catalog history framing differs.');
+  return bytes;
+}
+export async function verifyPublishedCatalog({receipt,fetchImpl=globalThis.fetch}){
+  check(receipt&&Object.keys(receipt).sort().join(',')==='bytes,origin,revision,sha256'&&
+    receipt.origin===origin&&receipt.revision===revision&&Number.isSafeInteger(receipt.bytes)&&
+    receipt.bytes>=20&&receipt.bytes<=2*1024*1024+1024&&/^[a-f0-9]{64}$/.test(receipt.sha256),
+    'Catalog receipt refused.');
+  const r=await fetchImpl(origin+CATALOG_HISTORY_PATH,{method:'GET',
+    headers:{Accept:CATALOG_HISTORY_TYPE,'Accept-Encoding':'identity'},
+    redirect:'error',signal:AbortSignal.timeout(30000)});
+  check(r.status===200&&r.headers.get('content-length')===String(receipt.bytes)&&
+    r.headers.get('content-type')===CATALOG_HISTORY_TYPE&&r.headers.get('cache-control')==='no-store'&&
+    !r.headers.has('content-range')&&(!r.headers.has('content-encoding')||r.headers.get('content-encoding')==='identity'),
+    'Public catalog response refused.');
+  let size=0;const chunks=[];
+  for await(const c of r.body){size+=c.length;check(size<=receipt.bytes);chunks.push(Buffer.from(c));}
+  const wire=Buffer.concat(chunks);
+  check(size===receipt.bytes&&digest(wire)===receipt.sha256,'Public catalog receipt digest differs.');
+  const envelopeBytes=catalogEnvelopeFromHistory(wire);
+  const result=await verifyCatalogResponse({envelopeBytes,fetchImpl});
+  check(result.bytes===receipt.bytes&&result.sha256===receipt.sha256,'Public catalog readback differs.');
+  return result;
+}
+async function verifyExisting(){
+  const state=join(homedir(),'.syriac-occasion-production-v1');
+  const receipt=JSON.parse(readFileSync(join(state,'catalog-metadata-v1'),'utf8'));
+  check(readFileSync(join(state,'project-number'),'utf8').trim()===p.projectNumber);
+  const project=json(['projects','describe',p.project]);
+  check(String(project.projectNumber)===p.projectNumber&&project.projectId===p.project&&project.lifecycleState==='ACTIVE');
+  const base=privateBaseline();
+  validateCatalogService(describe(service),{publicAccess:true});privatePolicy(policy(service));
+  noGrant(proj());noGrant(secretPolicy(secretName));noGrant(secretPolicy(p.secret));
+  const keys=json(['iam','service-accounts','keys','list','--iam-account='+account,'--managed-by=user']);
+  check(Array.isArray(keys)&&keys.length===0);
+  const result=await verifyPublishedCatalog({receipt});
+  validateCatalogService(describe(service),{publicAccess:true});privatePolicy(policy(service));
+  check(JSON.stringify(privateBaseline())===JSON.stringify(base));
+  console.log('CATALOG_URL='+origin);
+  console.log('CATALOG_HISTORY_SHA256='+result.sha256+' / BYTES='+result.bytes);
+  console.log('MADDONO CATALOG METADATA VERIFIED LIVE / PRIVATE AUTHORITY UNCHANGED / BUSINESS ROUTES REFUSED');
+  if(existsSync(join(state,'catalog-metadata-deploy.lock')))console.log('PRIOR DEPLOYMENT LOCK PRESERVED / NO REDEPLOY');
+  console.log('READ ONLY / NO CLOUD OR PLAY WRITE');
 }
 async function operatorConfirm(){
   const r=createInterface({input:process.stdin,output:process.stdout});
@@ -150,9 +212,9 @@ async function main(){
     throw error;
   }finally{
     if(stage)rmSync(stage,{recursive:true,force:true});
-    rmSync(lock,{recursive:false,force:true});
+    rmdirSync(lock);
   }
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  try{await main();}catch{console.error('STOP: Catalog metadata deployment refused or incomplete. Preserve receipts; do not retry blindly.');process.exitCode=1;}
+  try{if(process.argv.length===3&&process.argv[2]==='--verify-existing')await verifyExisting();else await main();}catch{console.error('STOP: Catalog metadata deployment refused or incomplete. Preserve receipts; do not retry blindly.');process.exitCode=1;}
 }
