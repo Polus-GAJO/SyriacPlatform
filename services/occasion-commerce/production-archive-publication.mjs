@@ -44,12 +44,22 @@ export async function verifyExactArchiveReadback({artifact,declaredBytes,body,si
 // audit is point-in-time evidence, not proof that the object cannot be
 // overwritten later. Keep content-addressed keys immutable and separate
 // publisher write access from the runtime's read-only credentials.
-export async function prepareProductionArchivePublication({review,authorPublicationApproved,accountId,bucket,openPrivateObject}={}){
+export async function prepareProductionArchivePublication(config={}){
+  return preparePublication(config,false);
+}
+
+// A separately branded policy for the approved first free occasion only.
+// It cannot satisfy the existing paid authority/ledger publication check.
+export async function prepareProductionFreeArchivePublication(config={}){
+  return preparePublication(config,true);
+}
+async function preparePublication({review,authorPublicationApproved,accountId,bucket,openPrivateObject}={},freeOnly){
   check(authorPublicationApproved===true&&isVerifiedProductionCatalogReview(review)&&
     typeof accountId==='string'&&/^[a-f0-9]{32}$/.test(accountId)&&bucket===PRODUCTION_ARCHIVE_BUCKET&&
     typeof openPrivateObject==='function','Production archive publication not approved.');
   const catalog=review.catalog;
-  const entries=catalog.entries.filter(e=>e.availability==='AVAILABLE');
+  const entries=catalog.entries.filter(e=>e.availability==='AVAILABLE'&&(!freeOnly||e.accessType==='FREE'&&e.revision.occasionId===370));
+  if(freeOnly)check(catalog.catalogSequence===1&&entries.length===1,'First free archive not approved.');
   check(entries.length>0&&entries.every(e=>artifactValid(e.artifact)),'No valid available production archives.');
   const keys=new Set();
   for(const entry of entries){
@@ -85,7 +95,7 @@ export async function prepareProductionArchivePublication({review,authorPublicat
       e.entitlementId===t.entitlementId&&String(e.releaseNumber)===t.releaseNumber&&e.artifact.archiveSha256===t.archiveSha256&&
       Object.keys(e.artifact).every(k=>e.artifact[k]===p.artifact[k]);
   });
-  issued.set(policy,Object.freeze({review,accountId,bucket}));
+  issued.set(policy,Object.freeze({review,accountId,bucket,freeOnly}));
   return policy;
 }
 
@@ -93,5 +103,12 @@ export async function prepareProductionArchivePublication({review,authorPublicat
 // for the current successful production readback.
 export function isProductionArchivePublicationPolicy(policy,review,accountId,bucket){
   const proof=issued.get(policy);
-  return !!proof&&proof.review===review&&proof.accountId===accountId&&proof.bucket===bucket;
+  return !!proof&&!proof.freeOnly&&proof.review===review&&proof.accountId===accountId&&proof.bucket===bucket;
+}
+
+// A full paid-capable policy cannot substitute for an explicitly restricted
+// free-only policy at the installation-only authority boundary.
+export function isProductionFreeArchivePublicationPolicy(policy,review,accountId,bucket){
+  const proof=issued.get(policy);
+  return !!proof&&proof.freeOnly===true&&proof.review===review&&proof.accountId===accountId&&proof.bucket===bucket;
 }
