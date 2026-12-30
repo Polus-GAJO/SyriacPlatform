@@ -53,7 +53,8 @@ kotlin {
         if (productionSdk) {
             getByName("androidMain").kotlin.srcDir("src/occasionProductionIntegrity/kotlin")
         }
-        if (providers.gradleProperty("occasionProductionFreeLibraryCompileCheck").orNull == "true") {
+        if (providers.gradleProperty("occasionProductionFreeLibraryCompileCheck").orNull == "true" ||
+            providers.gradleProperty("occasionProductionFreeLibraryInternalBundle").orNull == "true") {
             check(productionSdk)
             getByName("androidMain").kotlin.srcDir("src/occasionProductionFreeLibrary/kotlin")
         }
