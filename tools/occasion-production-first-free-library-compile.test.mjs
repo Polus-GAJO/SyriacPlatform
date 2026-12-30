@@ -58,3 +58,18 @@ test('V4 unsigned bundle is a separate explicit flag and produces a binary revie
   for(const name of ['FirstFreeLibraryStartupModel','AndroidFirstFreeLibraryOwnerKt','OccasionLibraryPreviewModel','StandardIntegrityManager'])assert.ok(audit.includes(name));
   assert.doesNotMatch(build,/-storepass|-keypass|jarsigner|gcloud|Invoke-WebRequest/);
 });
+
+test('V4 signing requires exact observed retained AAB and V3 policy/assets baseline before password prompts',()=>{
+  const sign=read('tools/occasion-production/Sign-HeldRealAppV4.ps1');
+  const audit=read('tools/occasion-production/HeldRealAppV4Audit.java');
+  const signed=read('tools/occasion-production/HeldRealAppV4SignedAudit.java');
+  for(const h of ['52835237bfb94afa5c7d98e881c7b6010d22d78359da755bd51f9d6ddddc1aa7','5aa07507bad25f5b67db349c090edfaf6390fba2c343471ed02ad6a5b9eaa5a0']){
+    for(const code of [sign,audit,signed])assert.ok(code.includes(h));
+  }
+  assert.match(audit,/normalizedManifest\(b,"3","1.0-internal"\)/);
+  assert.match(audit,/require\(before.equals\(after\)/);
+  assert.match(audit,/require\(changes.isEmpty\(\)/);
+  assert.match(sign,/& \$java \$audit \$bundle \$unsignedPin '15029551' \$v3[\s\S]*Read-Host 'Type SIGN HELD MADDONO V4 INTERNAL AAB[\s\S]*& \$keytool -exportcert[\s\S]*& \$jarsigner/);
+  assert.doesNotMatch(sign,/-storepass|-keypass|gradlew|gcloud|Invoke-WebRequest/);
+  assert.match(signed,/getCodeSigners\(\)/);
+});
