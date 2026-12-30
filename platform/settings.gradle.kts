@@ -197,10 +197,16 @@ if (publicationDraftRun != null) {
 val productionCompileFlag = providers.gradleProperty("occasionProductionCompileCheck").orNull
 val productionBundleFlag = providers.gradleProperty("occasionProductionInternalBundle").orNull
 val firstFreeLibraryCompileFlag = providers.gradleProperty("occasionProductionFreeLibraryCompileCheck").orNull
+val firstFreeLibraryBundleFlag = providers.gradleProperty("occasionProductionFreeLibraryInternalBundle").orNull
+require(firstFreeLibraryBundleFlag == null || (firstFreeLibraryBundleFlag == "true" &&
+    firstFreeLibraryCompileFlag == null && productionBundleFlag == "true" && productionCompileFlag == null &&
+    gradle.startParameter.taskNames.map { it.trimStart(':') } == listOf("androidApp:bundleRelease"))) {
+    "First free library V4 requires exactly its held unsigned internal bundle task."
+}
 require(firstFreeLibraryCompileFlag == null || (firstFreeLibraryCompileFlag == "true" &&
     productionCompileFlag == "true" && productionBundleFlag == null &&
     gradle.startParameter.taskNames.map { it.trimStart(':') } == listOf("androidApp:compileReleaseKotlin"))) {
-    "First free library V4 is compile-only until the reviewed authority and ingress are ready."
+    "First free library compile check requires exactly its guarded compile task."
 }
 if (productionCompileFlag != null || productionBundleFlag != null) {
     val compileOnly = productionCompileFlag == "true" && productionBundleFlag == null
