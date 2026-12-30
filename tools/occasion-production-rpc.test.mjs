@@ -67,3 +67,37 @@ test('typed client rejects raw SQL, foreign handles and gate closure',async t=>{
   f.sql.exec('UPDATE '+gateTable+' SET enabled=0');
   await assert.rejects(()=>f.client.batch([q('ledgerModeRead')]));
 });
+
+test('first free worker permits only six exact existing typed shapes, including after gate opens',async t=>{
+  const f=rpcFixture(t,{firstFreeOnly:true}),v=Math.floor(f.time/1000),fingerprint='sha256:'+hex;
+  for(const id of ['installation_challengeSchema','installation_challengeIndex','installation_admissionSchema',
+    'installation_admissionIndex','free_schema','free_index']) f.sql.exec(s[id]);
+  const permitted=[
+    [op('installation_expireChallenges',v),op('installation_issue',hex,hex2,v+120)],
+    [op('installation_consume',hex,hex2,v)],
+    [op('installation_expireAdmissions',v),op('installation_upsert',fingerprint,hex2,v,v+900,fingerprint),op('installation_read',fingerprint,hex2,v,v)],
+    [op('installation_read',fingerprint,hex2,v,v)],
+    [op('free_expire',v),op('free_issue',hex,hex2,v+120)],
+    [op('free_consume',hex,hex2,v)]
+  ];
+  const refused=[init,[op('ledgerModeRead')],[op('authority_read')],
+    [op('purchaseExpire',v),op('purchaseIssue',hex,hex2,v+120)],
+    [op('downloadExpire',v),op('downloadIssue',hex,hex2,v+120)],
+    [op('restoreExpire',v),op('restoreIssue',hex,hex2,v+120)],
+    [op('checkout_expire',v),op('checkout_issue',hex,hex2,v+120)],
+    [op('free_schema'),op('free_index')]];
+  for(const ops of refused){
+    const r=await f.request(canonicalBatch(batch(f.time,ops)));
+    assert.equal(r.status,403);
+  }
+  assert.equal(f.batches(),0);assert.equal(count(f,nonceTable),0);
+  for(let i=0;i<permitted.length;i++){
+    const r=await f.request(canonicalBatch(batch(f.time,permitted[i],(i+1).toString(16).repeat(64))));
+    assert.equal(r.status,200,permitted[i][0].id);
+  }
+  assert.equal(count(f,nonceTable),6);
+  f.sql.exec('UPDATE '+gateTable+' SET enabled=0');
+  assert.equal((await f.request(canonicalBatch(batch(f.time,permitted[3],hex)))).status,503);
+  assert.equal(count(f,nonceTable),6);
+  assert.equal(f.sql.prepare("SELECT count(*) n FROM sqlite_master WHERE name='occasion_commerce_v1_sources'").get().n,0);
+});
