@@ -58,7 +58,8 @@ val remoteSandboxRunId = providers.gradleProperty("remoteSandboxCandidateRunId")
 val remoteSandboxEnabled = remoteSandboxSetting != null
 val readerIntegrationEnabled = providers.gradleProperty("occasionCommerceReaderIntegration").orNull == "true"
 val internalBundleOnly = providers.gradleProperty("occasionProductionInternalBundle").orNull == "true"
-val firstFreeLibraryCompile = providers.gradleProperty("occasionProductionFreeLibraryCompileCheck").orNull == "true"
+val firstFreeLibraryCompile = providers.gradleProperty("occasionProductionFreeLibraryCompileCheck").orNull == "true" ||
+    providers.gradleProperty("occasionProductionFreeLibraryInternalBundle").orNull == "true"
 val internalVerification = providers.gradleProperty("occasionProductionCompileCheck").orNull == "true" || internalBundleOnly
 require(!remoteSandboxEnabled || (remoteSandboxSetting == "true" &&
     remoteSandboxRunId?.matches(Regex("[0-9a-f]{32}")) == true &&
