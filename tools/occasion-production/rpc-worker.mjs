@@ -27,7 +27,17 @@ export async function rpcAudience(raw){
   return rpcUrl+'?sha256='+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
 }
 const answer=(status,body={status:'REFUSED'})=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
-export function createProductionRpcWorker({fetchImpl=globalThis.fetch,now=Date.now}={}){
+// An immutable, composition-owned restriction; no environment or request flag
+// can widen these six exact batch patterns after the first-free worker starts.
+const firstFreePatterns=new Set([
+  'installation_expireChallenges,installation_issue','installation_consume',
+  'installation_expireAdmissions,installation_upsert,installation_read','installation_read',
+  'free_expire,free_issue','free_consume'
+]);
+export function createFirstFreeLibraryRpcWorker(options={}){
+  return createProductionRpcWorker({...options,firstFreeOnly:true});
+}
+export function createProductionRpcWorker({fetchImpl=globalThis.fetch,now=Date.now,firstFreeOnly=false}={}){
   return {async fetch(req,env){
     try{
       if(req.url!==rpcUrl||req.method!=='POST'||req.headers.get('content-type')!=='application/json'||req.headers.has('origin')||req.headers.has('content-encoding'))return answer(400);
@@ -38,6 +48,7 @@ export function createProductionRpcWorker({fetchImpl=globalThis.fetch,now=Date.n
       let raw,v;
       try{raw=await boundedText(req.body,8192);v=JSON.parse(raw);if(canonicalBatch(v)!==raw||!fresh(v,now()))return answer(400);}
       catch{return answer(400);}
+      if(firstFreeOnly&&!firstFreePatterns.has(v.ops.map(o=>o.id).join(',')))return answer(403);
       if(!await authenticateProductionRuntime(token[1],{audience:await rpcAudience(raw),now:now(),fetchImpl,batch:true}))return answer(401);
       const t=now();if(!fresh(v,t))return answer(400);
       const db=env.PRODUCTION_DB.withSession('first-primary');
