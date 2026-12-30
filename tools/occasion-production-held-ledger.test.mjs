@@ -209,3 +209,29 @@ test('individual table SELECT refusal identifies only its reviewed table and can
   assert(!f.logs.some(x=>x.startsWith('RECOVERY STATUS:')));
   assert.deepEqual(f.stats(),before);
 });
+
+test('first free bridge deployment writes only the worker once and preserves closed schema',async t=>{
+  const f=operator(t);await prepareHeldCommerceLedger(f.args);
+  const {deployFreeBridge}=await import('./occasion-production/deploy-first-free-bridge.mjs');
+  const {freeReadyUrl}=await import('./occasion-production/first-free-library-worker.mjs');
+  const {api,query,...rest}=f.args;
+  const receipts={...rest,schema:commerceSchemaReceipt('READY',23,null)};
+  let receipt=null,cfg=null,writes=0,asks=0;
+  const snapshot=f.sql.prepare(inventory).all();
+  const args={tester:'sha256:'+'a'.repeat(64),receipts,
+    api:async path=>{const r=await api(path);if(cfg&&path.endsWith('/settings'))return {bindings:[
+      ...r.bindings,...Object.entries(cfg.vars).filter(([name])=>name.startsWith('FREE_')).map(([name,text])=>({name,type:'plain_text',text}))]};return r;},
+    query,anonymous:async url=>url===freeReadyUrl&&!cfg?400:401,
+    load:()=>receipt,save:v=>{receipt=structuredClone(v);},
+    ask:async()=>{asks++;return 'DEPLOY HELD MADDONO FREE BRIDGE';},
+    deploy:async c=>{assert.equal(receipt.phase,'DEPLOYING');writes++;cfg=c;},
+    now:()=>f.time,log:()=>{}};
+  await deployFreeBridge(args);
+  assert.equal(cfg.main,'first-free-library-worker.mjs');
+  assert.equal(receipt.phase,'READY');assert.equal(writes,1);assert.equal(asks,1);
+  await deployFreeBridge(args);assert.equal(writes,1);assert.equal(asks,1);
+  await assert.rejects(()=>deployFreeBridge({...args,tester:'sha256:'+'b'.repeat(64)}));
+  assert.deepEqual(f.sql.prepare(inventory).all(),snapshot);
+  assert.equal(f.sql.prepare('SELECT enabled FROM '+gateTable).get().enabled,0);
+  assert.equal(count(f,nonceTable),0);
+});
