@@ -6,6 +6,7 @@ import {homedir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createInterface} from 'node:readline/promises';
+import {setTimeout as delay} from 'node:timers/promises';
 import {production as p} from './deployment-identity.mjs';
 
 export const accountId='syriac-occasion-free';
@@ -42,7 +43,13 @@ export function verifyPrivate(v,policy){
 }
 function gcloud(args,stage){
   const r=spawnSync('gcloud',[...args,'--project='+p.project,'--quiet'],{encoding:'utf8',maxBuffer:4*1024*1024,timeout:120000});
-  check(!r.error&&r.status===0,stage);return r.stdout;
+  if(r.error||r.status!==0){
+    const e=Error(stage);
+    // Only recognition of a transient visibility error, never print stderr.
+    e.visibilityPending=!r.error&&/NOT_FOUND|does not exist|was not found|not found/i.test(r.stderr??'');
+    throw e;
+  }
+  return r.stdout;
 }
 const json=(args,stage)=>JSON.parse(gcloud([...args,'--format=json'],stage));
 function baseline(){
@@ -67,21 +74,68 @@ function inventory(){
   check(Array.isArray(accounts)&&accounts.every(v=>typeof v?.email==='string'),'Account inventory shape');
   return accounts.filter(v=>v.email===email);
 }
-function inspect(){
-  const id=accountSubject(json(['iam','service-accounts','describe',email],'Free service account read'));
+export async function waitForAccountRead(read,{sleep=delay}={}){
+  const waits=[2000,4000,8000,16000,32000];
+  for(let i=0;;i++){
+    try{return read();}
+    catch(e){
+      if(e?.visibilityPending!==true||i===waits.length)throw e;
+      console.log('Free account not visible yet; waiting for Google IAM readback only.');
+      await sleep(waits[i]);
+    }
+  }
+}
+async function inspect(){
+  const v=await waitForAccountRead(()=>json(['iam','service-accounts','describe',email],'Free service account read'));
+  const id=accountSubject(v);
+  check(v.displayName==='Maddono first free library','Free account display name');
+  const found=inventory();
+  check(found.length===1&&accountSubject(found[0])===id,'Free account inventory differs');
   const keys=json(['iam','service-accounts','keys','list','--iam-account='+email,'--managed-by=user'],'Free account key inventory');
   check(Array.isArray(keys)&&keys.length===0,'Unexpected user key');
   check(bindings(json(['iam','service-accounts','get-iam-policy',email],'Free account policy')).length===0,'Unexpected free account policy');
   return id;
 }
+function localDirectory(path){
+  const s=lstatSync(path);
+  check(s.isDirectory()&&!s.isSymbolicLink()&&s.uid===process.getuid()&&(s.mode&0o077)===0,'Production receipt directory');
+}
+function localJson(path){
+  const s=lstatSync(path);
+  check(s.isFile()&&!s.isSymbolicLink()&&s.nlink===1&&s.uid===process.getuid()&&(s.mode&0o077)===0&&s.size<4096,'Local receipt file');
+  return JSON.parse(readFileSync(path,'utf8'));
+}
+function ready(id){
+  console.log('FREE_RUNTIME_SUBJECT='+id);
+  console.log('MADDONO FREE IDENTITY READY / NO PROJECT OR SECRET GRANT / NO USER KEY / NO GATE OR PLAY CHANGE');
+}
+async function verifyExisting(state){
+  localDirectory(state);
+  const plan=localJson(join(state,'plan.json'));
+  check(plan?.project===p.project&&plan.service===service&&plan.email===email&&fingerprint(plan.tester)&&
+    Array.isArray(plan.privateRuntime)&&plan.privateRuntime.length===2&&plan.privateRuntime.every(v=>typeof v==='string'&&v.length>0),'Prior identity plan refused');
+  const before=baseline();
+  check(JSON.stringify(before.privateRuntime)===JSON.stringify(plan.privateRuntime)&&
+    (plan.projectPolicyEtag===undefined||plan.projectPolicyEtag===before.projectPolicyEtag),'Original private or project baseline changed');
+  console.log('MADDONO FREE IDENTITY RECOVERY / EXISTING ACCOUNT ONLY / NO CLOUD WRITE');
+  const id=await inspect();
+  check(JSON.stringify(baseline())===JSON.stringify(before),'Private or project policy baseline changed');
+  const receipt=join(state,'identity.json');
+  const expected={project:p.project,email,subject:id,tester:plan.tester};
+  if(existsSync(receipt)){
+    const existing=localJson(receipt);
+    check(Object.keys(existing).length===4&&Object.entries(expected).every(([k,v])=>existing[k]===v),'Existing identity receipt differs');
+  }else writeFileSync(receipt,JSON.stringify(expected)+'\n',{flag:'wx',mode:0o600});
+  ready(id);
+}
 async function main(){
   process.umask(0o077);
-  check(process.platform!=='win32'&&process.argv.length===3&&fingerprint(process.argv[2]),'Expected one public tester fingerprint');
+  check(process.platform!=='win32'&&process.argv.length===3&&(fingerprint(process.argv[2])||process.argv[2]==='--verify-existing'),'Expected tester fingerprint or verify existing');
   const tester=process.argv[2],root=join(homedir(),'.syriac-occasion-production-v1');
-  const s=lstatSync(root);
-  check(s.isDirectory()&&!s.isSymbolicLink()&&s.uid===process.getuid()&&(s.mode&0o077)===0,'Production receipt directory');
+  localDirectory(root);
   check(readFileSync(join(root,'project-number'),'utf8').trim()===p.projectNumber,'Production bootstrap receipt');
   const state=join(root,'first-free-library-identity');
+  if(tester==='--verify-existing')return verifyExisting(state);
   check(!existsSync(state),'Prior identity receipt exists; preserve it');
   const before=baseline();
   check(inventory().length===0,'Free service account already exists');
@@ -93,13 +147,12 @@ async function main(){
   finally{rl.close();}
   check(JSON.stringify(baseline())===JSON.stringify(before)&&inventory().length===0,'Baseline changed');
   mkdirSync(state,{mode:0o700});
-  writeFileSync(join(state,'plan.json'),JSON.stringify({project:p.project,service,email,tester,privateRuntime:before.privateRuntime})+'\n',{flag:'wx',mode:0o600});
+  writeFileSync(join(state,'plan.json'),JSON.stringify({project:p.project,service,email,tester,privateRuntime:before.privateRuntime,projectPolicyEtag:before.projectPolicyEtag})+'\n',{flag:'wx',mode:0o600});
   gcloud(['iam','service-accounts','create',accountId,'--display-name=Maddono first free library'],'Free account creation');
-  const id=inspect();
+  const id=await inspect();
   check(JSON.stringify(baseline())===JSON.stringify(before),'Private or project policy baseline changed');
   writeFileSync(join(state,'identity.json'),JSON.stringify({project:p.project,email,subject:id,tester})+'\n',{flag:'wx',mode:0o600});
-  console.log('FREE_RUNTIME_SUBJECT='+id);
-  console.log('MADDONO FREE IDENTITY READY / NO PROJECT OR SECRET GRANT / NO USER KEY / NO GATE OR PLAY CHANGE');
+  ready(id);
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   try{await main();}catch(e){
