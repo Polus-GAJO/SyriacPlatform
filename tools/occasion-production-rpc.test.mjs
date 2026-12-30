@@ -101,3 +101,37 @@ test('first free worker permits only six exact existing typed shapes, including 
   assert.equal(count(f,nonceTable),6);
   assert.equal(f.sql.prepare("SELECT count(*) n FROM sqlite_master WHERE name='occasion_commerce_v1_sources'").get().n,0);
 });
+
+test('free identity, tester, expiration and read-only gate status fenced independently',async t=>{
+  const f=rpcFixture(t,{firstFreeOnly:true,enabled:false}),v=Math.floor(f.time/1000);
+  const tester='sha256:'+hex;
+  const {freeReadyUrl,freeReadyAudience}=await import('./occasion-production/first-free-library-worker.mjs');
+  const raw=canonicalBatch(batch(f.time,[op('installation_read',tester,hex2,v,v)]));
+  const read=async claims=>f.request(raw,{url:freeReadyUrl,token:f.jwt(await freeReadyAudience(raw),claims)});
+  const r=await read();assert.equal(r.status,200);assert.equal((await r.json()).status,'FREE_BRIDGE_CLOSED');
+  assert.equal(count(f,nonceTable),0);
+  assert.equal((await read({sub:p.runtimeSubject,azp:p.runtimeSubject})).status,401);
+  assert.equal((await f.request(raw,{claims:{sub:p.runtimeSubject,azp:p.runtimeSubject}})).status,401);
+  const wrong=canonicalBatch(batch(f.time,[op('installation_read','sha256:'+hex2,hex2,v,v)]));
+  assert.equal((await f.request(wrong)).status,403);
+  const paid=canonicalBatch(batch(f.time,[op('ledgerModeRead')]));
+  assert.equal((await f.request(paid)).status,403);
+  f.sql.exec('UPDATE '+gateTable+' SET enabled=1');
+  const open=await read();assert.equal((await open.json()).status,'FREE_BRIDGE_OPEN');
+  assert.equal(count(f,nonceTable),0);
+  f.env.FREE_EXPIRES_AT_MS=String(f.time-1);
+  assert.equal((await read()).status,503);
+  assert.equal((await f.request(raw)).status,503);
+  assert.equal(count(f,nonceTable),0);
+});
+
+test('dedicated client reads gate without nonce or ledger writes',async t=>{
+  const f=rpcFixture(t,{firstFreeOnly:true,enabled:false});
+  const {firstFreeBridgeStatus}=await import('./occasion-production/first-free-bridge-client.mjs');
+  const tester='sha256:'+hex,options={fetchImpl:f.transport,now:()=>f.time};
+  assert.equal(await firstFreeBridgeStatus(tester,options),'FREE_BRIDGE_CLOSED');
+  f.sql.exec('UPDATE '+gateTable+' SET enabled=1');
+  assert.equal(await firstFreeBridgeStatus(tester,options),'FREE_BRIDGE_OPEN');
+  assert.equal(count(f,nonceTable),0);
+  await assert.rejects(()=>firstFreeBridgeStatus('sha256:'+hex2,options));
+});
