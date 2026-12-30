@@ -7,7 +7,7 @@ import {keyInfo} from './installation-request.mjs';
 import {createExactR2Signer} from './paid-download.mjs';
 import {isVerifiedSandboxCatalogReview,isVerifiedProductionCatalogReview} from './production-catalog-review.mjs';
 
-import {PRODUCTION_FREE_APP,PRODUCTION_ARCHIVE_BUCKET,isProductionArchivePublicationPolicy} from './production-archive-publication.mjs';
+import {PRODUCTION_FREE_APP,PRODUCTION_ARCHIVE_BUCKET,isProductionArchivePublicationPolicy,isProductionFreeArchivePublicationPolicy} from './production-archive-publication.mjs';
 export {PRODUCTION_FREE_APP,PRODUCTION_ARCHIVE_BUCKET};
 const ttl=120, hash=v=>createHash('sha256').update(v).digest('hex');
 const sha=v=>typeof v==='string'&&/^sha256:[a-f0-9]{64}$/.test(v);
@@ -76,7 +76,8 @@ export function createProductionFreeDownloadGate(config={}){
     throw Error('Invalid or disabled production free delivery configuration');
   const runtime=Object.freeze({...config,r2:Object.freeze({...config.r2})});
   const allowedReview=review=>isVerifiedProductionCatalogReview(review)&&
-    isProductionArchivePublicationPolicy(runtime.publicationApproved,review,runtime.r2.accountId,runtime.r2.bucket);
+    (isProductionArchivePublicationPolicy(runtime.publicationApproved,review,runtime.r2.accountId,runtime.r2.bucket)||
+    isProductionFreeArchivePublicationPolicy(runtime.publicationApproved,review,runtime.r2.accountId,runtime.r2.bucket));
   if(!allowedReview(runtime.currentReview()))throw Error('Invalid or disabled production free delivery configuration');
   return createGate(runtime,allowedReview);
 }
