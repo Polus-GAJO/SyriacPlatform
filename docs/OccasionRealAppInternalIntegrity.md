@@ -948,3 +948,54 @@ it in Draft until ready. No real commercial launch or live financial
 operation is authorized. Source: official Play Billing test guidance
 (https://developer.android.com/google/play/billing/test), one-time
 product options (https://support.google.com/googleplay/android-developer/answer/16430488).
+
+### MO.6.17a — real-app license tester confirmed; isolated test reader (2026-12-30)
+
+The author confirmed that the one email in the selected
+SyriacPlatform Commerce Testers license-testing list is the same account
+used on the phone; the console showed RESPOND_NORMALLY. Do not create
+another tester list or diagnostic APK. The Swiss consumer Play selection
+and actual V6 update on device are not yet confirmed. Leave the one-time
+product draft inactive, and leave the merchant bank settings and protected
+production gate unchanged.
+
+Prepared the first source-only component for the real M'ad'dono no-charge
+checkout: createInternalTestGooglePlayPurchaseReader in google-play-read.mjs.
+It accepts only the real application org.syriacplatform, occasion 379,
+occasion_379, occasion-379-buy, one nonconsumed unit, an explicitly
+approved single installation and an operator-approved lease of at most
+24 hours. No other product, client-selected price or app ID is accepted.
+The exact Google ProductPurchaseV2 test marker must be present with
+fopType TEST. Purchased/refunded units must have the expected CH billing
+region; a missing region for pending/cancelled purchases is not positive
+ownership evidence. Pending, cancelled, unacknowledged, acknowledged,
+refunded and uncertain states remain distinct. The test correlation and
+HMAC source identifier use independent domains; the former binds the
+entire fixed test identity, including the enrolled installation. Test
+observations have a distinct reader-local evidence brand, have no
+production entitlement scope, and lose their verification status after
+the lease. Neither production nor sandbox verification brands accept them.
+The pre-existing production reader still rejects every test context.
+A future server caller must authenticate the installation and consume a
+one-use challenge before reading; this component does not itself provide
+an HTTP admission boundary.
+
+Synthetic local Node tests: 45 passed across the new reader tests and
+existing purchase integration, restore, sandbox authority and production
+paid delivery composition. This includes wrong product/option/region,
+wrong correlation, non-test payment, lease expiration before and during
+I/O, provider failure, production rejection, and the existing isolated
+production receipt and restoration flow. No Google API calls, credentials,
+new key, ledger mutation, deployment, app build or Play changes were made.
+Reference: https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2
+and https://developer.android.com/google/play/billing/test.
+
+Remaining source work before the single combined real-app checkout update:
+authenticated test-only admission/replay protection, separate durable
+test receipt and acknowledgement authority, scoped private archive
+delivery, online recheck and offline registry/restore handling, and the
+real Android billing port using live localized product details and the
+matching test correlation. Preserve V5/V6 presentation and existing
+installed free occasion. No test purchase, activation of the draft, real
+entitlement or public launch until the combined flow is reviewed and
+the no-charge test instrument is visible in the Play checkout.
