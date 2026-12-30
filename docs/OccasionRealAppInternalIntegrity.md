@@ -1175,3 +1175,41 @@ restore needs its own reviewed binding (same-key recheck already exists).
 A real Google Play licence-test transaction and downloaded 379 offline
 acceptance still remain. Do not open the production gate or upload an
 intermediate build.
+
+
+### Complimentary permanent occasion access — additional release requirement
+
+The owner requested a way to grant collaborators free permanent access to
+selected paid occasions, and to access the entire authored library without
+paying for it personally. This is a requirement for delivery, not yet an
+implemented entitlement mechanism or approval to open a gate. Preserve the
+previous no-mandatory-separate-account decision for ordinary customers.
+
+Preferred first release mechanism: official Google Play one-time-product
+promo codes for individual selected occasions, including the owner's own
+initial access. A code is single-use and its redemption period is finite;
+after successful verified acquisition of a non-consumable product the
+app must provide the same permanent, restorable, offline-capable right
+as ordinary purchase, not a subscription or temporary receipt. Google
+requires an active Buy option for promo-code creation/redemption. Support
+purchases redeemed outside the app through reviewed provider verification
+and secure restore/association; do not weaken the existing installation
+correlation checks, fabricate purchases, consume non-consumables, or
+interpret a missing correlation as an automatic entitlement. Test
+redemption, reuse rejection, reconciliation, reinstall/restore, separate
+occasion scope and offline reading. No actual activation or promotion
+creation now. Official references:
+https://support.google.com/googleplay/android-developer/answer/6321495
+https://developer.android.com/google/play/billing/promo
+
+For the longer-term owner workflow, investigate a distinct, authenticated
+and audited owner-only administrative complimentary grant (all published
+occasions, including future ones) and per-occasion collaborator grants if
+needed. This would avoid repeated owner redemptions, but requires explicit
+review of store policy, installation recovery, issuer identity and grant
+authority, revocation and cross-platform semantics before implementation.
+Never authorize from a client email string, a hardcoded password, a
+public shared code, a price override, or the licence-tester list. No
+alternate payment route. Keep complimentary grants distinguishable from
+real sales and do not alter the public price. For launch, use the official
+promo-code path unless a separately reviewed owner grant is ready.
