@@ -29,6 +29,12 @@ export async function rpcAudience(raw){
 const answer=(status,body={status:'REFUSED'})=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 // An immutable, composition-owned restriction; no environment or request flag
 // can widen these six exact batch patterns after the first-free worker starts.
+export function firstFreeConfig(env,now){
+  const expires=Number(env?.FREE_EXPIRES_AT_MS);
+  return typeof env?.FREE_TESTER_FINGERPRINT==='string'&&/^sha256:[a-f0-9]{64}$/.test(env.FREE_TESTER_FINGERPRINT)&&
+    typeof env.FREE_EXPIRES_AT_MS==='string'&&/^[0-9]{13}$/.test(env.FREE_EXPIRES_AT_MS)&&
+    Number.isSafeInteger(expires)&&expires>now&&expires<=now+24*60*60*1000;
+}
 const firstFreePatterns=new Set([
   'installation_expireChallenges,installation_issue','installation_consume',
   'installation_expireAdmissions,installation_upsert,installation_read','installation_read',
@@ -48,9 +54,15 @@ export function createProductionRpcWorker({fetchImpl=globalThis.fetch,now=Date.n
       let raw,v;
       try{raw=await boundedText(req.body,8192);v=JSON.parse(raw);if(canonicalBatch(v)!==raw||!fresh(v,now()))return answer(400);}
       catch{return answer(400);}
-      if(firstFreeOnly&&!firstFreePatterns.has(v.ops.map(o=>o.id).join(',')))return answer(403);
-      if(!await authenticateProductionRuntime(token[1],{audience:await rpcAudience(raw),now:now(),fetchImpl,batch:true}))return answer(401);
+      if(firstFreeOnly){
+        if(!firstFreeConfig(env,now()))return answer(503);
+        if(!firstFreePatterns.has(v.ops.map(o=>o.id).join(','))||
+          v.ops.some(o=>['installation_upsert','installation_read'].includes(o.id)&&o.args[0]!==env.FREE_TESTER_FINGERPRINT))
+          return answer(403);
+      }
+      if(!await authenticateProductionRuntime(token[1],{audience:await rpcAudience(raw),now:now(),fetchImpl,batch:true,firstFree:firstFreeOnly}))return answer(401);
       const t=now();if(!fresh(v,t))return answer(400);
+      if(firstFreeOnly&&!firstFreeConfig(env,t))return answer(503);
       const db=env.PRODUCTION_DB.withSession('first-primary');
       const identity=[identityRow.target_db,identityRow.runtime_subject,identityRow.authority_sha256];
       const ops=[db.prepare(cleanup).bind(t),db.prepare(consume).bind(v.nonce,v.at+120000,...identity,p.phase,...identity,rpcPhase),
