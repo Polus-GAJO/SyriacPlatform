@@ -7,9 +7,11 @@ import {createHash} from 'node:crypto';
 import {exact,fields,nonceValid,positiveLong} from './scope.mjs';
 
 import {restoreScope,isProductionPaidPolicy,PRODUCTION_STORE_APP,SAND_BOX_STORE_APP as APP} from './production-paid-policy.mjs';
+import {isProductionFreeLibraryPolicy} from './production-free-library-policy.mjs';
+const installationPolicy=policy=>isProductionPaidPolicy(policy)||isProductionFreeLibraryPolicy(policy);
 const productionAdmissions=new WeakMap(),installationAdmissions=new WeakMap();
 export const isProductionRestoreIntegrityAdmission=(value,policy)=>isProductionPaidPolicy(policy)&&productionAdmissions.get(value)===policy;
-export const isProductionInstallationIntegrityAdmission=(value,policy)=>isProductionPaidPolicy(policy)&&installationAdmissions.get(value)===policy;
+export const isProductionInstallationIntegrityAdmission=(value,policy)=>installationPolicy(policy)&&installationAdmissions.get(value)===policy;
 const DOMAIN='SyriacPlatform/Occasions/GooglePlayRestoreIntegrity/v1';
 const INSTALLATION_FIELDS=['channel','storeAppId','installationKeyFingerprint','challenge','requestNonce'];
 export function installationAdmissionInput(binding,integrity=false){
@@ -77,8 +79,12 @@ export function createProductionRestoreIntegrityAdmission(config) {
   return admission;
 }
 export function createProductionInstallationIntegrityAdmission(config){
-  if(!isProductionPaidPolicy(config?.policy)||config.channel!=='PRODUCTION'||config.storeAppId!==PRODUCTION_STORE_APP||
+  if(!installationPolicy(config?.policy)||config.channel!=='PRODUCTION'||config.storeAppId!==PRODUCTION_STORE_APP||
       typeof config.fetchImpl!=='function')throw Error('Production installation integrity disabled');
+  if(isProductionFreeLibraryPolicy(config.policy)&&
+      (!Array.isArray(config.certificateSha256Hex)||!Array.isArray(config.allowedVersionCodes)||
+       JSON.stringify([...config.certificateSha256Hex].sort())!==JSON.stringify([...config.policy.certificateSha256Hex].sort())||
+       JSON.stringify(config.allowedVersionCodes)!==JSON.stringify(config.policy.allowedVersionCodes)))throw Error('Free library integrity pins refused');
   const admission=createIntegrityAdmission(config,config.policy,true);
   installationAdmissions.set(admission,config.policy);
   return admission;
