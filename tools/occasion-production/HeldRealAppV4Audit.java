@@ -313,12 +313,57 @@ public final class HeldRealAppV4Audit {
         System.out.println("UNSIGNED_AAB_SHA256="+UNSIGNED);
         return entries;
     }
+    // Only the already-reviewed V3 bytes are a valid baseline. Except for
+    // version identity, DEX and generated VCS metadata, every ZIP entry must
+    // remain exactly identical; changes must be separately reviewed.
+    static final String V3_PIN="95e32d00d2316d80cbc488e9c5080d8a74c1d0e197c09a9145ff1e1c3d8932fa";
+    static final String V4_PIN="52835237bfb94afa5c7d98e881c7b6010d22d78359da755bd51f9d6ddddc1aa7";
+    static final String V4_PAYLOAD="5aa07507bad25f5b67db349c090edfaf6390fba2c343471ed02ad6a5b9eaa5a0";
+    static Element normalizedManifest(byte[] b,String version,String name){
+        Element el=element(b,0);
+        expect(el,"android:versionCode",version);expect(el,"android:versionName",name);
+        Map<String,Attribute> attrs=new LinkedHashMap<>(el.attributes());
+        attrs.remove("android:versionCode");attrs.remove("android:versionName");
+        return new Element(el.name(),attrs,el.children());
+    }
+    static void compareReviewedV3(Path v3,Path v4,Map<String,EntryPin> entries)throws Exception{
+        require(UNSIGNED.equals(V4_PIN)&&UNSIGNED_BYTES==15029551L&&entries.size()==240,"V4 retained candidate pin differs");
+        StringBuilder frame=new StringBuilder();
+        entries.forEach((n,pin)->frame.append(n).append('\t').append(pin.bytes()).append('\t').append(pin.sha()).append('\n'));
+        require(hash(frame.toString().getBytes(StandardCharsets.UTF_8)).equals(V4_PAYLOAD),"V4 exact payload digest differs");
+        require(fileHash(v3,15025022L).equals(V3_PIN),"Accepted V3 baseline pin differs");
+        require(!Files.isSameFile(v3,v4),"Candidate must differ from baseline");
+        try(ZipFile old=new ZipFile(v3.toFile(),StandardCharsets.UTF_8);ZipFile next=new ZipFile(v4.toFile(),StandardCharsets.UTF_8)){
+            require(old.size()==entries.size(),"Baseline entry count differs");
+            Set<String> seen=new TreeSet<>();
+            List<String> changes=new ArrayList<>();
+            for(var all=old.entries();all.hasMoreElements();){
+                ZipEntry e=all.nextElement();String name=e.getName();
+                require(seen.add(name)&&entries.containsKey(name),"Unexpected baseline inventory");
+                byte[] b=read(old,e,CAP);
+                EntryPin pin=entries.get(name);
+                if(name.equals(MANIFEST)){
+                    Element before=normalizedManifest(b,"3","1.0-internal");
+                    Element after=normalizedManifest(read(next,next.getEntry(name),CAP),"4","1.0-internal-library");
+                    require(before.equals(after),"Manifest differs beyond version; review manually");
+                }else if(!name.matches("base/dex/classes[0-9]*[.]dex")&&!name.equals("base/root/META-INF/version-control-info.textproto")){
+                    if(pin.bytes()!=b.length||!pin.sha().equals(hash(b)))changes.add(name);
+                }
+            }
+            require(seen.equals(entries.keySet()),"Candidate entry names differ");
+            for(String c:changes)System.out.println("BASELINE_CHANGED="+c);
+            require(changes.isEmpty(),"Non-DEX payload differs from reviewed V3; review before signing");
+        }
+        require(fileHash(v3,15025022L).equals(V3_PIN)&&fileHash(v4,UNSIGNED_BYTES).equals(UNSIGNED),"Artifact changed during comparison");
+        System.out.println("V4 BASELINE MATCH / SAME MANIFEST POLICY, DEPENDENCIES, ASSETS, NATIVE AND RESOURCES / VERSION AND DEX UPDATED");
+    }
     public static void main(String[] args){
         try{
-            require(args.length==3,"Expected exact retained AAB path, newly observed digest and size");
+            require(args.length==3||args.length==4,"Expected exact retained AAB path, digest, size and optional reviewed V3 baseline");
             UNSIGNED=args[1];require(UNSIGNED.matches("[a-f0-9]{64}"),"Expected SHA-256");
             UNSIGNED_BYTES=Long.parseLong(args[2]);require(UNSIGNED_BYTES>0&&UNSIGNED_BYTES<=CAP,"Expected AAB size");
-            inspect(Path.of(args[0]),true);
+            var entries=inspect(Path.of(args[0]),true);
+            if(args.length==4)compareReviewedV3(Path.of(args[3]),Path.of(args[0]),entries);
             System.out.println("HELD REAL MADDONO V4 EXACT RETAINED INVENTORY / REVIEW BEFORE SIGNING");
         }catch(Exception e){System.err.println("STOP: V4 retained audit refused: "+e.getMessage());System.exit(1);}
     }
