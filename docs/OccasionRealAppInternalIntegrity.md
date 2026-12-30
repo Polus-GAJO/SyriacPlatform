@@ -999,3 +999,82 @@ matching test correlation. Preserve V5/V6 presentation and existing
 installed free occasion. No test purchase, activation of the draft, real
 entitlement or public launch until the combined flow is reviewed and
 the no-charge test instrument is visible in the Play checkout.
+
+### MO.6.17b — V6 accepted on phone; internal test purchase authority (2026-12-31)
+
+The author confirmed switching the consumer Google Play country to
+Switzerland, updating the already installed real M'ad'dono application to
+V6 (1.0-internal-library-billing) from Google Play, and successfully opening
+the previously downloaded free occasion while disconnected from the
+internet. This is operator-reported in-place update/offline acceptance,
+not new device telemetry. No uninstall, factory reset, free gate reopening,
+real paid checkout, product activation or payout setup is needed here.
+Keep occasion_379 and occasion-379-buy in Draft; V6 deliberately has no
+live purchasing flow. Existing presentation, installed free 370 and local
+installation registry remain the baseline.
+
+Source-only work: `internal-test-purchase-authority.mjs` composes the
+previous isolated real-app test reader with a dedicated P-256 test receipt
+authority, a configuration-pinned, separately provisioned durable primary
+test DB, and explicit admission/window functions. All tables are in the
+new maddono_internal_test_v1 namespace; no production or fixture schema
+is used. Source identifiers are HMACs, raw opaque purchase tokens are not
+stored, and an already acknowledged token cannot create an initial owned
+receipt without an earlier committed unacknowledged observation. The
+fixed product/single-installation proof uses separate signed issue and
+submission domains, token digest, random two-minute challenge, fresh nonce
+and atomic durable one-use consumption. At most 512 challenges per lease;
+the consumed rows remain for audit/replay prevention. No external reader
+call before authenticated submission. Configuration pin rejects changing
+the key, installation, source secret, lease or acknowledgement mode while
+reusing a test DB. No automatic adoption, rekey or reset.
+
+The server records confirmed test observations before considering the
+official acknowledgement endpoint. READ_ONLY remains available, with
+acknowledgement disabled unless explicitly approved and a separate
+credential supplier and fixed transport are configured. The optional
+adapter reserves a durable attempt after a second fresh test read, requires
+the still-open window before POST, allows only the exact real app/product,
+and re-reads Google after each attempt; POST success alone cannot grant.
+A 30-second cooldown and per-source limit of eight attempts bound retries;
+the finite lease and active host gate continue to apply. Refund/cancellation
+are terminal for the exact source; an unrelated cancellation cannot revoke
+an independently owned test source. Signed results use the independent
+InternalTestEntitlementDecision/v1 domain, key ID
+occasion-internal-test-entitlement-v1, TEST_OWNED/TEST_DENIED, test-only
+identity, source ID, aggregate sequence, nonce and explicit lease expiry.
+These cannot be interpreted as an ordinary production entitlement receipt.
+
+`internal-test-purchase-http.mjs` is a source-only HTTP boundary with
+exact HTTPS host, two test-only POST paths, explicit ingress budget
+admission before parsing, existing bounded/duplicate-rejecting JSON parser,
+no cached responses, and only fixed test states/decision wire. Neither
+normal commerce nor download paths are exposed by this adapter. The trusted
+deployment must later validate the actual separate test database ID,
+installation admission, receipt public pin, secret/credential provisioning,
+ingress budget and runtime/window; none are provisioned or deployed here.
+The initial authority intentionally admits only the previously approved
+installation. Same-key online recheck survives a server restart; actual
+new-installation restore is not implemented by this stage, and must not
+skip the original purchase correlation or key proof.
+
+Local Node results: 59 passed (nine new authority/HTTP tests, seven prior
+isolated reader tests and existing purchase, restoration, sandbox,
+production paid composition and HTTP regression cases). Tested: exact
+signed challenge and replay/refusal, durable commit before acknowledgement,
+provider re-read, pending/invalid/payment context rejection, wrong key/DB
+pin, lease/window closure, failures, bounded retry and lost HTTP response,
+refund terminality, no unrelated cancellation denial, test-only signed wire
+and isolation of routes. The positive cases used synthetic provider
+responses, ephemeral test keys and a local SQLite implementation of atomic
+batch, not Google Play, D1, R2 or live credentials. No cloud/Play writes,
+new production entitlement, content release, native build, signed AAB or
+app deployment in this checkpoint.
+Official acknowledgement contract:
+https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.products/acknowledge
+
+Next source milestone: integrate private exact-archive test grant and
+signed checkout readiness, the accepted native Android billing/library
+ports with the test receipt verifier and separate test cache, and the
+server-owned scoped runtime/admission configuration. Do not upload an
+intermediate app or activate the store item to test an incomplete flow.

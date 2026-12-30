@@ -115,7 +115,7 @@ function createReader({resolver,sourceKey,getAccessToken,fetchImpl=globalThis.fe
 // and consume its request challenge before calling read(). No listener,
 // acknowledgement, receipt, ledger, or download authority is created here.
 const internalTestEvidence=new WeakMap();
-const internalTestBinding=Object.freeze({
+export const INTERNAL_TEST_BINDING=Object.freeze({
   storeAppId:'org.syriacplatform',productId:'occasion_379',purchaseOptionId:'occasion-379-buy',
   packageId:'org.syriacplatform.occasion379',occasionId:'379',entitlementId:'occasion-379',
   regionCode:'CH'
@@ -131,7 +131,7 @@ export const isInternalTestGoogleObservation=(e,reader)=>{
 // Keep fields and order in sync with a later real-app test checkout adapter.
 export function internalTestCheckoutCorrelation(installationKeyFingerprint){
   if(!validFingerprint(installationKeyFingerprint))throw Error('Invalid test installation');
-  const b=internalTestBinding;
+  const b=INTERNAL_TEST_BINDING;
   return createHash('sha256').update(['SyriacPlatform/Occasions/InternalTestCheckout/v1',
     b.storeAppId,b.productId,b.purchaseOptionId,b.packageId,b.occasionId,b.entitlementId,
     b.regionCode,installationKeyFingerprint].join('\n'),'ascii').digest('hex');
@@ -148,7 +148,7 @@ export function createInternalTestGooglePlayPurchaseReader(config={}){
     throw Error('Invalid internal test lease');
   const active=()=>{const t=now();return Number.isSafeInteger(t)&&t>=start&&t<expiresAtMs;};
   const key=Buffer.from(sourceKey);
-  const binding=Object.freeze({...internalTestBinding,installationKeyFingerprint});
+  const binding=Object.freeze({...INTERNAL_TEST_BINDING,installationKeyFingerprint});
   const route=Object.freeze({scope:binding,purchaseOptionId:binding.purchaseOptionId,
     correlation:internalTestCheckoutCorrelation(installationKeyFingerprint)});
   const reader=Object.freeze({

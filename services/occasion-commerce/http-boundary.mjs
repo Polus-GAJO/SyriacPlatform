@@ -27,7 +27,7 @@ const response=(status,body)=>new Response(JSON.stringify(body),{status,headers:
 const refused=status=>response(status,{status:'REQUEST_REFUSED'});
 const hex=(v,min,max)=>typeof v==='string'&&v.length>=min*2&&v.length<=max*2&&/^(?:[a-f0-9]{2})+$/.test(v);
 
-async function readBody(request,limit=MAX_BODY) {
+export async function readBody(request,limit=MAX_BODY) {
   const length=request.headers.get('content-length');
   if(length!==null&&(!/^[0-9]{1,5}$/.test(length)||Number(length)<1||Number(length)>limit))throw Error('Length');
   const reader=request.body?.getReader();
