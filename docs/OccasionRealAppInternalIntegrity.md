@@ -584,3 +584,42 @@ for V4 internal testing, then use its one-time Initialize library and Copy
 tester ID. Do not re-run V3 proof export or create another diagnostic app.
 The scoped free-only Worker deployment, runtime account/secret isolation,
 live gate and allowlisted free archive service are not active yet.
+
+### MO.6.14e — metadata deployment receipt and retained V4 signing preflight
+
+The operator reported `MADDONO CATALOG METADATA LIVE` followed by the generic
+STOP. In the published script the verified receipt and success line precede
+the finally block; Node's `rmSync(directory,{recursive:false,force:true})`
+throws ERR_FS_EISDIR (reproduced locally). Correct the cleanup with
+`rmdirSync` for the exclusively created empty lock. The existing deployment
+must not be repeated. The read-only `--verify-existing` action verifies the
+local successful receipt, exact public SOC1 bytes, canonical signed envelope
+and both pinned catalog digests, public business-route refusal, catalog-only
+service identity and no project/secret grants or user-managed keys, and the
+unchanged private staged service. It reads no secret values; it leaves the
+old lock and receipt intact and makes no cloud writes. Live confirmation is
+pending the operator's read-only result.
+
+The operator's retained V4 candidate, built from
+`37b0a5ce90ac521bf7ee4f5398b5c8137fc7e11c`, has these exact pins:
+- AAB SHA-256 `52835237bfb94afa5c7d98e881c7b6010d22d78359da755bd51f9d6ddddc1aa7`
+- Size 15,029,551 bytes; 240 entries; 38,557,750 expanded bytes.
+- Payload inventory SHA-256
+  `5aa07507bad25f5b67db349c090edfaf6390fba2c343471ed02ad6a5b9eaa5a0`.
+- 3 DEX files, 25,425 definitions, 2,104 real-app classes; 17 assets, 4
+  native entries, 107 resources. Binary identity/basic policy passed, but the
+  full manifest/dependency/asset output was not supplied.
+
+Rather than ask for the long output or rebuild, the V4 signing script first
+runs exact retained read-only binary review and comparison to the previously
+reviewed and pinned V3 AAB. The complete manifest element tree must match
+except for the two version attributes, and every entry name and all
+non-DEX payload bytes must match except that manifest and generated VCS
+metadata. Differences stop signing for review. Otherwise, after explicit
+operator confirmation, the existing upload identity signs a distinct copy
+and an independent JAR verifier confirms each exact V4 payload entry and
+the pinned single upload certificate. No Gradle or upload; V3 and original
+V4 remain unchanged. Both Java source launchers compile locally, and the
+synthetic catalog/runtime and native source checks pass. Actual comparison
+and signing require the operator's Windows-resident artifacts. No free
+download authority, paid access or Play release is enabled by these actions.
