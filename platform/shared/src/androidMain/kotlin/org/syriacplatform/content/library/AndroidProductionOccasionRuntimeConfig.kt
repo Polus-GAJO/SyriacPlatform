@@ -7,7 +7,7 @@ import java.security.SecureRandom
 /** Explicit release-owned candidate. The actual project, hosts, receipt pin,
  * native store inventory and price policy must be separately
  * reviewed and supplied. The production OS decision fence is fixed here. No defaults, no fixture input, no key generation,
- * checkout off by default. A production owner is NOT created by the release launcher. */
+ * checkout off by default. First-free mode requires no paid pins or ports. */
 internal class AndroidProductionOccasionRuntimeConfig(
     context: Context,
     val playPolicy: ProductionOccasionPlayPolicy,
@@ -15,15 +15,16 @@ internal class AndroidProductionOccasionRuntimeConfig(
     val catalogHost: String,
     authorityHost: String,
     r2Host: String,
-    receiptSpki: ByteArray,
-    receiptSpkiSha256: String,
+    receiptSpki: ByteArray?,
+    receiptSpkiSha256: String?,
     inventory: suspend (PaidOccasionInstallationScope) -> GooglePlayOccasionVerificationCandidate?,
     integrity: OccasionRestoreIntegrityTokenProvider,
-    internal val priceReader: ProductionOccasionPricePort,
-    internal val checkoutPort: ProductionOccasionCheckoutPort? = null
+    internal val priceReader: ProductionOccasionPricePort?,
+    internal val checkoutPort: ProductionOccasionCheckoutPort? = null,
+    internal val firstFreeOnly: Boolean = false
 ) {
     private val app = requireNotNull(context.applicationContext)
-    private val pin = receiptSpki.copyOf()
+    private val pin = receiptSpki?.copyOf()
     internal val decisionVerifier: EntitlementDecisionSignatureVerifier
     internal val network: AndroidOccasionCommerceNetwork
 
@@ -33,18 +34,31 @@ internal class AndroidProductionOccasionRuntimeConfig(
         require(host.matches(catalogHost) && host.matches(authorityHost) &&
             Regex("[a-f0-9]{32}\\.r2\\.cloudflarestorage\\.com").matches(r2Host))
         require(!catalogHost.startsWith("syriac-commerce-network-") && !authorityHost.startsWith("syriac-commerce-network-"))
-        val digest = AndroidOccasionInstallationProofCrypto.publicKeyFingerprint(pin)
-        require(digest == receiptSpkiSha256 && digest != AndroidProductionOccasionCatalog.SPKI_SHA256)
-        decisionVerifier = AndroidEntitlementDecisionSignatureVerifier(mapOf("occasion-production-entitlement-v1" to pin))
-        val fenceFor: (PaidOccasionInstallationScope) -> OccasionDecisionFence = { scope ->
-            createProductionOccasionDecisionFence(app, playPolicy, scope)
+        val fenceFor: (PaidOccasionInstallationScope) -> OccasionDecisionFence
+        if (firstFreeOnly) {
+            require(pin == null && receiptSpkiSha256 == null && priceReader == null &&
+                checkoutPort == null && minimumCatalogSequence == 1L)
+            decisionVerifier = object : EntitlementDecisionSignatureVerifier {
+                override fun verify(keyId: String, signedBytes: ByteArray, signature: ByteArray) = false
+            }
+            fenceFor = { error("First free library has no paid decision authority.") }
+        } else {
+            requireNotNull(priceReader)
+            val reviewedPin = requireNotNull(pin)
+            val digest = AndroidOccasionInstallationProofCrypto.publicKeyFingerprint(reviewedPin)
+            require(digest == receiptSpkiSha256 && digest != AndroidProductionOccasionCatalog.SPKI_SHA256)
+            decisionVerifier = AndroidEntitlementDecisionSignatureVerifier(mapOf("occasion-production-entitlement-v1" to reviewedPin))
+            fenceFor = { scope -> createProductionOccasionDecisionFence(app, playPolicy, scope) }
         }
+        val effectiveInventory: suspend (PaidOccasionInstallationScope) -> GooglePlayOccasionVerificationCandidate? =
+            if (firstFreeOnly) { _ -> null } else inventory
         network = AndroidOccasionCommerceNetwork(authorityHost, r2Host, OCCASION_PRODUCTION_ARCHIVE_BUCKET,
-            fenceFor, inventory, checkout = null, usePrivateFreeArchiveDelivery = true, restoreIntegrityProvider = integrity)
+            fenceFor, effectiveInventory, checkout = null, usePrivateFreeArchiveDelivery = true, restoreIntegrityProvider = integrity)
     }
 
     // Constructed only for an explicitly confirmed production launch.
     internal fun checkoutReadiness(): SignedProductionCheckoutReadinessClient {
+        check(!firstFreeOnly)
         val random = SecureRandom()
         return SignedProductionCheckoutReadinessClient(
             { AndroidOccasionInstallationKeys.openExisting(DistributionChannel.PRODUCTION) },
