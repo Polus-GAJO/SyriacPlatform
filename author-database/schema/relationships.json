@@ -468,6 +468,21 @@
       ]
     },
     {
+      "name": "QintoExistsInMedia",
+      "primaryTable": "Qinto",
+      "foreignTable": "ExistsInMedia",
+      "referentialIntegrity": true,
+      "cascadeUpdate": false,
+      "cascadeDelete": false,
+      "attributes": 0,
+      "columns": [
+        {
+          "primaryColumn": "QintoN",
+          "foreignColumn": "QintoN"
+        }
+      ]
+    },
+    {
       "name": "QintoMelody",
       "primaryTable": "Qinto",
       "foreignTable": "Melody",

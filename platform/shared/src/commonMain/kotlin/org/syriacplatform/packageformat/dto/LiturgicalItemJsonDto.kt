@@ -28,5 +28,6 @@ internal data class LiturgicalItemJsonDto(
     val locationTitle: String? = null,
     val qintoTitle: String? = null,
     val verses: List<LiturgicalTextRefJsonDto> = emptyList(),
-    val usesWeeklyQinto: Boolean = false
+    val usesWeeklyQinto: Boolean = false,
+    val indexTitle: String? = null
 )

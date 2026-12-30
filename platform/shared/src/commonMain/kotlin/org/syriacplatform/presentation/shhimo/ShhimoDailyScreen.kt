@@ -39,6 +39,7 @@ import org.syriacplatform.packageformat.models.PackageProfile
 import org.syriacplatform.packagevalidation.compatibility.CoreCompatibilityDefaults
 import org.syriacplatform.content.runtime.RuntimeContentStore
 import org.syriacplatform.content.models.LiturgicalItemTarget
+import org.syriacplatform.content.models.prayerIndexTitle
 
 class ShhimoNavigationState {
     var selectedDay by mutableStateOf<Long?>(null)
@@ -112,12 +113,9 @@ fun ShhimoDailyScreen(
                     if (available.isEmpty()) null else ShhimoDayUi(day.dayId, day.dayName, available)
                 },
                 items.mapValues { (_, item) ->
-                    val locationTitle = item.locationTitle?.takeIf { it.isNotBlank() }
                     val qoloTitle = (item.target as? LiturgicalItemTarget.Qolo)
-                        ?.qoloId?.let(qoloNames::get)?.takeIf { it.isNotBlank() }
-                    listOfNotNull(locationTitle, qoloTitle)
-                        .joinToString(": ")
-                        .ifBlank { "ܩܳܠܳܐ" }
+                        ?.qoloId?.let(qoloNames::get)
+                    item.prayerIndexTitle(qoloName = qoloTitle, fallback = "ܩܳܠܳܐ")
                 },
 
             )
@@ -183,7 +181,9 @@ fun ShhimoDailyScreen(
                         }
                     ) {
                         Text(
-                            text = ready?.itemTitles?.get(id) ?: "ܩܳܠܳܐ",
+                            text = LiturgicalTextStyles.hymnListTitle(
+                                ready?.itemTitles?.get(id) ?: "ܩܳܠܳܐ"
+                            ),
                             style = LiturgicalTextStyles.section().withNavigationItemShadow(),
                             textAlign = TextAlign.Center
                         )

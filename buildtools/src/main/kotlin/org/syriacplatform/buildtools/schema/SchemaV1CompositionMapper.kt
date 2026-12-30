@@ -80,7 +80,8 @@ class SchemaV1CompositionMapper(
                                 id = item.id,
                                 noteId = item.noteId?.takeIf { it in publishedNoteIds },
                                 verses = mapVerses(source, item.id),
-                                locationTitle = item.locationId?.let(locationTitles::get)
+                                locationTitle = item.locationId?.let(locationTitles::get),
+                                indexTitle = item.indexTitle
                             )
                             return@forEach
                         }
@@ -227,7 +228,8 @@ class SchemaV1CompositionMapper(
             verses = mapVerses(
                 source = source,
                 existsInId = item.id
-            )
+            ),
+            indexTitle = item.indexTitle
         )
     }
 

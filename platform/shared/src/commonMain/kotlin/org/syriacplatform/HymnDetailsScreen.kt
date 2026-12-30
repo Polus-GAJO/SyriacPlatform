@@ -813,7 +813,12 @@ internal fun HymnDetailsScreen(
                                         style = LiturgicalTextStyles.note(
                                             MaterialTheme.typography.bodyMedium,
                                             LiturgicalLanguage.Arabic
-                                        ),
+                                        ).let { base ->
+                                            base.copy(
+                                                fontSize = base.fontSize * 1.1f,
+                                                lineHeight = base.lineHeight * 1.1f
+                                            )
+                                        },
                                         textAlign = TextAlign.Right
                                     )
                                 }

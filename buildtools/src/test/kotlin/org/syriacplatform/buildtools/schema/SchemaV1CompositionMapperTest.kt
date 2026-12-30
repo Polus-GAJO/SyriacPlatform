@@ -446,7 +446,7 @@ fun excludesPrayerNoteFromLiturgicalComposition() {
     }
 
     @Test
-    fun qoloItemRetainsLocationTitle() {
+    fun qoloItemRetainsLocationAndOptionalIndexTitle() {
         val original = loadSource()
         val linkedIds = original.occasionLinks
             .filter { it.occasionId == original.occasion.id }
@@ -460,7 +460,7 @@ fun excludesPrayerNoteFromLiturgicalComposition() {
         }
         val source = original.copy(
             existsIn = original.existsIn.map { item ->
-                if (item.id == existing.id) item.copy(locationId = 11L)
+                if (item.id == existing.id) item.copy(locationId = 11L, indexTitle = "عنوان الترتيلة")
                 else item
             },
             locations = listOf(
@@ -472,11 +472,12 @@ fun excludesPrayerNoteFromLiturgicalComposition() {
             .single { it.id == existing.id }
         assertTrue(resolved is SchemaV1QoloLiturgicalItem)
         assertEquals("ܩܳܠܳܐ", resolved.locationTitle)
+        assertEquals("عنوان الترتيلة", resolved.indexTitle)
         assertEquals(existing.id, resolved.id)
     }
 
     @Test
-    fun nonMelodicItemRetainsLocationTitle() {
+    fun nonMelodicItemRetainsLocationAndOptionalIndexTitle() {
         val original = loadSource()
         val existing = original.existsIn.first { item ->
             original.existsInTexts.any { it.existsInId == item.id } &&
@@ -484,7 +485,7 @@ fun excludesPrayerNoteFromLiturgicalComposition() {
         }
         val source = original.copy(
             existsIn = original.existsIn.map { item ->
-                if (item.id == existing.id) item.copy(qoloId = null, locationId = 11L)
+                if (item.id == existing.id) item.copy(qoloId = null, locationId = 11L, indexTitle = "صلاة التوبة")
                 else item
             },
             locations = listOf(
@@ -496,6 +497,7 @@ fun excludesPrayerNoteFromLiturgicalComposition() {
             .single { it.id == existing.id }
         assertTrue(resolved is SchemaV1TextLiturgicalItem)
         assertEquals("ܣܶܕܪܳܐ", resolved.locationTitle)
+        assertEquals("صلاة التوبة", resolved.indexTitle)
         assertEquals(existing.id, resolved.id)
     }
 

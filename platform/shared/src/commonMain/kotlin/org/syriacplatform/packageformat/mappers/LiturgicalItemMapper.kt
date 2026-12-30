@@ -192,7 +192,8 @@ internal fun LiturgicalItemJsonDto.toDomain(): Result<LiturgicalItem> {
             noteId = noteId,
             locationTitle = locationTitle,
             qintoTitle = if (type.trim().lowercase() == "qolo") qintoTitle else null,
-            usesWeeklyQinto = resolvedTarget is LiturgicalItemTarget.Qolo && usesWeeklyQinto
+            usesWeeklyQinto = resolvedTarget is LiturgicalItemTarget.Qolo && usesWeeklyQinto,
+            indexTitle = indexTitle?.trim()?.takeIf { it.isNotEmpty() }
         )
     )
 }

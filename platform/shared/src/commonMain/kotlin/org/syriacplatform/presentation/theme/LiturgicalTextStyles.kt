@@ -2,6 +2,10 @@ package org.syriacplatform.presentation.theme
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
@@ -33,6 +37,43 @@ object LiturgicalTextStyles {
             textDirection = TextDirection.Rtl,
             color = LiturgicalColors.Red
         )
+    }
+
+    /** Keep Arabic portions of hymn-list titles proportional to adjacent Syriac. */
+    @Composable
+    fun hymnListTitle(source: String): AnnotatedString {
+        val arabicFamily = LiturgicalFontFamilies.arabic()
+        return buildAnnotatedString {
+            append(source)
+            var start = -1
+            for (index in source.indices) {
+                val char = source[index]
+                val arabic = char in '\u0600'..'\u06FF' ||
+                    char in '\u0750'..'\u077F' || char in '\u08A0'..'\u08FF'
+                if (arabic && start < 0) start = index
+                if (!arabic && start >= 0) {
+                    addStyle(
+                        SpanStyle(
+                            fontFamily = arabicFamily,
+                            fontSize = SyriacTextStyles.ArabicToSyriacSizeRatio.em
+                        ),
+                        start,
+                        index
+                    )
+                    start = -1
+                }
+            }
+            if (start >= 0) {
+                addStyle(
+                    SpanStyle(
+                        fontFamily = arabicFamily,
+                        fontSize = SyriacTextStyles.ArabicToSyriacSizeRatio.em
+                    ),
+                    start,
+                    source.length
+                )
+            }
+        }
     }
 
     /** Section headings retain the existing Syriac body size until visual review. */
