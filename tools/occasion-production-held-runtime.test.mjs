@@ -337,6 +337,14 @@ test('metadata-only release stages only verifier source, checks exact HTTPS byte
   };
   const exact=await f.catalogDeploy.verifyCatalogResponse({envelopeBytes:f.envelope,fetchImpl:loopback});
   assert.deepEqual(exact,{bytes:f.history.length,sha256:digest(f.history)});
+  const receipt={origin,revision,...exact};
+  assert.deepEqual(f.catalogDeploy.catalogEnvelopeFromHistory(f.history),f.envelope);
+  assert.deepEqual(await f.catalogDeploy.verifyPublishedCatalog({receipt,fetchImpl:loopback}),exact);
+  await assert.rejects(()=>f.catalogDeploy.verifyPublishedCatalog({receipt:{...receipt,sha256:'0'.repeat(64)},fetchImpl:loopback}),/digest differs/);
+  assert.throws(()=>f.catalogDeploy.catalogEnvelopeFromHistory(Buffer.concat([f.history,Buffer.from([0])])),/Trailing/);
+  const tampered=Buffer.from(f.history);tampered[tampered.length-1]^=1;
+  assert.throws(()=>f.catalogDeploy.catalogEnvelopeFromHistory(tampered),/envelope bytes refused/);
+
   await assert.rejects(()=>f.catalogDeploy.verifyCatalogResponse({envelopeBytes:f.envelope,fetchImpl:async(url,init)=>{
     const r=await loopback(url,init);if(url.endsWith('/history'))return new Response(Buffer.alloc(f.history.length),{headers:r.headers});return r;
   }}),/bytes changed/);
