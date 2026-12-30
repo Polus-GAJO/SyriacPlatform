@@ -705,3 +705,18 @@ creation/readback not yet exercised. No live download, IAM grant, R2/D1
 write, Cloud Run deployment, Play write, commerce or gate change. V4 remains
 the only required internal app; no new APK is planned for the first 370
 installation and offline check.
+
+
+The first identity-only operator run stopped at `Free service account read`
+after the successful create command and preserved the local plan. Google IAM
+service account visibility can lag creation by 60 seconds or more. Do not
+repeat creation. The recovery action `--verify-existing` reads the original
+local plan, checks the current project/private baseline and existing exact
+account name, unique ID, display name, no direct grants and no user keys.
+It writes or verifies only the protected local identity receipt and never
+changes cloud resources. For the original plan, compare the saved private
+service identity and current no-grant policy checks; its original project
+policy etag was not retained. New plans retain the etag. Read-only not-found
+backoff is bounded; no retry on other errors. Mocked gcloud recovery succeeded
+and was idempotent, refused unexpected keys, and bounded backoff was tested.
+Live existing-account verification remains pending.
