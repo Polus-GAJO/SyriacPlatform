@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,sign,createHash} from 'node:crypto';
-import {mkdtempSync,mkdirSync,readdirSync,copyFileSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,readdirSync,copyFileSync,readFileSync,writeFileSync,rmSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -131,7 +131,9 @@ async function fixture(t){
   const {prepareLibraryCatalog:prepareCatalog}=await import(pathToFileURL(join(tools,'prepare-library-catalog.mjs')).href);
   const {createLibraryCatalogHost:catalogHost}=await import(pathToFileURL(join(tools,'library-catalog-host.mjs')).href);
   const {prepareFreeLibraryAuthority:prepareFree}=await import(pathToFileURL(join(tools,'prepare-free-library-authority.mjs')).href);
-  return {prepare,prepareCatalog,catalogHost,prepareFree,contents,calls,fetchImpl,key,envelope,archiveKeys,history};
+  const catalogDeploy=await import(pathToFileURL(join(tools,'deploy-library-catalog.mjs')).href);
+  const catalogRelease=await import(pathToFileURL(join(tools,'library-catalog-release.mjs')).href);
+  return {prepare,prepareCatalog,catalogHost,prepareFree,contents,calls,fetchImpl,key,envelope,archiveKeys,history,catalogDeploy,catalogRelease};
 }
 test('held runtime binds exact signed catalog to client wire and both private readbacks; no delivery or store approval',async t=>{
   const f=await fixture(t);
@@ -301,4 +303,41 @@ test('internal V4 free library: exact 370 readback, allowlisted device, genuine 
   assert.equal(rowCount(d,'occasion_commerce_v1_production_authority_pin'),0);
   assert.equal(rowCount(d,'occasion_commerce_v1_sources'),0);
   assert(!f.calls.includes(f.archiveKeys[1]));
+});
+
+test('metadata-only release stages only verifier source, checks exact HTTPS bytes and never authorizes business routes',async t=>{
+  const f=await fixture(t);
+  // The fixture's private modules are already authenticated against its disposable publisher.
+  const {validateCatalogService,catalogStageFiles}=await import('./occasion-production/deploy-library-catalog.mjs');
+  const {service,account,origin,revision}=await import('./occasion-production/library-catalog-release.mjs');
+  const v={metadata:{name:service,annotations:{}},spec:{template:{metadata:{annotations:{'autoscaling.knative.dev/maxScale':'1'}},spec:{
+    serviceAccountName:account,containers:[{}],timeoutSeconds:30,containerConcurrency:4}}},
+    status:{url:origin,latestReadyRevisionName:revision,latestCreatedRevisionName:revision,traffic:[{revisionName:revision,percent:100}]}};
+  assert.equal(validateCatalogService(v),origin);
+  assert.throws(()=>validateCatalogService(v,{publicAccess:true}));
+  v.metadata.annotations['run.googleapis.com/invoker-iam-disabled']='true';
+  assert.equal(validateCatalogService(v,{publicAccess:true}),origin);
+  const invalid=()=>structuredClone(v);
+  for(const change of [x=>x.spec.template.spec.serviceAccountName=p.runtimeEmail,x=>x.spec.template.spec.containers[0].env=[{name:'SECRET'}],
+    x=>x.spec.template.spec.volumes=[{}],x=>x.status.traffic[0].percent=50,x=>x.status.url='https://example.org',
+    x=>x.spec.template.spec.timeoutSeconds=900]){
+    const x=invalid();change(x);assert.throws(()=>validateCatalogService(x,{publicAccess:true}));
+  }
+  assert(catalogStageFiles().every(path=>!/(runtime-config|authority-identity|rpc-worker|archive-publication|free-download|play-integrity|\.test)/.test(path)));
+  for(const path of catalogStageFiles())assert(existsSync(new URL('../'+path,import.meta.url)),path);
+  // Verify the exact live release response against a synthetic signature below.
+  const environment={K_SERVICE:service,K_REVISION:revision,PORT:'8080'};
+  assert.throws(()=>f.catalogRelease.startCatalogRelease({environment:{...environment,K_SERVICE:p.service},envelopeBytes:f.envelope}));
+  const server=f.catalogRelease.startCatalogRelease({environment,envelopeBytes:f.envelope});
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+  t.after(()=>server.close());
+  const loopback=async(url,init)=>{
+    assert(url.startsWith(origin+'/'));assert.equal(init.redirect,'error');
+    return fetch(url.replace(origin,'http://127.0.0.1:'+server.address().port),init);
+  };
+  const exact=await f.catalogDeploy.verifyCatalogResponse({envelopeBytes:f.envelope,fetchImpl:loopback});
+  assert.deepEqual(exact,{bytes:f.history.length,sha256:digest(f.history)});
+  await assert.rejects(()=>f.catalogDeploy.verifyCatalogResponse({envelopeBytes:f.envelope,fetchImpl:async(url,init)=>{
+    const r=await loopback(url,init);if(url.endsWith('/history'))return new Response(Buffer.alloc(f.history.length),{headers:r.headers});return r;
+  }}),/bytes changed/);
 });
