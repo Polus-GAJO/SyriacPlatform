@@ -477,3 +477,61 @@ temporary tester enrollment and scoped Integrity transport. Keep the staged
 private host unchanged. Next bind the existing native reader/library and
 the signed catalog/free authority to one functional internal V4 candidate;
 do not request another diagnostic-only APK or proof-file transfer.
+
+### MO.6.14c — real reader and remote free-only primary boundary (30 December 2026)
+
+The V4 source integrates the existing Android Occasions library reader,
+management, search, favorites and installed media with the authenticated
+production history/registry. It deliberately uses the same app ID
+`org.syriacplatform`, versionCode 4, versionName `1.0-internal-library`,
+rather than another standalone test application. The first explicit
+library initialization creates the existing non-exportable installation
+identity and displays only its public fingerprint for the tester allowlist.
+There are no proof files, reusable login codes or diagnostic token exports.
+An existing identity and authenticated installed free content are reopened
+offline; the initial catalog fetch and free download require the service.
+The Android local APK certificate policy is limited to the observed
+PQC-signed internal handset; the server still validates the exact three
+observed Google certificate digests and genuine bound verdict.
+
+The native first-free policy pins the exact reviewed sequence-1 metadata
+payload and archive 370. It refuses paid media, verification, restore,
+paid transport, pricing and checkout and rejects unexpected catalog history
+before storing it. The catalog can expose the approved metadata for 370/379,
+but only the exact first free 370 can request download admission. The
+existing native Billing SDK classes may still be compiled in the guarded
+source mode, but no billing permission, native inventory/price/checkout
+port or paid decision authority is enabled in this composition. V3 and the
+ordinary held release retain their original source selection.
+
+The new `occasionProductionFreeLibraryCompileCheck=true` flag is restricted
+to the existing exact release Kotlin compile check; V4 packaging is
+intentionally still refused. Proposed fixed HTTPS service names
+`syriac-occasion-library-catalog-879756913301.europe-west1.run.app` and
+`syriac-occasion-library-free-879756913301.europe-west1.run.app` are not live
+verified yet. Verify them (or adjust the pinned source before packaging)
+when composing the bounded hosts.
+
+A separate `first-free-library-worker.mjs` deployment entry intercepts the
+exact typed primary /batch route with a code-owned six-shape/nine-statement
+allowlist before Google identity verification or any D1 operation. It retains
+canonical request checks, signed body identity, atomic D1 gate, nonce and
+first-primary constraints and refuses paid/restore/checkout/DDL batches
+even if the gate is enabled. It must REPLACE the existing broad staged
+Worker batch entry, not coexist with an accessible broad route. The old
+held/staged probes keep the closed-state semantics; they are not free-runtime
+readiness probes after activation. No gate was opened by this change.
+
+Local verification: 15 Android source-contract checks (not Gradle or an
+Android runtime test) and 19 Node tests across typed RPC, held runtime and
+staged host suites passed, using synthetic SQLite, HTTP and identity data;
+the first-free deployment entry was tested under an enabled synthetic gate,
+including six allowed shapes, valid but disallowed paid/DDL shapes,
+closed gate and unchanged paid schema. Native Android compilation is still
+pending on a configured Android environment. No new Android bundle,
+signing, Play write, production request, Cloud Run, R2 or D1 mutation.
+Next prepare and verify the bounded real catalog/free service deployment
+and scoped live gate handling, then compile/build/audit a single real V4
+candidate; obtain the first tester public identity after installing V4
+and exercise the library download, reader and offline usage. No more
+standalone diagnostics.
