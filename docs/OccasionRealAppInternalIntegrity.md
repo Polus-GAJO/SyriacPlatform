@@ -720,3 +720,28 @@ policy etag was not retained. New plans retain the etag. Read-only not-found
 backoff is bounded; no retry on other errors. Mocked gcloud recovery succeeded
 and was idempotent, refused unexpected keys, and bounded backoff was tested.
 Live existing-account verification remains pending.
+
+
+### First free library: isolated bridge preparation (2026-12-30)
+
+Operator readback confirmed the dedicated service account unique subject
+`102675293657294803433`; no project or secret grant, user key, or gate/Play
+change. The next operator action is the Windows-only
+`tools/occasion-production/deploy-first-free-bridge.mjs` with the already
+enrolled tester's public fingerprint. This replaces the existing Worker,
+not a parallel broad RPC service. It checks all previous local receipts and
+the complete empty 23-object schema, verifies the closed gate and existing
+anonymous refusals, and requires explicit confirmation before deploying.
+The new Worker accepts only the six previously reviewed free SQL batch
+patterns, only from the dedicated Google runtime identity, and pins
+installation upsert/read to one tester for just under 24 hours. A separately
+body-bound read-only readiness route confirms gate state without writing
+a nonce. The original private host remains configured as before; paid RPC
+is refused by this replacement. The scope expiry stops new free RPC calls;
+it does not remove the Worker or change the SQL gate itself. Local
+simulation verified successful deploy, read-only rerun, refusal for a
+different tester, identity and expiry fencing, and unchanged schema/gate.
+No live Worker deployment or first download is claimed yet. The subsequent
+isolated host and its exact occasion 370 storage access still require
+preparation; the production gate remains closed, V4 is unchanged, and no
+payment or public publication is authorized by this step.
