@@ -62,6 +62,8 @@ val firstFreeLibraryCompile = providers.gradleProperty("occasionProductionFreeLi
     providers.gradleProperty("occasionProductionFreeLibraryInternalBundle").orNull == "true"
 val firstFreeLibraryUiBundle = providers.gradleProperty("occasionProductionFreeLibraryUiInternalBundle").orNull == "true"
 val billingInternalBundle = providers.gradleProperty("occasionProductionBillingInternalBundle").orNull == "true"
+val paidLibraryBundle = providers.gradleProperty("occasionProductionPaidLibraryInternalBundle").orNull == "true"
+val paidLibraryCompile = providers.gradleProperty("occasionProductionPaidLibraryCompileCheck").orNull == "true"
 val internalVerification = providers.gradleProperty("occasionProductionCompileCheck").orNull == "true" || internalBundleOnly
 require(!remoteSandboxEnabled || (remoteSandboxSetting == "true" &&
     remoteSandboxRunId?.matches(Regex("[0-9a-f]{32}")) == true &&
@@ -129,7 +131,8 @@ android {
     }
     // The same real release launcher in both explicitly guarded modes.
     sourceSets.getByName("release").kotlin.directories.add(
-        if (firstFreeLibraryCompile) "src/productionFreeLibraryCompile/kotlin"
+        if (paidLibraryCompile || paidLibraryBundle) "src/productionPaidLibraryCompile/kotlin"
+        else if (firstFreeLibraryCompile) "src/productionFreeLibraryCompile/kotlin"
         else if (internalVerification) "src/productionInternalCompile/kotlin" else "src/heldRelease/kotlin"
     )
     if (firstFreeLibraryUiBundle) {
@@ -137,6 +140,11 @@ android {
         // accepted local asset. It must pass the settings pin and bundle audit.
         sourceSets.getByName("release").assets.directories.add(
             file("build/held-v5-ui-assets").absolutePath
+        )
+    }
+    if (paidLibraryBundle) {
+        sourceSets.getByName("release").assets.directories.add(
+            file("build/held-v7-public-config").absolutePath
         )
     }
     if (internalVerification) {
@@ -164,7 +172,10 @@ android {
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         variant.outputs.forEach { output ->
-            if (billingInternalBundle) {
+            if (paidLibraryBundle) {
+                output.versionCode.set(7)
+                output.versionName.set("1.0-internal-library-paid-test")
+            } else if (billingInternalBundle) {
                 output.versionCode.set(6)
                 output.versionName.set("1.0-internal-library-billing")
             } else if (firstFreeLibraryUiBundle) {

@@ -46,7 +46,8 @@ kotlin {
         val restoreSdk = checkoutHost || (networkFixture && restoreSdkFlag == "true")
         // Settings restrict this to the exact guarded compile or unsigned AAB task.
         val productionSdk = providers.gradleProperty("occasionProductionCompileCheck").orNull == "true" ||
-            providers.gradleProperty("occasionProductionInternalBundle").orNull == "true"
+            providers.gradleProperty("occasionProductionInternalBundle").orNull == "true" ||
+            providers.gradleProperty("occasionProductionPaidLibraryHostTest").orNull == "true"
         if (restoreSdk || productionSdk) {
             getByName("androidMain").kotlin.srcDir("src/occasionIntegritySdk/kotlin")
         }

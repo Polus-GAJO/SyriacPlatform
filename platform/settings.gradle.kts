@@ -1,5 +1,8 @@
 import java.nio.file.Files
 import java.security.MessageDigest
+import java.security.KeyFactory
+import java.security.spec.X509EncodedKeySpec
+import java.security.interfaces.ECPublicKey
 import java.util.HexFormat
 
 rootProject.name = "SyriacPlatform"
@@ -269,5 +272,79 @@ if (productionCompileFlag != null || productionBundleFlag != null) {
             gradle.startParameter.projectProperties.keys.none { it.startsWith("android.injected.signing.") }) {
             "Internal AAB must be unsigned; injected signing is refused."
         }
+    }
+}
+
+// V7 is a separate, finite internal paid-test composition. The existing V6
+// bundle cannot accidentally acquire either the test endpoint or its key.
+val paidCompileFlag = providers.gradleProperty("occasionProductionPaidLibraryCompileCheck").orNull
+val paidBundleFlag = providers.gradleProperty("occasionProductionPaidLibraryInternalBundle").orNull
+val paidHostTestFlag = providers.gradleProperty("occasionProductionPaidLibraryHostTest").orNull
+val paidConfigSha = providers.gradleProperty("occasionProductionPaidPublicConfigSha256").orNull
+val paidTasks = gradle.startParameter.taskNames.map { it.trimStart(':') }
+require(paidCompileFlag == null || (paidCompileFlag == "true" &&
+    firstFreeLibraryCompileFlag == "true" && productionCompileFlag == "true" &&
+    paidBundleFlag == null && paidHostTestFlag == null && paidConfigSha == null &&
+    paidTasks == listOf("androidApp:compileReleaseKotlin"))) {
+    "V7 compile requires only the guarded compile task."
+}
+require(paidBundleFlag == null || (paidBundleFlag == "true" &&
+    billingInternalFlag == "true" && paidCompileFlag == null && paidHostTestFlag == null &&
+    paidConfigSha?.matches(Regex("[0-9a-f]{64}")) == true &&
+    paidTasks == listOf("androidApp:bundleRelease"))) {
+    "V7 bundle requires the guarded V6 bundle and exact public test configuration."
+}
+require(paidBundleFlag != null || paidConfigSha == null) {
+    "V7 public config pin requires its held bundle mode."
+}
+if (paidHostTestFlag != null) {
+    val conflicts = listOf("occasionId", "occasionReaderCompileCheck", "occasionCommerceReaderIntegration",
+        "libraryPreviewOccasionIds", "libraryDurablePreview", "libraryManagementPreview",
+        "remoteSandboxDevicePreview", "remoteSandboxCandidateRunId", "entitlementDeviceSandbox",
+        "playBillingReadOnlyHostTest", "playBillingReadOnlyDevice", "occasionCommerceOfflineSandbox",
+        "occasionCommerceCheckoutHostTest", "occasionCommerceNetworkSandbox", "occasionCommerceNetworkInternalRelease",
+        "occasionCommerceNetworkAssets", "occasionCommerceRestoreSdk", "remoteRealPackageTest",
+        "libraryPackageA", "libraryPackageB", "libraryOccasionA", "libraryOccasionB",
+        "auditPackageDir", "compareOldPackageDir", "compareNewPackageDir", "sandboxCandidateId",
+        "sandboxCandidateOccasion", "sandboxDownloadedRunId", "searchBenchmarkPackage",
+        "publicationDraftRunId", "publicationDraftSourceRoot", "mediaLibraryRoot",
+        "occasionProductionCompileCheck", "occasionProductionInternalBundle",
+        "occasionProductionFreeLibraryCompileCheck", "occasionProductionFreeLibraryInternalBundle",
+        "occasionProductionFreeLibraryUiInternalBundle", "occasionProductionBillingInternalBundle",
+        "occasionProductionPaidLibraryCompileCheck", "occasionProductionPaidLibraryInternalBundle")
+    require(paidHostTestFlag == "true" && paidTasks == listOf("shared:testAndroidHostTest") &&
+        providers.gradleProperty("remoteCatalogContractTest").orNull == "true" &&
+        conflicts.none { providers.gradleProperty(it).isPresent }) {
+        "V7 host tests require the isolated remote catalog contract suite."
+    }
+}
+if (paidBundleFlag == "true") {
+    val directory = rootDir.resolve("androidApp/build/held-v7-public-config")
+    val config = directory.resolve("maddono-internal-paid.properties")
+    require(directory.isDirectory && !Files.isSymbolicLink(directory.toPath()) &&
+        directory.list()?.toList() == listOf(config.name) &&
+        config.isFile && !Files.isSymbolicLink(config.toPath()) && config.length() in 1L..1024L)
+    val bytes = config.readBytes()
+    require(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)) == paidConfigSha)
+    val lines = bytes.toString(Charsets.US_ASCII).split("\n")
+    require(lines.size == 8 && lines.last().isEmpty() &&
+        lines[0] == "schema=1" && lines[1] == "versionCode=7" &&
+        lines[2] == "host=syriac-occasion-library-paid-test-879756913301.europe-west1.run.app" &&
+        lines[3] == "tester=sha256:8036d66ecd68bd6a80b5ef403a59f2055fd6b3e7fefe2f8b97e7a06e58c4627c" &&
+        lines[4].matches(Regex("receiptSpkiHex=3059301306072a8648ce3d020106082a8648ce3d03010703420004[0-9a-f]{128}")) &&
+        lines[5].matches(Regex("receiptPin=sha256:[0-9a-f]{64}")) &&
+        lines[6].matches(Regex("expiresAtMs=[0-9]{13}")))
+    val spki = HexFormat.of().parseHex(lines[4].substringAfter('='))
+    require(KeyFactory.getInstance("EC")
+        .generatePublic(X509EncodedKeySpec(spki)) is ECPublicKey)
+    val pin = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(spki))
+    val expiry = lines[6].substringAfter('=').toLong()
+    val now = System.currentTimeMillis()
+    require(lines[5] == "receiptPin=sha256:$pin" &&
+        lines[3] != "tester=sha256:$pin" &&
+        pin != "f70adb3d0e7def5e0be86f980ba9fe4b03c525da96b9b4c495aef528777dd3cd" &&
+        pin != "65a269838b6e7f301fe95284387d9386a564678911382325369746bf51338dbc" &&
+        expiry - now in 600000L..86400000L) {
+        "V7 requires an independent receipt pin and a live test lease under 24 hours."
     }
 }

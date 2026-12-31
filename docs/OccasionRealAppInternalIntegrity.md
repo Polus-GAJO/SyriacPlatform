@@ -1316,3 +1316,42 @@ Do not activate the draft, build/sign/upload this checkpoint, reopen the
 primary gate, or transition temporary test rights to permanent rights.
 Permanent ownership, restore and gifts/promo codes are still separate
 release acceptance items.
+
+### V7 isolated launch and durable test host (source checkpoint)
+
+V7 now has an explicit release launcher, using the existing real reader
+and a foreground activity for Google Play's checkout UI. V6 remains
+unchanged. A guarded V7 bundle requires the exact seven-line public config
+from the isolated host, its SHA-256, an independent P-256 receipt key pin,
+the existing installation subject and a finite test lease. No private
+receipt key, R2 parent credential or purchase token belongs in an APK.
+
+The separate paid-test host implementation uses a single private GCS
+object, containing a test-only SQLite state, with generation-conditional
+writes. Each operation durably commits before returning; acknowledgement
+is only allowed after a recorded verified test observation is persisted.
+There is no bridge to the primary D1 ledger. Host access is limited to
+the enrolled tester, occasion 379 and a maximum 24-hour lease. The
+operator deploy tool is source-only and has NOT been executed against
+Google Cloud. It is designed to create a dedicated identity, finite
+conditional grants, private ledger/config, and isolated Cloud Run
+service. It does NOT activate the draft product or perform Play purchases.
+The operator can close the exact test service ingress using its retained
+receipt and `--close`; conditional IAM grants also expire. Evidence and
+test resources remain retained pending separately reviewed cleanup.
+
+Validation on the local source mirror: 122 tests passed, zero failed
+(107 commerce service tests and 15 V6/V7/native wire/source/composition
+checks), including durable test ledger restart and write failure, router
+isolation, public config validation and service configuration/source
+closure. The cloud deployment command was syntax checked, not executed.
+Actual Android native host tests and Kotlin release compilation still
+require the Windows Android toolchain. First operator action is only
+`tools/occasion-production/Check-HeldRealAppV7.ps1`; no install, bundle,
+signing, cloud or Play write. After native checks pass, review/deploy the
+isolated service and prepare one audited V7 bundle from preserved V6.
+Do not activate the draft before the checkout path is ready and the
+licence tester/test payment method are confirmed. The CHF 1 price is
+temporary. No paid production admission or permanent ownership is
+established here; restore/gifts and final production launch remain
+separate acceptance items.
