@@ -47,3 +47,19 @@ test('explicit price and checkout only, single RECHECK, not production admission
   assert.match(ui,/productionCheckout = realCheckout/);
   assert.match(ui,/Cancel if real payment is shown/);
 });
+
+test('isolated paid synchronous media resolution checks live receipt on both sides of URI lookup',()=>{
+  const media=read(library('commonMain')+'OccasionReaderMediaLease.kt');
+  const actualTest=read(library('androidHostTest')+'RemoteOccasionInstallerIntegrationTest.kt');
+  assert.match(rights,/suspend fun mediaResolutionFence\(revision: OccasionPackageRevision\): \(\) -> Boolean/);
+  assert.match(rights,/val test = isolatedPaidAccess \?: return \{ true \}/);
+  assert.match(rights,/if \(entry.accessType == OccasionAccessType.FREE\) return@withLock \(\{ true \}\)/);
+  assert.match(rights,/val epoch = isolatedMediaEpoch.value[\s\S]*isolatedMediaEpoch.value === epoch &&\s*test.supports\(scope, target\) &&\s*test.evaluate\(scope, target\) == RemoteOccasionReadAccess.OWNED &&\s*isolatedMediaEpoch.value === epoch/);
+  assert.match(rights,/suspend fun disable\(\) = catalogMutex.withLock \{\s*isolatedMediaEpoch.value = Any\(\)/);
+  assert.match(media,/val canResolve = rights.mediaResolutionFence\(revision\)/);
+  assert.match(media,/if \(!canResolve\(\)\) return refused\(\)[\s\S]*val uri = requireNotNull\(resolveUri\(record, mediaAsset\)\)\s*if \(canResolve\(\)\) Result.Success/);
+  assert.match(actualTest,/access = RemoteOccasionReadAccess.SUSPENDED\s*assertIs<Result.Failure>\(lease.resolve\(asset\)\)/);
+  assert.match(actualTest,/expireDuringResolve = true\s*assertIs<Result.Failure>\(lease.resolve\(asset\)\)/);
+  assert.match(actualTest,/assertIs<Result.Success<MediaResource>>\(freeLease.resolve\(freeAsset\)\)/);
+  assert.match(actualTest,/rights.disable\(\)\s*assertIs<Result.Failure>\(newLease.resolve\(asset\)\)/);
+});

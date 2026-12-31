@@ -316,20 +316,56 @@ class RemoteOccasionInstallerIntegrationTest {
             assertIs<Result.Success<InstalledOccasionRecord>>(runtime.add(target))
             assertEquals(2, stageCalls)
             val session = assertIs<Result.Success<OccasionPackageSession>>(runtime.library.open(OccasionId(379))).data
+            var uriCalls = 0
+            var expireDuringResolve = false
             val readerMedia = InstalledOccasionReaderMedia(runtime.library, roots.registry, rights, true) { record, asset ->
+                uriCalls++
                 roots.storage.resolveInstalledMedia(record.rootToken, asset.path)?.toUri()?.toString()
+                    .also { if (expireDuringResolve) active = false }
             }
             val asset = assertIs<Result.Success<MediaAsset>>(session.repository.loadMediaAsset(MediaAssetId(701))).data
             val lease = readerMedia.open(session)
             assertIs<Result.Success<MediaResource>>(lease.resolve(asset))
-            active = false
+            assertEquals(1, uriCalls)
+
+            // A changed receipt must refuse the URI even without owner retirement.
+            access = RemoteOccasionReadAccess.SUSPENDED
+            assertIs<Result.Failure>(lease.resolve(asset))
+            assertEquals(1, uriCalls)
+            access = RemoteOccasionReadAccess.OWNED
+
+            // Expiry during the synchronous URI lookup also fails closed.
+            expireDuringResolve = true
+            assertIs<Result.Failure>(lease.resolve(asset))
+            assertEquals(2, uriCalls)
+            expireDuringResolve = false
             assertFalse(rights.canReconcile(paid.entry.revision))
             assertIs<Result.Failure>(lease.resolve(asset))
+            assertEquals(2, uriCalls)
             assertIs<Result.Failure>(session.repository.loadRuntimeStore())
             assertIs<Result.Failure>(runtime.library.open(OccasionId(379)))
-            assertIs<Result.Success<OccasionPackageSession>>(runtime.library.open(OccasionId(370)))
+
+            // The independently admitted free content is still readable offline,
+            // including its actual media resolver after the paid test expires.
+            val freeSession = assertIs<Result.Success<OccasionPackageSession>>(runtime.library.open(OccasionId(370))).data
+            val freeAsset = assertIs<Result.Success<MediaAsset>>(freeSession.repository.loadMediaAsset(MediaAssetId(701))).data
+            val freeLease = readerMedia.open(freeSession)
+            assertIs<Result.Success<MediaResource>>(freeLease.resolve(freeAsset))
+            assertEquals(3, uriCalls)
+            assertIs<Result.Failure>(lease.resolve(asset))
             assertEquals(listOf(370L, 379L), roots.registry.snapshot().map { it.revision.occasionId })
             assertEquals(0, ordinaryCalls)
+
+            // Explicit catalog disable fences an already-open paid resolver
+            // independently of the UI retirement contract.
+            active = true
+            val newLease = readerMedia.open(session)
+            assertIs<Result.Success<MediaResource>>(newLease.resolve(asset))
+            rights.disable()
+            assertIs<Result.Failure>(newLease.resolve(asset))
+            assertEquals(4, uriCalls)
+            assertEquals(0, ordinaryCalls)
+            println("ISOLATED PAID MEDIA / LIVE RECEIPT / EXPIRY BEFORE AND DURING URI / FREE PRESERVED / CATALOG FENCED OK")
         } finally { cleanup(temp) }
     }
 

@@ -39,7 +39,9 @@ class OccasionReaderMediaLease(
  * runtime owner serializes open/retire with catalog, registry and entitlement
  * mutations. Every mutation must retire this lease BEFORE altering state;
  * the UI must additionally release any player that already has a URI.
- * No network call or new entitlement is created by opening a reader.
+ * Isolated paid media additionally rechecks the live local test receipt
+ * before and after resolving each new URI, including expiry without an
+ * owner mutation. No network call or new entitlement is created.
  */
 internal class InstalledOccasionReaderMedia(
     private val library: LocalOccasionLibrary,
@@ -64,16 +66,23 @@ internal class InstalledOccasionReaderMedia(
         require(access == RemoteOccasionReadAccess.FREE ||
             (allowPaid && access == RemoteOccasionReadAccess.OWNED)) { "Reader access refused." }
         val record = registry.snapshot().single { it.revision == revision }
+        val canResolve = rights.mediaResolutionFence(revision)
+        require(canResolve()) { "Reader access refused." }
         val delegate = object : MediaResourceResolver {
+            private fun refused() = Result.Failure(PlatformError(
+                ErrorCode.RESOURCE_UNAVAILABLE, "Installed Occasion media unavailable."
+            ))
+
             override fun resolve(mediaAsset: MediaAsset): Result<MediaResource> {
+                if (!canResolve()) return refused()
                 if (!session.ownsMedia(mediaAsset)) return Result.Failure(PlatformError(
                     ErrorCode.ENTITY_NOT_FOUND, "Media does not belong to this Occasion."
                 ))
                 return try {
                     val uri = requireNotNull(resolveUri(record, mediaAsset))
-                    Result.Success(MediaResource(mediaAsset.id, uri))
+                    if (canResolve()) Result.Success(MediaResource(mediaAsset.id, uri)) else refused()
                 } catch (_: Exception) {
-                    Result.Failure(PlatformError(ErrorCode.RESOURCE_UNAVAILABLE, "Installed Occasion media unavailable."))
+                    refused()
                 }
             }
         }

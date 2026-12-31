@@ -1,6 +1,7 @@
 package org.syriacplatform.content.library
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -45,9 +46,15 @@ internal class RemoteOccasionLibraryRights(
     private val catalogMutex = Mutex()
     private val catalog = AuthenticatedCatalogSession(channel)
     private var disabled = false
+    // Identity token, not a cached entitlement: invalidates outstanding
+    // synchronous isolated-paid media checks on catalog changes or disable.
+    private val isolatedMediaEpoch = MutableStateFlow(Any())
 
     /** Retire this owner after ambiguous durable catalog publication. */
-    suspend fun disable() = catalogMutex.withLock { disabled = true }
+    suspend fun disable() = catalogMutex.withLock {
+        isolatedMediaEpoch.value = Any()
+        disabled = true
+    }
 
     init {
         require(isolatedPaidAccess == null || channel == DistributionChannel.PRODUCTION)
@@ -58,13 +65,18 @@ internal class RemoteOccasionLibraryRights(
     }
 
     suspend fun accept(candidate: AuthenticatedRemoteCatalog): RemoteOccasionCatalog =
-        catalogMutex.withLock { check(!disabled); catalog.accept(candidate) }
+        catalogMutex.withLock {
+            check(!disabled)
+            isolatedMediaEpoch.value = Any()
+            catalog.accept(candidate)
+        }
 
     /** All candidates were prevalidated against exact durable history by the
      * serialized owner. Readers cannot observe an intermediate catalog. */
     suspend fun acceptExtension(candidates: List<AuthenticatedRemoteCatalog>): RemoteOccasionCatalog =
         catalogMutex.withLock {
             check(!disabled && candidates.isNotEmpty())
+            isolatedMediaEpoch.value = Any()
             try {
                 candidates.forEach { catalog.accept(it) }
                 requireNotNull(catalog.current())
@@ -130,6 +142,39 @@ internal class RemoteOccasionLibraryRights(
             test.evaluate(scope, target).takeUnless { it == RemoteOccasionReadAccess.FREE }
                 ?: RemoteOccasionReadAccess.REVALIDATION_REQUIRED
         }
+
+    /**
+     * The media resolver is synchronous. Capture only the verified exact
+     * catalog binding under its lock; check the CURRENT isolated receipt and
+     * installation at every resolution without blocking on a coroutine or
+     * re-entering the catalog lock. The runtime still retires media leases
+     * before registry/right mutations. Any catalog mutation fences this
+     * captured paid target even if the owner hasn't retired the lease yet.
+     * Ordinary readers and authenticated free entries retain their existing
+     * lifetime-only media lease semantics.
+     */
+    suspend fun mediaResolutionFence(revision: OccasionPackageRevision): () -> Boolean {
+        val test = isolatedPaidAccess ?: return { true }
+        return catalogMutex.withLock {
+            if (disabled) return@withLock ({ false })
+            val entry = catalog.retainedIdentity(revision) ?: return@withLock ({ false })
+            if (entry.accessType == OccasionAccessType.FREE) return@withLock ({ true })
+            val scope = scope(entry) ?: return@withLock ({ false })
+            val target = catalog.current()?.downloadTarget(revision) ?: return@withLock ({ false })
+            val epoch = isolatedMediaEpoch.value
+            val fence: () -> Boolean = {
+                try {
+                    isolatedMediaEpoch.value === epoch &&
+                        test.supports(scope, target) &&
+                        test.evaluate(scope, target) == RemoteOccasionReadAccess.OWNED &&
+                        isolatedMediaEpoch.value === epoch
+                } catch (_: Exception) {
+                    false
+                }
+            }
+            fence
+        }
+    }
 
     suspend fun evaluate(revision: OccasionPackageRevision): RemoteOccasionReadAccess = try {
         val test = isolatedPaidAccess

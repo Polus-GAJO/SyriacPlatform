@@ -1355,3 +1355,31 @@ licence tester/test payment method are confirmed. The CHF 1 price is
 temporary. No paid production admission or permanent ownership is
 established here; restore/gifts and final production launch remain
 separate acceptance items.
+
+### V7 native-test correction: synchronous media access
+
+The first actual Windows native run completed 148 host tests, 147 passed.
+The single failure was `isolatedPaidRightsGuardActualReaderAndPublicationWithoutProductionCoordinator`
+at the former line 327: an existing synchronous media lease still returned
+a URI when isolated paid access expired. The earlier tests of archive
+publication and installed session access in that test had reached this
+assertion successfully. This exposed a real missing check in the native
+media bridge, not a Gradle issue or an incorrect assertion.
+
+The bridge now captures the authenticated exact isolated-paid scope/target
+under the catalog lock and synchronously consults live local test receipt
+and installation state before and after resolving every new URI.
+An atomic identity token invalidates a captured paid target on catalog
+mutation or disable. No coroutine blocking or production coordinator is
+introduced in this callback. Ordinary/free media keep their existing
+lifetime fence; owner retirement and stopping existing playback remain
+required (already delivered URI/bytes are not revoked by this check).
+The original regression is retained and extended to cover denial before
+lookup, expiry during lookup, no URI resolver invocation after expiry,
+free media availability, and invalidation on catalog disable.
+
+This is a source correction with static contract checks, not a claim of
+a successful rerun on the Windows Android toolchain. Run the same V7 native
+check again; no bundle, key operation, Play write or cloud deployment is
+authorized by this correction. Keep the paid product draft and main gate
+closed until native acceptance and subsequent isolated candidate review.
