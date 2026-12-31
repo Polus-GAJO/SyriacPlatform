@@ -145,20 +145,45 @@ export function stageSource(repo,stage){
   copyFileSync(join(repo,'tools/occasion-production/Dockerfile.paid-test'),join(stage,'Dockerfile'));
   return [...seen];
 }
-function validatePaidTemplate(v,pin,exposed){
+export function paidTemplateMismatches(v,pin,exposed,revision=TEST_REVISION){
   const t=v?.spec?.template,c=t?.spec?.containers?.[0],env=c?.env??[],mount=c?.volumeMounts??[],vol=t?.spec?.volumes??[];
-  check(v?.metadata?.name===PAID_SERVICE&&t?.spec?.serviceAccountName===PAID_EMAIL&&t.spec.containers.length===1&&
-    env.length===2&&env.some(e=>e.name==='PAID_TEST_APPROVED'&&e.value==='1')&&
-    env.some(e=>e.name==='PAID_TEST_CONFIG_SHA256'&&e.value===pin)&&
-    mount.length===1&&mount[0].mountPath===dirname(PAID_CONFIG_PATH)&&vol.length===1&&vol[0].name===mount[0].name&&
-    vol[0].secret?.secretName===TEST_SECRET&&vol[0].secret.items?.length===1&&
-    vol[0].secret.items[0].key==='1'&&vol[0].secret.items[0].path==='config.json'&&
-    Number(t.spec.timeoutSeconds)===120&&Number(t.spec.containerConcurrency)===1&&
-    t.metadata?.annotations?.['autoscaling.knative.dev/maxScale']==='1'&&
-    (v.metadata?.annotations?.['run.googleapis.com/invoker-iam-disabled']==='true')===exposed,'Paid test service configuration');
+  const mounted=vol.filter(x=>x.name===mount[0]?.name);
+  const selected=mounted[0];
+  // Cloud Run's update of test-v1 -> test-v2 retained the old unmounted
+  // volume definition. Accept only one mount and at most one extra definition
+  // of the EXACT same existing secret/version/path, with distinct names.
+  // The original revision remains strict; other secret sources are refused.
+  const ordinary=vol.length===1&&mounted.length===1;
+  const duplicate=revision===RECOVERY_REVISION&&v?.status?.latestCreatedRevisionName===RECOVERY_REVISION&&
+    vol.length===2&&mounted.length===1&&new Set(vol.map(x=>x.name)).size===2&&
+    vol.every(x=>/^[a-z0-9-]{1,63}$/.test(x.name??'')&&x.name.startsWith(TEST_SECRET+'-')&&
+      exact(x,['name','secret'])&&isDeepStrictEqual(x.secret,selected.secret));
+
+  const checks={
+    SERVICE:v?.metadata?.name===PAID_SERVICE,
+    IDENTITY:t?.spec?.serviceAccountName===PAID_EMAIL,
+    CONTAINERS:t?.spec?.containers?.length===1,
+    ENV_NAMES:env.length===2,
+    APPROVAL:env.some(e=>e.name==='PAID_TEST_APPROVED'&&e.value==='1'),
+    CONFIG_PIN:env.some(e=>e.name==='PAID_TEST_CONFIG_SHA256'&&e.value===pin),
+    MOUNT:mount.length===1&&mount[0].mountPath===dirname(PAID_CONFIG_PATH),
+    VOLUME:ordinary||duplicate,
+    SECRET:selected?.secret?.secretName===TEST_SECRET,
+    SECRET_VERSION:selected?.secret?.items?.length===1&&selected.secret.items[0].key==='1'&&selected.secret.items[0].path==='config.json',
+    TIMEOUT:Number(t?.spec?.timeoutSeconds)===120,
+    CONCURRENCY:Number(t?.spec?.containerConcurrency)===1,
+    MAX_SCALE:t?.metadata?.annotations?.['autoscaling.knative.dev/maxScale']==='1',
+    INGRESS:(v?.metadata?.annotations?.['run.googleapis.com/invoker-iam-disabled']==='true')===exposed
+  };
+  return Object.entries(checks).filter(([,ok])=>!ok).map(([name])=>name);
+}
+function validatePaidTemplate(v,pin,exposed,revision=TEST_REVISION){
+  const failures=paidTemplateMismatches(v,pin,exposed,revision);
+  if(failures.length)console.error('PAID_TEMPLATE_MISMATCH='+failures.join(','));
+  check(failures.length===0,'Paid test service configuration');
 }
 export function validatePaidService(v,pin,exposed,revision=TEST_REVISION){
-  validatePaidTemplate(v,pin,exposed);
+  validatePaidTemplate(v,pin,exposed,revision);
   check([TEST_REVISION,RECOVERY_REVISION].includes(revision)&&v.status?.latestReadyRevisionName===revision&&
     v.status.latestCreatedRevisionName===revision&&v.status.traffic?.length===1&&
     v.status.traffic[0].revisionName===revision&&v.status.traffic[0].percent===100,'Paid test ready revision');
@@ -208,16 +233,19 @@ function deployPrivate(stage,c,work,revision=TEST_REVISION){
 async function finishPrivate({work,receipt,c,before,save}){
   let exposed=false;
   try{
+    console.log('PAID TEST: VERIFYING RETAINED PRIVATE SERVICE');
     const service=describe(PAID_SERVICE);validatePaidService(service,c.runPin,false,receipt.revision??TEST_REVISION);noGrant(runPolicy(PAID_SERVICE));
     check(!receipt.serviceUid||receipt.serviceUid===service.metadata.uid,'Paid service identity differs');
     receipt.serviceUid=service.metadata.uid;save();
     const anonymous=await fetch(PAID_ORIGIN+'/internal-ready',{redirect:'error',signal:AbortSignal.timeout(15000)});
     await anonymous.body?.cancel();check([401,403].includes(anonymous.status),'Private ingress not confirmed');
+    console.log('PAID TEST: AUTHENTICATED PRIVATE READINESS');
     await verifyReady(c,gcloud(['auth','print-identity-token'],'Operator identity token').trim());
     check(isDeepStrictEqual(before,baseline()),'Protected baseline changed');
     // The only public app routes still require signed requests and exact
     // lease/tester/kind/receipt. No production routes are present.
     check(!existsSync(join(work,'maddono-internal-paid.properties')),'Prior public config; preserve it');
+    console.log('PAID TEST: ENABLING TEST-ONLY INGRESS');
     exposed=true;
     gcloud(['run','services','update',PAID_SERVICE,...region,'--no-invoker-iam-check'],'Test ingress activation');
     validatePaidService(describe(PAID_SERVICE),c.runPin,true,receipt.revision??TEST_REVISION);noGrant(runPolicy(PAID_SERVICE));
@@ -348,16 +376,19 @@ async function resumeDeployment(state){
   const receipt=JSON.parse(readFileSync(path,'utf8'));
   const c=verifyRetainedSecret(receipt);
   const before=baseline();
-  const checkExisting=async()=>{
-    check(isDeepStrictEqual(receipt.protected,before)&&isDeepStrictEqual(before,baseline()),'Protected baseline changed');
+  const checkExisting=async(initialRead=false)=>{
+    check(isDeepStrictEqual(receipt.protected,before)&&(initialRead||isDeepStrictEqual(before,baseline())),'Protected baseline changed');
+    const service=existingPrivateService(receipt);
+    console.log('PAID TEST: VERIFYING RETAINED IDENTITY AND IAM');
     check(verifyDedicated()===receipt.subject,'Retained identity differs');
     verifyRetainedRoles();verifyProviders(binding(rolePrefix+mintRole,receipt.expiresAtMs));
-    const service=existingPrivateService(receipt);
+    console.log('PAID TEST: VERIFYING RETAINED LEDGER');
     await verifyRetainedBucket(receipt,!service);
+    console.log('PAID TEST: VERIFYING RETAINED SECRET GRANT');
     const secretGrant=secretGrantState(receipt.expiresAtMs);
     return {uid:service?.metadata.uid??null,failed:service?.failed===true,secretGrant};
   };
-  const initial=await checkExisting();
+  const initial=await checkExisting(true);
   const lock=join(work,'resume.lock');
   // Use a local exclusive recovery lock. An old first-run process must have exited.
   const proc=spawnSync('ps',['-eo','pid=,args='],{encoding:'utf8',timeout:10000,maxBuffer:2*1024*1024});

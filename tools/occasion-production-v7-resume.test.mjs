@@ -6,7 +6,7 @@ import {mkdtempSync,rmSync,readFileSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,dirname} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {stageSource,validateResumeReceipt,validateFailedFirstRevision,validatePaidService,TEST_REVISION,RECOVERY_REVISION,TEST_SECRET}
+import {stageSource,validateResumeReceipt,validateFailedFirstRevision,validatePaidService,paidTemplateMismatches,TEST_REVISION,RECOVERY_REVISION,TEST_SECRET}
   from './occasion-production/deploy-internal-paid-test.mjs';
 import {PAID_SERVICE,PAID_EMAIL,PAID_TESTER,PAID_CONFIG_PATH} from './occasion-production/internal-paid-test-host.mjs';
 const sha=v=>createHash('sha256').update(v).digest('hex');
@@ -35,6 +35,28 @@ test('recovery requires exact retained configuration, identity, seed, lease and 
     traffic:[{revisionName:RECOVERY_REVISION,percent:100}]}};
   validatePaidService(ready,pin,false,RECOVERY_REVISION);
   assert.throws(()=>validatePaidService(ready,pin,false));
+  // Actual observed Cloud Run update retained two identical secret volumes,
+  // but only one is mounted. Reuse this ready revision, never redeploy.
+  const duplicate=structuredClone(ready);
+  const spec=duplicate.spec.template.spec;
+  spec.containers[0].volumeMounts[0].name=TEST_SECRET+'-zus-zif';
+  spec.volumes[0].name=TEST_SECRET+'-jiv-kaz';
+  spec.volumes.push({...structuredClone(spec.volumes[0]),name:TEST_SECRET+'-zus-zif'});
+  assert.deepEqual(paidTemplateMismatches(duplicate,pin,false,RECOVERY_REVISION),[]);
+  validatePaidService(duplicate,pin,false,RECOVERY_REVISION);
+  assert.throws(()=>validatePaidService(duplicate,pin,false));
+  for(const mutate of [
+    x=>x.volumes[0].secret.secretName='other-secret',
+    x=>x.volumes[0].secret.items[0].key='2',
+    x=>x.volumes[0].secret.items[0].path='another.json',
+    x=>x.volumes[0].name=x.volumes[1].name,
+    x=>x.volumes.push(structuredClone(x.volumes[0])),
+    x=>x.containers[0].volumeMounts.push({name:x.volumes[0].name,mountPath:'/other'}),
+    x=>x.containers[0].env[1].value='c'.repeat(64)
+  ]){
+    const wrong=structuredClone(duplicate);mutate(wrong.spec.template.spec);
+    assert.throws(()=>validatePaidService(wrong,pin,false,RECOVERY_REVISION));
+  }
 });
 test('complete staged host initializes genuine isolated SQLite through simulated HTTPS providers and logs safe phase names',async t=>{
   const stage=mkdtempSync(join(tmpdir(),'paid-startup-rehearsal-'));t.after(()=>rmSync(stage,{recursive:true,force:true}));

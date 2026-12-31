@@ -1467,3 +1467,22 @@ with terminal recording (`script -q -e -c`) and private file permissions.
 Confirm exactly `RESUME MADDONO INTERNAL PAID TEST` if all preflight checks
 pass. If STOP appears, preserve logs, do not run again. Only download the
 public properties after the original READY marker appears.
+
+### V7 ready recovery revision: retain instead of redeploy
+
+Operator verified `test-v2` is both latest created and latest ready revision,
+Ready/ConfigurationsReady/RoutesReady are all True, traffic 100% to test-v2,
+and the service remains private. The original service configuration check
+refused the update because Cloud Run preserved an extra, unmounted volume
+definition from test-v1. Both volume definitions reference the identical
+existing test-only secret, version 1, path config.json. Only the new volume
+is mounted, at the exact approved path. No additional secret or mount was
+created. The updated verifier allows precisely this duplicate definition for
+the exact recovery revision only; it still refuses an extra mount, distinct
+secret/version/path, duplicate name, extra third volume, wrong config pin, or
+any production authority delta. The live service was not modified to remove
+the unused definition; no deployment is required. Existing receipt remains
+DEPLOYING until authenticated readiness and signed-request refusal, final
+test-only activation, and exact public config export all succeed. The resume
+command must report PRIVATE_READY, never trigger a new deployment. Per-field
+safe mismatch names and progress markers make any future stop diagnosable.
