@@ -36,7 +36,7 @@ internal class RemoteOccasionCommerceLibrary(
     private val installer: LocalOccasionInstaller,
     private val rights: RemoteOccasionLibraryRights,
     private val openSnapshot: suspend (String) -> LocalOccasionSnapshot,
-    private val paidStage: PaidOccasionArchiveAcquirer? = null,
+    private val paidStage: RemoteOccasionPaidArchiveStage? = null,
     private val freeStage: suspend (RemoteOccasionArchiveSelection) -> StagedOccasionSnapshot
 ) {
     val library = LocalOccasionLibrary(rights)
@@ -65,7 +65,7 @@ internal class RemoteOccasionCommerceLibrary(
             val currentAccess = rights.evaluate(revision)
             val conflict = row.status == OccasionCatalogStatus.IdentityConflict
             val canReconcile = if (conflict || currentAccess == RemoteOccasionReadAccess.FREE) false else try {
-                rights.coordinator(revision) != null
+                rights.canReconcile(revision)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {

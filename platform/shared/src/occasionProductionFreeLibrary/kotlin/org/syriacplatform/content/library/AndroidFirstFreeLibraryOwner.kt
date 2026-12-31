@@ -59,3 +59,51 @@ suspend fun openFirstFreeLibraryReader(context: Context): AndroidOccasionCommerc
             network = null, production = production) { _, _ -> error("No bundled archive fallback.") }
     )
 }
+
+// Separate V7-only composition; the V4–V6 launcher above does not call it.
+// The deployment must provision and verify this dedicated origin, an
+// independent receipt key and a finite lease BEFORE building a candidate.
+private const val INTERNAL_PAID_HOST = "syriac-occasion-library-paid-test-879756913301.europe-west1.run.app"
+private const val INTERNAL_PAID_TESTER = "sha256:8036d66ecd68bd6a80b5ef403a59f2055fd6b3e7fefe2f8b97e7a06e58c4627c"
+
+/** Same package, existing key, signed history, registry and actual reader.
+ * Explicit public key pin and lease (no default, enrollment or new storage
+ * root). The caller supplies the currently foreground activity, not a
+ * captured activity from a previous configuration. The V6 entrypoint is
+ * unchanged. Expired test access refuses 379 without losing stored free 370.
+ */
+@Suppress("DEPRECATION")
+suspend fun openInternalPaidLibraryReader(
+    context: Context,
+    receiptSpki: ByteArray,
+    receiptPin: String,
+    leaseExpiresAtMs: Long,
+    currentActivity: () -> android.app.Activity?
+): AndroidOccasionCommerceReaderHost {
+    val app = requireNotNull(context.applicationContext)
+    val testPolicy = ProductionOccasionPlayPolicy(879756913301L, setOf(7L),
+        setOf("67d09e9e0fc712590f19ed7a1da629e68f5af3994d5384b8a4ae85c3c3d76fae"))
+    require(isReviewedProductionOccasionHost(app, testPolicy))
+    val info = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS)
+    require(info.requestedPermissions?.contains("com.android.vending.BILLING") == true)
+    require(AndroidProductionInstallationEnrollment.prepare(app, testPolicy, false) == INTERNAL_PAID_TESTER)
+    val pin = receiptSpki.copyOf()
+    val integrity = createStandardOccasionIntegrityProvider(app, testPolicy.cloudProjectNumber) {
+        isReviewedProductionOccasionHost(app, testPolicy)
+    }
+    val production = AndroidProductionOccasionRuntimeConfig(
+        app, testPolicy, 1L, CATALOG_HOST, AUTHORITY_HOST, R2_HOST,
+        receiptSpki = null, receiptSpkiSha256 = null, inventory = { null },
+        integrity = integrity, priceReader = null, checkoutPort = null, firstFreeOnly = true,
+        isolatedPaidFactory = { currentTarget ->
+            AndroidInternalTestOccasionPaidPort(app, testPolicy, INTERNAL_PAID_TESTER, pin, receiptPin,
+                leaseExpiresAtMs, currentTarget, AndroidOccasionCommerceHttps(INTERNAL_PAID_HOST).internalTestEndpoint(),
+                currentActivity)
+        }
+    )
+    return AndroidOccasionCommerceReaderHost.openReviewedProduction(
+        AndroidOccasionCommerceRuntime(app, OCCASION_PRODUCTION_FREE_APP, publisher = null,
+            decisionVerifier = null, initialCatalogSequence = 1, minimumCurrentSequence = 1,
+            network = null, production = production) { _, _ -> error("No bundled archive fallback.") }
+    )
+}

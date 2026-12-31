@@ -27,12 +27,12 @@ internal class AndroidInternalTestOccasionPaidPort(
     private val currentTarget: suspend () -> RemoteOccasionDownloadTarget?,
     endpoint: InternalTestEndpoint,
     currentActivity: () -> Activity?
-) {
+) : AndroidIsolatedOccasionPaidPort {
     private val app = requireNotNull(context.applicationContext)
     private val fingerprint = requireNotNull(
         AndroidProductionInstallationEnrollment.prepare(app, playPolicy, false)
     ).also { require(it == expectedInstallationFingerprint) }
-    val scope = PaidOccasionInstallationScope(
+    override val scope = PaidOccasionInstallationScope(
         OccasionPurchaseBinding(
             CommerceStoreProduct(DistributionChannel.PRODUCTION, CommerceStore.GOOGLE_PLAY,
                 OCCASION_PRODUCTION_FREE_APP, INTERNAL_TEST_PRODUCT, StorePurchaseKind.NON_CONSUMABLE),
@@ -50,11 +50,23 @@ internal class AndroidInternalTestOccasionPaidPort(
 
     init {
         val now = System.currentTimeMillis()
-        require(leaseExpiresAtMs > now && leaseExpiresAtMs - now <= 86_400_000L)
+        require(leaseExpiresAtMs > 0 && leaseExpiresAtMs - now <= 86_400_000L)
     }
 
+    override fun supports(scope: PaidOccasionInstallationScope, target: RemoteOccasionDownloadTarget): Boolean =
+        scope == this.scope && isInternalTestTarget(target) && client.matchesScope(scope)
+
+    override fun evaluate(scope: PaidOccasionInstallationScope, target: RemoteOccasionDownloadTarget): RemoteOccasionReadAccess =
+        if (supports(scope, target)) receipts.access() else RemoteOccasionReadAccess.REVALIDATION_REQUIRED
+
+    override fun permitsArchive(selection: RemoteOccasionArchiveSelection, scope: PaidOccasionInstallationScope): Boolean =
+        selection.accessType == OccasionAccessType.PAID &&
+            selection.artifact.archiveSha256 == INTERNAL_TEST_ARCHIVE_SHA &&
+            selection.artifact.downloadSizeBytes == 76_775_490L &&
+            evaluate(scope, selection.target) == RemoteOccasionReadAccess.OWNED
+
     private suspend fun exact(target: RemoteOccasionDownloadTarget): Boolean =
-        isInternalTestTarget(target) && currentTarget() == target && client.matchesScope(scope)
+        supports(scope, target) && currentTarget() == target
 
     /** Offline caller still needs to resolve an authenticated catalog target;
      * expiry or a lost key cannot confer read access. */
@@ -63,12 +75,12 @@ internal class AndroidInternalTestOccasionPaidPort(
             if (exact(target)) receipts.access() else RemoteOccasionReadAccess.REVALIDATION_REQUIRED
         }
 
-    suspend fun supportsCheckout(target: RemoteOccasionDownloadTarget): Boolean =
+    override suspend fun supportsCheckout(target: RemoteOccasionDownloadTarget): Boolean =
         withContext(Dispatchers.IO) {
             exact(target) && receipts.access() == RemoteOccasionReadAccess.UNKNOWN && checkout.supports(scope)
         }
 
-    suspend fun price(target: RemoteOccasionDownloadTarget): OccasionCheckoutPrice? =
+    override suspend fun price(target: RemoteOccasionDownloadTarget): OccasionCheckoutPrice? =
         withContext(Dispatchers.IO) {
             if (!supportsCheckout(target)) return@withContext null
             prices.read(scope)?.takeIf { isInternalTestPrice(it) && supportsCheckout(target) }
@@ -78,7 +90,7 @@ internal class AndroidInternalTestOccasionPaidPort(
      * price. The SDK port independently queries details/inventory/readiness.
      * Google controls the displayed payment instruments; the operator must
      * cancel unless the licence tester's test payment method is shown. */
-    suspend fun launch(quote: OccasionCommerceCheckoutQuote,
+    override suspend fun launch(quote: OccasionCommerceCheckoutQuote,
                        metadata: OccasionPurchaseMetadata): OccasionCheckoutLaunchOutcome =
         withContext(Dispatchers.IO) {
             if (quote.approval.scope != scope || metadata.binding != scope.binding ||
@@ -89,7 +101,7 @@ internal class AndroidInternalTestOccasionPaidPort(
 
     /** Fresh inventory only; callbacks, pending or empty are never grants.
      * The server alone verifies the test marker and acknowledges purchases. */
-    suspend fun reconcile(target: RemoteOccasionDownloadTarget, allowEmptyReset: Boolean): OccasionAuthorityOutcome =
+    override suspend fun reconcile(target: RemoteOccasionDownloadTarget, allowEmptyReset: Boolean): OccasionAuthorityOutcome =
         withContext(Dispatchers.IO) {
             if (!exact(target)) return@withContext OccasionAuthorityOutcome.REFUSED
             val candidate = checkout.recover(scope, allowEmptyReset)
@@ -102,16 +114,13 @@ internal class AndroidInternalTestOccasionPaidPort(
 
     suspend fun canCommit(selection: RemoteOccasionArchiveSelection): Boolean =
         withContext(Dispatchers.IO) {
-            selection.accessType == OccasionAccessType.PAID &&
-                selection.artifact.archiveSha256 == INTERNAL_TEST_ARCHIVE_SHA &&
-                selection.artifact.downloadSizeBytes == 76_775_490L &&
-                exact(selection.target) && receipts.access() == RemoteOccasionReadAccess.OWNED
+            exact(selection.target) && permitsArchive(selection, scope)
         }
 
     /** Private staging only. The guarded installer must separately validate
      * archive content and invoke canCommit before making it visible. The short
      * grant URL stays in memory, never reaches UI or persistent storage. */
-    suspend fun stage(selection: RemoteOccasionArchiveSelection, stager: RemoteOccasionArchiveStager): StagedOccasionSnapshot =
+    override suspend fun stage(selection: RemoteOccasionArchiveSelection, stager: RemoteOccasionArchiveStager): StagedOccasionSnapshot =
         withContext(Dispatchers.IO) {
             check(canCommit(selection)) { "Internal test download refused." }
             val accepted = requireNotNull(receipts.current())

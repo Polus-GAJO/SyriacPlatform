@@ -254,6 +254,85 @@ class RemoteOccasionInstallerIntegrationTest {
         } finally { cleanup(temp) }
     }
 
+    @Test
+    fun isolatedPaidRightsGuardActualReaderAndPublicationWithoutProductionCoordinator() = runTest {
+        val temp = Files.createTempDirectory("isolated-paid-reader-")
+        try {
+            val roots = Roots(temp)
+            // Synthetic snapshots with non-sandbox test IDs; no author content
+            // or real test proof. The real runtime port is checked separately.
+            val free = fixture(370, "Free", packageId = "org.example.test.occasion370")
+            val paid = fixture(379, "Paid", paid = true, packageId = "org.example.test.occasion379")
+            val other = fixture(380, "Other", paid = true, packageId = "org.example.test.occasion380")
+            val cat = RemoteOccasionCatalog(1, DistributionChannel.PRODUCTION, 1,
+                listOf(free.entry, paid.entry, other.entry))
+            val target = cat.target(paid)
+            val appId = "org.example.test.reader"
+            val fp = "sha256:" + "a".repeat(64)
+            val scope = PaidOccasionInstallationScope(requireNotNull(
+                paidOccasionPurchaseMetadata(cat, 379, CommerceStore.GOOGLE_PLAY, appId)).binding, fp)
+            var access = RemoteOccasionReadAccess.UNKNOWN
+            var active = true
+            var archiveAllowed = true
+            var ordinaryCalls = 0
+            val testAccess = object : IsolatedOccasionPaidAccess {
+                override fun supports(expected: PaidOccasionInstallationScope, selected: RemoteOccasionDownloadTarget) =
+                    active && expected == scope && selected == target
+                override fun evaluate(expected: PaidOccasionInstallationScope, selected: RemoteOccasionDownloadTarget) =
+                    if (supports(expected, selected)) access else RemoteOccasionReadAccess.REVALIDATION_REQUIRED
+                override fun permitsArchive(selection: RemoteOccasionArchiveSelection, expected: PaidOccasionInstallationScope) =
+                    archiveAllowed && evaluate(expected, selection.target) == RemoteOccasionReadAccess.OWNED &&
+                        selection.artifact == paid.entry.artifact
+            }
+            val rights = RemoteOccasionLibraryRights(DistributionChannel.PRODUCTION, CommerceStore.GOOGLE_PLAY,
+                appId, fp, testAccess) { ordinaryCalls++; error("Ordinary entitlement route must stay closed.") }
+            var expireDuringStage = false
+            var stageCalls = 0
+            val runtime = RemoteOccasionCommerceLibrary(roots.registry, roots.installer, rights, roots.storage::open,
+                RemoteOccasionPaidArchiveStage { selection, expected ->
+                    assertEquals(scope, expected)
+                    stageCalls++
+                    roots.stage(selection, paid).also { if (expireDuringStage) active = false }
+                }) { selection -> roots.stage(selection, free) }
+            runtime.accept(roots.publisher.sign(cat))
+            assertIs<Result.Success<InstalledOccasionRecord>>(runtime.add(cat.target(free)))
+            assertEquals(RemoteOccasionReadAccess.UNKNOWN, rights.evaluate(paid.entry.revision))
+            assertNull(rights.coordinator(paid.entry.revision))
+            assertTrue(rights.canReconcile(paid.entry.revision))
+            assertFalse(rights.canReconcile(other.entry.revision))
+            assertIs<Result.Failure>(runtime.add(target))
+            access = RemoteOccasionReadAccess.FREE // cannot become free through a test port
+            assertFalse(rights.permits(paid.entry.revision))
+            access = RemoteOccasionReadAccess.OWNED
+            archiveAllowed = false
+            assertIs<Result.Failure>(runtime.add(target))
+            assertEquals(0, stageCalls)
+            archiveAllowed = true
+            expireDuringStage = true
+            assertIs<Result.Failure>(runtime.add(target)) // final guarded publication rechecks lease
+            assertEquals(listOf(370L), roots.registry.snapshot().map { it.revision.occasionId })
+            active = true
+            expireDuringStage = false
+            assertIs<Result.Success<InstalledOccasionRecord>>(runtime.add(target))
+            assertEquals(2, stageCalls)
+            val session = assertIs<Result.Success<OccasionPackageSession>>(runtime.library.open(OccasionId(379))).data
+            val readerMedia = InstalledOccasionReaderMedia(runtime.library, roots.registry, rights, true) { record, asset ->
+                roots.storage.resolveInstalledMedia(record.rootToken, asset.path)?.toUri()?.toString()
+            }
+            val asset = assertIs<Result.Success<MediaAsset>>(session.repository.loadMediaAsset(MediaAssetId(701))).data
+            val lease = readerMedia.open(session)
+            assertIs<Result.Success<MediaResource>>(lease.resolve(asset))
+            active = false
+            assertFalse(rights.canReconcile(paid.entry.revision))
+            assertIs<Result.Failure>(lease.resolve(asset))
+            assertIs<Result.Failure>(session.repository.loadRuntimeStore())
+            assertIs<Result.Failure>(runtime.library.open(OccasionId(379)))
+            assertIs<Result.Success<OccasionPackageSession>>(runtime.library.open(OccasionId(370)))
+            assertEquals(listOf(370L, 379L), roots.registry.snapshot().map { it.revision.occasionId })
+            assertEquals(0, ordinaryCalls)
+        } finally { cleanup(temp) }
+    }
+
     // Exact bytes from the corrected network fixture generator, not a separately
     // hand-built Kotlin archive. No private keys, billing or real content.
     @Test
@@ -310,9 +389,9 @@ class RemoteOccasionInstallerIntegrationTest {
     // No author exports, production IDs or real media.
     private fun fixture(
         id: Long, label: String, release: Long = 1, wrongFingerprint: Boolean = false,
-        missingMedia: Boolean = false, paid: Boolean = false, brokenReference: Boolean = false
+        missingMedia: Boolean = false, paid: Boolean = false, brokenReference: Boolean = false,
+        packageId: String = "org.syriacplatform.sandbox.occasion.$id"
     ): Fixture {
-        val packageId = "org.syriacplatform.sandbox.occasion.$id"
         val seq = (id shl 32) or 401L
         fun collection(items: String) = """{"items":[$items]}""".encodeToByteArray()
         val files = mutableMapOf(
@@ -715,3 +794,4 @@ class RemoteOccasionInstallerIntegrationTest {
         } finally { cleanup(temp) }
     }
 }
+

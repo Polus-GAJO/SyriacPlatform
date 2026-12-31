@@ -9,6 +9,14 @@ internal fun interface InstalledOccasionAccessGate {
     suspend fun permits(revision: OccasionPackageRevision): Boolean
 }
 
+/** Dedicated, expiring local test rights. Implementations must not acquire the
+ * catalog lock or use the ordinary entitlement coordinator. */
+internal interface IsolatedOccasionPaidAccess {
+    fun supports(scope: PaidOccasionInstallationScope, target: RemoteOccasionDownloadTarget): Boolean
+    fun evaluate(scope: PaidOccasionInstallationScope, target: RemoteOccasionDownloadTarget): RemoteOccasionReadAccess
+    fun permitsArchive(selection: RemoteOccasionArchiveSelection, scope: PaidOccasionInstallationScope): Boolean
+}
+
 internal enum class RemoteOccasionReadAccess {
     FREE, OWNED, UNKNOWN, SUSPENDED, REVALIDATION_REQUIRED
 }
@@ -18,15 +26,22 @@ internal enum class RemoteOccasionReadAccess {
  * authenticated exact-revision history, never the installed registry or a
  * cached UI access flag. Restore accepted history before opening disk content.
  * A missing history/key/coordinator fails closed, including for unknown
- * supposedly free revisions. No time limit, network, or download permission.
+ * supposedly free revisions. Ordinary verified ownership has no time limit;
+ * the separately wired isolated test can expire. No network or download permission.
  */
 internal class RemoteOccasionLibraryRights(
     private val channel: DistributionChannel,
     private val store: CommerceStore,
     private val storeAppId: String,
     private val installationKeyFingerprint: String,
+    private val isolatedPaidAccess: IsolatedOccasionPaidAccess?,
     private val coordinatorFor: (PaidOccasionInstallationScope) -> OccasionEntitlementCoordinator?
 ) : InstalledOccasionAccessGate {
+    constructor(channel: DistributionChannel, store: CommerceStore, storeAppId: String,
+                installationKeyFingerprint: String,
+                coordinatorFor: (PaidOccasionInstallationScope) -> OccasionEntitlementCoordinator?) :
+        this(channel, store, storeAppId, installationKeyFingerprint, null, coordinatorFor)
+
     private val catalogMutex = Mutex()
     private val catalog = AuthenticatedCatalogSession(channel)
     private var disabled = false
@@ -35,6 +50,7 @@ internal class RemoteOccasionLibraryRights(
     suspend fun disable() = catalogMutex.withLock { disabled = true }
 
     init {
+        require(isolatedPaidAccess == null || channel == DistributionChannel.PRODUCTION)
         require(isDistributionIdentifier(storeAppId))
         require(isTraceableRevision(installationKeyFingerprint))
         require(channel != DistributionChannel.PRODUCTION ||
@@ -86,26 +102,54 @@ internal class RemoteOccasionLibraryRights(
 
     /** For a retained exact identity, not a new checkout permission. */
     suspend fun coordinator(revision: OccasionPackageRevision): OccasionEntitlementCoordinator? {
+        if (isolatedPaidAccess != null) return null
         val expected = catalogMutex.withLock { if (disabled) null else catalog.retainedIdentity(revision)?.let(::scope) } ?: return null
         return coordinatorFor(expected)?.takeIf { it.scope == expected }
     }
 
+    suspend fun canReconcile(revision: OccasionPackageRevision): Boolean {
+        val test = isolatedPaidAccess ?: return coordinator(revision) != null
+        return catalogMutex.withLock {
+            if (disabled) return@withLock false
+            val scope = catalog.retainedIdentity(revision)?.let(::scope) ?: return@withLock false
+            val target = catalog.current()?.downloadTarget(revision) ?: return@withLock false
+            test.supports(scope, target)
+        }
+    }
+
+    private suspend fun evaluateIsolated(revision: OccasionPackageRevision,
+                                         test: IsolatedOccasionPaidAccess): RemoteOccasionReadAccess =
+        catalogMutex.withLock {
+            if (disabled) return@withLock RemoteOccasionReadAccess.UNKNOWN
+            val entry = catalog.retainedIdentity(revision) ?: return@withLock RemoteOccasionReadAccess.UNKNOWN
+            if (entry.accessType == OccasionAccessType.FREE) return@withLock RemoteOccasionReadAccess.FREE
+            val scope = scope(entry) ?: return@withLock RemoteOccasionReadAccess.REVALIDATION_REQUIRED
+            val target = catalog.current()?.downloadTarget(revision)
+                ?: return@withLock RemoteOccasionReadAccess.REVALIDATION_REQUIRED
+            if (!test.supports(scope, target)) return@withLock RemoteOccasionReadAccess.REVALIDATION_REQUIRED
+            test.evaluate(scope, target).takeUnless { it == RemoteOccasionReadAccess.FREE }
+                ?: RemoteOccasionReadAccess.REVALIDATION_REQUIRED
+        }
+
     suspend fun evaluate(revision: OccasionPackageRevision): RemoteOccasionReadAccess = try {
-        val entry = catalogMutex.withLock { if (disabled) null else catalog.retainedIdentity(revision) }
-        if (entry == null) RemoteOccasionReadAccess.UNKNOWN
-        else if (entry.accessType == OccasionAccessType.FREE) RemoteOccasionReadAccess.FREE
-        else {
-            val expected = scope(entry)
-            val owner = expected?.let(coordinatorFor)?.takeIf { it.scope == expected }
-            if (owner == null) RemoteOccasionReadAccess.REVALIDATION_REQUIRED
+        val test = isolatedPaidAccess
+        if (test != null) evaluateIsolated(revision, test) else {
+            val entry = catalogMutex.withLock { if (disabled) null else catalog.retainedIdentity(revision) }
+            if (entry == null) RemoteOccasionReadAccess.UNKNOWN
+            else if (entry.accessType == OccasionAccessType.FREE) RemoteOccasionReadAccess.FREE
             else {
-                val result = owner.evaluateInstalled(revision)
-                when (result.status) {
-                    StoredOccasionRightStatus.UNKNOWN -> RemoteOccasionReadAccess.UNKNOWN
-                    StoredOccasionRightStatus.SUSPENDED -> RemoteOccasionReadAccess.SUSPENDED
-                    StoredOccasionRightStatus.REVALIDATION_REQUIRED -> RemoteOccasionReadAccess.REVALIDATION_REQUIRED
-                    StoredOccasionRightStatus.OWNED -> if (result.canReadInstalled) RemoteOccasionReadAccess.OWNED
-                        else RemoteOccasionReadAccess.REVALIDATION_REQUIRED
+                val expected = scope(entry)
+                val owner = expected?.let(coordinatorFor)?.takeIf { it.scope == expected }
+                if (owner == null) RemoteOccasionReadAccess.REVALIDATION_REQUIRED
+                else {
+                    val result = owner.evaluateInstalled(revision)
+                    when (result.status) {
+                        StoredOccasionRightStatus.UNKNOWN -> RemoteOccasionReadAccess.UNKNOWN
+                        StoredOccasionRightStatus.SUSPENDED -> RemoteOccasionReadAccess.SUSPENDED
+                        StoredOccasionRightStatus.REVALIDATION_REQUIRED -> RemoteOccasionReadAccess.REVALIDATION_REQUIRED
+                        StoredOccasionRightStatus.OWNED -> if (result.canReadInstalled) RemoteOccasionReadAccess.OWNED
+                            else RemoteOccasionReadAccess.REVALIDATION_REQUIRED
+                    }
                 }
             }
         }
@@ -135,9 +179,16 @@ internal class RemoteOccasionLibraryRights(
         val selection = RemoteOccasionArchiveSelection.select(catalog, target)
         val entry = requireNotNull(catalog.current()).entries.single { it.revision == target.revision }
         val expected = requireNotNull(scope(entry))
-        val owner = requireNotNull(coordinatorFor(expected)?.takeIf { it.scope == expected })
-        val result = owner.evaluateInstalled(target.revision)
-        require(result.status == StoredOccasionRightStatus.OWNED && result.canReadInstalled)
+        val test = isolatedPaidAccess
+        if (test != null) {
+            require(test.supports(expected, target) &&
+                test.evaluate(expected, target) == RemoteOccasionReadAccess.OWNED &&
+                test.permitsArchive(selection, expected))
+        } else {
+            val owner = requireNotNull(coordinatorFor(expected)?.takeIf { it.scope == expected })
+            val result = owner.evaluateInstalled(target.revision)
+            require(result.status == StoredOccasionRightStatus.OWNED && result.canReadInstalled)
+        }
         return selection to expected
     }
 

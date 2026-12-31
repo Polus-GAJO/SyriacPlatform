@@ -23,14 +23,18 @@ test('exact reviewed history and exact free target are fenced before durable upd
   assert.match(policy,/occasionId == 370L/);
   assert.match(runtime,/requireFirstFreeLibraryHistory\(source\)[\s\S]*history.authenticateExtension\(stored.orEmpty\(\), source\)[\s\S]*historyStore.write\(source\)/);
   assert.match(runtime,/requireFirstFreeLibraryHistory\(next\)[\s\S]*history.authenticateExtension\(envelopes, next\)/);
-  assert.equal([...runtime.matchAll(/\(firstFreeOnly && !isFirstFreeLibraryTarget\(target\)\) \|\| !allowOnlineAction\(\)/g)].length,2);
+  assert.match(runtime,/return \(!firstFreeOnly \|\| isFirstFreeLibraryTarget\(target\)\) && allowOnlineAction\(\)/);
+  assert.equal([...runtime.matchAll(/if \(!permitsAcquisition\(target\)\) onlineRefused\(\)/g)].length,2);
 });
 test('no paid coordinator, receipt verifier, paid media, native price or checkout in first free owner',()=>{
   assert.match(config,/require\(pin == null && receiptSpkiSha256 == null && priceReader == null &&\s*checkoutPort == null/);
   assert.match(config,/override fun verify[^\n]*= false/);
   assert.match(runtime,/if \(firstFreeOnly\) null else owner\(scope\)/);
   assert.match(runtime,/if \(firstFreeOnly\) return OccasionAuthorityOutcome.REFUSED/);
-  assert.match(runtime,/allowPaid = activeNetwork != null && !firstFreeOnly/);
+  assert.match(runtime,/allowPaid = activeNetwork != null && \(!firstFreeOnly \|\| internalPaidTest != null\)/);
+  const firstFreeOwner=owner.split('private const val INTERNAL_PAID_HOST')[0];
+  assert.doesNotMatch(firstFreeOwner,/isolatedPaidFactory|AndroidInternalTestOccasionPaidPort/);
+  assert.match(config,/require\(isolatedPaidFactory == null \|\| firstFreeOnly\)/);
   assert.match(owner,/receiptSpki = null, receiptSpkiSha256 = null, inventory = \{ null \}/);
   assert.match(owner,/priceReader = null, checkoutPort = null, firstFreeOnly = true/);
 });

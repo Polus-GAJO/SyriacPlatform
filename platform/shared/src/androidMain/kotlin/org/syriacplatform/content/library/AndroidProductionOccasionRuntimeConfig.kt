@@ -21,7 +21,8 @@ internal class AndroidProductionOccasionRuntimeConfig(
     integrity: OccasionRestoreIntegrityTokenProvider,
     internal val priceReader: ProductionOccasionPricePort?,
     internal val checkoutPort: ProductionOccasionCheckoutPort? = null,
-    internal val firstFreeOnly: Boolean = false
+    internal val firstFreeOnly: Boolean = false,
+    internal val isolatedPaidFactory: ((suspend () -> RemoteOccasionDownloadTarget?) -> AndroidIsolatedOccasionPaidPort)? = null
 ) {
     private val app = requireNotNull(context.applicationContext)
     private val pin = receiptSpki?.copyOf()
@@ -30,6 +31,7 @@ internal class AndroidProductionOccasionRuntimeConfig(
 
     init {
         require(minimumCatalogSequence >= 1)
+        require(isolatedPaidFactory == null || firstFreeOnly)
         val host = Regex("(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9]{2,63}")
         require(host.matches(catalogHost) && host.matches(authorityHost) &&
             Regex("[a-f0-9]{32}\\.r2\\.cloudflarestorage\\.com").matches(r2Host))

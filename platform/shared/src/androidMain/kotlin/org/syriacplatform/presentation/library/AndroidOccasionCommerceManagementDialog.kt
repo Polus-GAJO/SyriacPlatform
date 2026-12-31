@@ -163,8 +163,9 @@ internal fun AndroidOccasionCommerceManagementDialog(
             "تعذّر تنفيذ الطلب.", "Request not completed.", "Demande non aboutie.", "Anfrage nicht abgeschlossen.")
         OccasionCommerceManagementOutcome.COMPLETED, null -> null
     }
+    val realCheckout = runtime.isProduction && !runtime.isInternalPaidTest
     val checkoutNotice = when (checkoutOutcome) {
-        OccasionCheckoutLaunchOutcome.REFUSED -> if (runtime.isProduction) libraryManagementWords(
+        OccasionCheckoutLaunchOutcome.REFUSED -> if (realCheckout) libraryManagementWords(
             "تعذّر بدء الشراء أو تغيّر السعر. تحقق من الملكية أو اطلب السعر مجددًا.",
             "Checkout unavailable or price changed. Verify ownership or request a fresh price.",
             "Achat indisponible ou prix modifié. Vérifiez l’achat ou actualisez le prix.",
@@ -172,7 +173,7 @@ internal fun AndroidOccasionCommerceManagementDialog(
         else libraryManagementWords(
             "تعذّر عرض السعر أو بدء الاختبار. تحقق من الملكية.", "Test price or checkout unavailable. Verify ownership.",
             "Prix ou achat test indisponible. Vérifiez l’achat.", "Testpreis oder Kauf nicht verfügbar. Kauf prüfen.")
-        OccasionCheckoutLaunchOutcome.LAUNCH_INVOCATION_RETURNED -> if (runtime.isProduction) libraryManagementWords(
+        OccasionCheckoutLaunchOutcome.LAUNCH_INVOCATION_RETURNED -> if (realCheckout) libraryManagementWords(
             "إذا تأكدت الملكية يمكنك التنزيل. وإلا تحقق من الملكية قبل إعادة المحاولة.",
             "Download when ownership is verified. Otherwise verify ownership before trying again.",
             "Téléchargez si l’achat est vérifié. Sinon, vérifiez l’achat avant de réessayer.",
@@ -185,7 +186,12 @@ internal fun AndroidOccasionCommerceManagementDialog(
             "Résultat incertain. Ne rachetez pas; vérifiez l’achat.", "Kaufstatus unklar. Nicht erneut kaufen; Kauf prüfen.")
         null -> null
     }
-    val testLabel = if (runtime.isProduction) null else libraryManagementWords("اختبار داخلي — لا شراء حقيقي", "Internal test — no real purchase",
+    val testLabel = if (runtime.isInternalPaidTest) libraryManagementWords(
+        "اختبار داخلي مؤقت — استخدم بطاقة الاختبار فقط. لا تدفع فعلياً.",
+        "Temporary internal licence test — use a test card only. Do not pay real money.",
+        "Test interne temporaire — carte test uniquement. Aucun paiement réel.",
+        "Befristeter interner Test — nur Testkarte. Keine echte Zahlung.")
+    else if (runtime.isProduction) null else libraryManagementWords("اختبار داخلي — لا شراء حقيقي", "Internal test — no real purchase",
         "Test interne — aucun achat réel", "Interner Test — kein echter Kauf")
     val priceNotice = if (priceUnavailable) libraryManagementWords(
         "السعر غير متاح.", "Price unavailable.", "Prix indisponible.", "Preis nicht verfügbar.") else null
@@ -202,7 +208,7 @@ internal fun AndroidOccasionCommerceManagementDialog(
         onCommerceAction = ::submit, checkoutTargets = snapshot?.checkoutTargets.orEmpty(),
         onCheckoutQuote = ::requestQuote,
         productionPriceTargets = snapshot?.productionPriceTargets.orEmpty(),
-        onProductionPriceRead = ::requestProductionPrice, productionCheckout = runtime.isProduction
+        onProductionPriceRead = ::requestProductionPrice, productionCheckout = realCheckout
     )
     displayedPrice?.let { displayed ->
         val title = rows.singleOrNull { it.source.target == displayed.target }?.row?.available?.title
@@ -227,12 +233,12 @@ internal fun AndroidOccasionCommerceManagementDialog(
         val title = rows.singleOrNull { it.source.target == quote.target }?.row?.available?.title
         AlertDialog(
             onDismissRequest = { pendingQuote = null },
-            title = { Text(if (runtime.isProduction) libraryManagementWords("تأكيد الشراء", "Confirm purchase",
+            title = { Text(if (realCheckout) libraryManagementWords("تأكيد الشراء", "Confirm purchase",
                 "Confirmer l’achat", "Kauf bestätigen") else libraryManagementWords("تأكيد الاختبار", "Confirm test checkout",
                 "Confirmer l’achat test", "Testkauf bestätigen")) },
             text = {
                 Text(listOfNotNull(title, quote.approval.price.formattedPrice,
-                    if (runtime.isProduction) libraryManagementWords(
+                    if (realCheckout) libraryManagementWords(
                         "سيتم فتح Google Play لإتمام الشراء. لن يتاح التنزيل إلا بعد التحقق من الملكية.",
                         "Google Play will complete the purchase. Download is available after ownership verification.",
                         "Google Play finalise l’achat. Le téléchargement est disponible après vérification.",
@@ -245,7 +251,7 @@ internal fun AndroidOccasionCommerceManagementDialog(
             },
             confirmButton = {
                 TextButton(onClick = { confirmQuote(quote) }, enabled = !busy && title != null) {
-                    Text(if (runtime.isProduction) libraryManagementWords("المتابعة إلى Google Play", "Continue to Google Play",
+                    Text(if (realCheckout) libraryManagementWords("المتابعة إلى Google Play", "Continue to Google Play",
                         "Continuer vers Google Play", "Weiter zu Google Play")
                     else libraryManagementWords("فتح شراء الاختبار", "Open test checkout",
                         "Ouvrir l’achat test", "Testkauf öffnen"))

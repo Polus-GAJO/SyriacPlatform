@@ -1260,3 +1260,59 @@ and the closed primary gate intact, then run native compile and host
 tests before preparing a single combined candidate. Do not upload this
 source checkpoint or activate the draft product yet. Gift redemption and
 permanent production restore remain separate release acceptance items.
+
+### Held real-library paid-test composition (source-only)
+
+The existing real Android library runtime and management dialog now have an
+explicit opt-in isolated test port. The ordinary V4–V6 entrypoint remains
+unchanged. The proposed V7 factory `openInternalPaidLibraryReader` accepts
+only the observed tester installation, unchanged reviewed Play signer and
+version 7, the existing production package, a separately supplied public
+test receipt key/pin and finite lease. It selects the dedicated proposed
+host `syriac-occasion-library-paid-test-879756913301.europe-west1.run.app`,
+which is NOT deployed yet. No real key/pin or lease is provided here.
+The factory deliberately has no default, no new enrollment, and no
+alternate application identity. V7's release launcher has NOT been wired
+to this factory yet; the later guarded launch/build must supply the
+reviewed deployment's public configuration and the current activity.
+
+The actual retained reader, same catalog history, registry and snapshot
+storage participate in this mode. V6 and its saved free 370 are preserved.
+Free history/read access remains separate, including after the test lease
+expires; new free acquisitions are refused because the previous free gate
+and temporary host were retired. Only exact authenticated paid 379 can
+take the test path. The usual paid coordinator, signed production
+entitlement decisions, restore and ordinary paid grant are not consulted.
+The shared rights gate checks the isolated receipt at reader and media
+opening; the guarded installer rechecks exact target, scope, archive hash,
+size and owned access just before publication. The port does not reacquire
+the catalog owner's lock during this final check. Expiry blocks further
+guarded reads and media resolutions, but cannot withdraw a URI or bytes
+already delivered or guarantee a hardware-trusted clock. The test receipt
+is deliberately NOT a permanent paid entitlement.
+
+Management offers an explicit test checkout only while an exact active
+test scope is eligible, queries the native price, requires a second user
+confirmation, and performs at most one fresh RECHECK after checkout
+invocation. It never automatically opens checkout again. All supported UI
+languages warn against actual payment. Primary gate, ordinary paid
+authority, production ledger, archive/catalog and active V6 remain
+unchanged. The product remains a CHF 1 draft restricted to CH; no Play
+write or actual purchase was performed at this checkpoint.
+
+Validation: 103 Node commerce service tests passed, and 19 Node/Java
+source-contract, synthetic native wire and retained V4–V6 checks passed
+(3 new source checks, 3 wire vectors, 13 existing build/signing checks).
+Added a real installer/reader Kotlin host test with synthetic snapshots
+for free preservation, no ordinary coordinator, denial before staging,
+lease expiry before guarded publication, successful staging and later
+reader/media denial without deleting registered files. This new test and
+the actual Android compile have NOT run: the current executor does not
+have the Android SDK/Gradle/Kotlin toolchain. These are mandatory before
+V7 is prepared. Next: complete bounded test-host deployment and exact
+operator configuration, wire the V7 release launcher and guarded compile
+target, run native checks, then prepare ONE in-place real-app bundle.
+Do not activate the draft, build/sign/upload this checkpoint, reopen the
+primary gate, or transition temporary test rights to permanent rights.
+Permanent ownership, restore and gifts/promo codes are still separate
+release acceptance items.

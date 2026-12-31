@@ -69,6 +69,7 @@ internal class AndroidOccasionCommerceRuntime(
 ) {
     private val app = requireNotNull(context.applicationContext)
     internal val isProduction: Boolean get() = production != null
+    internal val isInternalPaidTest: Boolean get() = production?.isolatedPaidFactory != null
     private val firstFreeOnly = production?.firstFreeOnly == true
     private val channel = if (production == null) DistributionChannel.SANDBOX else DistributionChannel.PRODUCTION
     private val activeNetwork = production?.network ?: network
@@ -113,6 +114,7 @@ internal class AndroidOccasionCommerceRuntime(
     private val reconciliation = mutableMapOf<PaidOccasionInstallationScope, OccasionAuthorityReconciliation>()
     private val runtime: RemoteOccasionCommerceLibrary
     private val rights: RemoteOccasionLibraryRights
+    private val internalPaidTest: AndroidIsolatedOccasionPaidPort?
     private val readerMedia: InstalledOccasionReaderMedia
     private val onlineAdmission: ProductionOccasionOnlineAdmission?
     private val createReconciler: (PaidOccasionInstallationScope) -> OccasionAuthorityReconciliation
@@ -153,10 +155,19 @@ internal class AndroidOccasionCommerceRuntime(
                         verifier, keyOpener, crypto, OccasionDecisionOrdering.Independent(fence))
                 }
             }
-        rights = RemoteOccasionLibraryRights(channel, CommerceStore.GOOGLE_PLAY, storeAppId, fingerprint) { scope -> if (firstFreeOnly) null else owner(scope) }
+        var testCatalogOwner: RemoteOccasionLibraryRights? = null
+        internalPaidTest = production?.isolatedPaidFactory?.invoke {
+            testCatalogOwner?.current()?.let { catalog ->
+                catalog.entries.singleOrNull { it.revision.occasionId == 379L }?.let { catalog.downloadTarget(it.revision) }
+            }
+        }
+        rights = RemoteOccasionLibraryRights(channel, CommerceStore.GOOGLE_PLAY, storeAppId, fingerprint, internalPaidTest) { scope ->
+            if (firstFreeOnly) null else owner(scope)
+        }
+        testCatalogOwner = rights
         val signed: OccasionAuthorityTransport
         val restore: OccasionAuthorityTransport?
-        val paid: PaidOccasionArchiveAcquirer?
+        val paid: RemoteOccasionPaidArchiveStage?
         val free: FreeOccasionArchiveAcquirer?
         if (activeNetwork != null) {
             val endpoint = AndroidOccasionCommerceHttps(activeNetwork.authorityHost)
@@ -168,7 +179,11 @@ internal class AndroidOccasionCommerceRuntime(
                 require(production != null || correctedNetworkFixture && activeNetwork.bucket == "syriacplatform-sandbox")
                 SignedOccasionRestoreTransport(keyOpener, crypto, hash, it, endpoint.restoreEndpoint(), expectedChannel = channel)
             }
-            paid = if (firstFreeOnly) null else {
+            val test = internalPaidTest
+            paid = if (test != null) RemoteOccasionPaidArchiveStage { selection, scope ->
+                require(test.scope == scope)
+                test.stage(selection, stager)
+            } else if (firstFreeOnly) null else {
                 val grant = PaidOccasionDownloadGrantClient(keyOpener, crypto, hash,
                     { entitlementBytesHex(ByteArray(32).also(random::nextBytes)) }, endpoint, channel,
                     activeNetwork.r2Host, activeNetwork.bucket, { System.currentTimeMillis() / 1000 })
@@ -188,16 +203,20 @@ internal class AndroidOccasionCommerceRuntime(
             free = null
         }
         runtime = RemoteOccasionCommerceLibrary(registry, installer, rights, storage::open, paid) { selection ->
+            check(!isInternalPaidTest) { "Retired free download is not available in the paid test." }
             if (free != null) free.stage(selection)
             else {
                 check(production == null) { "Production requires a private free grant." }
                 freeStage(selection, stager)
             }
         }
-        readerMedia = InstalledOccasionReaderMedia(runtime.library, registry, rights, allowPaid = activeNetwork != null && !firstFreeOnly) { record, asset ->
+        readerMedia = InstalledOccasionReaderMedia(runtime.library, registry, rights, allowPaid = activeNetwork != null && (!firstFreeOnly || internalPaidTest != null)) { record, asset ->
             storage.resolveInstalledMedia(record.rootToken, asset.path)?.let { Uri.fromFile(it.toFile()).toString() }
         }
-        createReconciler = { scope -> OccasionAuthorityReconciliation(owner(scope), signed, restore) }
+        createReconciler = { scope ->
+            check(!firstFreeOnly)
+            OccasionAuthorityReconciliation(owner(scope), signed, restore)
+        }
     }
 
     private fun requireReady() { check(started && !poisoned) { "Commerce runtime not ready." } }
@@ -295,11 +314,19 @@ internal class AndroidOccasionCommerceRuntime(
     private fun onlineRefused(): Result<InstalledOccasionRecord> =
         Result.Failure(PlatformError(ErrorCode.RESOURCE_UNAVAILABLE, "Installation admission refused."))
 
+    private suspend fun permitsAcquisition(target: RemoteOccasionDownloadTarget): Boolean {
+        val test = internalPaidTest
+        if (test != null) return test.supports(test.scope, target) &&
+            rights.evaluate(target.revision) == RemoteOccasionReadAccess.OWNED &&
+            rights.current()?.downloadTarget(target.revision) == target
+        return (!firstFreeOnly || isFirstFreeLibraryTarget(target)) && allowOnlineAction()
+    }
+
     private suspend fun downloadLocked(target: RemoteOccasionDownloadTarget): Result<InstalledOccasionRecord> =
-        if ((firstFreeOnly && !isFirstFreeLibraryTarget(target)) || !allowOnlineAction()) onlineRefused() else runtime.add(target)
+        if (!permitsAcquisition(target)) onlineRefused() else runtime.add(target)
 
     private suspend fun updateLocked(previous: InstalledOccasionRecord, target: RemoteOccasionDownloadTarget): Result<InstalledOccasionRecord> =
-        if ((firstFreeOnly && !isFirstFreeLibraryTarget(target)) || !allowOnlineAction()) onlineRefused() else runtime.replace(previous, target)
+        if (!permitsAcquisition(target)) onlineRefused() else runtime.replace(previous, target)
 
     suspend fun rows() = withContext(Dispatchers.IO) { lock.withLock { requireReady(); runtime.rows() } }
 
@@ -318,6 +345,16 @@ internal class AndroidOccasionCommerceRuntime(
     private suspend fun reconcileLocked(revision: OccasionPackageRevision,
                                         operation: OccasionAuthorityOperation,
                                         allowEmptyReset: Boolean = true): OccasionAuthorityOutcome {
+        val test = internalPaidTest
+        if (test != null) {
+            if (operation != OccasionAuthorityOperation.RECHECK) return OccasionAuthorityOutcome.REFUSED
+            val target = rights.current()?.downloadTarget(revision) ?: return OccasionAuthorityOutcome.REFUSED
+            if (!test.supports(test.scope, target) || !rights.canReconcile(revision)) return OccasionAuthorityOutcome.REFUSED
+            readerMedia.retire()
+            val outcome = test.reconcile(target, allowEmptyReset)
+            runtime.refreshInstalled()
+            return outcome
+        }
         if (firstFreeOnly) return OccasionAuthorityOutcome.REFUSED
         if (production != null && operation != OccasionAuthorityOperation.RECHECK) return OccasionAuthorityOutcome.REFUSED
         readerMedia.retire()
@@ -340,7 +377,12 @@ internal class AndroidOccasionCommerceRuntime(
         val rows = runtime.rows().map(::commerceManagementRow).map { row ->
             // Production uses RECHECK for both purchase recovery and restore.
             // Server independently validates token, source and correlation.
-            if (firstFreeOnly) row.copy(
+            val test = internalPaidTest
+            if (test != null) row.copy(
+                verify = row.verify?.copy(operation = OccasionAuthorityOperation.RECHECK),
+                acquisition = row.acquisition?.takeIf {
+                    row.source.target?.let { test.supports(test.scope, it) } == true
+                }) else if (firstFreeOnly) row.copy(
                 verify = null, acquisition = row.acquisition?.takeIf {
                     row.source.target?.let(::isFirstFreeLibraryTarget) == true
                 }) else if (production == null) row else row.copy(verify = row.verify?.copy(operation = OccasionAuthorityOperation.RECHECK))
@@ -353,7 +395,10 @@ internal class AndroidOccasionCommerceRuntime(
         val checkoutTargets = rows.mapNotNull { row ->
             val target = commerceCheckoutTarget(row.source) ?: return@mapNotNull null
             val binding = row.source.purchaseMetadata?.binding ?: return@mapNotNull null
-            if (productionCheckout != null) {
+            val test = internalPaidTest
+            if (test != null) {
+                target.takeIf { test.scope.binding == binding && test.supportsCheckout(it) }
+            } else if (productionCheckout != null) {
                 val scope = rights.coordinator(target.revision)?.scope ?: return@mapNotNull null
                 target.takeIf { scope.binding == binding && productionCheckout.supports(scope) }
             } else target.takeIf { checkout?.supports(binding) == true }
@@ -410,9 +455,10 @@ internal class AndroidOccasionCommerceRuntime(
                 pendingCheckout = null
                 val row = checkoutRowLocked(target) ?: return@withLock null
                 val metadata = row.source.purchaseMetadata ?: return@withLock null
-                val scope = rights.coordinator(target.revision)?.scope ?: return@withLock null
+                val test = internalPaidTest
+                val scope = test?.scope ?: rights.coordinator(target.revision)?.scope ?: return@withLock null
                 if (scope.binding != metadata.binding) return@withLock null
-                val price = if (production != null) {
+                val price = if (test != null) test.price(target) else if (production != null) {
                     if (production.checkoutPort?.supports(scope) != true || !allowOnlineAction()) return@withLock null
                     production.priceReader?.read(scope)
                 } else activeNetwork?.checkout?.quote(scope)
@@ -431,9 +477,16 @@ internal class AndroidOccasionCommerceRuntime(
                 pendingCheckout = null
                 val row = checkoutRowLocked(quote.target) ?: return@withLock OccasionCheckoutLaunchOutcome.REFUSED
                 val metadata = row.source.purchaseMetadata ?: return@withLock OccasionCheckoutLaunchOutcome.REFUSED
-                val scope = rights.coordinator(quote.target.revision)?.scope ?: return@withLock OccasionCheckoutLaunchOutcome.REFUSED
+                val test = internalPaidTest
+                val scope = test?.scope ?: rights.coordinator(quote.target.revision)?.scope ?: return@withLock OccasionCheckoutLaunchOutcome.REFUSED
                 if (scope != quote.approval.scope || scope.binding != metadata.binding)
                     return@withLock OccasionCheckoutLaunchOutcome.REFUSED
+                if (test != null) {
+                    val launched = test.launch(quote, metadata)
+                    if (launched != OccasionCheckoutLaunchOutcome.REFUSED)
+                        reconcileLocked(quote.target.revision, OccasionAuthorityOperation.RECHECK, allowEmptyReset = false)
+                    return@withLock launched
+                }
                 if (production == null) {
                     val port = activeNetwork?.checkout ?: return@withLock OccasionCheckoutLaunchOutcome.REFUSED
                     return@withLock port.launch(quote.approval, metadata, row.source.access)

@@ -182,13 +182,17 @@ private fun verifiedExactDownloadUrl(
  * The native downloader must use HTTPS GET, no redirects, no URL logging,
  * and enforce artifact bytes/ZIP/hash limits. No fallback to free staging.
  */
+internal fun interface RemoteOccasionPaidArchiveStage {
+    suspend fun stage(selection: RemoteOccasionArchiveSelection, scope: PaidOccasionInstallationScope): StagedOccasionSnapshot
+}
+
 internal class PaidOccasionArchiveAcquirer(
     private val grantClient: PaidOccasionDownloadGrantClient,
     private val candidateFor: suspend (PaidOccasionInstallationScope) -> GooglePlayOccasionVerificationCandidate?,
     private val stageExact: suspend (RemoteOccasionArchiveSelection, String) -> StagedOccasionSnapshot
-) {
-    suspend fun stage(selection: RemoteOccasionArchiveSelection,
-                      scope: PaidOccasionInstallationScope): StagedOccasionSnapshot {
+) : RemoteOccasionPaidArchiveStage {
+    override suspend fun stage(selection: RemoteOccasionArchiveSelection,
+                               scope: PaidOccasionInstallationScope): StagedOccasionSnapshot {
         val candidate = requireNotNull(candidateFor(scope))
         val url = grantClient.request(selection, scope, candidate)
         return stageExact(selection, url)
