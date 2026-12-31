@@ -205,8 +205,12 @@ async function main(){
   const state=join(homedir(),'.syriac-occasion-production-v1'),st=lstatSync(state);
   check(st.isDirectory()&&!st.isSymbolicLink()&&(st.mode&0o077)===0&&st.uid===process.getuid(),'Protected receipt directory');
   if(process.argv[2]==='--close')return closeIngress(state);
-  const prior=JSON.parse(readFileSync(join(state,'first-free-retirement-v1.json'),'utf8'));
-  check(prior.phase==='RETIRED'&&prior.project===p.project,'Previous test retirement receipt');
+  const priorPath=join(state,'first-free-retirement-v1.json'),priorStat=lstatSync(priorPath);
+  check(priorStat.isFile()&&!priorStat.isSymbolicLink()&&priorStat.nlink===1&&priorStat.uid===process.getuid()&&
+    (priorStat.mode&0o077)===0&&priorStat.size<32768,'Protected previous retirement receipt');
+  const prior=JSON.parse(readFileSync(priorPath,'utf8'));
+  check(prior.kind==='MADDONO_FIRST_FREE_RETIREMENT_V1'&&prior.phase==='RETIRED'&&prior.project===p.project,
+    'Previous test retirement receipt');
   const work=join(state,'internal-paid-test-v1');
   check(!existsSync(work),'Prior paid test receipt; preserve it');
   const before=baseline();verifyProviders();
@@ -222,7 +226,6 @@ async function main(){
   check(isDeepStrictEqual(before,baseline()),'Protected baseline changed');
   verifyProviders();check(!services().includes(PAID_SERVICE)&&!accounts().some(a=>a.email===PAID_EMAIL)&&
     !secretNames().includes(TEST_SECRET)&&await bucketRead()===null,'Paid test inventory changed');
-  mkdirSync(work,{mode:0o700});
   let stage,exposed=false;
   // Generate after confirmation. A finite pool holds only the exact 379 GET
   // signatures; the existing R2 parent credential never enters this host.
@@ -235,6 +238,8 @@ async function main(){
     receiptPrivatePkcs8Hex:receiptKey.privateKey.export({format:'der',type:'pkcs8'}).toString('hex'),
     archiveCapabilities:buildInternalTestArchiveCapabilities({approved:true,review,r2:cfg.r2,expiresAtMs})})+'\n';
   const c=readPaidHostConfig(raw);
+  // Verify the actual local SQLite runtime before creating any cloud resource.
+  const seed=await createInternalTestLedgerSeed(c.databaseId,c.runPin);
   const receipt={status:'DEPLOYING',tester:PAID_TESTER,expiresAtMs,databaseId:c.databaseId,runPin:c.runPin,
     publicConfigSha256:c.publicConfigSha256,receiptPin:c.receiptPin,protected:before};
   function save(){
@@ -242,11 +247,16 @@ async function main(){
     writeFileSync(tmp,JSON.stringify(receipt)+'\n',{mode:0o600,flag:'wx'});
     renameSync(tmp,join(work,'receipt.json'));
   }
-  save();
   try{
     // Entire upload context is a static source closure plus signed PUBLIC metadata.
     stage=mkdtempSync(join(tmpdir(),'maddono-paid-test-build-'));
     stageSource(root,stage);writeFileSync(join(stage,'catalog-envelope.json'),envelope,{mode:0o600,flag:'wx'});
+    // Do not leave an empty non-retryable deployment directory if a local
+    // tool, catalog read or static-source rehearsal failed before cloud work.
+    check(isDeepStrictEqual(before,baseline()),'Protected baseline changed');
+    verifyProviders();check(!services().includes(PAID_SERVICE)&&!accounts().some(a=>a.email===PAID_EMAIL)&&
+      !secretNames().includes(TEST_SECRET)&&await bucketRead()===null,'Paid test inventory changed');
+    mkdirSync(work,{mode:0o700});save();
     const conditionPath=join(work,'condition.json');
     writeFileSync(conditionPath,JSON.stringify(condition(expiresAtMs))+'\n',{mode:0o600,flag:'wx'});
     console.log('PAID TEST: CREATING DEDICATED IDENTITY AND MINIMAL CONDITIONAL PERMISSIONS');
@@ -270,7 +280,7 @@ async function main(){
       iamConfiguration:{uniformBucketLevelAccess:{enabled:true},publicAccessPrevention:'enforced'},
       softDeletePolicy:{retentionDurationSeconds:'0'}});
     verifyBucket(b);verifyBucket(await bucketRead());
-    receipt.seedGeneration=await seedBucket(await createInternalTestLedgerSeed(c.databaseId,c.runPin));save();
+    receipt.seedGeneration=await seedBucket(seed);save();
     await addLedgerBinding(expiresAtMs);
     console.log('PAID TEST: INSTALLING FINITE SEPARATE CONFIGURATION');
     gcloud(['secrets','create',TEST_SECRET,'--replication-policy=user-managed','--locations='+p.region,

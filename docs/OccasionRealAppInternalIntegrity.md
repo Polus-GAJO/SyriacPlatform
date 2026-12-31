@@ -1383,3 +1383,49 @@ a successful rerun on the Windows Android toolchain. Run the same V7 native
 check again; no bundle, key operation, Play write or cloud deployment is
 authorized by this correction. Keep the paid product draft and main gate
 closed until native acceptance and subsequent isolated candidate review.
+
+### V7 native acceptance and held release packaging
+
+Operator Windows result for the corrected source checkpoint
+`abf921784166485227ea099ca3638c309670c612`: Android host tests completed
+successfully (the previously failing 148-test suite), then
+`:androidApp:compileReleaseKotlin` completed successfully. Operator
+reported the exact terminal marker `MADDONO V7 NATIVE TESTS AND RELEASE
+KOTLIN VERIFIED / NO APK AAB SIGNING OR CLOUD CHANGE`.
+
+The new V7 release tools pin this tested platform tree (any platform
+diff from the accepted commit stops both build and signing), exact
+retained unsigned V6 SHA-256
+`fd71fa3c3d15c3f70731af44e9a6827130685bd168b8178064dd2d8b5012955b`
+(15437341 bytes), the original accepted parchment, and the exact
+canonical, time-limited seven-line public config downloaded from the
+new dedicated host. The Java binary audit independently verifies the
+version-only manifest delta, exact prior non-DEX entries except reviewed
+VCS/profile changes, the new public config, the real paid startup/port
+classes and Integrity/Billing dependencies. The local signing tool
+repeats the binary and payload checks, uses the existing pinned upload
+certificate, and independently verifies every signed payload entry.
+No signing key/password or server private config is transferred.
+The synthetic Java public-config and manifest comparator test and
+source checks pass; these release tools have not yet been run with
+the user's actual V6/V7 artifacts or Windows PowerShell.
+
+Next operator action is the existing interactive Cloud Shell command
+`node tools/occasion-production/deploy-internal-paid-test.mjs`. It
+rechecks the prior retirement, exact production project, private
+authority and isolated inventory before confirmation, then rehearses
+the local ledger seed and static source before any cloud writes.
+It creates one independent paid test host and ledger with expiring
+scoped privileges, no production gate/D1/R2/Worker write, no Play API
+purchase or activation. Cloud usage may incur charges. On STOP preserve
+the receipt and do not retry writes blindly. When ready, download ONLY
+`$HOME/.syriac-occasion-production-v1/internal-paid-test-v1/maddono-internal-paid.properties`.
+Record the public config SHA-256 and expiry; build via
+`Build-HeldRealAppInternalV7.ps1 -PublicConfigPath <downloaded-path>
+-PublicConfigSha256 <printed-pin>`, audit the result, and sign with
+`Sign-HeldRealAppV7.ps1`. Publish only to the existing internal track.
+Do not activate the product before the tester is on V7 and the reviewed
+test-payment path is ready. The lease is deliberately short (23 hours
+from configuration generation); if it expires, do not use stale config
+or extend it blindly. Permanent ownership, restore, gifts and actual
+sale readiness remain separate.
