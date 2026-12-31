@@ -1,8 +1,8 @@
 // Cloud Shell operator-only, one finite isolated test; never activates a Play
 // product, changes production gate/DB/Worker, writes R2, or calls Play APIs.
-// First run only. On any partial failure preserve receipts and inspect.
+// First run, or guarded recovery of the exact existing finite lease. Preserve evidence.
 import {spawnSync} from 'node:child_process';
-import {readFileSync,writeFileSync,mkdirSync,mkdtempSync,copyFileSync,rmSync,lstatSync,existsSync,renameSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdirSync,mkdtempSync,copyFileSync,rmSync,rmdirSync,lstatSync,existsSync,renameSync} from 'node:fs';
 import {homedir,tmpdir} from 'node:os';
 import {join,resolve,dirname,relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -17,12 +17,14 @@ import {readFirstEnvelope,digest} from './publication-envelope.mjs';
 import {publication} from './staged-wire.mjs';
 import {PAID_EMAIL,PAID_SERVICE,PAID_ORIGIN,PAID_TESTER,PAID_CONFIG_PATH,readPaidHostConfig} from './internal-paid-test-host.mjs';
 import {buildInternalTestArchiveCapabilities} from '../../services/occasion-commerce/internal-test-archive-delivery.mjs';
-import {createInternalTestLedgerSeed,TEST_LEDGER_BUCKET,TEST_LEDGER_OBJECT} from '../../services/occasion-commerce/internal-test-ledger.mjs';
+import {createInternalTestLedgerSeed,createInternalTestGcsBackend,createInternalTestSnapshotDb,TEST_LEDGER_BUCKET,TEST_LEDGER_OBJECT} from '../../services/occasion-commerce/internal-test-ledger.mjs';
 import {exact,boundedText} from './held-wire.mjs';
+import {INTERNAL_TEST_SQL} from '../../services/occasion-commerce/internal-test-purchase-authority.mjs';
 
 const check=(v,phase='Precheck')=>{if(!v)throw Error(phase);};
 const root=resolve(fileURLToPath(new URL('../..',import.meta.url)));
 export const TEST_SECRET='syriac-occasion-paid-test-v1', TEST_REVISION=PAID_SERVICE+'-test-v1';
+export const RECOVERY_REVISION=PAID_SERVICE+'-test-v2';
 const rolePrefix='projects/'+p.project+'/roles/',member='serviceAccount:'+PAID_EMAIL;
 const mintRole='maddonoPaidTestTokenMintV1',ledgerRole='maddonoPaidTestLedgerV1';
 const roles=Object.freeze({[mintRole]:['iam.serviceAccounts.getAccessToken'],
@@ -32,9 +34,14 @@ const providerAccounts=Object.freeze([
   {email:'syriac-occasion-play-ack@'+p.project+'.iam.gserviceaccount.com',subject:p.playAckSubject}]);
 const region=['--region='+p.region];
 const storage='https://storage.googleapis.com',bucketUrl=storage+'/storage/v1/b/'+TEST_LEDGER_BUCKET;
-function gcloud(args,stage,input){
+function gcloud(args,stage,input,diagnosticPath){
   const r=spawnSync('gcloud',[...args,'--project='+p.project,'--quiet','--verbosity=error'],
     {input,encoding:'utf8',maxBuffer:8*1024*1024,timeout:15*60*1000});
+  if(diagnosticPath){
+    // Only the Cloud Run deployment command is eligible; no secret reads, tokens or private config.
+    writeFileSync(diagnosticPath,JSON.stringify({stage,status:r.status,stderr:(r.stderr??'').slice(-65536)})+'\n',{flag:'wx',mode:0o600});
+    if(r.error||r.status!==0)console.error('CLOUD RUN DEPLOYMENT DIAGNOSTIC RETAINED LOCALLY');
+  }
   if(r.error||r.status!==0){
     const e=Error(stage);
     e.visibilityPending=!r.error&&/NOT_FOUND|does not exist|was not found|not found/i.test(r.stderr??'');
@@ -138,7 +145,7 @@ export function stageSource(repo,stage){
   copyFileSync(join(repo,'tools/occasion-production/Dockerfile.paid-test'),join(stage,'Dockerfile'));
   return [...seen];
 }
-export function validatePaidService(v,pin,exposed){
+function validatePaidTemplate(v,pin,exposed){
   const t=v?.spec?.template,c=t?.spec?.containers?.[0],env=c?.env??[],mount=c?.volumeMounts??[],vol=t?.spec?.volumes??[];
   check(v?.metadata?.name===PAID_SERVICE&&t?.spec?.serviceAccountName===PAID_EMAIL&&t.spec.containers.length===1&&
     env.length===2&&env.some(e=>e.name==='PAID_TEST_APPROVED'&&e.value==='1')&&
@@ -148,9 +155,19 @@ export function validatePaidService(v,pin,exposed){
     vol[0].secret.items[0].key==='1'&&vol[0].secret.items[0].path==='config.json'&&
     Number(t.spec.timeoutSeconds)===120&&Number(t.spec.containerConcurrency)===1&&
     t.metadata?.annotations?.['autoscaling.knative.dev/maxScale']==='1'&&
-    v.status?.latestReadyRevisionName===TEST_REVISION&&v.status.latestCreatedRevisionName===TEST_REVISION&&
-    v.status.traffic?.length===1&&v.status.traffic[0].revisionName===TEST_REVISION&&v.status.traffic[0].percent===100&&
     (v.metadata?.annotations?.['run.googleapis.com/invoker-iam-disabled']==='true')===exposed,'Paid test service configuration');
+}
+export function validatePaidService(v,pin,exposed,revision=TEST_REVISION){
+  validatePaidTemplate(v,pin,exposed);
+  check([TEST_REVISION,RECOVERY_REVISION].includes(revision)&&v.status?.latestReadyRevisionName===revision&&
+    v.status.latestCreatedRevisionName===revision&&v.status.traffic?.length===1&&
+    v.status.traffic[0].revisionName===revision&&v.status.traffic[0].percent===100,'Paid test ready revision');
+}
+export function validateFailedFirstRevision(v,pin){
+  validatePaidTemplate(v,pin,false);
+  check(v.status?.latestCreatedRevisionName===TEST_REVISION&&!v.status.latestReadyRevisionName&&
+    v.status.conditions?.some(c=>c.type==='Ready'&&c.status==='False'&&c.reason==='HealthCheckContainerError')&&
+    (v.status.traffic??[]).every(t=>!t.revisionName||t.revisionName===TEST_REVISION),'Failed first revision differs');
 }
 async function verifyReady(c,token=null){
   const headers=token?{Authorization:'Bearer '+token}:{};
@@ -170,6 +187,57 @@ async function verifyReady(c,token=null){
     'Content-Type':'application/json'},body:'{}',redirect:'error',signal:AbortSignal.timeout(15000)});
   await bad.body?.cancel();check(bad.status===403,'Unsigned test request not refused');
 }
+function deployPrivate(stage,c,work,revision=TEST_REVISION){
+  check([TEST_REVISION,RECOVERY_REVISION].includes(revision),'Unapproved deployment revision');
+  try{gcloud(['run','deploy',PAID_SERVICE,...region,'--source='+stage,'--service-account='+PAID_EMAIL,
+      '--build-service-account=projects/'+p.project+'/serviceAccounts/syriac-occasion-builder@'+p.project+'.iam.gserviceaccount.com',
+      '--revision-suffix='+revision.slice(PAID_SERVICE.length+1),'--no-allow-unauthenticated','--invoker-iam-check','--ingress=all','--min-instances=0',
+      '--max-instances=1','--concurrency=1','--cpu=1','--memory=512Mi','--timeout=120','--port=8080','--execution-environment=gen2',
+      '--set-env-vars=PAID_TEST_APPROVED=1,PAID_TEST_CONFIG_SHA256='+c.runPin,
+      '--set-secrets='+PAID_CONFIG_PATH+'='+TEST_SECRET+':1'],'Private test deployment',undefined,join(work,'cloud-run-deploy-'+randomUUID()+'.json'));
+  }catch(e){
+    try{
+      const filter='resource.type="cloud_run_revision" AND resource.labels.service_name="'+PAID_SERVICE+'" AND resource.labels.revision_name="'+revision+'"';
+      const events=json(['logging','read',filter,'--limit=50','--order=asc'],'Startup diagnostic read');
+      const markers=events.map(v=>v.textPayload).filter(v=>typeof v==='string'&&/^MADDONO (?:PAID STARTUP PHASE=|INTERNAL PAID TEST STARTUP REFUSED AT )(?:CONFIG_FILES|CONFIG|CATALOG|ARCHIVE_READBACK|RUNTIME_IDENTITY|PLAY_READ_CREDENTIAL|PLAY_ACK_CREDENTIAL|LEDGER_BOOTSTRAP|HTTP_BOUNDARY)\s*$/.test(v));
+      for(const marker of markers)console.log(marker.trim());
+    }catch{console.error('STARTUP DIAGNOSTIC NOT AVAILABLE YET');}
+    throw e;
+  }
+}
+async function finishPrivate({work,receipt,c,before,save}){
+  let exposed=false;
+  try{
+    const service=describe(PAID_SERVICE);validatePaidService(service,c.runPin,false,receipt.revision??TEST_REVISION);noGrant(runPolicy(PAID_SERVICE));
+    check(!receipt.serviceUid||receipt.serviceUid===service.metadata.uid,'Paid service identity differs');
+    receipt.serviceUid=service.metadata.uid;save();
+    const anonymous=await fetch(PAID_ORIGIN+'/internal-ready',{redirect:'error',signal:AbortSignal.timeout(15000)});
+    await anonymous.body?.cancel();check([401,403].includes(anonymous.status),'Private ingress not confirmed');
+    await verifyReady(c,gcloud(['auth','print-identity-token'],'Operator identity token').trim());
+    check(isDeepStrictEqual(before,baseline()),'Protected baseline changed');
+    // The only public app routes still require signed requests and exact
+    // lease/tester/kind/receipt. No production routes are present.
+    check(!existsSync(join(work,'maddono-internal-paid.properties')),'Prior public config; preserve it');
+    exposed=true;
+    gcloud(['run','services','update',PAID_SERVICE,...region,'--no-invoker-iam-check'],'Test ingress activation');
+    validatePaidService(describe(PAID_SERVICE),c.runPin,true,receipt.revision??TEST_REVISION);noGrant(runPolicy(PAID_SERVICE));
+    await verifyReady(c);
+    check(isDeepStrictEqual(before,baseline()),'Protected baseline changed');
+    verifyProviders(binding(rolePrefix+mintRole,c.expiresAtMs));
+    writeFileSync(join(work,'maddono-internal-paid.properties'),c.publicConfig,{flag:'wx',mode:0o600});
+    receipt.status='READY';save();
+    console.log('PUBLIC_CONFIG_SHA256='+c.publicConfigSha256);
+    console.log('EXPIRES_AT='+new Date(c.expiresAtMs).toISOString());
+    console.log('MADDONO V7 INTERNAL PAID HOST READY / ONLY 379 / ONE TESTER / NO PLAY PURCHASE OR PRODUCT ACTIVATION');
+    console.log('Only download maddono-internal-paid.properties from the isolated receipt directory. Never export the secret.');
+    return true;
+  }catch(e){
+    if(exposed)try{gcloud(['run','services','update',PAID_SERVICE,...region,'--invoker-iam-check'],'Reclose test ingress');}
+    catch{console.error('STOP: Verify test ingress is disabled in Cloud Run.');}
+    throw e;
+  }
+}
+
 async function closeIngress(state){
   const work=join(state,'internal-paid-test-v1');
   const path=join(work,'receipt.json');
@@ -180,7 +248,7 @@ async function closeIngress(state){
   const before=baseline();
   const service=describe(PAID_SERVICE);
   check(service.metadata?.uid===prior.serviceUid,'Paid service identity differs');
-  validatePaidService(service,prior.runPin,service.metadata?.annotations?.['run.googleapis.com/invoker-iam-disabled']==='true');
+  validatePaidService(service,prior.runPin,service.metadata?.annotations?.['run.googleapis.com/invoker-iam-disabled']==='true',prior.revision??TEST_REVISION);
   noGrant(runPolicy(PAID_SERVICE));
   const rl=createInterface({input:process.stdin,output:process.stdout});
   try{check(await rl.question('Type CLOSE MADDONO INTERNAL PAID TEST to continue: ')==='CLOSE MADDONO INTERNAL PAID TEST','Cancelled');}
@@ -189,7 +257,7 @@ async function closeIngress(state){
   gcloud(['run','services','update',PAID_SERVICE,...region,'--invoker-iam-check'],'Close paid test ingress');
   const closed=describe(PAID_SERVICE);
   check(closed.metadata?.uid===prior.serviceUid,'Paid service identity differs');
-  validatePaidService(closed,prior.runPin,false);noGrant(runPolicy(PAID_SERVICE));
+  validatePaidService(closed,prior.runPin,false,prior.revision??TEST_REVISION);noGrant(runPolicy(PAID_SERVICE));
   const r=await fetch(PAID_ORIGIN+'/internal-ready',{redirect:'error',signal:AbortSignal.timeout(15000)});
   await r.body?.cancel();check([401,403].includes(r.status),'Anonymous ingress not confirmed closed');
   check(isDeepStrictEqual(before,baseline()),'Protected baseline changed');
@@ -199,9 +267,152 @@ async function closeIngress(state){
   console.log('MADDONO INTERNAL PAID INGRESS CLOSED / CONDITIONAL GRANTS EXPIRE AT '+new Date(prior.expiresAtMs).toISOString());
   console.log('TEST LEDGER AND EVIDENCE RETAINED / PRIMARY AUTHORITY UNCHANGED');
 }
+
+const hex64=v=>typeof v==='string'&&/^[0-9a-f]{64}$/.test(v);
+export function validateResumeReceipt(receipt,c,now=Date.now()){
+  check(receipt?.status==='DEPLOYING'&&receipt.tester===PAID_TESTER&&
+    /^[0-9]{21}$/.test(receipt.subject??'')&&/^[1-9][0-9]{0,29}$/.test(receipt.seedGeneration??'')&&
+    Number.isSafeInteger(receipt.expiresAtMs)&&receipt.expiresAtMs-now>=3600000&&receipt.expiresAtMs-now<=86400000&&
+    hex64(receipt.runPin)&&hex64(receipt.receiptPin)&&hex64(receipt.publicConfigSha256)&&
+    receipt.databaseId===c.databaseId&&receipt.expiresAtMs===c.expiresAtMs&&receipt.runPin===c.runPin&&
+    receipt.receiptPin===c.receiptPin&&receipt.publicConfigSha256===c.publicConfigSha256&&
+    receipt.protected&&(!Object.hasOwn(receipt,'revision')||receipt.revision===RECOVERY_REVISION)&&(!Object.hasOwn(receipt,'serviceUid')||typeof receipt.serviceUid==='string'&&receipt.serviceUid.length>0),
+    'Retained paid deployment receipt or lease differs');
+}
+function verifyRetainedRoles(){
+  for(const [role,permissions] of Object.entries(roles)){
+    const v=json(['iam','roles','describe',role],'Retained role readback');
+    check(v.name===rolePrefix+role&&v.stage==='GA'&&!v.deleted&&
+      isDeepStrictEqual([...v.includedPermissions].sort(),[...permissions].sort()),'Retained role permissions differ');
+  }
+}
+function verifyRetainedSecret(receipt){
+  const v=json(['secrets','describe',TEST_SECRET],'Retained secret identity');
+  check([p.project,p.projectNumber].some(x=>v.name==='projects/'+x+'/secrets/'+TEST_SECRET)&&
+    v.labels?.environment==='test'&&v.labels?.purpose==='maddono-paid-test'&&
+    v.replication?.userManaged?.replicas?.length===1&&v.replication.userManaged.replicas[0].location===p.region,'Retained secret identity differs');
+  const versions=json(['secrets','versions','list',TEST_SECRET],'Retained secret versions');
+  check(versions.length===1&&versions[0].state==='ENABLED'&&versions[0].name.endsWith('/secrets/'+TEST_SECRET+'/versions/1'),'Retained secret version differs');
+  const raw=gcloud(['secrets','versions','access','1','--secret='+TEST_SECRET],'Retained secret readback');
+  const c=readPaidHostConfig(JSON.stringify(JSON.parse(raw))+'\n');
+  validateResumeReceipt(receipt,c);
+  return c;
+}
+function secretGrantState(expiry){
+  const policy=secretPolicy(TEST_SECRET),grants=rows(policy);
+  if(grants.length===0)return 'MISSING';
+  check(policy.version===3&&grants.length===1&&isDeepStrictEqual(grants[0],binding('roles/secretmanager.secretAccessor',expiry)),'Retained secret scope differs');
+  return 'EXACT';
+}
+async function verifyRetainedBucket(receipt,absent){
+  verifyBucket(await bucketRead());
+  const v=await api(bucketUrl+'/iam?optionsRequestedPolicyVersion=3');
+  const grants=rows(v);
+  check(v.version===3&&grants.every(b=>b.members.every(m=>m!=='allUsers'&&m!=='allAuthenticatedUsers'))&&
+    grants.filter(b=>b.members.includes(member)).length===1&&
+    grants.some(b=>isDeepStrictEqual(b,binding(rolePrefix+ledgerRole,receipt.expiresAtMs))),'Retained ledger grant differs');
+  const backend=createInternalTestGcsBackend({getAccessToken:async()=>gcloud(['auth','print-access-token'],'Operator Google OAuth').trim()});
+  const snapshot=await backend.read();
+  if(absent)check(snapshot.generation===receipt.seedGeneration,'Ledger changed without service; inspect');
+  const db=createInternalTestSnapshotDb({databaseId:receipt.databaseId,runPin:receipt.runPin,
+    read:async()=>snapshot,replace:async()=>{throw Error('Unexpected ledger write');}});
+  const checks=await db.batch([db.prepare(INTERNAL_TEST_SQL.pinRead).bind(),db.prepare(INTERNAL_TEST_SQL.decisionRead).bind()]);
+  check(checks[1].results.length===0&&(!absent||checks[0].results.length===0),'Prior test ledger decision or initialization; inspect');
+}
+function existingPrivateService(receipt){
+  if(!services().includes(PAID_SERVICE)){
+    check(!receipt.serviceUid,'Retained service missing');return null;
+  }
+  const service=describe(PAID_SERVICE);
+  noGrant(runPolicy(PAID_SERVICE));
+  check(service.metadata?.annotations?.['run.googleapis.com/invoker-iam-disabled']!=='true','Existing service ingress not private; inspect');
+  if(!service.status?.latestReadyRevisionName||service.status.latestReadyRevisionName!==service.status.latestCreatedRevisionName){
+    const reason=service.status?.conditions?.find(c=>c.type==='Ready')?.reason;
+    console.log('CLOUD_RUN_NOT_READY_REASON='+(/^[A-Za-z0-9_-]{1,100}$/.test(reason??'')?reason:'UNKNOWN'));
+    // Only the operator-observed original container failure may be replaced.
+    check(!receipt.revision,'Recovery revision not ready; inspect logs');
+    validateFailedFirstRevision(service,receipt.runPin);
+    check(typeof service.metadata.uid==='string'&&service.metadata.uid.length>0&&(!receipt.serviceUid||receipt.serviceUid===service.metadata.uid),'Failed service identity differs');
+    return {metadata:service.metadata,failed:true};
+  }
+  validatePaidService(service,receipt.runPin,false,receipt.revision??TEST_REVISION);
+  check(!receipt.serviceUid||receipt.serviceUid===service.metadata.uid,'Retained service identity differs');
+  return service;
+}
+async function resumeDeployment(state){
+  const work=join(state,'internal-paid-test-v1'),path=join(work,'receipt.json');
+  const dir=lstatSync(work),st=lstatSync(path);
+  check(dir.isDirectory()&&!dir.isSymbolicLink()&&dir.uid===process.getuid()&&(dir.mode&0o077)===0&&
+    st.isFile()&&!st.isSymbolicLink()&&st.nlink===1&&st.uid===process.getuid()&&(st.mode&0o077)===0&&st.size<32768,'Protected paid deployment receipt');
+  check(!existsSync(join(work,'maddono-internal-paid.properties')),'Prior public config; preserve it');
+  const receipt=JSON.parse(readFileSync(path,'utf8'));
+  const c=verifyRetainedSecret(receipt);
+  const before=baseline();
+  const checkExisting=async()=>{
+    check(isDeepStrictEqual(receipt.protected,before)&&isDeepStrictEqual(before,baseline()),'Protected baseline changed');
+    check(verifyDedicated()===receipt.subject,'Retained identity differs');
+    verifyRetainedRoles();verifyProviders(binding(rolePrefix+mintRole,receipt.expiresAtMs));
+    const service=existingPrivateService(receipt);
+    await verifyRetainedBucket(receipt,!service);
+    const secretGrant=secretGrantState(receipt.expiresAtMs);
+    return {uid:service?.metadata.uid??null,failed:service?.failed===true,secretGrant};
+  };
+  const initial=await checkExisting();
+  const lock=join(work,'resume.lock');
+  // Use a local exclusive recovery lock. An old first-run process must have exited.
+  const proc=spawnSync('ps',['-eo','pid=,args='],{encoding:'utf8',timeout:10000,maxBuffer:2*1024*1024});
+  check(proc.status===0&&!proc.stdout.split('\n').some(row=>{
+    const m=row.trim().match(/^(\d+)\s+(.*)$/);
+    return m&&Number(m[1])!==process.pid&&/^(?:\S*\/)?node\s+\S*deploy-internal-paid-test\.mjs(?:\s|$)/.test(m[2]);
+  }),'Prior paid deployment process still running');
+  mkdirSync(lock,{mode:0o700});
+  let stage;
+  try{
+    console.log('MADDONO V7 RETAINED PAID TEST / IDENTITY LEDGER SECRET VERIFIED');
+    console.log('CLOUD_RUN_STATE='+(initial.failed?'FIRST_PRIVATE_REVISION_FAILED':initial.uid?'PRIVATE_READY':'ABSENT'));
+    console.log('SECRET_GRANT='+initial.secretGrant);
+    console.log('EXPIRES_AT='+new Date(receipt.expiresAtMs).toISOString());
+    console.log('Resume the existing lease only. No new identity, roles, bucket, secret, Play change, or production gate change.');
+    const rl=createInterface({input:process.stdin,output:process.stdout});
+    try{check(await rl.question('Type RESUME MADDONO INTERNAL PAID TEST to continue: ')==='RESUME MADDONO INTERNAL PAID TEST','Cancelled');}
+    finally{rl.close();}
+    validateResumeReceipt(receipt,verifyRetainedSecret(receipt));
+    check(isDeepStrictEqual(initial,await checkExisting())&&isDeepStrictEqual(receipt,JSON.parse(readFileSync(path,'utf8'))),'Retained deployment changed');
+    function save(){
+      const tmp=join(work,'receipt-'+randomUUID()+'.tmp');
+      writeFileSync(tmp,JSON.stringify(receipt)+'\n',{mode:0o600,flag:'wx'});renameSync(tmp,path);
+    }
+    // Only the exact original conditional secret grant may be completed.
+    if(initial.secretGrant==='MISSING'){
+      const conditionPath=join(work,'condition.json'),st=lstatSync(conditionPath);
+      check(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1&&st.uid===process.getuid()&&(st.mode&0o077)===0&&st.size<4096&&
+        isDeepStrictEqual(JSON.parse(readFileSync(conditionPath,'utf8')),condition(receipt.expiresAtMs)),'Retained condition differs');
+      gcloud(['secrets','add-iam-policy-binding',TEST_SECRET,'--member='+member,'--role=roles/secretmanager.secretAccessor',
+        '--condition-from-file='+conditionPath],'Complete retained secret conditional grant');
+    }
+    check(secretGrantState(receipt.expiresAtMs)==='EXACT','Retained secret grant not verified');
+    if(!initial.uid||initial.failed){
+      const cfg=readVerifiedRuntimeConfig(join(state,'runtime-config-v1.sha256'));
+      const envelope=await prepareLibraryCatalog({config:cfg,catalogPublicationApproved:true});
+      stage=mkdtempSync(join(tmpdir(),'maddono-paid-test-resume-'));
+      stageSource(root,stage);writeFileSync(join(stage,'catalog-envelope.json'),envelope,{mode:0o600,flag:'wx'});
+      check(isDeepStrictEqual({...initial,secretGrant:'EXACT'},await checkExisting()),'Retained resources changed');
+      console.log('PAID TEST: RESUMING PRIVATE CLOUD RUN DEPLOYMENT ONLY');
+      if(initial.failed){
+        receipt.serviceUid=initial.uid;receipt.revision=RECOVERY_REVISION;save();
+        deployPrivate(stage,c,work,RECOVERY_REVISION);
+      }else deployPrivate(stage,c,work);
+    }
+    await finishPrivate({work,receipt,c,before,save});
+  }finally{
+    if(stage)rmSync(stage,{recursive:true,force:true});
+    rmdirSync(lock);
+  }
+}
+
 async function main(){
   process.umask(0o077);
-  check(process.platform!=='win32'&&process.stdin.isTTY&&process.stdout.isTTY&&(process.argv.length===2||(process.argv.length===3&&process.argv[2]==='--close')),'Interactive Cloud Shell only');
+  check(process.platform!=='win32'&&process.stdin.isTTY&&process.stdout.isTTY&&(process.argv.length===2||(process.argv.length===3&&['--close','--resume'].includes(process.argv[2]))),'Interactive Cloud Shell only');
   const state=join(homedir(),'.syriac-occasion-production-v1'),st=lstatSync(state);
   check(st.isDirectory()&&!st.isSymbolicLink()&&(st.mode&0o077)===0&&st.uid===process.getuid(),'Protected receipt directory');
   if(process.argv[2]==='--close')return closeIngress(state);
@@ -211,6 +422,7 @@ async function main(){
   const prior=JSON.parse(readFileSync(priorPath,'utf8'));
   check(prior.kind==='MADDONO_FIRST_FREE_RETIREMENT_V1'&&prior.phase==='RETIRED'&&prior.project===p.project,
     'Previous test retirement receipt');
+  if(process.argv[2]==='--resume')return resumeDeployment(state);
   const work=join(state,'internal-paid-test-v1');
   check(!existsSync(work),'Prior paid test receipt; preserve it');
   const before=baseline();verifyProviders();
@@ -226,7 +438,7 @@ async function main(){
   check(isDeepStrictEqual(before,baseline()),'Protected baseline changed');
   verifyProviders();check(!services().includes(PAID_SERVICE)&&!accounts().some(a=>a.email===PAID_EMAIL)&&
     !secretNames().includes(TEST_SECRET)&&await bucketRead()===null,'Paid test inventory changed');
-  let stage,exposed=false;
+  let stage;
   // Generate after confirmation. A finite pool holds only the exact 379 GET
   // signatures; the existing R2 parent credential never enters this host.
   const expiresAtMs=Date.now()+23*3600000;
@@ -295,36 +507,8 @@ async function main(){
     check(policy.version===3&&rows(policy).length===1&&isDeepStrictEqual(rows(policy)[0],binding('roles/secretmanager.secretAccessor',expiresAtMs)),'Test secret scope');
     check(isDeepStrictEqual(before,baseline()),'Protected baseline changed');
     console.log('PAID TEST: PRIVATE CLOUD RUN DEPLOYMENT');
-    gcloud(['run','deploy',PAID_SERVICE,...region,'--source='+stage,'--service-account='+PAID_EMAIL,
-      '--build-service-account=projects/'+p.project+'/serviceAccounts/syriac-occasion-builder@'+p.project+'.iam.gserviceaccount.com',
-      '--revision-suffix=test-v1','--no-allow-unauthenticated','--invoker-iam-check','--ingress=all','--min-instances=0',
-      '--max-instances=1','--concurrency=1','--cpu=1','--memory=512Mi','--timeout=120','--port=8080','--execution-environment=gen2',
-      '--set-env-vars=PAID_TEST_APPROVED=1,PAID_TEST_CONFIG_SHA256='+c.runPin,
-      '--set-secrets='+PAID_CONFIG_PATH+'='+TEST_SECRET+':1'],'Private test deployment');
-    const service=describe(PAID_SERVICE);validatePaidService(service,c.runPin,false);noGrant(runPolicy(PAID_SERVICE));
-    receipt.serviceUid=service.metadata.uid;save();
-    const anonymous=await fetch(PAID_ORIGIN+'/internal-ready',{redirect:'error',signal:AbortSignal.timeout(15000)});
-    await anonymous.body?.cancel();check([401,403].includes(anonymous.status),'Private ingress not confirmed');
-    await verifyReady(c,gcloud(['auth','print-identity-token'],'Operator identity token').trim());
-    check(isDeepStrictEqual(before,baseline()),'Protected baseline changed');
-    // The only public app routes still require signed requests and exact
-    // lease/tester/kind/receipt. No production routes are present.
-    exposed=true;
-    gcloud(['run','services','update',PAID_SERVICE,...region,'--no-invoker-iam-check'],'Test ingress activation');
-    validatePaidService(describe(PAID_SERVICE),c.runPin,true);noGrant(runPolicy(PAID_SERVICE));
-    await verifyReady(c);
-    check(isDeepStrictEqual(before,baseline()),'Protected baseline changed');
-    verifyProviders(binding(rolePrefix+mintRole,expiresAtMs));
-    writeFileSync(join(work,'maddono-internal-paid.properties'),c.publicConfig,{flag:'wx',mode:0o600});
-    receipt.status='READY';save();
-    console.log('PUBLIC_CONFIG_SHA256='+c.publicConfigSha256);
-    console.log('EXPIRES_AT='+new Date(expiresAtMs).toISOString());
-    console.log('MADDONO V7 INTERNAL PAID HOST READY / ONLY 379 / ONE TESTER / NO PLAY PURCHASE OR PRODUCT ACTIVATION');
-    console.log('Only download maddono-internal-paid.properties from the isolated receipt directory. Never export the secret.');
-  }catch(e){
-    if(exposed)try{gcloud(['run','services','update',PAID_SERVICE,...region,'--invoker-iam-check'],'Reclose test ingress');}
-    catch{console.error('STOP: Verify test ingress is disabled in Cloud Run.');}
-    throw e;
+    deployPrivate(stage,c,work);
+    await finishPrivate({work,receipt,c,before,save});
   }finally{if(stage)rmSync(stage,{recursive:true,force:true});}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))

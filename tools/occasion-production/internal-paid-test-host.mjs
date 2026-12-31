@@ -85,19 +85,25 @@ export function readPaidHostConfig(raw,now=Date.now()){
     receiptPrivate,archiveCapabilities:v.archiveCapabilities,runPin:sha(raw),receiptPin:pin,publicConfig,
     publicConfigSha256:sha(publicConfig)});
 }
-export async function prepareInternalPaidTestHost({environment=process.env,envelopeBytes,rawConfig,fetchImpl=globalThis.fetch,now=Date.now}={}){
+export async function prepareInternalPaidTestHost({environment=process.env,envelopeBytes,rawConfig,fetchImpl=globalThis.fetch,now=Date.now,progress=()=>{}}={}){
+  progress('CONFIG');
   check(environment.K_SERVICE===PAID_SERVICE&&environment.PORT==='8080'&&
     environment.PAID_TEST_APPROVED==='1'&&typeof environment.PAID_TEST_CONFIG_SHA256==='string');
   const config=readPaidHostConfig(rawConfig,now());
   check(config.runPin===environment.PAID_TEST_CONFIG_SHA256);
+  progress('CATALOG');
   const {review}=readFirstEnvelope(envelopeBytes,publication.payloadSha,publication.envelopeSha);
   const active=()=>now()<config.expiresAtMs;
+  progress('ARCHIVE_READBACK');
   const delivery=await prepareInternalTestArchiveDelivery({approved:true,review,currentReview:()=>review,
     rawCapabilities:config.archiveCapabilities,expiresAtMs:config.expiresAtMs,fetchImpl,now});
   const credentials=createPaidHostCredentials({fetchImpl,active,now});
   // Verify the runtime identity and both token paths before allowing checkout.
   // None of these startup checks calls Play or acknowledges a purchase.
-  await credentials.storageToken();await credentials.readToken();await credentials.ackToken();
+  progress('RUNTIME_IDENTITY');await credentials.storageToken();
+  progress('PLAY_READ_CREDENTIAL');await credentials.readToken();
+  progress('PLAY_ACK_CREDENTIAL');await credentials.ackToken();
+  progress('LEDGER_BOOTSTRAP');
   const backend=createInternalTestGcsBackend({getAccessToken:credentials.storageToken,fetchImpl});
   const db=createInternalTestSnapshotDb({databaseId:config.databaseId,runPin:config.runPin,...backend});
   const admitted=async id=>active()&&id.kind==='INTERNAL_TEST_ONLY'&&id.storeAppId==='org.syriacplatform'&&
@@ -109,6 +115,7 @@ export async function prepareInternalPaidTestHost({environment=process.env,envel
     installationAdmitted:admitted,windowOpen:admitted,getPublisherAccessToken:credentials.readToken,fetchPublisher:fetchImpl,
     acknowledgementApproved:true,getAcknowledgementAccessToken:credentials.ackToken,fetchAcknowledgement:fetchImpl,
     delivery,checkoutApproved:true,checkoutWindowOpen:admitted,now});
+  progress('HTTP_BOUNDARY');
   const boundary=createInternalTestPurchaseHttpBoundary({authorityHost:new URL(PAID_ORIGIN).host,authority,
     admit:async()=>{const m=Math.floor(now()/60000);if(m!==minute){minute=m;count=0;}
       if(!active()||busy||count>=30)return null;busy=true;count++;return ()=>{busy=false;};}});
@@ -151,9 +158,11 @@ export function createInternalPaidTestServer(host){
   server.maxRequestsPerSocket=1;return server;
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  let phase='CONFIG_FILES';
   try{
+    console.log('MADDONO PAID STARTUP PHASE='+phase);
     const host=await prepareInternalPaidTestHost({envelopeBytes:readFileSync('/app/catalog-envelope.json'),
-      rawConfig:readFileSync(PAID_CONFIG_PATH,'utf8')});
+      rawConfig:readFileSync(PAID_CONFIG_PATH,'utf8'),progress:p=>{phase=p;console.log('MADDONO PAID STARTUP PHASE='+p);}});
     createInternalPaidTestServer(host).listen(8080,'0.0.0.0',()=>console.log('MADDONO INTERNAL PAID TEST READY'));
-  }catch{console.error('MADDONO INTERNAL PAID TEST STARTUP REFUSED');process.exitCode=1;}
+  }catch{console.error('MADDONO INTERNAL PAID TEST STARTUP REFUSED AT '+phase);process.exitCode=1;}
 }

@@ -1429,3 +1429,41 @@ test-payment path is ready. The lease is deliberately short (23 hours
 from configuration generation); if it expires, do not use stale config
 or extend it blindly. Permanent ownership, restore, gifts and actual
 sale readiness remain separate.
+
+### V7 retained host startup recovery (31 December 2026)
+
+Operator readback confirmed the dedicated identity, ledger seed and sole test
+secret exist; receipt status DEPLOYING, no service UID or public config
+recorded. Exact original Cloud Run revision
+`syriac-occasion-library-paid-test-test-v1` exists without a ready revision;
+its Ready/ConfigurationsReady/RoutesReady conditions report
+HealthCheckContainerError and the container logged only its generic startup
+refusal. Therefore do not repeat the first-run command or increase access.
+The actual failing initialization phase was not identifiable from those
+logs.
+
+The guarded `deploy-internal-paid-test.mjs --resume` reopens the retained
+private secret in memory only, verifies the configuration against all three
+receipt pins and the original expiry, exact account, two roles, provider
+grants, private ledger and unchanged production baseline. It permits only the
+operator-observed first failed private revision to be replaced by one
+`test-v2` revision of the same service, never recreating any existing
+resources or extending the lease. No Play or production mutation. An
+exclusive recovery lock and checks for concurrent processes protect the
+retained state. If the secret access binding had not been completed, only
+the original exact conditional grant may be completed after confirmation.
+A READY private existing revision can be verified and completed without
+redeployment. An unready recovery revision is not retried automatically.
+The updated process logs fixed safe startup phases (no provider bodies,
+signed URLs or credentials); private gcloud deployment failure diagnostics
+are retained under the existing receipt directory. The first full staged
+host integration rehearsal with synthetic catalog/bytes, actual SQLite
+adapter, and simulated R2/metadata/IAM/GCS HTTPS passed. Live cloud startup
+has not yet been validated; recovery is a bounded attempt, not proof that
+the cause has been repaired. Preserve both revisions and receipts.
+
+Run in the existing Cloud Shell checkout after fetching this recovery commit,
+with terminal recording (`script -q -e -c`) and private file permissions.
+Confirm exactly `RESUME MADDONO INTERNAL PAID TEST` if all preflight checks
+pass. If STOP appears, preserve logs, do not run again. Only download the
+public properties after the original READY marker appears.
